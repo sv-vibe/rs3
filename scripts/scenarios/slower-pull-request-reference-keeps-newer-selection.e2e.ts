@@ -20,9 +20,13 @@ test(
   async ({ t3, app, browser, screen }) => {
     const workspace = await t3.project("Release");
     await runPromise(
-      run("git", ["remote", "add", "origin", "https://gitlab.com/scenario/release.git"], {
-        cwd: workspace,
-      }),
+      run(
+        "git",
+        ["remote", "add", "origin", "https://gitlab.scenario.invalid/scenario/release.git"],
+        {
+          cwd: workspace,
+        },
+      ),
     );
     const origin = app.baseUrl!;
     const environment = await runPromise(environmentId(origin));
@@ -48,8 +52,8 @@ test(
       repository: "scenario/release",
       number: 40,
       title: "Release verification",
-      body: "Compare #41 with #42.",
-      url: "https://gitlab.com/scenario/release/-/merge_requests/40",
+      body: "Compare !41 with !42.",
+      url: "https://gitlab.scenario.invalid/scenario/release/-/merge_requests/40",
       author: null,
       state: "open",
       isDraft: false,
@@ -101,7 +105,8 @@ test(
           return send.call(this, data);
         }
         const title = number === 41 ? "First release review" : "Second release review";
-        const url = "https://gitlab.com/" + detail.repository + "/-/merge_requests/" + number;
+        const url =
+          "https://gitlab.scenario.invalid/" + detail.repository + "/-/merge_requests/" + number;
         const reply = (value: unknown) =>
           queueMicrotask(() =>
             this.dispatchEvent(
@@ -158,9 +163,9 @@ test(
       selectedHost: new URL(detail.url).host,
     });
     await t3.open(`/pull-requests?${query}`);
-    await screen.getByRole("link", "#41", { exact: true }).tap();
+    await screen.getByRole("link", "!41", { exact: true }).tap();
     await browser.locator('html[data-first-pull-request-lookup="pending"]').waitFor();
-    await screen.getByRole("link", "#42", { exact: true }).tap();
+    await screen.getByRole("link", "!42", { exact: true }).tap();
     const second = screen.getByRole("heading", "Second release review", { exact: true });
     await second.waitFor();
     await browser.evaluate(() => {

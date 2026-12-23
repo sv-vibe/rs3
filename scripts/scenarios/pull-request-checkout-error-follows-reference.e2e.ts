@@ -54,7 +54,7 @@ test(
                   operation: "preparePullRequestThread",
                   cwd: request.payload.cwd,
                   detail:
-                    "This repository has uncommitted changes. Commit or stash them before checking out pull request #42 here, or check it out in its own folder.",
+                    "This repository has uncommitted changes. Commit or stash them before checking out merge request !42 here, or check it out in its own folder.",
                 },
               },
             ],
@@ -71,13 +71,13 @@ test(
       .first()
       .click();
     await screen.getByPlaceholder("Search refs...").fill("#42");
-    const checkoutLabel = /Checkout (?:pull|change) request/i;
+    const checkoutLabel = /Checkout merge request/i;
     await screen.getByRole("option", checkoutLabel).tap();
 
     const dialog = screen.getByRole("dialog", checkoutLabel);
     await dialog.getByText("Update the release notes", { exact: true }).waitFor();
     await dialog.getByRole("button", "Local", { exact: true }).tap();
-    const previousError = dialog.getByText(/before checking out pull request #42 here/);
+    const previousError = dialog.getByText(/before checking out merge request !42 here/);
     await previousError.waitFor();
     await dialog.getByRole("textbox").fill("#43");
     await dialog.getByText("Fix the status badge", { exact: true }).waitFor();

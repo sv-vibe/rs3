@@ -123,6 +123,8 @@ export function applyIssueContinuations(
     } else if (
       current?.list === page.list &&
       current.answer !== page.answer &&
+      // Once refreshed continuations are visible, an older page would roll them back.
+      Object.keys(current.depth).length === 0 &&
       current.rereading === null &&
       !("failure" in result)
     ) {

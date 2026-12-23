@@ -99,12 +99,11 @@ test(
       .getByText("wraparound.xlsx", { exact: true })
       .waitFor();
     const overview = screen.getByRole("tab", "Overview");
-    await overview.waitFor();
+    await overview.focus();
+    await expect(overview).toBeFocused();
 
     const { ok: showSucceeded, selectedAtSecondPress } = await browser.evaluate(async () => {
-      const first = document.querySelector<HTMLButtonElement>(
-        '[role="tablist"] [role="tab"][aria-selected="true"]',
-      )!;
+      const first = document.activeElement!;
       const pressRight = () =>
         document.activeElement?.dispatchEvent(
           new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
@@ -136,7 +135,6 @@ test(
           }
           Reflect.apply(postMessage, this, [message, options]);
         };
-        first.focus();
         pressRight();
       });
     });

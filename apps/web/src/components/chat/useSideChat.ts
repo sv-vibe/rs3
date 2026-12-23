@@ -202,12 +202,20 @@ export function useSideChat(input: {
         },
       });
       if (turn._tag === "Failure") {
-        if (!isAtomCommandOutcomeUnknown(turn)) {
+        const confirmed = isAtomCommandOutcomeUnknown(turn)
+          ? await confirmSideChatTurn({
+              environmentId: targetRef.environmentId,
+              input: { threadId: targetThreadId, messageId },
+            })
+          : null;
+        if (confirmed === null) {
           unconfirmedForks.clear(threadRef, turnId, turnKey);
           discard();
         }
-        reportFailure(turn, m(msg("Could not send the side chat message.")));
-        return false;
+        if (confirmed?._tag !== "Success" || !confirmed.value) {
+          reportFailure(turn, m(msg("Could not send the side chat message.")));
+          return false;
+        }
       }
       unconfirmedForks.clear(threadRef, turnId, turnKey);
     } else {

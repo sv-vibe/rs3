@@ -456,6 +456,7 @@ const getProjection = (
 // new run under permissions another client raised, so recovery only reads the original run.
 export const confirmSideChatTurn = Effect.fn("EnvironmentCommands.confirmSideChatTurn")(
   function* (input: { readonly threadId: ThreadId; readonly messageId: MessageId }) {
+    yield* awaitSession();
     const { thread, runs } = yield* getProjection(input.threadId, { fields: ["runs"] }).pipe(
       Effect.timeout(2_000),
     );

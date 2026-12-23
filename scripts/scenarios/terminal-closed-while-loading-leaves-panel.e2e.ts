@@ -46,12 +46,16 @@ test(
     });
     // The app loads the renderer once at startup; hold only the fetch the panel terminal makes.
     let holdRenderer = false;
+    let rendererRequested = false;
     let releaseRenderer = () => {};
     const rendererHeld = new Promise<void>((resolve) => {
       releaseRenderer = resolve;
     });
-    await browser.route(/ghostty-vt[^/?]*\.wasm(?!\?url)/, async (route) => {
-      if (holdRenderer) await rendererHeld;
+    await browser.route(/ghostty-vt[^/?]*\.wasm(?!(?:\?[^#]*)?\burl\b)/, async (route) => {
+      if (holdRenderer) {
+        rendererRequested = true;
+        await rendererHeld;
+      }
       await route.continue();
     });
 
@@ -66,6 +70,7 @@ test(
     await expect
       .poll(() => browser.evaluate(() => (window as unknown as Observed).attached[0] ?? ""))
       .not.toBe("");
+    await expect.poll(() => rendererRequested).toBe(true);
     const terminalId = await browser.evaluate(() => (window as unknown as Observed).attached[0]!);
 
     await runPromise(

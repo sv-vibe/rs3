@@ -48,6 +48,7 @@ function reply(chat: Chat, res: NodeHttp.ServerResponse) {
       JSON.stringify({
         title:
           prompt.match(/User message(?: after the fork)?:\n([^\n]+)/)?.[1]?.slice(0, 80) ??
+          prompt.match(/Conversation before the fork[^\n]*\nUSER:\n([^\n]+)/)?.[1]?.slice(0, 80) ??
           "Scenario work",
         needsRefinement: false,
         subject: "Add offline proof",

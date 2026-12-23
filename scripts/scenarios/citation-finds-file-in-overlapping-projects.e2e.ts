@@ -30,7 +30,7 @@ test(
         await expect
           .poll(() =>
             browser.evaluate(() => {
-              const panel = document.querySelector("[data-right-panel-surface-content]");
+              const panel = document.querySelector("[role=dialog]");
               for (const host of panel?.querySelectorAll("*") ?? []) {
                 const content = host.shadowRoot?.querySelector("[data-content]");
                 if (content) return content.textContent ?? "";

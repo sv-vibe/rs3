@@ -37,6 +37,6 @@ test(
     await chip.first().waitFor();
     await app.screenshot("pasted-website-link");
     await expect(chip).toHaveCount(1);
-    await expect(composer.getByText(/\[https:\/\/app\.t3\.codes\/threads\//)).toBeVisible();
+    await expect(composer.getByText(/\[t3code:\/\/threads\//)).toBeVisible();
   },
 );

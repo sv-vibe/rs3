@@ -16,6 +16,7 @@ test(
     // Logs each file RPC's outcome in order, so the test can wait for the read after the save.
     await browser.addInitScript(() => {
       const log: Array<string> = [];
+      let saving = false;
       const tags = new Map<string, string>();
       const watched = new WeakSet<WebSocket>();
       Object.assign(window, { fileRpcLog: log });
@@ -23,7 +24,17 @@ test(
       WebSocket.prototype.send = function (data) {
         if (typeof data === "string") {
           for (const message of [JSON.parse(data)].flat()) {
-            if (message?._tag === "Request") tags.set(String(message.id), message.tag);
+            if (message?._tag !== "Request") continue;
+            tags.set(String(message.id), message.tag);
+            if (message.tag === "projects.writeFile") saving = true;
+            if (message.tag === "projects.readFile" && saving) {
+              saving = false;
+              document.addEventListener("release-read", () => send.call(this, data), {
+                once: true,
+              });
+              document.documentElement.dataset.readHeld = "true";
+              return;
+            }
           }
         }
         if (!watched.has(this)) {
@@ -79,10 +90,15 @@ test(
     await expect.poll(() => openTreeRow("notes.txt")).toBe(true);
     await expect.poll(editorText).toContain("before save");
 
-    // Requires a non-root server and in-place writes: autosave succeeds, confirmation read fails.
-    await chmod(notes, 0o200);
     await browser.keyboard.press("ControlOrMeta+a");
     await browser.keyboard.type("saved draft");
+    // The write checks the previous contents, so deny reads only after it succeeds.
+    await browser.locator('html[data-read-held="true"]').waitFor({ state: "attached" });
+    await chmod(notes, 0o200);
+    await browser.evaluate(() => {
+      document.dispatchEvent(new Event("release-read"));
+      return null;
+    });
     await expect
       .poll(() => loggedAfter("projects.writeFile:Success", "projects.readFile:Failure"))
       .toBe(true);

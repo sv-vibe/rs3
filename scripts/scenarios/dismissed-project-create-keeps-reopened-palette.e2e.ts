@@ -38,14 +38,14 @@ test(
           (event: Event) => {
             const { data } = event as MessageEvent;
             const wire = typeof data === "string" ? [JSON.parse(data)].flat() : [];
-            if (
-              wire.some(
-                (message) =>
-                  message?._tag === "Exit" &&
-                  message.exit?._tag === "Success" &&
-                  String(message.requestId) === starts.get(this),
-              )
-            ) {
+            const reply = wire.find(
+              (message) =>
+                message?._tag === "Exit" &&
+                message.exit?._tag === "Success" &&
+                String(message.requestId) === starts.get(this),
+            );
+            if (reply) {
+              document.documentElement.dataset.createdProject = reply.exit.value.projectId;
               document.documentElement.dataset.scenarioCreateReply = "ready";
               document.addEventListener(
                 "release-palette-create-project",
@@ -72,7 +72,11 @@ test(
     await palette.getByRole("combobox").fill("new-scenario-project");
     await palette.getByRole("button", /^Create \(/).tap();
     await browser.locator("html[data-scenario-create-reply=ready]").waitFor();
-    await browser.keyboard.press("Escape");
+    t3.trackProject((await browser.locator("html").getAttribute("data-created-project"))!);
+    // Escape steps back through submenus. Click the backdrop to dismiss the whole palette.
+    await browser.mouse.move(10, 10);
+    await browser.mouse.down();
+    await browser.mouse.up();
     await palette.waitFor({ state: "hidden" });
     await browser.keyboard.press("Control+k");
     await palette.getByRole("combobox").fill("Current work");

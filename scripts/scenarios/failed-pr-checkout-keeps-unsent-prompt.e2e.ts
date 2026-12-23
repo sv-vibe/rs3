@@ -86,7 +86,7 @@ test(
       return null;
     });
     await screen
-      .getByText("Could not prepare the pull request checkout", { exact: true })
+      .getByText("Could not prepare the merge request checkout", { exact: true })
       .waitFor();
     await app.screenshot("failed-checkout");
     await expect(composer).toContainText(prompt, { timeout: 3000 });

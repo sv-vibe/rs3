@@ -26,10 +26,7 @@ test(
     const composer = screen.getByRole("textbox");
     await composer.pressSequentially("Try SQLite instead");
     await composer.press("Enter");
-    // The fork shows its source's reply too, so the second one is the fork's own.
-    await expect(
-      screen.getByText("first fixture turn complete", { exact: false }).nth(1),
-    ).toBeVisible();
+    await expect(screen.getByText("second fixture turn complete", { exact: false })).toBeVisible();
     await app.screenshot("after-first-message");
     await expect(renamedActions).toBeVisible();
   },
