@@ -188,93 +188,6 @@ export function canonicalModelFilter(
   };
 }
 
-export interface PreAggregatedDayBucket {
-  readonly day: UsageDay;
-  readonly provider: UsageRecord["provider"];
-  readonly model: string;
-  readonly totals: UsageTokenTotals;
-  readonly records: number;
-  readonly sessionIds: readonly string[];
-}
-
-export interface PreAggregatedFileRollup {
-  readonly buckets: readonly PreAggregatedDayBucket[];
-  /** Distinct days of all raw records in the file, before modelFilter, for exact scannedFiles counts. */
-  readonly rawDays: readonly string[];
-}
-
-export type PreAggregateOptions = Pick<
-  AggregateOptions,
-  "timeZone" | "modelAliases" | "modelFilter"
->;
-
-/**
- * Pre-aggregates an isolated file's records into per-(day, provider, model) buckets independent of
- * the date window, so repeated scans across windows or unchanged historical files skip per-record work.
- */
-export function preAggregateFileRecords(
-  records: readonly UsageRecord[],
-  options: PreAggregateOptions,
-  toDay: (timestampMs: number) => string | null = makeDayFormatter(options.timeZone),
-): PreAggregatedFileRollup {
-  const buckets = new Map<
-    string,
-    {
-      readonly day: UsageDay;
-      readonly provider: UsageRecord["provider"];
-      readonly model: string;
-      readonly bucket: MutableBucket;
-    }
-  >();
-  const rawDays = new Set<string>();
-  let previous: ReturnType<typeof buckets.get>;
-  for (const input of records) {
-    const day = toDay(input.timestampMs);
-    if (day === null) continue;
-    rawDays.add(day);
-    if (!keepsUsageRecord(options.modelFilter, input)) continue;
-    const record = mapModel(input, options.modelAliases);
-    let entry = previous;
-    if (
-      entry === undefined ||
-      entry.day !== day ||
-      entry.provider !== record.provider ||
-      entry.model !== record.model
-    ) {
-      const key = `${day}\u0000${record.provider}\u0000${record.model}`;
-      entry = buckets.get(key);
-      if (entry === undefined) {
-        entry = {
-          day: day as UsageDay,
-          provider: record.provider,
-          model: record.model,
-          bucket: {
-            totals: { ...EMPTY_TOTALS },
-            records: 0,
-            sessions: new Set<string>(),
-          },
-        };
-        buckets.set(key, entry);
-      }
-      previous = entry;
-    }
-    accumulateRecord(entry.bucket, record);
-    if (record.sessionId.length > 0) entry.bucket.sessions.add(record.sessionId);
-  }
-  const result: PreAggregatedDayBucket[] = [];
-  for (const { day, provider, model, bucket } of buckets.values()) {
-    result.push({
-      day,
-      provider,
-      model,
-      totals: { ...bucket.totals },
-      records: bucket.records,
-      sessionIds: [...bucket.sessions],
-    });
-  }
-  return { buckets: result, rawDays: [...rawDays] };
-}
-
 export function makeUsageDayFormatter(timeZone: string): (timestampMs: number) => string | null {
   return makeDayFormatter(timeZone);
 }
@@ -333,32 +246,12 @@ export function mergeUsageCopies(held: UsageRecord, copy: UsageRecord): UsageRec
   };
 }
 
-/**
- * Grok reports each turn once, complete, so real copies are equal. A larger one is a deleted
- * transcript's pre-v17 maximum over turns that shared a prompt id, whichever source it came from.
- */
-function smallestGrokCopy(held: UsageRecord, copy: UsageRecord): UsageRecord {
-  const a = held.totals;
-  const b = copy.totals;
-  return {
-    ...held,
-    totals: {
-      uncachedInputTokens: Math.min(a.uncachedInputTokens, b.uncachedInputTokens),
-      cachedInputTokens: Math.min(a.cachedInputTokens, b.cachedInputTokens),
-      cacheCreationTokens: Math.min(a.cacheCreationTokens, b.cacheCreationTokens),
-      outputTokens: Math.min(a.outputTokens, b.outputTokens),
-      reasoningTokens: Math.min(a.reasoningTokens, b.reasoningTokens),
-    },
-  };
-}
-
 interface Contribution {
   record: UsageRecord;
   /** Null when the first copy fell outside the window. */
   readonly bucket: MutableBucket | null;
 }
 
-/** Deduplicates across the whole scan; Claude copies records into resumed/forked transcripts. */
 export class UsageAggregator {
   readonly #buckets = new Map<string, MutableBucket>();
   readonly #seen = new Map<string, Contribution>();
@@ -397,10 +290,7 @@ export class UsageAggregator {
       const held = this.#seen.get(record.dedupeKey);
       if (held !== undefined) {
         if (held.bucket !== null) {
-          held.record =
-            record.provider === "grok"
-              ? smallestGrokCopy(held.record, record)
-              : mergeUsageCopies(held.record, record);
+          held.record = mergeUsageCopies(held.record, record);
         }
         return false;
       }
@@ -412,21 +302,6 @@ export class UsageAggregator {
     // Keyed usage is counted in finish(), once all its copies are merged.
     if (record.dedupeKey === null) accumulateRecord(bucket, record);
     if (record.sessionId.length > 0) bucket.sessions.add(record.sessionId);
-    return true;
-  }
-
-  addPreAggregated(entry: PreAggregatedDayBucket, sourcePath?: string): boolean {
-    if (
-      this.#hourlyWindow !== null ||
-      entry.day < this.#options.sinceDay ||
-      entry.day > this.#options.untilDay
-    ) {
-      return false;
-    }
-    const bucket = this.#bucketFor(entry.day, -1, entry.provider, entry.model, sourcePath ?? "");
-    addTotals(bucket, entry.totals);
-    bucket.records += entry.records;
-    for (const sessionId of entry.sessionIds) bucket.sessions.add(sessionId);
     return true;
   }
 

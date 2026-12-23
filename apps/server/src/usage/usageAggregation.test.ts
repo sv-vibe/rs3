@@ -1,18 +1,13 @@
 import { describe, expect, it, vi } from "@effect/vitest";
 
-import {
-  makeUsageDayFormatter,
-  preAggregateFileRecords,
-  resolveModelAliases,
-  UsageAggregator,
-} from "./usageAggregation.ts";
+import { makeUsageDayFormatter, resolveModelAliases, UsageAggregator } from "./usageAggregation.ts";
 import type { UsageRecord } from "@t3tools/provider-core/server/usage";
 
 function record(overrides: Partial<UsageRecord> = {}): UsageRecord {
   return {
-    provider: "claude",
+    provider: "opencode",
     timestampMs: Date.parse("2026-08-07T04:05:13.944Z"),
-    model: "claude-fable-5",
+    model: "example-model",
     sessionId: "session-a",
     totals: {
       uncachedInputTokens: 100,
@@ -64,7 +59,7 @@ describe("UsageAggregator", () => {
     });
     const complete = record({
       dedupeKey: "msg_1:",
-      model: "claude-fable-5[1m]",
+      model: "example-model[1m]",
       timestampMs: Date.parse("2026-08-08T12:00:00Z"),
       sessionId: "session-fork",
       totals: {
@@ -121,38 +116,18 @@ describe("UsageAggregator", () => {
     ]);
   });
 
-  it("folds a mapped model into its target, pre-aggregated or not", () => {
+  it("folds a mapped model into its target", () => {
     const rows = [record(), record({ model: "example-preview" })];
     const options = {
       timeZone: "UTC",
       sinceDay: "2026-08-01",
       untilDay: "2026-08-31",
-      modelAliases: resolveModelAliases({ "example-preview": "claude-fable-5" }),
+      modelAliases: resolveModelAliases({ "example-preview": "example-model" }),
     };
     const aggregator = new UsageAggregator(options);
     for (const row of rows) aggregator.add(row);
     const direct = aggregator.finish().buckets;
-    const cached = new UsageAggregator(options);
-    for (const entry of preAggregateFileRecords(rows, options).buckets) {
-      cached.addPreAggregated(entry);
-    }
-
-    expect(direct.map((bucket) => [bucket.model, bucket.records])).toEqual([["claude-fable-5", 2]]);
-    expect(cached.finish().buckets).toEqual(direct);
-  });
-
-  it("keeps sessions when a file switches model and then returns", () => {
-    const rows = [
-      record(),
-      record({ sessionId: "s2" }),
-      record({ model: "other" }),
-      record({ sessionId: "s3" }),
-    ];
-    const { buckets } = preAggregateFileRecords(rows, { timeZone: "UTC" });
-    expect(buckets.map((b) => [b.model, b.records, b.sessionIds])).toEqual([
-      ["claude-fable-5", 3, ["session-a", "s2", "s3"]],
-      ["other", 1, ["session-a"]],
-    ]);
+    expect(direct.map((bucket) => [bucket.model, bucket.records])).toEqual([["example-model", 2]]);
   });
 });
 
