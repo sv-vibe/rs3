@@ -1,5 +1,3 @@
-import { ReadAloudPreference } from "./readAloud.ts";
-import { EasDeviceHostConfigs, SimlockDeviceHostConfigs, SshDeviceHostConfigs } from "./device.ts";
 import {
   AuthOrchestrationOperateScope,
   AuthAccessWriteScope,
@@ -15,7 +13,6 @@ import * as SchemaGetter from "effect/SchemaGetter";
 import * as Struct from "effect/Struct";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import {
-  EnvironmentId,
   ForwardCompatibleNullable,
   CliArgsString,
   ForwardCompatibleOptional,
@@ -46,32 +43,12 @@ import {
 import { ModelSelection } from "./modelSelection.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
-import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
-import {
-  BrowserRecordingFrameRate,
-  DEFAULT_BROWSER_RECORDING_FRAME_RATE,
-  DEFAULT_PREVIEW_APPEARANCE,
-  DEFAULT_PREVIEW_ZOOM_FACTOR,
-  FILL_PREVIEW_VIEWPORT,
-  PreviewAppearancePreference,
-  PreviewViewportSetting,
-  PreviewZoomFactor,
-} from "./preview.ts";
 import {
   ProviderInstanceConfig,
   ProviderInstanceId,
   ProviderDriverKind,
 } from "./providerInstance.ts";
 import { PullRequestMergeMethod } from "./pullRequest.ts";
-import {
-  CloudSpeechModelId,
-  SpeechAcceleration,
-  SpeechCorrectionCue,
-  SpeechCustomWords,
-  SpeechLanguage,
-  SpeechModelUnloadTimeout,
-  SpeechPostProcessingPromptSettings,
-} from "./speech.ts";
 import {
   DisabledSkills,
   DisabledSkillsProjectOverride,
@@ -264,16 +241,6 @@ export type DefaultThemePreference = typeof DefaultThemePreference.Type;
 export const DefaultAppearancePreference = Schema.Literals(["", "light", "dark", "system"]);
 export type DefaultAppearancePreference = typeof DefaultAppearancePreference.Type;
 
-export const DEFAULT_BROWSER_VIEWPORT: PreviewViewportSetting = FILL_PREVIEW_VIEWPORT;
-export const DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW = true;
-export {
-  BROWSER_RECORDING_FRAME_RATES,
-  BrowserRecordingFrameRate,
-  DEFAULT_BROWSER_RECORDING_FRAME_RATE,
-} from "./preview.ts";
-export const BrowserLinkTarget = Schema.Literals(["system", "app"]);
-export type BrowserLinkTarget = typeof BrowserLinkTarget.Type;
-export const DEFAULT_BROWSER_LINK_TARGET: BrowserLinkTarget = "system";
 /**
  * Where a plain click opens a subagent, a side chat or a linked environment's thread: beside the
  * thread you are in, or in its place. A modified click opens it in the other one.
@@ -283,26 +250,6 @@ export type SideThreadOpenTarget = typeof SideThreadOpenTarget.Type;
 const DEFAULT_SIDE_THREAD_OPEN_TARGET: SideThreadOpenTarget = "panel";
 /** Where a click on a file link in the chat opens the file. */
 const FileLinkOpenTarget = Schema.Literals(["dialog", "panel"]);
-/**
- * What the address bar searches with when the input is not an address.
- * "custom" uses `browserCustomSearchUrl`, a template with `%s` for the query.
- */
-export const BrowserSearchEngine = Schema.Literals([
-  "duckduckgo",
-  "google",
-  "bing",
-  "brave",
-  "kagi",
-  "ecosia",
-  "custom",
-]);
-export type BrowserSearchEngine = typeof BrowserSearchEngine.Type;
-export const DEFAULT_BROWSER_SEARCH_ENGINE: BrowserSearchEngine = "duckduckgo";
-export const BROWSER_CUSTOM_SEARCH_URL_MAX_LENGTH = 2048;
-export const BrowserCustomSearchUrl = Schema.String.check(
-  Schema.isMaxLength(BROWSER_CUSTOM_SEARCH_URL_MAX_LENGTH),
-);
-
 export const LoadBalancingWeights = Schema.Record(
   TrimmedNonEmptyString,
   Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
@@ -344,35 +291,6 @@ export type ModelPreferences = {
   readonly favorites: typeof ModelFavorites.Type;
   readonly providerModelPreferences: typeof ProviderModelPreferences.Type;
 };
-
-export const VoiceShortcutMode = Schema.Literals(["auto", "hold", "toggle"]);
-export type VoiceShortcutMode = typeof VoiceShortcutMode.Type;
-
-export const VoiceMicrophoneEntry = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("default") }),
-  Schema.Struct({ kind: Schema.Literal("device"), deviceId: Schema.String, label: Schema.String }),
-]);
-export type VoiceMicrophoneEntry = typeof VoiceMicrophoneEntry.Type;
-
-/**
- * Where this device sends microphone audio. A cloud grant names the forwarding environment and
- * the provider; an OpenRouter grant also names the exact model, since OpenRouter has no default.
- */
-export const VoiceTranscriptionDestination = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("environment"), environmentId: EnvironmentId }),
-  Schema.Struct({
-    kind: Schema.Literal("cloud"),
-    environmentId: EnvironmentId,
-    provider: Schema.Literals(["openai", "xai", "elevenlabs"]),
-  }),
-  Schema.Struct({
-    kind: Schema.Literal("cloud"),
-    environmentId: EnvironmentId,
-    provider: Schema.Literal("openrouter"),
-    model: CloudSpeechModelId,
-  }),
-]);
-export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
 export const TelemetryTier = Schema.Literals(["off", "minimal", "full"]);
 export type TelemetryTier = typeof TelemetryTier.Type;
@@ -432,49 +350,6 @@ export const ClientSettingsSchema = Schema.Struct({
   // Zero avoids per-frame layout work from width/height transitions.
   panelAnimationDurationMs: PanelAnimationDurationMs.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_PANEL_ANIMATION_DURATION_MS)),
-  ),
-  browserDefaultViewport: PreviewViewportSetting.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_VIEWPORT)),
-  ),
-  browserDefaultZoomFactor: PreviewZoomFactor.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_PREVIEW_ZOOM_FACTOR)),
-  ),
-  browserDefaultAppearance: PreviewAppearancePreference.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_PREVIEW_APPEARANCE)),
-  ),
-  browserRecordingFrameRate: BrowserRecordingFrameRate.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_RECORDING_FRAME_RATE)),
-  ),
-  browserRecordingShowKeyPresses: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
-  ),
-  browserRecordingShowMousePresses: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
-  ),
-
-  browserLinkTarget: BrowserLinkTarget.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_LINK_TARGET)),
-  ),
-
-  browserSearchEngine: BrowserSearchEngine.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_SEARCH_ENGINE)),
-  ),
-
-  // Kept when the engine is switched away from "custom" so switching back restores it.
-  browserCustomSearchUrl: BrowserCustomSearchUrl.pipe(
-    Schema.withDecodingDefault(Effect.succeed("")),
-  ),
-
-  browserAutoShowFloatingPreview: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW)),
-  ),
-
-  browserProfiles: Schema.Array(BrowserProfile).pipe(
-    Schema.withDecodingDefault(Effect.succeed([])),
-  ),
-
-  browserDefaultProfileId: BrowserProfileId.pipe(
-    Schema.withDecodingDefault(Effect.succeed(DEFAULT_BROWSER_PROFILE_ID)),
   ),
 
   confirmQuit: QuitConfirmationModeSetting.pipe(
@@ -603,26 +478,6 @@ export const ClientSettingsSchema = Schema.Struct({
   timestampFormat: TimestampFormat.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_TIMESTAMP_FORMAT)),
   ),
-  // Superseded by voiceMicrophones; read only to seed an empty order.
-  voiceMicrophone: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  // Device-local microphone order. Recording uses the first connected entry.
-  voiceMicrophones: Schema.Array(VoiceMicrophoneEntry).pipe(
-    Schema.withDecodingDefault(Effect.succeed([])),
-  ),
-  voiceShortcutMode: VoiceShortcutMode.pipe(Schema.withDecodingDefault(Effect.succeed("auto"))),
-  readAloud: ReadAloudPreference,
-  speechLanguage: SpeechLanguage.pipe(Schema.withDecodingDefault(Effect.succeed("auto"))),
-  speechTranslateToEnglish: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  speechCustomWords: SpeechCustomWords.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  speechSilenceFiltering: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  speechStreaming: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  speechRemoveFillerWords: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  speechPostProcessingPrompt: SpeechPostProcessingPromptSettings.pipe(
-    Schema.withDecodingDefault(
-      Effect.succeed({ mode: "default" as const, customInstructions: "" }),
-    ),
-  ),
-  speechCorrectionWord: SpeechCorrectionCue.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   // A locale code or "system". Open string so new locales and downgrades need no migration.
   language: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("en"))),
 
@@ -1249,8 +1104,6 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "worktreeSubmodules",
   "defaultAutoPull",
   "defaultProjectScripts",
-  "enableAgentBrowserAccess",
-  "enableAgentDeviceAccess",
   "textGenerationModelSelection",
   "threadTitleInstructions",
   "sourceControlWriterModelSelection",
@@ -1267,7 +1120,6 @@ export const PROJECT_SCOPED_SERVER_SETTING_KEYS = [
   "sidebarAutoSettleKeepPullRequests",
   "continueThreadsAfterServerUpdate",
   "responseStreamingMode",
-  "speechProjectCustomWords",
   "mcpServers",
   "disabledSkills",
 ] as const;
@@ -1289,8 +1141,6 @@ export const ProjectSettingsOverrides = Schema.Struct({
   worktreeSubmodules: ForwardCompatibleOptional(WorktreeSubmodules),
   defaultAutoPull: Schema.optionalKey(Schema.Boolean),
   defaultProjectScripts: Schema.optionalKey(Schema.Array(ProjectScript)),
-  enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
-  enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
   textGenerationModelSelection: Schema.optionalKey(ModelSelection),
   threadTitleInstructions: Schema.optionalKey(TrimmedString),
   sourceControlWriterModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
@@ -1307,7 +1157,6 @@ export const ProjectSettingsOverrides = Schema.Struct({
   sidebarAutoSettleKeepPullRequests: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
-  speechProjectCustomWords: Schema.optionalKey(SpeechCustomWords),
   providerInstances: Schema.optionalKey(
     Schema.Record(ProviderInstanceId, ProjectProviderInstanceOverride),
   ),
@@ -1384,7 +1233,7 @@ export function databaseReclaimMinutes(status: DatabaseStorageStatus): number {
 }
 
 export const StorageCleanupReportEntry = Schema.Struct({
-  kind: Schema.Literals(["worktree", "browser-artifacts", "logs"]),
+  kind: Schema.Literals(["worktree", "logs"]),
   outcome: Schema.Literals(["removed", "kept", "failed"]),
   reason: Schema.String,
   path: Schema.NullOr(Schema.String),
@@ -1417,9 +1266,6 @@ export const StorageCleanupSettings = Schema.Struct({
   worktreeOnMerge: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   worktreeOnDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   worktreeUnchanged: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  browserArtifactsAfterDays: StorageRetentionDays.pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
-  ),
   logsAfterDays: StorageRetentionDays.pipe(Schema.withDecodingDefault(Effect.succeed(null))),
 });
 export type StorageCleanupSettings = typeof StorageCleanupSettings.Type;
@@ -1434,16 +1280,6 @@ const UsageHistoryRetentionDays = Schema.Union([
   Schema.Int.check(Schema.isGreaterThan(0)),
   Schema.Literal("unlimited"),
 ]);
-
-const CloudSpeechCredential = SettingsSecretValue.pipe(
-  Schema.withDecodingDefault(Effect.succeed("")),
-);
-export const CloudSpeechCredentials = Schema.Struct({
-  openai: CloudSpeechCredential,
-  xai: CloudSpeechCredential,
-  openrouter: CloudSpeechCredential,
-  elevenlabs: CloudSpeechCredential,
-});
 
 export const CodexMcpToolApproval = Schema.Struct({
   projectId: ProjectId,
@@ -1500,30 +1336,8 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
 
-  enableAgentBrowserAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Lets clients reach this machine's loopback ports over `/api/preview/tunnel`. */
   enablePreviewTunnel: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  cloudSpeechCredentials: CloudSpeechCredentials.pipe(
-    Schema.withDecodingDefault(
-      Effect.succeed({ openai: "", xai: "", openrouter: "", elevenlabs: "" }),
-    ),
-  ),
-  speechModelId: Schema.String.pipe(
-    Schema.withDecodingDefault(Effect.succeed("handy-computer/parakeet-unified-en-0.6b-gguf")),
-  ),
-  speechAcceleration: SpeechAcceleration.pipe(Schema.withDecodingDefault(Effect.succeed("auto"))),
-  speechModelUnloadTimeout: SpeechModelUnloadTimeout.pipe(
-    Schema.withDecodingDefault(Effect.succeed("min_15")),
-  ),
-  // Vocabulary shared by everyone who dictates in a project; it lives with the project's environment.
-  speechProjectCustomWords: SpeechCustomWords.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  // Null follows textGenerationModelSelection; a selection pins transcript cleanup to its own model.
-  speechPostProcessingModelSelection: Schema.NullOr(ModelSelection).pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
-  ),
-  projectAgentBrowserAccessOverrides: Schema.Record(ProjectId, Schema.Boolean).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-  ),
   defaultAutoPull: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   defaultProjectScripts: Schema.Array(ProjectScript).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
@@ -1554,17 +1368,7 @@ export const ServerSettings = Schema.Struct({
   providerDisplayNamesMigrated: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
-
-  enableAgentDeviceAccess: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** Enabling the Device panel must not grant providers device control. */
-  enableDeviceSupport: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  deviceOnboardingCompleted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   githubStarPromptDismissed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  deviceHosts: SshDeviceHostConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  easDeviceHosts: EasDeviceHostConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  simlockDeviceHosts: SimlockDeviceHostConfigs.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
-  /** Alpha: Simlock device hosts. Off, the server ignores `simlockDeviceHosts`. */
-  simlockDeviceHostsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarAutoSettleAfterDays: Schema.NullOr(SidebarAutoSettleAfterDays).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS)),
   ),
@@ -1787,13 +1591,11 @@ const ENCODED_DEFAULT_SERVER_SETTINGS = encodeServerSettingsJson(
 const SPARSE_NESTED_SETTINGS_KEYS: ReadonlySet<string> = new Set([
   "storageCleanup",
   "agentFeedback",
-  "cloudSpeechCredentials",
   "observability",
   "sourceControlWritingStyle",
 ]);
 
 const LEGACY_PROJECT_OVERRIDE_KEYS = [
-  "projectAgentBrowserAccessOverrides",
   "projectAutoPullOverrides",
   "projectScriptOverrides",
 ] as const;
@@ -1841,19 +1643,14 @@ function sameJsonValue(left: unknown, right: unknown): boolean {
 }
 
 function deriveLegacyProjectOverridesEncoded(projectSettingsOverrides: unknown): {
-  readonly projectAgentBrowserAccessOverrides: Record<string, unknown>;
   readonly projectAutoPullOverrides: Record<string, unknown>;
   readonly projectScriptOverrides: Record<string, unknown>;
 } {
-  const projectAgentBrowserAccessOverrides: Record<string, unknown> = {};
   const projectAutoPullOverrides: Record<string, unknown> = {};
   const projectScriptOverrides: Record<string, unknown> = {};
   if (isPlainJsonRecord(projectSettingsOverrides)) {
     for (const [projectId, rawEntry] of Object.entries(projectSettingsOverrides)) {
       if (!isPlainJsonRecord(rawEntry)) continue;
-      if (rawEntry.enableAgentBrowserAccess !== undefined) {
-        projectAgentBrowserAccessOverrides[projectId] = rawEntry.enableAgentBrowserAccess;
-      }
       if (rawEntry.defaultAutoPull !== undefined) {
         projectAutoPullOverrides[projectId] = rawEntry.defaultAutoPull;
       }
@@ -1863,7 +1660,6 @@ function deriveLegacyProjectOverridesEncoded(projectSettingsOverrides: unknown):
     }
   }
   return {
-    projectAgentBrowserAccessOverrides,
     projectAutoPullOverrides,
     projectScriptOverrides,
   };
@@ -1876,11 +1672,7 @@ function stripDefaultEncodedServerSettings(
   const sparse: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(encoded)) {
     if (value === undefined) continue;
-    if (
-      key === "projectAgentBrowserAccessOverrides" ||
-      key === "projectAutoPullOverrides" ||
-      key === "projectScriptOverrides"
-    ) {
+    if (key === "projectAutoPullOverrides" || key === "projectScriptOverrides") {
       if (!sameJsonValue(value, derivedLegacy[key])) {
         sparse[key] = value;
       }
@@ -2300,7 +2092,6 @@ export const ServerSettingsPatch = Schema.Struct({
       worktreeOnMerge: Schema.optionalKey(Schema.Boolean),
       worktreeOnDelete: Schema.optionalKey(Schema.Boolean),
       worktreeUnchanged: Schema.optionalKey(Schema.Boolean),
-      browserArtifactsAfterDays: Schema.optionalKey(StorageRetentionDays),
       logsAfterDays: Schema.optionalKey(StorageRetentionDays),
     }),
   ),
@@ -2316,24 +2107,7 @@ export const ServerSettingsPatch = Schema.Struct({
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
   requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
-  enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),
   enablePreviewTunnel: Schema.optionalKey(Schema.Boolean),
-  cloudSpeechCredentials: Schema.optionalKey(
-    Schema.Struct({
-      openai: Schema.optionalKey(SettingsSecretValue),
-      xai: Schema.optionalKey(SettingsSecretValue),
-      openrouter: Schema.optionalKey(SettingsSecretValue),
-      elevenlabs: Schema.optionalKey(SettingsSecretValue),
-    }),
-  ),
-  speechModelId: Schema.optionalKey(Schema.String),
-  speechAcceleration: Schema.optionalKey(SpeechAcceleration),
-  speechModelUnloadTimeout: Schema.optionalKey(SpeechModelUnloadTimeout),
-  speechProjectCustomWords: Schema.optionalKey(SpeechCustomWords),
-  speechPostProcessingModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
-  projectAgentBrowserAccessOverrides: Schema.optionalKey(
-    Schema.Record(ProjectId, Schema.NullOr(Schema.Boolean)),
-  ),
   defaultAutoPull: Schema.optionalKey(Schema.Boolean),
   defaultProjectScripts: Schema.optionalKey(Schema.Array(ProjectScript)),
   projectScriptOverrides: Schema.optionalKey(
@@ -2359,14 +2133,7 @@ export const ServerSettingsPatch = Schema.Struct({
       ),
     ),
   ),
-  enableAgentDeviceAccess: Schema.optionalKey(Schema.Boolean),
-  enableDeviceSupport: Schema.optionalKey(Schema.Boolean),
-  deviceOnboardingCompleted: Schema.optionalKey(Schema.Boolean),
   githubStarPromptDismissed: Schema.optionalKey(Schema.Boolean),
-  deviceHosts: Schema.optionalKey(SshDeviceHostConfigs),
-  easDeviceHosts: Schema.optionalKey(EasDeviceHostConfigs),
-  simlockDeviceHosts: Schema.optionalKey(SimlockDeviceHostConfigs),
-  simlockDeviceHostsEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
   compactIdleThreads: Schema.optionalKey(LegacyCompactIdleThreads),
   idleCompaction: Schema.optionalKey(IdleCompactionMode),

@@ -30,7 +30,6 @@ it("keeps shipped Windows Group Policy registry names intact", () => {
     "Connect",
     "WebhookTasks",
     "Telemetry",
-    "BrowserCookieImport",
     "PreviewTunnel",
     "WorktreeLayoutCommands",
     "LinkedEnvironments",

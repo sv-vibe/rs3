@@ -199,7 +199,6 @@ const serve = Effect.gen(function* () {
                   providerInstanceId,
                   endpoint: "http://127.0.0.1/mcp",
                   authorizationHeader: `Bearer ${threadToken}`,
-                  browserToolsAvailable: false,
                 },
               }),
             resolve: (presented) =>

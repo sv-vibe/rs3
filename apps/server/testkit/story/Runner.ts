@@ -24,7 +24,6 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../../src/persistence/Sqlite.ts";
-import * as PreviewAgentActivity from "../../src/preview/PreviewAgentActivity.ts";
 import * as EffectWorker from "../../src/orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../../src/orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../src/orchestration-v2/Orchestrator.ts";
@@ -135,7 +134,6 @@ const run = Effect.fn("Story.run")(function* (
     ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService,
   );
   const sql = Context.get(runtime, SqlClient.SqlClient);
-  const previewActivity = Context.get(runtime, PreviewAgentActivity.PreviewAgentActivity);
 
   const recorded: Array<OrchestrationV2StoredEvent> = [];
   let recordedSignal = Deferred.makeUnsafe<void>();
@@ -393,19 +391,6 @@ const run = Effect.fn("Story.run")(function* (
           return yield* new StepFailed({
             message: `unexpected projection error for ${threadId}: ${result.failure.message}`,
             label: threadId,
-          });
-        }
-        return;
-      }
-      case "BrowserFocus": {
-        const threadId = resolve(step.threadId);
-        const active = yield* previewActivity.active(threadId);
-        if (active !== step.expected) {
-          return yield* new StepFailed({
-            message: `${threadId} browser focus mismatch`,
-            label: threadId,
-            expected: String(step.expected),
-            actual: String(active),
           });
         }
         return;

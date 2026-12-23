@@ -1,5 +1,4 @@
 import { makeVoiceDecoder, hasM4aHeader } from "@t3tools/shared/m4a";
-import { encodeSpeechWav } from "@t3tools/shared/speech";
 import {
   type ChatAttachment,
   type MessageId,
@@ -11142,7 +11141,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               if (m4a) {
                 const pcm = yield* decodeVoice(wav, remaining - 44);
                 if (Option.isNone(pcm)) continue;
-                wav = Buffer.from(encodeSpeechWav({ s16le: pcm.value }).buffer);
               } else if (!hasWavAudio(wav)) continue;
               remaining -= wav.length;
               // ACP audio has no filename, and some files in the list may be path-only.
@@ -11184,8 +11182,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           const instructionState = {
             interactionMode: turnInput.runtimePolicy.interactionMode,
             hasT3Mcp: mcpSession !== undefined,
-            hasDeviceTools: mcpSession?.capabilities?.has("device") === true,
-            hasBrowserTools: mcpSession?.capabilities?.has("preview") === true,
             ...(toolExposure === undefined ? {} : { toolExposure }),
           } satisfies T3AcpInstructionState;
           const userText =

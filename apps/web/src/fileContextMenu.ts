@@ -13,7 +13,7 @@ import { joinDiffFilePath, resolveDiffPathForWorkspace } from "./diffFileActions
 import {
   revealInFileExplorerLabelForKind,
   revealInFileExplorerLabelForOs,
-} from "~/components/preview/fileExplorerLabel";
+} from "~/components/rightPanel/fileExplorerLabel";
 import { useFileCopy } from "./components/files/useFileCopy";
 import { useEditorMenuIcons } from "./editorMenuIcons";
 import { readLocalApi } from "./localApi";

@@ -119,7 +119,6 @@ const savedReadStep = (toolCallId: string, filePath: string) => ({
 const seedMcpSession = Effect.fn("CursorTest.seedMcpSession")(function* (
   threadId: ThreadId,
   options: {
-    readonly browserToolsAvailable?: boolean;
     readonly capabilities?: ReadonlyArray<string>;
   } = {},
 ) {
@@ -131,7 +130,6 @@ const seedMcpSession = Effect.fn("CursorTest.seedMcpSession")(function* (
     providerInstanceId: CURSOR_INSTANCE,
     endpoint: "http://127.0.0.1:43123/mcp",
     authorizationHeader: "Bearer synthetic-cursor-token",
-    browserToolsAvailable: options.browserToolsAvailable ?? true,
     ...(options.capabilities === undefined
       ? {}
       : { capabilities: new Set(options.capabilities as ReadonlyArray<"device" | "preview">) }),
@@ -1834,7 +1832,6 @@ describe("CursorAdapter", () => {
       providerInstanceId: CURSOR_INSTANCE,
       endpoint: "http://127.0.0.1:43123/mcp",
       authorizationHeader: "Bearer secret-cursor-mcp-token",
-      browserToolsAvailable: true,
     };
     assert.deepEqual(cursorMcpServers(mcpSession), {
       "t3-code": {
@@ -1971,7 +1968,7 @@ describe("CursorAdapter", () => {
         yield* fileSystem.writeFileString(disabledPath, JSON.stringify(["off"]));
 
         const threadId = ThreadId.make("cursor-mcp-thread");
-        const mcpSessions = yield* seedMcpSession(threadId, { browserToolsAvailable: false });
+        const mcpSessions = yield* seedMcpSession(threadId, {});
         const t3Servers = cursorMcpServers(yield* mcpSessions.read(threadId));
         let openedWith: CursorAgentSdk.CursorAgentSdkOpenInput["options"] | undefined;
         const sentWith: Array<Record<string, unknown> | undefined> = [];

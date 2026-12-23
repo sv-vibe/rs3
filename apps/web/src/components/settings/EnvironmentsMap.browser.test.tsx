@@ -15,7 +15,6 @@ import {
   fleetStacks,
 } from "@t3tools/client-runtime/environments-map";
 
-vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 // One linked machine on the map, so a search can reach a node that is not this browser.
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),

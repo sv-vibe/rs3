@@ -25,7 +25,6 @@ import {
   X,
 } from "lucide-react";
 import {
-  AuthPreviewOperateScope,
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
@@ -53,7 +52,6 @@ import {
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { Button } from "~/components/ui/button";
 import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
-import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { readTextFromClipboard, writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { cn } from "~/lib/utils";
 import { type TerminalContextSelection } from "~/lib/terminalContext";
@@ -96,12 +94,10 @@ import { useLocalStorage } from "../hooks/useLocalStorage";
 import { attachedTerminalSessionAtom } from "../state/terminalSessions";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { serverEnvironment } from "../state/server";
-import { previewEnvironment } from "../state/preview";
 import { readEnvironmentScope } from "../state/session";
 import { terminalEnvironment } from "../state/terminal";
 import { useEnvironmentScope } from "../state/session";
-import { openTerminalLinkInPreview } from "./preview/openTerminalLinkInPreview";
-import { useOpenInSystemBrowser } from "../browser/useOpenInSystemBrowser";
+import { useOpenInSystemBrowser } from "../links/useOpenInSystemBrowser";
 import { isLegacyPlainWriteAbort, terminalInputWriter } from "./terminal/terminalInputWriter";
 import { useAtomCommand } from "../state/use-atom-command";
 import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
@@ -646,9 +642,6 @@ function TerminalSessionViewport({
     worktreePath ?? cwd,
   );
   const openTerminalPath = useEffectEvent((target: string) => openInPreferredEditor(target));
-  const openPreview = useAtomCommand(previewEnvironment.open, {
-    reportFailure: false,
-  });
   const runTerminalWrite = useAtomCommand(terminalEnvironment.write, {
     reportFailure: false,
   });
@@ -745,10 +738,6 @@ function TerminalSessionViewport({
   );
   const openInSystemBrowser = useOpenInSystemBrowser(environmentId);
   const openLinkInSystemBrowser = useEffectEvent((url: string) => openInSystemBrowser(url));
-  const openLinkInPreview = useEffectEvent(
-    (url: string, forceBrowser: boolean, fallbackToBrowser: () => void) =>
-      openTerminalLinkInPreview({ url, threadRef, openPreview, fallbackToBrowser, forceBrowser }),
-  );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sets the terminal input's readOnly from the operate grant and consumes a pending focus request
   useLayoutEffect(() => {
@@ -810,7 +799,7 @@ function TerminalSessionViewport({
         onResize: (cols, rows) => void resizeTerminal(cols, rows),
         onSelectionChange: () => {},
         beforeKey: (event) => handleBeforeKey(event),
-        onLinkActivate: (text, event) => handleLinkActivate(text, event),
+        onLinkActivate: (text) => handleLinkActivate(text),
         canActivateLink: (text) => canActivateTerminalLink(text),
         validateLink: (text) => validateTerminalLink(text),
         onLinkHover: (text, ...fallbacks) =>
@@ -1237,7 +1226,7 @@ function TerminalSessionViewport({
         return false;
       }
 
-      function handleLinkActivate(text: string, event: MouseEvent): void {
+      function handleLinkActivate(text: string): void {
         if (
           !isTerminalUrl(text) &&
           !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
@@ -1253,32 +1242,13 @@ function TerminalSessionViewport({
             );
             return;
           }
-          const fallbackToBrowser = () => {
-            void openLinkInSystemBrowser(text).catch((error: unknown) => {
-              writeSystemMessage(
-                latestTerminal,
-                thrownErrorMessage(error, readMessages()) ??
-                  readMessages()(msg("Unable to open link")),
-              );
-            });
-          };
-          if (!readEnvironmentScope(environmentId, AuthPreviewOperateScope)) {
-            fallbackToBrowser();
-            return;
-          }
-          void openLinkInPreview(text, event.metaKey || event.ctrlKey, fallbackToBrowser).catch(
-            (error: unknown) => {
-              toastManager.add(
-                stackedThreadToast({
-                  type: "error",
-                  title: readMessages()(msg("Unable to open link")),
-                  description:
-                    thrownErrorMessage(error, readMessages()) ??
-                    readMessages()(msg("An error occurred.")),
-                }),
-              );
-            },
-          );
+          void openLinkInSystemBrowser(text).catch((error: unknown) => {
+            writeSystemMessage(
+              latestTerminal,
+              thrownErrorMessage(error, readMessages()) ??
+                readMessages()(msg("Unable to open link")),
+            );
+          });
           return;
         }
         const target = resolveTerminalLinkTarget(text, cwd, readHostname(), readHomeDirectory());

@@ -1390,7 +1390,6 @@ describe("AntigravityAdapter html_render pages", () => {
         providerInstanceId: instanceId,
         endpoint: "http://127.0.0.1:3773/mcp",
         authorizationHeader: "Bearer antigravity-html-render-token",
-        browserToolsAvailable: true,
       });
       const page = (name: string) => ({
         attachmentId: `${threadId}-${name}-html`,

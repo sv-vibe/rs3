@@ -17,7 +17,7 @@ import { type M, msg } from "gt-react";
 
 import type { ConnectionTarget } from "@t3tools/client-runtime/connection";
 
-import { tunnelsEnvironmentLoopback } from "../browser/browserTargetResolver";
+import { needsForwardForLoopback } from "../links/environmentUrl";
 import {
   translatableError,
   markedTextEnglish,
@@ -28,26 +28,26 @@ import { environmentSession } from "./session";
 
 const EMPTY_FORWARDS: ReadonlyArray<DesktopPortForward> = [];
 
-const previewBridge = () =>
-  typeof window === "undefined" ? undefined : window.desktopBridge?.preview;
+const portForwardBridge = () =>
+  typeof window === "undefined" ? undefined : window.desktopBridge?.portForwards;
 
 /** Ports of other environments the desktop app forwards to this machine; empty elsewhere. */
 const portForwardsAtom = Atom.make(
   Stream.callback<ReadonlyArray<DesktopPortForward>>((queue) =>
     Effect.gen(function* () {
-      const bridge = previewBridge();
+      const bridge = portForwardBridge();
       if (!bridge) return yield* Effect.never;
       let changed = false;
       yield* Effect.acquireRelease(
         Effect.sync(() =>
-          bridge.onPortForwards((forwards) => {
+          bridge.onChange((forwards) => {
             changed = true;
             Queue.offerUnsafe(queue, forwards);
           }),
         ),
         (unsubscribe) => Effect.sync(unsubscribe),
       );
-      const initial = yield* Effect.promise(() => bridge.listPortForwards());
+      const initial = yield* Effect.promise(() => bridge.list());
       if (!changed) Queue.offerUnsafe(queue, initial);
       return yield* Effect.never;
     }),
@@ -64,8 +64,8 @@ export const canForwardPorts = (environment: {
   readonly entry: { readonly target: ConnectionTarget };
   readonly serverConfig: Parameters<typeof allowsPreviewTunnel>[0] | null;
 }): boolean =>
-  previewBridge() !== undefined &&
-  tunnelsEnvironmentLoopback(environment.entry.target) &&
+  portForwardBridge() !== undefined &&
+  needsForwardForLoopback(environment.entry.target) &&
   environment.serverConfig !== null &&
   allowsPreviewTunnel(environment.serverConfig);
 
@@ -102,7 +102,7 @@ const localityResultAtom = Atom.family((environmentId: EnvironmentId) =>
       get(environmentSession.transportSessionAtom(environmentId)),
       () => Option.none(),
     );
-    const bridge = previewBridge();
+    const bridge = portForwardBridge();
     if (Option.isNone(connection) || bridge === undefined) return Effect.never;
     return Effect.tryPromise({
       try: () => bridge.sharesLoopback(environmentId),
@@ -150,10 +150,10 @@ export const findPortForward = (
   );
 
 export function forwardPort(environmentId: EnvironmentId, remotePort: number, m: M) {
-  const bridge = previewBridge();
+  const bridge = portForwardBridge();
   if (!bridge)
     return Promise.reject(translatableError(msg("Port forwarding needs the desktop app.")));
-  return bridge.forwardPort(environmentId, remotePort).catch((error: unknown) => {
+  return bridge.start(environmentId, remotePort).catch((error: unknown) => {
     // Electron flattens main-process errors into "Error invoking remote method '…': Tag: text".
     const raw = error instanceof Error ? error.message : String(error);
     throw new Error(
@@ -170,7 +170,7 @@ export function forwardPort(environmentId: EnvironmentId, remotePort: number, m:
 }
 
 export function stopPortForward(environmentId: EnvironmentId, remotePort: number) {
-  return previewBridge()?.stopPortForward(environmentId, remotePort) ?? Promise.resolve();
+  return portForwardBridge()?.stop(environmentId, remotePort) ?? Promise.resolve();
 }
 
 /** `url` with its host and port moved to the forward's end on this machine. */

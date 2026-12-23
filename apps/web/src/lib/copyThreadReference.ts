@@ -37,7 +37,6 @@ export interface CopyReferenceOptions {
 }
 
 export type ActiveReferenceCopyKind =
-  | "browser-url"
   | "pull-request"
   | "issue"
   | "file"
@@ -59,7 +58,6 @@ export interface ActiveReferenceCopyTarget {
 
 export interface ResolveActiveReferenceCopyTargetInput {
   readonly activeSurface: RightPanelSurface | null;
-  readonly browserUrl?: string | null | undefined;
   readonly pullRequestUrl?: string | null | undefined;
   readonly issueUrl?: string | null | undefined;
   readonly workspaceRoot?: string | null | undefined;
@@ -195,26 +193,6 @@ export function resolveActiveReferenceCopyTarget(
   const { activeSurface } = input;
   if (activeSurface !== null) {
     switch (activeSurface.kind) {
-      case "preview": {
-        const url = input.browserUrl?.trim() ?? "";
-        if (url.length > 0) {
-          return {
-            kind: "browser-url",
-            value: url,
-            description: url,
-            clipboardTarget: {
-              target: "browser URL",
-              unavailableMessage: msg("Clipboard API is unavailable while copying browser URL."),
-              failureMessage: msg("Failed to copy browser URL to the clipboard."),
-            },
-            paletteTitle: resolve(msg("Copy browser URL")),
-            paletteSearchTerms: ["copy", "browser", "preview", "url", "link", "reference"],
-            successTitle: resolve(msg("Browser URL copied")),
-            failureTitle: resolve(msg("Failed to copy browser URL")),
-          };
-        }
-        break;
-      }
       case "pull-request": {
         const url = input.pullRequestUrl?.trim() ?? "";
         // Wait while an open PR pane is still loading rather than copying another PR or the thread.
@@ -316,7 +294,6 @@ export function resolveActiveReferenceCopyTarget(
       }
       case "pull-requests":
       case "subagents":
-      case "device":
       case "terminal":
       case "workflow-run":
         break;

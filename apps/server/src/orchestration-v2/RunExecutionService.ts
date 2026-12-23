@@ -44,7 +44,6 @@ import * as Stream from "effect/Stream";
 
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
-import * as PreviewAgentActivity from "../preview/PreviewAgentActivity.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as CheckpointService from "./CheckpointService.ts";
 import { ThreadViewers } from "./ThreadViewers.ts";
@@ -797,7 +796,6 @@ export const layer: Layer.Layer<
   | ProviderEventIngestor.ProviderEventIngestorV2
   | ServerSettings.ServerSettingsService
   | McpAppModelContext.McpAppModelContext
-  | PreviewAgentActivity.PreviewAgentActivity
   | TurnItemPositionStore.TurnItemPositionStoreV2
   | ThreadCommandExecutor.ThreadCommandExecutor
   | Path.Path
@@ -819,7 +817,6 @@ export const layer: Layer.Layer<
       Effect.orElseSucceed(() => true),
     );
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
-    const previewAgentActivity = yield* PreviewAgentActivity.PreviewAgentActivity;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     const finalizationObserver = yield* RunFinalizationService.RunFinalizationObserver;
     const turnAnalytics = yield* ProviderUsageAnalytics.ProviderTurnAnalytics;
@@ -1912,9 +1909,6 @@ export const layer: Layer.Layer<
         // Held text writes nothing, so its item would take a position only
         // when finally written, behind every item that began after it.
         const reservedHeldTurnItemIds = new Set<TurnItemId>();
-        // Ends once the root turn and the children it drives settle. Background commands such
-        // as a dev server keep this consumer alive afterwards and must not pin preview focus.
-        const endPreviewActivity = yield* previewAgentActivity.begin(input.run.threadId);
         // Per-event routing and lifecycle bookkeeping share the run's tracing boundary.
         // A finished reply records its images' sizes once, so clients reserve their space on
         // first render instead of resizing rows as each asset URL arrives.
@@ -2401,7 +2395,8 @@ export const layer: Layer.Layer<
                     yield* ingestEvent(yield* routeEvent(event));
                   }),
             Effect.gen(function* () {
-              if (yield* agentTurnsSettled) yield* endPreviewActivity;
+              if (yield* agentTurnsSettled) {
+              }
               return yield* shouldStopProviderEventIngestion;
             }),
             // A streamed snapshot the filter will hold back writes nothing, so it stays out of
@@ -2677,7 +2672,6 @@ export const layer: Layer.Layer<
                   );
                 }),
             ),
-            Effect.ensuring(endPreviewActivity),
             Effect.ensuring(eventSubscription.close),
           );
 

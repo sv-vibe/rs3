@@ -2,7 +2,6 @@ import type {
   BackgroundActivityProfile,
   BackgroundActivitySettings,
   ProviderInstanceConfig,
-  PreviewViewportSetting,
   ProviderInstanceId,
   ServerSettings,
   SidebarProjectGroupingMode,
@@ -115,72 +114,6 @@ export function getChangedTypographySettingLabels(
       : []),
     ...(settings.fontSmoothing !== DEFAULT_UNIFIED_SETTINGS.fontSmoothing
       ? [resolve(msg("Font smoothing"))]
-      : []),
-  ];
-}
-
-export type BrowserDefaultSettings = Pick<
-  UnifiedSettings,
-  | "browserDefaultViewport"
-  | "browserDefaultZoomFactor"
-  | "browserDefaultAppearance"
-  | "browserRecordingFrameRate"
-  | "browserRecordingShowKeyPresses"
-  | "browserRecordingShowMousePresses"
-  | "browserLinkTarget"
-  | "browserSearchEngine"
-  | "browserCustomSearchUrl"
-  | "browserAutoShowFloatingPreview"
-  | "pullRequestLinksOpenInApp"
->;
-
-function isSamePreviewViewport(
-  left: PreviewViewportSetting,
-  right: PreviewViewportSetting,
-): boolean {
-  if (left._tag !== right._tag) return false;
-  if (left._tag === "fill" || right._tag === "fill") return true;
-  if (left.width !== right.width || left.height !== right.height) return false;
-  return left._tag === "preset" && right._tag === "preset"
-    ? left.presetId === right.presetId
-    : true;
-}
-
-export function getChangedBrowserSettingLabels(
-  settings: BrowserDefaultSettings,
-  resolve: MessageResolver = mSource,
-): string[] {
-  return [
-    ...(isSamePreviewViewport(
-      settings.browserDefaultViewport,
-      DEFAULT_UNIFIED_SETTINGS.browserDefaultViewport,
-    )
-      ? []
-      : [resolve(msg("Browser viewport"))]),
-    ...(settings.browserDefaultZoomFactor !== DEFAULT_UNIFIED_SETTINGS.browserDefaultZoomFactor
-      ? [resolve(msg("Browser zoom"))]
-      : []),
-    ...(settings.browserDefaultAppearance !== DEFAULT_UNIFIED_SETTINGS.browserDefaultAppearance
-      ? [resolve(msg("Browser appearance"))]
-      : []),
-    ...(settings.browserRecordingFrameRate !== DEFAULT_UNIFIED_SETTINGS.browserRecordingFrameRate
-      ? [resolve(msg("Recording frame rate"))]
-      : []),
-    ...(settings.browserRecordingShowKeyPresses ? [resolve(msg("Recording key presses"))] : []),
-    ...(settings.browserRecordingShowMousePresses ? [resolve(msg("Recording mouse presses"))] : []),
-    ...(settings.browserLinkTarget !== DEFAULT_UNIFIED_SETTINGS.browserLinkTarget
-      ? [resolve(msg("Open links in"))]
-      : []),
-    ...(settings.browserSearchEngine !== DEFAULT_UNIFIED_SETTINGS.browserSearchEngine ||
-    settings.browserCustomSearchUrl !== DEFAULT_UNIFIED_SETTINGS.browserCustomSearchUrl
-      ? [resolve(msg("Search engine"))]
-      : []),
-    ...(settings.browserAutoShowFloatingPreview !==
-    DEFAULT_UNIFIED_SETTINGS.browserAutoShowFloatingPreview
-      ? [resolve(msg("Floating preview"))]
-      : []),
-    ...(settings.pullRequestLinksOpenInApp !== DEFAULT_UNIFIED_SETTINGS.pullRequestLinksOpenInApp
-      ? [resolve(msg("Open pull requests in T3 Code"))]
       : []),
   ];
 }

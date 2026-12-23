@@ -10,7 +10,6 @@ export const READ_MEDIA_CHANNEL = "desktop:read-media";
 export const TAKE_WSL_IMAGE_PASTE_CHANNEL = "desktop:take-wsl-image-paste";
 export const WRITE_CLIPBOARD_PNG_CHANNEL = "desktop:write-clipboard-png";
 export const COPY_FILE_CHANNEL = "desktop:copy-file";
-export const OPEN_SYSTEM_SETTINGS_CHANNEL = "desktop:open-system-settings";
 export const PROBE_REMOTE_EDITORS_CHANNEL = "desktop:probe-remote-editors";
 export const MENU_ACTION_CHANNEL = "desktop:menu-action";
 export const PASTE_AS_TEXT_CHANNEL = "desktop:paste-as-text";
@@ -76,51 +75,6 @@ export const SET_WSL_BACKEND_ENABLED_CHANNEL = "desktop:set-wsl-backend-enabled"
 export const SET_WSL_DISTRO_CHANNEL = "desktop:set-wsl-distro";
 export const SET_WSL_ONLY_CHANNEL = "desktop:set-wsl-only";
 export const SSH_PASSWORD_PROMPT_CANCELLED_RESULT = "ssh-password-prompt-cancelled";
-export const PREVIEW_SET_FORWARDED_SHORTCUTS_CHANNEL = "desktop:preview-set-forwarded-shortcuts";
-export const PREVIEW_CREATE_TAB_CHANNEL = "desktop:preview-create-tab";
-export const PREVIEW_CLOSE_TAB_CHANNEL = "desktop:preview-close-tab";
-export const PREVIEW_REGISTER_WEBVIEW_CHANNEL = "desktop:preview-register-webview";
-export const PREVIEW_NAVIGATE_CHANNEL = "desktop:preview-navigate";
-export const PREVIEW_GO_BACK_CHANNEL = "desktop:preview-go-back";
-export const PREVIEW_GO_FORWARD_CHANNEL = "desktop:preview-go-forward";
-export const PREVIEW_STOP_LOADING_CHANNEL = "desktop:preview-stop-loading";
-export const PREVIEW_REFRESH_CHANNEL = "desktop:preview-refresh";
-export const PREVIEW_ZOOM_IN_CHANNEL = "desktop:preview-zoom-in";
-export const PREVIEW_ZOOM_OUT_CHANNEL = "desktop:preview-zoom-out";
-export const PREVIEW_RESET_ZOOM_CHANNEL = "desktop:preview-reset-zoom";
-export const PREVIEW_SET_ZOOM_FACTOR_CHANNEL = "desktop:preview-set-zoom-factor";
-export const PREVIEW_HARD_RELOAD_CHANNEL = "desktop:preview-hard-reload";
-export const PREVIEW_SET_COLOR_SCHEME_CHANNEL = "desktop:preview-set-color-scheme";
-export const PREVIEW_SET_AUDIO_MUTED_CHANNEL = "desktop:preview-set-audio-muted";
-export const PREVIEW_FIND_IN_PAGE_CHANNEL = "desktop:preview-find-in-page";
-export const PREVIEW_STOP_FIND_IN_PAGE_CHANNEL = "desktop:preview-stop-find-in-page";
-export const PREVIEW_SET_SHOWN_CHANNEL = "desktop:preview-set-shown";
-export const PREVIEW_SET_CAPTURE_DRAWN_CHANNEL = "desktop:preview-set-capture-drawn";
-export const PREVIEW_OPEN_DEVTOOLS_CHANNEL = "desktop:preview-open-devtools";
-export const PREVIEW_CLEAR_COOKIES_CHANNEL = "desktop:preview-clear-cookies";
-export const PREVIEW_CLEAR_CACHE_CHANNEL = "desktop:preview-clear-cache";
-export const PREVIEW_GET_CONFIG_CHANNEL = "desktop:preview-get-config";
-export const PREVIEW_IMPORT_SOURCES_CHANNEL = "desktop:preview-import-sources";
-export const PREVIEW_IMPORT_COOKIES_CHANNEL = "desktop:preview-import-cookies";
-export const PREVIEW_SET_ANNOTATION_THEME_CHANNEL = "desktop:preview-set-annotation-theme";
-export const PREVIEW_SET_ANNOTATION_SEND_ENABLED_CHANNEL =
-  "desktop:preview-set-annotation-send-enabled";
-export const PREVIEW_PICK_ELEMENT_CHANNEL = "desktop:preview-pick-element";
-export const PREVIEW_CANCEL_PICK_ELEMENT_CHANNEL = "desktop:preview-cancel-pick-element";
-export const PREVIEW_CAPTURE_SCREENSHOT_CHANNEL = "desktop:preview-capture-screenshot";
-export const PREVIEW_REVEAL_ARTIFACT_CHANNEL = "desktop:preview-reveal-artifact";
-export const PREVIEW_COPY_ARTIFACT_CHANNEL = "desktop:preview-copy-artifact";
-export const PREVIEW_READ_ARTIFACT_CHANNEL = "desktop:preview-read-artifact";
-export const PREVIEW_PICTURE_IN_PICTURE_OPEN_CHANNEL = "desktop:preview-pip-open";
-export const PREVIEW_PICTURE_IN_PICTURE_CLOSE_CHANNEL = "desktop:preview-pip-close";
-export const PREVIEW_PICTURE_IN_PICTURE_FRAME_CHANNEL = "desktop:preview-pip-frame";
-export const PREVIEW_RECORDING_START_CHANNEL = "desktop:preview-recording-start";
-export const PREVIEW_RECORDING_STOP_CHANNEL = "desktop:preview-recording-stop";
-export const PREVIEW_RECORDING_SAVE_CHANNEL = "desktop:preview-recording-save";
-export const PREVIEW_STATE_CHANGE_CHANNEL = "desktop:preview-state-change";
-export const PREVIEW_POINTER_EVENT_CHANNEL = "desktop:preview-pointer-event";
-export const PREVIEW_OPEN_LINK_CHANNEL = "desktop:preview-open-link";
-export const PREVIEW_FIND_RESULT_CHANNEL = "desktop:preview-find-result";
 export const PREVIEW_TUNNEL_ACCESS_REQUEST_CHANNEL = "desktop:preview-tunnel-access-request";
 export const PREVIEW_TUNNEL_ACCESS_RESOLVE_CHANNEL = "desktop:preview-tunnel-access-resolve";
 export const PORT_FORWARD_START_CHANNEL = "desktop:port-forward-start";
@@ -129,24 +83,10 @@ export const PORT_FORWARD_LIST_CHANNEL = "desktop:port-forward-list";
 export const PORT_FORWARD_CHANGE_CHANNEL = "desktop:port-forward-change";
 export const PORT_FORWARD_SHARES_LOOPBACK_CHANNEL = "desktop:port-forward-shares-loopback";
 
-export const MAC_PERMISSION_HELPER_CHANNEL = "desktop:mac-permission-helper";
-
-export const CHECK_SYSTEM_PERMISSION_CHANNEL = "desktop:check-system-permission";
-export const APPLE_SPEECH_AVAILABLE_CHANNEL = "desktop:apple-speech-available";
-export const APPLE_SPEECH_PREPARE_CHANNEL = "desktop:apple-speech-prepare";
-export const APPLE_SPEECH_TRANSCRIBE_CHANNEL = "desktop:apple-speech-transcribe";
-
-export const PREVIEW_RECORDING_INPUT_CHANNEL = "desktop:preview-recording-input";
-
-export const PREVIEW_ANNOTATION_VOICE_EVENT_CHANNEL = "desktop:preview-annotation-voice-event";
-export const PREVIEW_ANNOTATION_VOICE_STATE_CHANNEL = "desktop:preview-annotation-voice-state";
-
 export const RECEIVE_PROVIDER_AUTH_CALLBACK_CHANNEL = "desktop:receive-provider-auth-callback";
 export const CANCEL_PROVIDER_AUTH_CALLBACK_CHANNEL = "desktop:cancel-provider-auth-callback";
 export const TAKE_LEGACY_LOCAL_STORAGE_CHANNEL = "desktop:take-legacy-local-storage";
 export const COMPLETE_LEGACY_LOCAL_STORAGE_CHANNEL = "desktop:complete-legacy-local-storage";
-
-export const RESTART_AUDIO_SERVICE_CHANNEL = "desktop:restart-audio-service";
 
 export const START_FILE_DRAG_CHANNEL = "desktop:start-file-drag";
 export const IS_CUSTOM_FRONTEND_CHANNEL = "desktop:is-custom-frontend";

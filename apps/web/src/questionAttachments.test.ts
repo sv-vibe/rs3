@@ -22,7 +22,7 @@ import { DraftId, queuedRunEditDraftId, useComposerDraftStore } from "./composer
 import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { threadContextReference } from "./lib/composerContextRecords";
 import {
-  createPendingUserInputVoicePersistentDraft,
+  createPendingUserInputAnswerDraft,
   questionAttachmentDraftId,
   changeQuestionAttachmentPreparation,
   clearQuestionAttachmentDraft,
@@ -260,23 +260,20 @@ it.each(["cancelled"] as const)(
   },
 );
 
-it("persists question voice drafts while pending and stops writing once resolved", () => {
-  const request = RuntimeRequestId.make("voice-question");
+it("persists question drafts while pending and stops writing once resolved", () => {
+  const request = RuntimeRequestId.make("draft-question");
   const requestKey = userInputDraftKey(environmentId, threadId, request);
   const question = {
     id: "q2",
     options: [{ label: "Option A", value: "a" }],
     initialAnswer: "seed",
   };
-  const onOpen = vi.fn();
   trackPendingUserInputRequest(environmentId, threadId, request);
-  const draft = createPendingUserInputVoicePersistentDraft({
+  const draft = createPendingUserInputAnswerDraft({
     environmentId,
     threadId,
     requestId: request,
     question,
-    questionIndex: 1,
-    onOpen,
   });
 
   expect(draft.readStoredText()).toBe("seed");
@@ -284,14 +281,10 @@ it("persists question voice drafts while pending and stops writing once resolved
     [requestKey]: { q2: { customAnswer: "", selectedOptionValues: ["a"] } },
   });
   expect(draft.readStoredText()).toBe("");
-  draft.commitStoredText("dictated answer");
+  draft.commitStoredText("saved answer");
   expect(usePendingUserInputAnswers.getState()[requestKey]?.q2).toEqual({
-    customAnswer: "dictated answer",
+    customAnswer: "saved answer",
   });
-
-  draft.open();
-  expect(usePendingUserInputQuestionIndex.getState()[requestKey]).toBe(1);
-  expect(onOpen).toHaveBeenCalledOnce();
 
   makeThreadRequestsResolvedAnnouncer(
     environmentId,

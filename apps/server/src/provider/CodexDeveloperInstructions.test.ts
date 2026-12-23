@@ -7,11 +7,12 @@ import {
 } from "./CodexDeveloperInstructions.ts";
 
 describe("buildCodexAdditionalContext", () => {
-  it("keeps every entry within Codex's per-entry cap with browser and device tools", () => {
-    const context = buildCodexAdditionalContext(
-      { model: "custom-model", modelName: "Custom 🦊 Model", reasoningEffort: "xhigh" },
-      { browser: true, device: true },
-    );
+  it("keeps every entry within Codex's per-entry cap", () => {
+    const context = buildCodexAdditionalContext({
+      model: "custom-model",
+      modelName: "Custom 🦊 Model",
+      reasoningEffort: "xhigh",
+    });
 
     for (const [key, entry] of Object.entries(context)) {
       // Codex counts ceil(UTF-8 bytes / 4) tokens, excluding keys and wrappers.

@@ -21,7 +21,6 @@ export type SettingsPath =
   | "/settings/projects"
   | "/settings/general"
   | "/settings/diagnostics"
-  | "/settings/voice"
   | "/settings/appearance"
   | "/settings/chat"
   | "/settings/diffs"
@@ -29,8 +28,6 @@ export type SettingsPath =
   | "/settings/providers"
   | "/settings/tools"
   | "/settings/threads"
-  | "/settings/browser"
-  | "/settings/devices"
   | "/settings/scheduled-tasks"
   | "/settings/source-control"
   | "/settings/worktrees"
@@ -113,8 +110,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
 
   "/settings/providers": msg("Providers"),
   "/settings/threads": msg("Threads"),
-  "/settings/browser": msg("Browser"),
-  "/settings/devices": msg("Devices"),
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
   "/settings/tools": msg("Tools"),
   "/settings/source-control": msg("Source control & issues"),
@@ -125,7 +120,6 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/maintenance": msg("Maintenance"),
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
-  "/settings/voice": msg("Voice"),
   "/settings/archived": msg("Archive"),
 };
 
@@ -153,7 +147,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/chat",
       "/settings/diffs",
       "/settings/keybindings",
-      "/settings/voice",
     ],
   },
   {
@@ -162,8 +155,6 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
       "/settings/providers",
       "/settings/tools",
       "/settings/threads",
-      "/settings/browser",
-      "/settings/devices",
       "/settings/scheduled-tasks",
     ],
   },
@@ -321,14 +312,10 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "storage-artifacts",
-    title: msg("Artifacts and logs"),
+    title: msg("Logs"),
     to: "/settings/maintenance",
     scope: "environment-defaults",
-    searchTerms: [
-      msg(
-        "disk storage delete old browser artifacts screenshots captures rotated logs cleanup retention",
-      ),
-    ],
+    searchTerms: [msg("disk storage delete old rotated logs cleanup retention")],
   },
   {
     id: "project-defaults",
@@ -514,7 +501,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "shared-panel-width",
     title: msg("Shared panel width"),
     to: "/settings/appearance",
-    searchTerms: [msg("right side panel diff changes browser resize size every all threads")],
+    searchTerms: [msg("right side panel diff changes resize size every all threads")],
   },
   {
     id: "project-grouping",
@@ -684,15 +671,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
   },
   {
-    id: "simlock-hosts",
-    title: msg("Simlock device hosts (alpha)"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [
-      msg("beta alpha simlock callstack simulator emulator ios android pool lease gateway"),
-    ],
-  },
-  {
     id: "worktree-fast-checkout",
     title: msg("Fast worktree checkout"),
     to: "/settings/labs",
@@ -707,146 +685,6 @@ const SETTINGS_SEARCH_ITEMS = [
     scope: "environment-defaults",
     deleteOldToolCallsOnly: true,
     searchTerms: [msg("beta database size disk storage cleanup retention tool output reasoning")],
-  },
-  {
-    id: "voice-transcription-destination",
-    title: msg("Transcribe with"),
-    to: "/settings/voice",
-    searchTerms: [
-      msg(
-        "send microphone audio dictation destination speech voice stt transcription environment machine consent privacy cloud OpenAI Grok OpenRouter",
-      ),
-    ],
-  },
-  {
-    id: "read-aloud",
-    title: msg("Read aloud"),
-    to: "/settings/voice",
-    searchTerms: [
-      msg("tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback"),
-      msg("Speech provider"),
-      msg("Models"),
-      msg({ context: "text-to-speech model setting" })`Model`,
-      msg("Speed"),
-      msg("Skip code blocks"),
-      msg({ context: "noun, a sample of the voice" })`Preview`,
-      msg("Word timing"),
-    ],
-  },
-  {
-    id: "voice-microphone",
-    title: msg("Microphone"),
-    to: "/settings/voice",
-    searchTerms: [msg("mic input audio device order priority preferred")],
-  },
-  {
-    id: "dictation-shortcut-mode",
-    title: msg("Dictation shortcut"),
-    to: "/settings/voice",
-    searchTerms: [msg("speech voice keyboard hotkey hold toggle auto")],
-  },
-  {
-    id: "speech-language",
-    title: msg("Transcription language"),
-    to: "/settings/voice",
-    searchTerms: [msg("speech voice translate english auto detect")],
-  },
-  {
-    id: "speech-dictionary",
-    title: msg("Dictionary"),
-    to: "/settings/voice",
-    searchTerms: [
-      msg("Your dictionary"),
-      msg("speech voice transcription vocabulary names glossary alias"),
-    ],
-  },
-  {
-    id: "speech-project-dictionary",
-    title: msg("Project dictionary"),
-    to: "/settings/voice",
-    scope: "project-defaults",
-    searchTerms: [
-      msg("Shared dictionary"),
-      msg("speech voice transcription vocabulary shared dictionary team environment glossary"),
-    ],
-  },
-  {
-    id: "speech-post-processing-model",
-    title: msg("Cleanup model"),
-    to: "/settings/voice",
-    scope: "environment",
-    searchTerms: [msg("speech voice transcript cleanup provider model post-processing")],
-  },
-  {
-    id: "speech-correction-word",
-    title: msg("Correction cue"),
-    to: "/settings/voice",
-    searchTerms: [msg("speech voice cleanup sorry scratch that fix mistake")],
-  },
-  {
-    id: "speech-silence-filtering",
-    title: msg("Silence filtering"),
-    to: "/settings/voice",
-    searchTerms: [msg("voice speech vad silero pauses noise")],
-  },
-  {
-    id: "remove-filler-words",
-    title: msg("Remove filler words"),
-    to: "/settings/voice",
-    searchTerms: [msg("voice speech transcription hesitation um uh cleanup")],
-  },
-  {
-    id: "speech-post-processing",
-    title: msg("Clean up transcripts"),
-    to: "/settings/voice",
-    searchTerms: [
-      msg("Cleanup"),
-      msg("speech transcription polish clean provider prompt post-processing"),
-    ],
-  },
-  {
-    id: "voice-raw-audio",
-    title: msg("Raw audio"),
-    to: "/settings/voice",
-    searchTerms: [
-      msg("Attach a recording instead of transcribing it when the model supports audio."),
-    ],
-  },
-  {
-    id: "speech-models",
-    title: msg("Transcription models"),
-    to: "/settings/voice",
-    searchTerms: [
-      msg(
-        "speech voice stt download whisper parakeet canary moonshine accuracy speed benchmark languages",
-      ),
-    ],
-  },
-  {
-    id: "speech-hardware",
-    title: msg("Transcription hardware and model unloading"),
-    to: "/settings/voice",
-    searchTerms: [msg("speech voice stt advanced gpu cpu acceleration memory unload idle")],
-  },
-  {
-    id: "speech-streaming",
-    title: msg("Streaming transcription"),
-    to: "/settings/voice",
-    searchTerms: [
-      msg("speech voice stt advanced native live preview batch after stopping slow lag"),
-    ],
-  },
-  {
-    id: "microphone-test",
-    title: msg("Test microphone"),
-    to: "/settings/voice",
-    searchTerms: [msg("test mic audio playback loopback record input level")],
-  },
-  {
-    id: "transcription-test",
-    title: msg("Test model"),
-    to: "/settings/voice",
-    searchTerms: [msg("test voice speech model transcription recognition")],
   },
   {
     id: "auto-settle-inactive-threads",
@@ -1319,116 +1157,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
-    id: "agent-browser-access",
-    title: msg("Agent browser access"),
-    to: "/settings/browser",
-    scope: "project-defaults",
-    searchTerms: [msg("allow disable enable open drive preview tools sessions project override")],
-  },
-  {
-    id: "device-sources",
-    title: msg("Device sources"),
-    to: "/settings/devices",
-    searchTerms: [
-      msg(
-        "device hosts ssh remote mac mini identity key connection eas expo cloud simlock pool gateway local simulators",
-      ),
-    ],
-  },
-  {
-    id: "agent-device-access",
-    title: msg("Agents can use devices"),
-    to: "/settings/devices",
-    targetId: "devices",
-    searchTerms: [msg("allow simulator emulator ios android drive tools sessions")],
-  },
-  {
-    id: "device-hub",
-    title: msg("Use devices"),
-    to: "/settings/devices",
-    targetId: "devices",
-    searchTerms: [msg("device hub simulator emulator ios android install start version")],
-  },
-  {
-    id: "device-platform-support",
-    title: msg("Local simulators"),
-    to: "/settings/devices",
-    targetId: "device-sources",
-    searchTerms: [msg("simulator support xcode android studio sdk avd runtime")],
-  },
-  {
-    id: "browser-profiles",
-    title: msg("Browser profiles"),
-    to: "/settings/browser",
-    targetId: "browser",
-    searchTerms: [msg("Browsing")],
-  },
-  {
-    id: "browser-default-profile",
-    title: msg("Default browser profile"),
-    to: "/settings/browser",
-    targetId: "browser-profiles",
-  },
-  {
-    id: "browser-default-viewport",
-    title: msg("Default browser viewport"),
-    to: "/settings/browser",
-    searchTerms: [msg("preview size width height device desktop mobile rotate")],
-  },
-  {
-    id: "browser-default-zoom",
-    title: msg("Default browser zoom"),
-    to: "/settings/browser",
-    searchTerms: [msg("preview page scale tabs percent")],
-  },
-  {
-    id: "browser-default-appearance",
-    title: msg("Default browser appearance"),
-    to: "/settings/browser",
-    searchTerms: [msg("preview color scheme light dark system os")],
-  },
-  {
-    id: "browser-recording-frame-rate",
-    title: msg("Browser recording frame rate"),
-    to: "/settings/browser",
-  },
-  {
-    id: "browser-recording-key-presses",
-    title: msg("Show key presses in recordings"),
-    to: "/settings/browser",
-    searchTerms: [msg("browser preview keyboard shortcuts keystrokes overlay capture")],
-  },
-  {
-    id: "browser-recording-mouse-presses",
-    title: msg("Show mouse presses in recordings"),
-    to: "/settings/browser",
-    searchTerms: [msg("browser preview clicks buttons drag overlay capture")],
-  },
-  {
-    id: "browser-link-target",
-    title: msg("Open links in"),
-    to: "/settings/browser",
-    searchTerms: [msg("links default browser in-app browser external open")],
-  },
-  {
-    id: "browser-search-engine",
-    title: msg("Search engine"),
-    to: "/settings/browser",
-    searchTerms: [msg("address bar duckduckgo google bing brave kagi ecosia custom url")],
-  },
-  {
     id: "pull-request-links-open-in-app",
     title: msg("Open pull requests in T3 Code"),
     to: "/settings/diffs",
     searchTerms: [
       `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,
     ],
-  },
-  {
-    id: "browser-auto-show-floating-preview",
-    title: msg("Auto-show floating preview"),
-    to: "/settings/browser",
-    searchTerms: [msg("agent opens browser device simulator pop into view hide")],
   },
   {
     id: "automatic-pull",
@@ -1746,7 +1480,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/diagnostics": "environment",
   "/settings/projects": "project",
   "/settings/general": null,
-  "/settings/voice": null,
   "/settings/appearance": null,
   "/settings/chat": null,
   "/settings/diffs": null,
@@ -1754,8 +1487,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/threads": null,
-  "/settings/browser": null,
-  "/settings/devices": null,
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
   "/settings/connections": "connections",
@@ -1770,7 +1501,6 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
 };
 
 const RENAMED_SETTINGS_PATHS: ReadonlyMap<string, SettingsPath> = new Map([
-  ["/settings/integrations", "/settings/browser"],
   ["/settings/storage", "/settings/maintenance"],
   ["/settings/beta", "/settings/labs"],
 ]);

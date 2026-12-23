@@ -336,7 +336,7 @@ describe("scoped settings writes", () => {
   it("writes project overrides into each member's entry on its environment", () => {
     const withExisting = environment("Server", {
       settings: {
-        projectSettingsOverrides: { [projectId]: { enableAgentBrowserAccess: false } },
+        projectSettingsOverrides: { [projectId]: { sidebarAutoSettleKeepPullRequests: false } },
       },
     });
     const plan = planScopedSettingsPatch(project, [laptop, withExisting], {
@@ -350,7 +350,7 @@ describe("scoped settings writes", () => {
         previous: expect.anything(),
         patch: {
           projectSettingsOverrides: {
-            [projectId]: { enableAgentBrowserAccess: false, defaultAutoPull: true },
+            [projectId]: { sidebarAutoSettleKeepPullRequests: false, defaultAutoPull: true },
           },
         },
       },
@@ -444,11 +444,7 @@ describe("scoped settings writes", () => {
     ).toEqual({
       projectSettingsOverrides: { [projectId]: { defaultAutoPull: true } },
     });
-    expect(
-      planScopedSettingsPatch(project, [machine, customized], {
-        storageCleanup: { browserArtifactsAfterDays: 8 },
-      }).serverWrites,
-    ).toEqual([]);
+    expect(planScopedSettingsPatch(project, [machine, customized], {}).serverWrites).toEqual([]);
   });
 
   it("refuses environment-wide keys at project scope", () => {
@@ -465,7 +461,7 @@ describe("scoped settings writes", () => {
     for (const scope of [project, checkout]) {
       expect(
         planScopedSettingsPatch(scope, environments, {
-          browserDefaultViewport: { _tag: "freeform", width: 1440, height: 900 },
+          fontSizeInterface: 15,
         }),
       ).toMatchObject({
         clientPatch: {},
@@ -489,7 +485,7 @@ describe("scoped settings writes", () => {
     const withOverrides = environment("Server", {
       settings: {
         projectSettingsOverrides: {
-          [projectId]: { defaultAutoPull: true, enableAgentBrowserAccess: false },
+          [projectId]: { defaultAutoPull: true, sidebarAutoSettleKeepPullRequests: false },
         },
       },
     });
@@ -499,14 +495,16 @@ describe("scoped settings writes", () => {
         environmentId: server.environmentId,
         label: server.label,
         previous: expect.anything(),
-        patch: { projectSettingsOverrides: { [projectId]: { enableAgentBrowserAccess: false } } },
+        patch: {
+          projectSettingsOverrides: { [projectId]: { sidebarAutoSettleKeepPullRequests: false } },
+        },
       },
     ]);
     expect(
       planScopedSettingsClear(
         checkout,
         [laptop, withOverrides],
-        ["defaultAutoPull", "enableAgentBrowserAccess"],
+        ["defaultAutoPull", "sidebarAutoSettleKeepPullRequests"],
       ).serverWrites[0]?.patch,
     ).toEqual({ projectSettingsOverrides: { [projectId]: null } });
   });
@@ -611,7 +609,9 @@ describe("scoped settings writes", () => {
 
   it("never substitutes an environment-default write for an invalid scope", () => {
     const scope = resolveSettingsScope({ machine: "removed" }, [group], environments);
-    const plan = planScopedSettingsPatch(scope, environments, { enableAgentBrowserAccess: false });
+    const plan = planScopedSettingsPatch(scope, environments, {
+      sidebarAutoSettleKeepPullRequests: false,
+    });
     expect(plan.serverWrites).toEqual([]);
     expect(plan.hasClientWrite).toBe(false);
     expect(plan.unavailableReason).not.toBeNull();
@@ -637,7 +637,7 @@ describe("scoped settings writes", () => {
       .mockRejectedValueOnce(new Error("Disconnected during save"))
       .mockResolvedValueOnce({ _tag: "Success" });
     const result = await persistScopedSettingsPatch(
-      planScopedSettingsPatch(scope, selected, { enableAgentBrowserAccess: false }),
+      planScopedSettingsPatch(scope, selected, { sidebarAutoSettleKeepPullRequests: false }),
       persistServer,
       vi.fn(),
     );
@@ -671,7 +671,7 @@ describe("scoped settings writes", () => {
     it("keeps every edit and reset while the client's copy trails its saves", async () => {
       let copy: ServerSettings = {
         ...DEFAULT_SERVER_SETTINGS,
-        projectSettingsOverrides: { [projectId]: { enableAgentBrowserAccess: false } },
+        projectSettingsOverrides: { [projectId]: { sidebarAutoSettleKeepPullRequests: false } },
       };
       const host = saving(copy);
       // No config push arrives, so the client's copy stays as it was before the first save.
@@ -680,7 +680,9 @@ describe("scoped settings writes", () => {
         write([environment("Server", { settings: copy })], plan, host.persistServer, vi.fn());
       await Promise.all([
         save((current) => planScopedSettingsPatch(checkout, current, { defaultAutoPull: true })),
-        save((current) => planScopedSettingsClear(checkout, current, ["enableAgentBrowserAccess"])),
+        save((current) =>
+          planScopedSettingsClear(checkout, current, ["sidebarAutoSettleKeepPullRequests"]),
+        ),
         save((current) =>
           planScopedSettingsPatch(checkout, current, { removeAgentCreditsOnMerge: true }),
         ),
@@ -751,13 +753,13 @@ describe("scoped settings writes", () => {
       copy = first!;
       await edit({ removeAgentCreditsOnMerge: true });
       // The same copy is still current for the next edit.
-      await edit({ enableAgentBrowserAccess: true });
+      await edit({ sidebarAutoSettleKeepPullRequests: true });
       copy = second!;
       await edit({ defaultThreadEnvMode: "worktree" });
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
         defaultAutoPull: true,
         removeAgentCreditsOnMerge: true,
-        enableAgentBrowserAccess: true,
+        sidebarAutoSettleKeepPullRequests: true,
         defaultThreadEnvMode: "worktree",
       });
     });
@@ -781,13 +783,15 @@ describe("scoped settings writes", () => {
       // Another client replaces the override, and its push reaches this client.
       await host.persistServer({
         input: {
-          patch: { projectSettingsOverrides: { [projectId]: { enableAgentBrowserAccess: false } } },
+          patch: {
+            projectSettingsOverrides: { [projectId]: { sidebarAutoSettleKeepPullRequests: false } },
+          },
         },
       });
       copy = host.stored();
       await edit({ removeAgentCreditsOnMerge: true });
       expect(host.stored().projectSettingsOverrides[projectId]).toEqual({
-        enableAgentBrowserAccess: false,
+        sidebarAutoSettleKeepPullRequests: false,
         removeAgentCreditsOnMerge: true,
       });
     });
@@ -821,11 +825,11 @@ describe("scoped settings writes", () => {
 
       update!({ defaultAutoPull: true });
       update!({ removeAgentCreditsOnMerge: true });
-      update!({ enableAgentBrowserAccess: true });
+      update!({ sidebarAutoSettleKeepPullRequests: true });
       expect(shown()).toEqual({
         defaultAutoPull: true,
         removeAgentCreditsOnMerge: true,
-        enableAgentBrowserAccess: true,
+        sidebarAutoSettleKeepPullRequests: true,
       });
 
       first.resolve(failure);
@@ -836,7 +840,10 @@ describe("scoped settings writes", () => {
           patch: { projectSettingsOverrides: { [projectId]: { removeAgentCreditsOnMerge: true } } },
         },
       });
-      expect(shown()).toEqual({ removeAgentCreditsOnMerge: true, enableAgentBrowserAccess: true });
+      expect(shown()).toEqual({
+        removeAgentCreditsOnMerge: true,
+        sidebarAutoSettleKeepPullRequests: true,
+      });
       second.resolve(failure);
     });
   });

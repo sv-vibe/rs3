@@ -6,14 +6,11 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
-import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
@@ -24,10 +21,8 @@ import { AiError, McpProtocol, McpSchema, McpServer, Tool, Toolkit } from "effec
 import { HttpBody, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   AuthSessionId,
-  DeviceToolError,
   managedCapabilityDenial,
   OrchestratorMcpFailure,
-  PreviewAutomationError,
   ProviderInteractionMode,
   type RunId,
   RuntimeMode,
@@ -39,9 +34,7 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as PendingUploadOwners from "../assets/PendingUploadOwners.ts";
 import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
-import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as DeviceService from "../device/DeviceService.ts";
 import * as HtmlRender from "../htmlRender/HtmlRender.ts";
 import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
@@ -80,8 +73,6 @@ import {
   parseMcpToolExposureMode,
 } from "@t3tools/provider-core/server/mcpSession";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
-import { PreviewControlsToolkit } from "./toolkits/previewControls/tools.ts";
-import * as PreviewControlsHandlers from "./toolkits/previewControls/handlers.ts";
 import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
 import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import * as Feedback from "../feedback/FeedbackService.ts";
@@ -101,15 +92,8 @@ import * as WorkflowHandlers from "./toolkits/workflow/handlers.ts";
 import * as ThreadHandlers from "./toolkits/thread/handlers.ts";
 import * as ThreadMetadataMcpService from "./ThreadMetadataMcpService.ts";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
-import * as PreviewAutomationBroker from "./PreviewAutomationBroker.ts";
 import * as OrchestratorHandlers from "./toolkits/orchestrator/handlers.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
-import * as PreviewHandlers from "./toolkits/preview/handlers.ts";
-import {
-  PreviewSnapshotTool,
-  PreviewSnapshotToolkit,
-  PreviewStandardToolkit,
-} from "./toolkits/preview/tools.ts";
 import * as WorktreeHandlers from "./toolkits/worktree/handlers.ts";
 import { WorktreeToolkit } from "./toolkits/worktree/tools.ts";
 import * as WorktreeMcpService from "./WorktreeMcpService.ts";
@@ -119,12 +103,6 @@ import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 import { PullRequestsToolkit } from "./toolkits/pullRequests/tools.ts";
 import * as IssuesHandlers from "./toolkits/issues/handlers.ts";
 import { IssuesToolkit } from "./toolkits/issues/tools.ts";
-import * as DeviceHandlers from "./toolkits/device/handlers.ts";
-import {
-  DeviceScreenshotTool,
-  DeviceScreenshotToolkit,
-  DeviceStandardToolkit,
-} from "./toolkits/device/tools.ts";
 import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
@@ -523,187 +501,9 @@ const layerMcpAuthMiddleware = HttpRouter.middleware<{
   provides: McpInvocationContext.McpInvocationContext;
 }>()(makeMcpAuthMiddleware).layer;
 
-/** Claude Code spills oversized results to files, losing locators; bound both text and its preferred structuredContent. */
-export const MAX_SNAPSHOT_TEXT_BYTES = 20_000;
-const MAX_SNAPSHOT_VISIBLE_TEXT_CHARS = 8_000;
-// Page text and the ARIA tree both shrink to this before either drops below it.
-const SNAPSHOT_TEXT_FLOOR_CHARS = 2_000;
-const MAX_SNAPSHOT_LOG_ENTRIES = 40;
-const MAX_SNAPSHOT_LOG_TEXT_CHARS = 500;
-const MAX_SNAPSHOT_IDENTIFIER_CHARS = 2_048;
-
 const encodeJsonText = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-const utf8Length = (text: string) => Buffer.byteLength(text, "utf8");
 const cutText = (text: string, max: number) =>
   text.length <= max ? text : `${graphemePrefix(text, max)}…`;
-
-const cutEntryStrings = <A>(entry: A): A =>
-  typeof entry === "object" && entry !== null
-    ? (Object.fromEntries(
-        Object.entries(entry).map(([key, value]) => [
-          key,
-          typeof value === "string" ? cutText(value, MAX_SNAPSHOT_LOG_TEXT_CHARS) : value,
-        ]),
-      ) as A)
-    : entry;
-
-const hasLongString = (entry: unknown, max: number) =>
-  typeof entry === "object" &&
-  entry !== null &&
-  Object.values(entry).some((value) => typeof value === "string" && value.length > max);
-
-type SnapshotMetadata = {
-  readonly url: string;
-  readonly title: string;
-  readonly visibleText: string;
-  readonly consoleEntries: ReadonlyArray<unknown>;
-  readonly networkEntries: ReadonlyArray<unknown>;
-  readonly actionTimeline: ReadonlyArray<unknown>;
-  readonly [key: string]: unknown;
-};
-
-const halveToFloor = (chars: number) =>
-  chars > SNAPSHOT_TEXT_FLOOR_CHARS
-    ? Math.max(SNAPSHOT_TEXT_FLOOR_CHARS, Math.floor(chars / 2))
-    : Math.floor(chars / 2);
-
-const boundSnapshotMetadata = (metadata: SnapshotMetadata) => {
-  const omitted: Array<string> = [];
-  const { accessibilityTree, ...withoutTree } = metadata;
-  const ariaTree = typeof accessibilityTree === "string" ? accessibilityTree : undefined;
-  if (accessibilityTree !== undefined && ariaTree === undefined) {
-    omitted.push("accessibilityTree (use preview_evaluate)");
-  }
-  const tail = <A>(entries: ReadonlyArray<A>, label: string) => {
-    if (entries.length > MAX_SNAPSHOT_LOG_ENTRIES) {
-      omitted.push(`${entries.length - MAX_SNAPSHOT_LOG_ENTRIES} older ${label}`);
-    }
-    const kept = entries.slice(-MAX_SNAPSHOT_LOG_ENTRIES);
-    if (kept.some((entry) => hasLongString(entry, MAX_SNAPSHOT_LOG_TEXT_CHARS))) {
-      omitted.push(`${label} text after ${MAX_SNAPSHOT_LOG_TEXT_CHARS} characters`);
-    }
-    return kept.map(cutEntryStrings);
-  };
-  if (
-    metadata.url.length > MAX_SNAPSHOT_IDENTIFIER_CHARS ||
-    metadata.title.length > MAX_SNAPSHOT_IDENTIFIER_CHARS
-  ) {
-    omitted.push(`url or title after ${MAX_SNAPSHOT_IDENTIFIER_CHARS} characters`);
-  }
-  const bounded = {
-    ...withoutTree,
-    url: cutText(metadata.url, MAX_SNAPSHOT_IDENTIFIER_CHARS),
-    title: cutText(metadata.title, MAX_SNAPSHOT_IDENTIFIER_CHARS),
-    consoleEntries: tail(metadata.consoleEntries, "console entries"),
-    networkEntries: tail(metadata.networkEntries, "network entries"),
-    actionTimeline: tail(metadata.actionTimeline, "action timeline entries"),
-  };
-
-  // Per-field character caps can still exceed the total byte ceiling.
-  const shedOrder = ["actionTimeline", "networkEntries", "consoleEntries"] as const;
-  const lists: Record<(typeof shedOrder)[number], ReadonlyArray<unknown>> = {
-    consoleEntries: bounded.consoleEntries,
-    networkEntries: bounded.networkEntries,
-    actionTimeline: bounded.actionTimeline,
-  };
-  const dropped: Record<(typeof shedOrder)[number], number> = {
-    consoleEntries: 0,
-    networkEntries: 0,
-    actionTimeline: 0,
-  };
-  let visibleTextChars = Math.min(metadata.visibleText.length, MAX_SNAPSHOT_VISIBLE_TEXT_CHARS);
-  let ariaTreeChars = Math.min(ariaTree?.length ?? 0, 20_000);
-  const value = () => ({
-    ...bounded,
-    ...(ariaTree === undefined ? {} : { accessibilityTree: cutText(ariaTree, ariaTreeChars) }),
-    visibleText: cutText(metadata.visibleText, visibleTextChars),
-    ...lists,
-  });
-  let text = encodeJsonText(value());
-  while (utf8Length(text) > MAX_SNAPSHOT_TEXT_BYTES) {
-    // Logs shed first, oldest first. Below the floors, the locator-bearing tree goes last.
-    const key =
-      shedOrder.find((candidate) => lists[candidate].length > 0) ??
-      (visibleTextChars > SNAPSHOT_TEXT_FLOOR_CHARS
-        ? "visibleText"
-        : ariaTreeChars > SNAPSHOT_TEXT_FLOOR_CHARS
-          ? "accessibilityTree"
-          : visibleTextChars > 0
-            ? "visibleText"
-            : ariaTreeChars > 0
-              ? "accessibilityTree"
-              : undefined);
-    if (key === undefined) break;
-    if (key === "visibleText") {
-      visibleTextChars = halveToFloor(visibleTextChars);
-    } else if (key === "accessibilityTree") {
-      ariaTreeChars = halveToFloor(ariaTreeChars);
-    } else {
-      const keep = Math.floor(lists[key].length / 2);
-      dropped[key] += lists[key].length - keep;
-      lists[key] = keep === 0 ? [] : lists[key].slice(-keep);
-    }
-    text = encodeJsonText(value());
-  }
-  if (visibleTextChars < metadata.visibleText.length) {
-    omitted.push(
-      `visibleText after ${visibleTextChars} characters (use preview_evaluate for more)`,
-    );
-  }
-  if (ariaTree !== undefined && ariaTreeChars < ariaTree.length) {
-    omitted.push(`accessibilityTree after ${ariaTreeChars} characters`);
-  }
-  for (const key of shedOrder) {
-    if (dropped[key] > 0) {
-      omitted.push(`${dropped[key]} of ${bounded[key].length} ${key}`);
-    }
-  }
-  return { value: value(), text, omitted };
-};
-
-export class PreviewScreenshotSaveError extends Schema.TaggedError<PreviewScreenshotSaveError>()(
-  "PreviewScreenshotSaveError",
-  { screenshotPath: Schema.String, cause: Schema.Defect() },
-) {
-  override get message(): string {
-    return `Could not save preview screenshot to ${this.screenshotPath}.`;
-  }
-}
-
-const MAX_SCREENSHOT_SITE_SLUG_LENGTH = 40;
-
-const screenshotSiteSlug = (rawUrl: string): string => {
-  try {
-    const slug = new URL(rawUrl).hostname
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, MAX_SCREENSHOT_SITE_SLUG_LENGTH)
-      .replace(/-+$/g, "");
-    return slug || "site";
-  } catch {
-    return "site";
-  }
-};
-
-const saveScreenshot = Effect.fn("McpHttpServer.saveScreenshot")(function* (
-  pageUrl: string,
-  data: Uint8Array,
-) {
-  const config = yield* ServerConfig.ServerConfig;
-  const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const millis = yield* Clock.currentTimeMillis;
-  const random = yield* SecureRandom.SecureRandom;
-  const unique = (yield* random.uuidV4()).slice(0, 8);
-  const fileName = `browser-screenshot-${screenshotSiteSlug(pageUrl)}-${millis.toString(36)}-${unique}.png`;
-  const screenshotPath = path.join(config.browserArtifactsDir, fileName);
-  yield* fileSystem.makeDirectory(config.browserArtifactsDir, { recursive: true }).pipe(
-    Effect.andThen(fileSystem.writeFile(screenshotPath, data)),
-    Effect.mapError((cause) => new PreviewScreenshotSaveError({ screenshotPath, cause })),
-  );
-  return screenshotPath;
-});
 
 const MAX_NAMED_ARGUMENTS = 5;
 const MAX_ARGUMENT_NAME_CHARS = 64;
@@ -767,190 +567,6 @@ const decodeAsAdvertised = <Tools extends Record<string, Tool.Any>>(
     ),
   ) as unknown as Toolkit.Toolkit<Tools>;
 
-const parameterValidationMessage = (error: unknown) =>
-  AiError.isAiError(error) && error.reason._tag === "ToolParameterValidationError"
-    ? error.reason.message
-    : undefined;
-
-const isPreviewAutomationError = Schema.is(PreviewAutomationError);
-const isPreviewScreenshotSaveError = Schema.is(PreviewScreenshotSaveError);
-
-const previewSnapshotFailure = Effect.fn("previewSnapshotFailure")(function <E>(
-  cause: Cause.Cause<E>,
-) {
-  if (Cause.hasInterrupts(cause) || cause.reasons.some(Cause.isDieReason)) {
-    return Effect.failCause(cause).pipe(Effect.orDie);
-  }
-  const failures = cause.reasons.filter(Cause.isFailReason);
-  const firstFailure = failures[0]?.error;
-  const errorTag =
-    typeof firstFailure === "object" &&
-    firstFailure !== null &&
-    "_tag" in firstFailure &&
-    typeof firstFailure._tag === "string"
-      ? firstFailure._tag
-      : "PreviewSnapshotError";
-  // Preview errors contain server-authored recovery guidance, never page output.
-  const message =
-    isPreviewAutomationError(firstFailure) ||
-    isPreviewScreenshotSaveError(firstFailure) ||
-    isOrchestratorMcpFailure(firstFailure)
-      ? firstFailure.message
-      : parameterValidationMessage(firstFailure);
-  const result = new McpSchema.CallToolResult({
-    isError: true,
-    structuredContent: {
-      error: {
-        _tag: errorTag,
-        operation: "snapshot",
-        failureCount: failures.length,
-        ...(message === undefined ? {} : { message }),
-      },
-    },
-    // Some clients show only the text content and others only structuredContent, so both carry it.
-    content: [{ type: "text", text: `Preview snapshot failed: ${message ?? `${errorTag}.`}` }],
-  });
-  return Effect.logWarning("preview snapshot failed", {
-    operation: "snapshot",
-    errorTag,
-    failureCount: failures.length,
-  }).pipe(Effect.as(result));
-});
-
-const registerPreviewSnapshot = Effect.fn("McpHttpServer.registerPreviewSnapshot")(function* () {
-  const server = yield* McpServer.McpServer;
-  const broker = yield* PreviewAutomationBroker.PreviewAutomationBroker;
-  const threads = yield* ThreadManagementService.ThreadManagementService;
-  const saveServices = yield* Effect.context<
-    ServerConfig.ServerConfig | FileSystem.FileSystem | Path.Path | SecureRandom.SecureRandom
-  >();
-  const built = yield* decodeAsAdvertised(PreviewSnapshotToolkit);
-  const tool = PreviewSnapshotTool;
-  yield* server.addTool({
-    tool: new McpSchema.Tool({
-      name: tool.name,
-      description: Tool.getDescription(tool),
-      inputSchema: advertisedJsonSchema(tool),
-      annotations: {
-        ...Context.getOption(tool.annotations, Tool.Title).pipe(
-          Option.map((title) => ({ title })),
-          Option.getOrUndefined,
-        ),
-        readOnlyHint: Context.get(tool.annotations, Tool.Readonly),
-        destructiveHint: Context.get(tool.annotations, Tool.Destructive),
-        idempotentHint: Context.get(tool.annotations, Tool.Idempotent),
-        openWorldHint: Context.get(tool.annotations, Tool.OpenWorld),
-      },
-    }),
-    annotations: tool.annotations,
-    handle: (payload) =>
-      Effect.withFiber((fiber) => {
-        const invocation = Context.getUnsafe(
-          fiber.context,
-          McpInvocationContext.McpInvocationContext,
-        );
-        return built.handle("preview_snapshot", payload).pipe(
-          Stream.unwrap,
-          Stream.run(Sink.last()),
-          Effect.flatMap(Effect.fromOption),
-          Effect.provideService(PreviewAutomationBroker.PreviewAutomationBroker, broker),
-          Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
-          Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
-          Effect.flatMap(({ encodedResult }) =>
-            Effect.gen(function* () {
-              const snapshot = encodedResult as SnapshotMetadata & {
-                readonly url: string;
-                readonly screenshot: {
-                  readonly mimeType?: "image/png";
-                  readonly data?: string;
-                  readonly width: number;
-                  readonly height: number;
-                };
-                readonly fullScreenshot?: { readonly data: string };
-              };
-              const { screenshot, fullScreenshot, ...page } = snapshot;
-              const includeImage = payload?.includeImage === true;
-              const needsPixels = payload?.save === true || includeImage;
-              if (needsPixels && (screenshot.mimeType !== "image/png" || !screenshot.data)) {
-                return yield* new OrchestratorMcpFailure({
-                  code: "invalid_request",
-                  message: "Preview snapshot did not contain requested PNG pixels.",
-                });
-              }
-              const png =
-                needsPixels && screenshot.data
-                  ? new Uint8Array(Buffer.from(screenshot.data, "base64"))
-                  : undefined;
-              const screenshotPath =
-                payload?.save === true && png
-                  ? yield* saveScreenshot(
-                      snapshot.url,
-                      fullScreenshot
-                        ? new Uint8Array(Buffer.from(fullScreenshot.data, "base64"))
-                        : png,
-                    )
-                  : undefined;
-              // Providers replay images on later requests, and some reject them; include images only when requested.
-              if (screenshotPath !== undefined && !includeImage) {
-                const saved = {
-                  url: cutText(snapshot.url, MAX_SNAPSHOT_IDENTIFIER_CHARS),
-                  screenshotPath,
-                };
-                return new McpSchema.CallToolResult({
-                  isError: false,
-                  structuredContent: saved,
-                  content: [{ type: "text", text: encodeJsonText(saved) }],
-                });
-              }
-              const metadata = {
-                ...page,
-                screenshot: {
-                  mimeType: "image/png" as const,
-                  width: screenshot.width,
-                  height: screenshot.height,
-                },
-                ...(screenshotPath === undefined ? {} : { screenshotPath }),
-              };
-              const bounded = boundSnapshotMetadata(metadata);
-              return new McpSchema.CallToolResult({
-                isError: false,
-                structuredContent:
-                  bounded.omitted.length === 0
-                    ? bounded.value
-                    : { ...bounded.value, omitted: bounded.omitted },
-                content: [
-                  {
-                    type: "text",
-                    text: encodeJsonText({
-                      url: cutText(snapshot.url, MAX_SNAPSHOT_IDENTIFIER_CHARS),
-                    }),
-                  },
-                  { type: "text", text: bounded.text },
-                  ...(bounded.omitted.length === 0
-                    ? []
-                    : [
-                        {
-                          type: "text" as const,
-                          text: `Snapshot text was bounded. Omitted: ${bounded.omitted.join("; ")}.`,
-                        },
-                      ]),
-                  ...(includeImage && png
-                    ? [{ type: "image" as const, data: png, mimeType: "image/png" as const }]
-                    : []),
-                ],
-              });
-            }),
-          ),
-          Effect.provide(saveServices),
-          Effect.matchCauseEffect({
-            onFailure: previewSnapshotFailure,
-            onSuccess: Effect.succeed,
-          }),
-        );
-      }),
-  });
-});
-
 interface ImageToolResult {
   readonly screenshot: {
     readonly mimeType: "image/png";
@@ -961,7 +577,7 @@ interface ImageToolResult {
   readonly [key: string]: unknown;
 }
 
-/** Expose only undescribed failures' tags; remote messages may contain renderer or device output. */
+/** Expose only undescribed failures' tags; remote messages may contain renderer output. */
 const imageToolFailure =
   <E>(toolName: string, operation: string, failureText: string | ((error: E) => string)) =>
   (cause: Cause.Cause<E>) => {
@@ -1086,37 +702,7 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
   });
 });
 
-const registerDeviceScreenshot = Effect.fn("McpHttpServer.registerDeviceScreenshot")(function* () {
-  const devices = yield* DeviceService.DeviceService;
-  const threads = yield* ThreadManagementService.ThreadManagementService;
-  const built = yield* decodeAsAdvertised(DeviceScreenshotToolkit);
-  yield* registerImageTool(
-    DeviceScreenshotTool,
-    (payload) =>
-      built
-        .handle("device_screenshot", payload)
-        .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
-    (effect) =>
-      effect.pipe(
-        Effect.provideService(DeviceService.DeviceService, devices),
-        Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
-      ),
-    "screenshot",
-    (error) => {
-      if (!isDeviceToolError(error)) {
-        return isOrchestratorMcpFailure(error)
-          ? error.message
-          : (parameterValidationMessage(error) ?? "Device screenshot failed.");
-      }
-      return error._tag === "DeviceOperationError" && error.reason === "hub_rejected"
-        ? `${error.message} Call device_list to check the device state, and device_open if it needs to be reopened.`
-        : error.message;
-    },
-  );
-});
-
 const isOrchestratorMcpFailure = Schema.is(OrchestratorMcpFailure);
-const isDeviceToolError = Schema.is(DeviceToolError);
 
 const registerHtmlPreview = Effect.fn("McpHttpServer.registerHtmlPreview")(function* () {
   const htmlRender = yield* HtmlRender.HtmlRender;
@@ -1374,11 +960,7 @@ const withToolAnalytics =
     return yield* registration.pipe(Effect.provideService(McpServer.McpServer, recordingServer));
   });
 
-const SCREENSHOT_TOOLS: ReadonlySet<string> = new Set([
-  "preview_snapshot",
-  "device_screenshot",
-  "html_preview",
-]);
+const SCREENSHOT_TOOLS: ReadonlySet<string> = new Set(["html_preview"]);
 
 /** A screenshot tool's images and details, in the shape an MCP result takes on a tool item. */
 const isCallToolResult = Schema.is(McpSchema.CallToolResult);
@@ -1629,21 +1211,6 @@ export const layerHtmlToolkit = Layer.mergeAll(
   imageToolRegistration(registerHtmlPreview(), HtmlHandlers.layerPreview),
 ).pipe(Layer.provide(HtmlRender.layer));
 
-const layerPreviewStandardToolkitRegistration = servedToolkitRegistration(
-  PreviewStandardToolkit,
-  PreviewHandlers.layerStandard,
-);
-
-const layerPreviewSnapshotRegistration = imageToolRegistration(
-  registerPreviewSnapshot(),
-  PreviewHandlers.layerSnapshot,
-);
-
-export const layerPreviewToolkit = Layer.mergeAll(
-  layerPreviewStandardToolkitRegistration,
-  layerPreviewSnapshotRegistration,
-);
-
 export const layerOrchestratorToolkit = servedToolkitRegistration(
   OrchestratorToolkit,
   OrchestratorHandlers.layer,
@@ -1658,11 +1225,6 @@ const layerWorktreeToolkitRegistration = servedToolkitRegistration(
   WorktreeToolkit,
   WorktreeHandlers.layer,
 ).pipe(Layer.provide(WorktreeMcpService.layer));
-
-const layerPreviewControlsRegistration = servedToolkitRegistration(
-  PreviewControlsToolkit,
-  PreviewControlsHandlers.layer,
-);
 
 const layerEnvironmentToolkit = servedToolkitRegistration(
   EnvironmentToolkit,
@@ -1713,21 +1275,6 @@ export const layerPullRequestsToolkit = servedToolkitRegistration(
 
 const layerIssuesToolkit = servedToolkitRegistration(IssuesToolkit, IssuesHandlers.layer);
 
-const layerDeviceStandardToolkitRegistration = servedToolkitRegistration(
-  DeviceStandardToolkit,
-  DeviceHandlers.layerStandard,
-);
-
-const layerDeviceScreenshotRegistration = imageToolRegistration(
-  registerDeviceScreenshot(),
-  DeviceHandlers.layerScreenshot,
-);
-
-export const layerDeviceToolkit = Layer.mergeAll(
-  layerDeviceStandardToolkitRegistration,
-  layerDeviceScreenshotRegistration,
-);
-
 /**
  * `McpServer` for in-process calls, which provide `McpInvocationContext`
  * around `callTool` as the auth middleware does for each /mcp request.
@@ -1759,7 +1306,6 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
 
 /** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
 export const layerTools = Layer.mergeAll(
-  layerPreviewToolkit,
   layerOrchestratorToolkit,
   layerThreadToolkit,
   layerWorkflowToolkit,
@@ -1769,11 +1315,9 @@ export const layerTools = Layer.mergeAll(
   layerEnvironmentToolkit,
   layerThemeToolkit,
   layerHomeWidgetToolkit,
-  layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,
   layerIssuesToolkit,
-  layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
 );

@@ -31,10 +31,6 @@ import {
   type RightPanelSurface,
   useRightPanelStore,
 } from "../../rightPanelStore";
-import { openUrlInPreview } from "../../browser/openFileInPreview";
-import { isPreviewAvailableFor } from "../../browser/previewRuntime";
-import { resolveDiscoveredServerUrl } from "../../browser/browserTargetResolver";
-import { stackedThreadToast, toastManager } from "../ui/toast";
 import { cycleThreadTerminal } from "../../lib/cycleThreadTerminal";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { confirmTerminalClose } from "../../lib/terminalCloseConfirm";
@@ -53,9 +49,7 @@ import {
   makeThreadErrorSetter,
 } from "../ChatView.logic";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
-import { previewEnvironment } from "../../state/preview";
 import { readEnvironmentScope } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
 const SCRIPT_TERMINAL_COLS = 120;
 const SCRIPT_TERMINAL_ROWS = 30;
@@ -110,7 +104,6 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     setTerminalUiLaunchContext,
     setThreadError,
   } = input;
-  const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
 
   const hasTerminalWriteAccess = () =>
     readEnvironmentScope(environmentId, AuthTerminalOperateScope);
@@ -296,27 +289,6 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       if (!isAtomCommandInterrupted(writeResult))
         reportFailure(squashAtomCommandFailure(writeResult));
       return;
-    }
-    if (
-      script.autoOpenPreview &&
-      script.previewUrl &&
-      isPreviewAvailableFor(activeThreadRef.environmentId)
-    ) {
-      const previewResult = await openUrlInPreview({
-        threadRef: activeThreadRef,
-        url: resolveDiscoveredServerUrl(activeThreadRef.environmentId, script.previewUrl),
-        openPreview,
-      });
-      if (previewResult._tag === "Failure" && !isAtomCommandInterrupted(previewResult)) {
-        const error = squashAtomCommandFailure(previewResult);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: m(msg("Could not open preview")),
-            description: thrownErrorMessage(error, m) ?? m(msg("An unexpected error occurred.")),
-          }),
-        );
-      }
     }
   };
   const runProjectScriptStable = useStableCallback(runProjectScript);

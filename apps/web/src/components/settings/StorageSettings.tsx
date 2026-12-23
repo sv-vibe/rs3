@@ -474,7 +474,6 @@ function CleanupSection() {
       rules.worktreeOnDelete ||
       rules.worktreeUnchanged;
     return (
-      settings.storageCleanup.browserArtifactsAfterDays !== null ||
       settings.storageCleanup.logsAfterDays !== null ||
       enabled(resolveWorktreeCleanup(settings, null)) ||
       Object.values(settings.projectSettingsOverrides).some(
@@ -903,24 +902,12 @@ export function StorageCleanupSections() {
   const updateSettings = useUpdateScopedSettings();
   const settings = scopedSettings.storageCleanup;
   const targetIdsKey = environmentIdsKey(targets.map((target) => target.environmentId).sort());
-  const artifactsMixed =
-    targets.length > 1 &&
-    targets.some(
-      (target) =>
-        target.settings.storageCleanup.browserArtifactsAfterDays !==
-        settings.browserArtifactsAfterDays,
-    );
   const logsMixed =
     targets.length > 1 &&
     targets.some(
       (target) => target.settings.storageCleanup.logsAfterDays !== settings.logsAfterDays,
     );
-  const settledArtifactsStatus = useDebouncedValue(`${targetIdsKey}:${artifactsMixed}`, 300);
   const settledLogsStatus = useDebouncedValue(`${targetIdsKey}:${logsMixed}`, 300);
-  const artifactsStatus =
-    targets.length > 1 && settledArtifactsStatus === `${targetIdsKey}:true`
-      ? gt`Mixed across selected machines`
-      : undefined;
   const logsStatus =
     targets.length > 1 && settledLogsStatus === `${targetIdsKey}:true`
       ? gt`Mixed across selected machines`
@@ -939,7 +926,7 @@ export function StorageCleanupSections() {
   if (!supportsStorageCleanup(connectedEnvironments)) {
     return (
       <>
-        <SettingsSection id="storage-artifacts" title={gt`Artifacts and logs`} variant="plain">
+        <SettingsSection id="storage-artifacts" title={gt`Logs`} variant="plain">
           <StorageCleanupScopeNotice />
         </SettingsSection>
         {databaseStorageNotice}
@@ -950,25 +937,7 @@ export function StorageCleanupSections() {
   // Machines report their databases after the page renders, so the notice goes last to push nothing down.
   return (
     <>
-      <SettingsSection id="storage-artifacts" title={gt`Artifacts and logs`}>
-        <AnimatedHeight>
-          <SettingsRow
-            title={gt`Delete old browser artifacts`}
-            status={artifactsStatus}
-            managedPaths={["storageCleanup.browserArtifactsAfterDays"]}
-            description={gt`Delete saved browser captures after this many days. Older capture links will no longer open.`}
-            serverScoped
-            control={
-              <RetentionControl
-                label={gt`Delete old browser artifacts`}
-                value={settings.browserArtifactsAfterDays}
-                onChange={(browserArtifactsAfterDays, onFailed) =>
-                  update({ browserArtifactsAfterDays }, { onFailed })
-                }
-              />
-            }
-          />
-        </AnimatedHeight>
+      <SettingsSection id="storage-artifacts" title={gt`Logs`}>
         <AnimatedHeight>
           <SettingsRow
             title={gt`Delete old rotated logs`}

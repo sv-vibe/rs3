@@ -12,9 +12,7 @@ import { getMessages, msg, onLocaleChange } from "gt-react";
 
 import { applyAppearanceContrast } from "./appearanceContrast";
 import { applyAppearanceFontVariables, TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "./appearanceFonts";
-import { startElectronBrowserHost } from "./browser/ElectronBrowserHost";
-import { startBrowserProfileReporting } from "./browser/BrowserProfileReporter";
-import { startPreviewTitleRecording } from "./browserHistoryStore";
+import { startPortForwardAccess } from "./state/previewTunnel";
 import { setServerRelayTelemetry } from "./cloud/publicConfig";
 import { startClientErrorReporting } from "./lib/clientErrorReporting";
 import {
@@ -26,7 +24,6 @@ import { startSshPasswordPromptQueue } from "./components/desktop/SshPasswordPro
 import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
 import { startThreadNotifications } from "./components/ThreadNotificationCoordinator";
 import { startGitHubStarPromptSync } from "./components/GitHubStarPrompt";
-import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
 import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
 import { resolveServerBackedAppDisplayName, resolveWindowTitle } from "./branding.logic";
@@ -324,10 +321,7 @@ export function startAppServices(): AppRouter {
   startDefaultThemeAdoption();
   startModelPreferencesMigration();
   startGitHubStarPromptSync();
-  startAgentOpenedPreviews();
-  if (isElectron) startElectronBrowserHost();
-  startPreviewTitleRecording();
-  startBrowserProfileReporting();
+  startPortForwardAccess();
   registerOpenFavoriteEditorCommand();
   startThreadOverlayRetention(router);
   // Drafts promote as their server threads arrive, wherever the user is.

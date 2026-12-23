@@ -86,36 +86,6 @@ describe("resolveActiveReferenceCopyTarget", () => {
     stack: null,
   };
 
-  it("copies the browser URL when a loaded browser tab is active", () => {
-    expect(
-      resolveActiveReferenceCopyTarget({
-        activeSurface: { id: "browser:tab-1", kind: "preview", resourceId: "tab-1" },
-        browserUrl: "https://example.com/docs",
-        thread: { ...thread, pullRequests: [linkedPr] },
-      }),
-    ).toMatchObject({
-      kind: "browser-url",
-      value: "https://example.com/docs",
-      paletteTitle: "Copy browser URL",
-      successTitle: "Browser URL copied",
-    });
-  });
-
-  it("falls back to the thread reference when a browser tab is blank", () => {
-    expect(
-      resolveActiveReferenceCopyTarget({
-        activeSurface: { id: "browser:new", kind: "preview", resourceId: null },
-        browserUrl: null,
-        thread,
-      }),
-    ).toMatchObject({
-      kind: "thread",
-      value: "https://app.t3.codes/threads/env-1/thread-1",
-      paletteTitle: "Copy thread",
-      successTitle: "Thread copied",
-    });
-  });
-
   it("copies the open PR or MR link and returns null while an open PR is still loading", () => {
     expect(
       resolveActiveReferenceCopyTarget({
@@ -345,21 +315,21 @@ describe("copyActiveReference", () => {
     const closeSpy = vi.spyOn(toastManager, "close").mockImplementation(() => undefined);
 
     const target = resolveActiveReferenceCopyTarget({
-      activeSurface: { id: "browser:tab-1", kind: "preview", resourceId: "tab-1" },
-      browserUrl: "https://example.com/",
+      activeSurface: { id: "diff", kind: "diff" },
+      diffSelection: { kind: "commit", sha: "abc1234", baseRef: "main" },
       thread: null,
     })!;
 
     await copyActiveReference(target);
-    expect(writeText).toHaveBeenCalledWith("https://example.com/");
+    expect(writeText).toHaveBeenCalledWith("abc1234");
     expect(addSpy).not.toHaveBeenCalled();
 
     await copyActiveReference(target, { notifySuccess: true });
     expect(addSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         type: "success",
-        title: "Browser URL copied",
-        description: "https://example.com/",
+        title: "Commit SHA copied",
+        description: "abc1234",
       }),
     );
 

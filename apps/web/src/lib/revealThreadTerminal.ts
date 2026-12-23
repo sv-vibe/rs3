@@ -32,10 +32,7 @@ export function revealThreadTerminal(
   const shown = isThreadPoppedOut(threadRef) ? withoutConversationSurfaces(stored) : stored;
   if (shown.isOpen) {
     if (options.sheetLayout) {
-      closeRightPanel(
-        threadRef,
-        shown.surfaces.find((surface) => surface.id === shown.activeSurfaceId) ?? null,
-      );
+      closeRightPanel(threadRef);
     } else if (shown.maximized) {
       panels.setMaximized(threadRef, false);
     }

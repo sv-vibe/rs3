@@ -45,7 +45,7 @@ import { FileSurfaceLoading } from "./fileSurfaceChrome";
 import { createPositionMemory, PreviewPositionKey } from "./previewPosition";
 import type { PdfViewState } from "./PdfViewer";
 
-import { useOpenLink } from "~/browser/useOpenLink";
+import { useOpenLink } from "~/links/useOpenLink";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePreview";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
@@ -73,7 +73,6 @@ const HTML_RENDER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.toggleMaximized",
   "threadPanel.toggle",
   "terminal.toggle",
-  "preview.toggle",
   "navigation.back",
   "navigation.forward",
   "thread.previous",
@@ -81,6 +80,9 @@ const HTML_RENDER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
   ...MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
 ]);
+
+/** HTML files that BrowserDocumentFrame can render. */
+export const isHtmlPreviewFile = (path: string): boolean => /\.html?$/i.test(path);
 
 export const isPdfPreviewFile = (path: string): boolean => /\.pdf$/i.test(path);
 
@@ -152,8 +154,8 @@ function PdfDocumentRevision(props: {
         reconnects={props.reconnects}
         initialView={props.initialView}
         onViewChange={props.onViewChange}
-        onOpenLink={(url, event) => {
-          void openLink(url, { event }).catch((cause: unknown) => console.error(cause));
+        onOpenLink={(url) => {
+          void openLink(url).catch((cause: unknown) => console.error(cause));
         }}
         actions={props.actions}
       />
@@ -474,7 +476,7 @@ export function HtmlRenderDocument(props: {
     ) {
       return;
     }
-    void openLink(url, { event: modifiers }).catch((cause: unknown) => console.error(cause));
+    void openLink(url).catch((cause: unknown) => console.error(cause));
   });
   const { onFullscreenChange } = props;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports fullscreen to the parent while the image viewer is open, and clears it on unmount

@@ -203,7 +203,6 @@ const renderPanel = (number: number, background: boolean) => (
         terminalFocus: false,
         terminalOpen: false,
         previewFocus: false,
-        previewOpen: false,
         isWeb: true,
         isDesktop: false,
       })}

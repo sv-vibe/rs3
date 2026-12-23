@@ -95,8 +95,7 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   header, so the wildcard grants nothing a caller without a token lacks.
 - Rendered Markdown loads remote images and media from the host its author
   names, so that host learns the reader's network address and when the content
-  was shown. A page in a preview tab can likewise start a download, as it can
-  in a browser. It is a finding when the request carries a credential or names
+  was shown. It is a finding when the request carries a credential or names
   the environment it was rendered in, when it is made where the product says
   none is made, or when the app does for the content what the content could
   not do from where it runs (see 7 and 8).
@@ -148,7 +147,6 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
 - Files and assets: [`workspace/WorkspaceFileSystem.ts`](apps/server/src/workspace/WorkspaceFileSystem.ts), [`assets/AssetAccess.ts`](apps/server/src/assets/AssetAccess.ts)
 - Managed policy: [`apps/server/src/policy`](apps/server/src/policy)
 - T3 Connect: [`cloud/CloudLink.ts`](apps/server/src/cloud/CloudLink.ts), [`cloud/CloudMintKeys.ts`](apps/server/src/cloud/CloudMintKeys.ts), [`EnvironmentConnector.ts`](infra/relay/src/environments/EnvironmentConnector.ts)
-- Desktop preview isolation: [`preview/WebviewPreferences.ts`](apps/desktop/src/preview/WebviewPreferences.ts)
 
 ## How to audit and triage
 

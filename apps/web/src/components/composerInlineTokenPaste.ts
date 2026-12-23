@@ -51,14 +51,6 @@ export function readPastedComposerClipboard(
   );
   const records = new Map<string, ComposerContextRecord>();
   for (const record of [...(copied?.records ?? []), ...threads.records]) {
-    if (
-      record.kind === "preview-annotation" &&
-      !("payload" in record) &&
-      pastedIds.has(record.contextId) &&
-      record.screenshotContextId
-    ) {
-      pastedIds.add(record.screenshotContextId);
-    }
     records.set(record.contextId, record);
   }
   const context: ComposerContextClipboardFragment = {
@@ -92,7 +84,6 @@ export function importPastedComposerText(
       ? formatComposerContextReference({
           ...occurrence,
           contextId,
-          kind: occurrence.kind === "element" ? "preview-annotation" : occurrence.kind,
         })
       : occurrence.source;
   });

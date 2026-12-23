@@ -39,7 +39,6 @@ import { assetEnvironment } from "../state/assets";
 import { attachmentEnvironment } from "../state/attachments";
 import { readEnvironmentScope, readPreparedConnection } from "../state/session";
 import type { AttachmentUploadState, ReadyAttachmentUpload } from "./attachmentUploadState";
-import { forgetVoiceRecording, readVoiceRecording } from "./voiceRecordingStore";
 
 const MAX_UPLOADS_PER_ENVIRONMENT = 3;
 const UPLOAD_STALL_TIMEOUT_MS = 5 * 60_000;
@@ -230,7 +229,6 @@ const uploadJob = Effect.fn("WebAttachmentUploads.upload")(function* (job: Uploa
       return job.persistedAttachmentId;
     }
     if (verification.status === "missing" && !file && job.image.type === "file") {
-      file = yield* Effect.promise(() => readVoiceRecording(job.image));
     }
     if (verification.status === "missing" && !file && job.image.type === "file") {
       const draftTarget = resolveCurrentFileDraftTarget(job);
@@ -269,7 +267,6 @@ const uploadJob = Effect.fn("WebAttachmentUploads.upload")(function* (job: Uploa
         );
   if (!mimeType) return yield* failUpload(job, msg("Unsupported image type"));
   if (!file && job.image.type === "file") {
-    file = yield* Effect.promise(() => readVoiceRecording(job.image));
   }
   if (!file) return yield* failUpload(job, msg("Original file is no longer available"));
   if (!canOperate(job.environmentId)) {
@@ -624,10 +621,7 @@ export async function refreshExpiredAttachmentUploads(input: {
       // The user may have removed or replaced the attachment while verification was in flight.
       if (readAttachmentUpload(image.id) !== upload) return;
       if (verification.status === "verified") return;
-      if (
-        verification.status === "missing" &&
-        (image.file || (image.type === "file" && (await readVoiceRecording(image)) !== null))
-      ) {
+      if (verification.status === "missing" && image.file) {
         if (readAttachmentUpload(image.id) !== upload) return;
         clearUploadState(image.id);
         startAttachmentUpload({
@@ -678,7 +672,8 @@ export function getUploadedAttachments(input: {
 export function releaseDraftAttachment(
   attachment: ComposerImageAttachment | ComposerFileAttachment,
 ): void {
-  if (attachment.type === "file") forgetVoiceRecording(attachment.name);
+  if (attachment.type === "file") {
+  }
   if (
     attachment.type === "file" &&
     attachment.uploadedAttachmentId !== undefined &&

@@ -1,14 +1,19 @@
-import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@t3tools/contracts";
+export interface AnnotationPoint {
+  readonly x: number;
+  readonly y: number;
+}
 
-// Same geometry as apps/desktop/src/preview/AnnotationStroke.ts: the preview preload bundle
-// must stay self-contained, so the browser Draw tool keeps its own copy.
+export interface AnnotationRect extends AnnotationPoint {
+  readonly width: number;
+  readonly height: number;
+}
 
 // Setting a path's `d` makes Chromium parse the whole string again, so a long
 // stroke is drawn as a run of paths and only the last one is rewritten per move.
 const STROKE_SEGMENTS_PER_PATH = 100;
 
 export interface StrokeGeometry {
-  readonly points: PreviewAnnotationPoint[];
+  readonly points: AnnotationPoint[];
   minX: number;
   minY: number;
   maxX: number;
@@ -19,7 +24,7 @@ export interface StrokeGeometry {
   openSegments: number;
 }
 
-export function startStroke(point: PreviewAnnotationPoint): StrokeGeometry {
+export function startStroke(point: AnnotationPoint): StrokeGeometry {
   return {
     points: [point],
     minX: point.x,
@@ -32,10 +37,7 @@ export function startStroke(point: PreviewAnnotationPoint): StrokeGeometry {
 }
 
 // Returns the final `d` of the path this point filled, if it filled one.
-export function addStrokePoint(
-  geometry: StrokeGeometry,
-  point: PreviewAnnotationPoint,
-): string | null {
+export function addStrokePoint(geometry: StrokeGeometry, point: AnnotationPoint): string | null {
   const previous = geometry.points[geometry.points.length - 1]!;
   let closedPath: string | null = null;
   if (geometry.points.length > 1) {
@@ -62,7 +64,7 @@ export function openStrokePath(geometry: StrokeGeometry): string {
   return `${geometry.openPath} L ${last.x} ${last.y}`;
 }
 
-export function strokeBounds(geometry: StrokeGeometry, width: number): PreviewAnnotationRect {
+export function strokeBounds(geometry: StrokeGeometry, width: number): AnnotationRect {
   const padding = width + 3;
   const left = geometry.minX - padding;
   const top = geometry.minY - padding;

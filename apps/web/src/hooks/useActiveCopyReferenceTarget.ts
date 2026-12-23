@@ -19,11 +19,6 @@ import {
   type ActiveReferenceCopyTarget,
 } from "../lib/copyThreadReference";
 import {
-  previewNavStatus,
-  readThreadPreviewState,
-  useThreadPreviewState,
-} from "../previewStateStore";
-import {
   ISSUES_PANEL_REF,
   PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanelSurface,
@@ -67,7 +62,7 @@ function isSentinelPanelEnvironmentId(environmentId: EnvironmentId): boolean {
 
 /**
  * Synchronously reads the active `thread.copyReference` target on demand without subscribing
- * the caller to right-panel, preview, diff, or query updates.
+ * the caller to right-panel, diff, or query updates.
  */
 function readActiveCopyReferenceTarget(
   input: UseActiveCopyReferenceTargetInput,
@@ -88,21 +83,6 @@ function readActiveCopyReferenceTarget(
     panelRef && !isSentinelPanelEnvironmentId(panelRef.environmentId)
       ? panelRef.environmentId
       : (fallbackEnvironmentId ?? null);
-
-  const browserUrl = (() => {
-    if (
-      activeSurface?.kind !== "preview" ||
-      activeSurface.resourceId === null ||
-      panelRef === null
-    ) {
-      return null;
-    }
-    const previewState = readThreadPreviewState(panelRef);
-    const snapshot = previewState.sessions[activeSurface.resourceId] ?? null;
-    const desktopOverlay = previewState.desktopByTabId[activeSurface.resourceId] ?? null;
-    const navStatus = previewNavStatus(snapshot, desktopOverlay);
-    return navStatus._tag === "Idle" ? null : navStatus.url;
-  })();
 
   const pullRequestUrl =
     activeSurface?.kind === "pull-request"
@@ -156,7 +136,6 @@ function readActiveCopyReferenceTarget(
   return resolveActiveReferenceCopyTarget(
     {
       activeSurface,
-      browserUrl,
       pullRequestUrl,
       issueUrl: openPanelIssueUrl,
       workspaceRoot,
@@ -172,7 +151,7 @@ function readActiveCopyReferenceTarget(
 
 /**
  * Returns an imperative reader for shortcut handlers so views like `ChatView` do not subscribe
- * to right-panel, preview, diff, or query updates just to handle `Cmd+Shift+C`.
+ * to right-panel, diff, or query updates just to handle `Cmd+Shift+C`.
  */
 export function useActiveCopyReferenceReader(
   input: UseActiveCopyReferenceTargetInput,
@@ -194,7 +173,6 @@ export function useActiveCopyReferenceTarget(
   const activeSurface = useRightPanelStore((state) =>
     selectActiveRightPanelSurface(state.byThreadKey, panelRef),
   );
-  const previewState = useThreadPreviewState(activeSurface?.kind === "preview" ? panelRef : null);
   const openPanelPullRequestUrl = useOpenPanelPullRequestUrl(
     activeSurface?.kind === "pull-request" ? panelRef : null,
   );
@@ -238,14 +216,6 @@ export function useActiveCopyReferenceTarget(
       : null,
   ).data;
 
-  const browserUrl = (() => {
-    if (activeSurface?.kind !== "preview" || activeSurface.resourceId === null) return null;
-    const snapshot = previewState.sessions[activeSurface.resourceId] ?? null;
-    const desktopOverlay = previewState.desktopByTabId[activeSurface.resourceId] ?? null;
-    const navStatus = previewNavStatus(snapshot, desktopOverlay);
-    return navStatus._tag === "Idle" ? null : navStatus.url;
-  })();
-
   const openPanelIssueUrl =
     activeSurface?.kind === "issue"
       ? (issueDetail?.url ?? activeSurface.url ?? fallbackIssueUrl ?? null)
@@ -254,7 +224,6 @@ export function useActiveCopyReferenceTarget(
   return resolveActiveReferenceCopyTarget(
     {
       activeSurface,
-      browserUrl,
       pullRequestUrl: openPanelPullRequestUrl,
       issueUrl: openPanelIssueUrl,
       workspaceRoot,

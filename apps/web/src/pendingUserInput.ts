@@ -1,6 +1,4 @@
 import type {
-  PreviewAnnotationContextRecord,
-  PreviewAnnotationPayload,
   ReviewCommentContextRecord,
   TerminalContextRecord,
   ThreadContextRecord,
@@ -20,28 +18,19 @@ import {
 } from "@t3tools/client-runtime/state/pending-user-input";
 
 import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
-import {
-  previewAnnotationContextRecord,
-  reviewCommentContextRecord,
-  terminalContextRecord,
-} from "./lib/composerContextRecords";
+import { reviewCommentContextRecord, terminalContextRecord } from "./lib/composerContextRecords";
 import type { TerminalContextDraft } from "./lib/terminalContext";
 import type { ReviewCommentContext } from "./reviewCommentContext";
 
-type AnswerContextRecord =
-  | ThreadContextRecord
-  | ReviewCommentContextRecord
-  | PreviewAnnotationContextRecord
-  | TerminalContextRecord;
+type AnswerContextRecord = ThreadContextRecord | ReviewCommentContextRecord | TerminalContextRecord;
 
-// Diff comments, preview annotations and terminal excerpts land in the thread draft even when
+// Diff comments and terminal excerpts land in the thread draft even when
 // their chip is in an answer.
 export function answerContextRecords(
   questionDraft: { threadContexts: ReadonlyArray<ThreadContextRecord> } | null | undefined,
   threadDraft:
     | {
         reviewComments: ReadonlyArray<ReviewCommentContext>;
-        previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
         terminalContexts: ReadonlyArray<TerminalContextDraft>;
       }
     | null
@@ -50,9 +39,6 @@ export function answerContextRecords(
   return [
     ...(questionDraft?.threadContexts ?? []),
     ...(threadDraft?.reviewComments ?? []).map(reviewCommentContextRecord),
-    ...(threadDraft?.previewAnnotations ?? []).map((annotation) =>
-      previewAnnotationContextRecord(annotation),
-    ),
     ...(threadDraft?.terminalContexts ?? []).map(terminalContextRecord),
   ];
 }

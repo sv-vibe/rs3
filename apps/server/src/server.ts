@@ -56,19 +56,6 @@ import * as ProcessLauncher from "./process/ProcessLauncher.ts";
 import * as SpawnWorker from "./process/SpawnWorker.ts";
 import * as NodePtyAdapter from "./terminal/NodePtyAdapter.ts";
 import * as PullRequestHttp from "./pullRequest/http.ts";
-import * as PreviewHttp from "./preview/http.ts";
-import * as ThreadBrowser from "./preview/ThreadBrowser.ts";
-import * as SpeechCleanupTagger from "./speech/cleanup/CleanupTagger.ts";
-import * as SpeechModelStore from "./speech/SpeechModelStore.ts";
-import * as LocalSpeechSynthesis from "./speech/LocalSpeechSynthesis.ts";
-import * as MathSpeech from "./speech/MathSpeech.ts";
-import * as SpeechAligner from "./speech/SpeechAligner.ts";
-import * as SpeechService from "./speech/SpeechService.ts";
-import * as CloudSpeech from "./speech/CloudSpeech.ts";
-import { speechHttpApiLayer } from "./speech/http.ts";
-import * as OpenRouterSignIn from "./speech/OpenRouterSignIn.ts";
-import { speechStreamRouteLayer } from "./speech/stream.ts";
-import * as SpeechSynthesisStreams from "./speech/synthesisStreams.ts";
 import * as PullRequestProviderRegistry from "./pullRequest/PullRequestProviderRegistry.ts";
 import * as PullRequestService from "./pullRequest/PullRequestService.ts";
 import * as IssueService from "./issue/IssueService.ts";
@@ -128,17 +115,9 @@ import * as AgentMcpServers from "./mcp/AgentMcpServers.ts";
 import * as McpServerIcons from "./mcp/McpServerIcons.ts";
 import * as McpSignInNotices from "./mcp/McpSignInNotices.ts";
 import * as McpGatewayHttp from "./mcp/McpGatewayHttp.ts";
-import * as PreviewAutomationBroker from "./mcp/PreviewAutomationBroker.ts";
-import * as DeviceService from "./device/DeviceService.ts";
-import * as DeviceHubProxy from "./device/DeviceHubProxy.ts";
-import * as PreviewManager from "./preview/Manager.ts";
-import * as PortScanner from "./preview/PortScanner.ts";
-import * as PreviewTunnel from "./preview/PreviewTunnel.ts";
-import * as ServerBrowser from "./preview/ServerBrowser.ts";
-import * as PreviewAgentActivity from "./preview/PreviewAgentActivity.ts";
-import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
-import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
-import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
+import * as PortScanner from "./ports/PortScanner.ts";
+import * as PreviewTunnel from "./ports/PreviewTunnel.ts";
+import * as PreviewBrowser from "./htmlRender/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
@@ -605,14 +584,7 @@ const layerTerminal = TerminalManager.layer(
 
 const layerPreview = Layer.empty.pipe(
   Layer.provideMerge(PreviewTunnel.layer),
-  Layer.provideMerge(PreviewManager.layer),
   Layer.provideMerge(layerPortScanner),
-);
-
-const layerDevice = DeviceService.layer.pipe(
-  Layer.provide(layerServerSettings),
-  Layer.provide(ProcessRunner.layer),
-  Layer.provide(NetService.layer),
 );
 
 const layerWorkspaceEntries = WorkspaceEntries.layer.pipe(Layer.provide(WorkspacePaths.layer));
@@ -890,7 +862,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(layerSourceControlProviderRegistry),
   Layer.provideMerge(layerGit),
   Layer.provideMerge(layerVcs),
-  Layer.provideMerge(Layer.mergeAll(layerTerminal, layerPreview, layerDevice)),
+  Layer.provideMerge(Layer.mergeAll(layerTerminal, layerPreview)),
   Layer.provideMerge(HistoryReads.layer.pipe(Layer.provideMerge(layerPersistence))),
   Layer.provideMerge(Layer.mergeAll(Keybindings.layer, UsageLimitSources.layer)),
   Layer.provideMerge(ProviderRegistry.layer),
@@ -1021,9 +993,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provide(CloudHttp.layer),
       Layer.provide(OrchestrationHttp.layer),
       Layer.provide(PullRequestHttp.layer),
-      Layer.provide(PreviewHttp.layer.pipe(Layer.provide(ThreadBrowser.layer))),
       Layer.provide(ProjectHttp.layer),
-      Layer.provide(speechHttpApiLayer),
       Layer.provide(ServerHttp.layerServerEnvironmentHttpApi),
       Layer.provide(WebhookRoute.layer.pipe(Layer.provide(RelayDeliveryProof.layer))),
       Layer.provide(AuthHttp.layerAuthenticatedAuth),
@@ -1035,13 +1005,9 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerAttachmentUploadRoute,
     GuestHttp.layer,
     LinkThreadHttp.layer,
-    DeviceHubProxy.layer,
-    ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
     ServerHttp.layerStaticAndDevRoute,
     Ws.layer,
-    speechStreamRouteLayer,
-    SpeechSynthesisStreams.speechSynthesisAudioRouteLayer,
   ),
   McpGatewayHttp.layer.pipe(
     Layer.provide(
@@ -1090,12 +1056,6 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(layerPullRequestService),
   Layer.provide(layerThreadIssueService),
   Layer.provide(layerIssueService),
-  // The same activity instance RunExecutionService reports to, by layer memoization.
-  Layer.provide(
-    ServerBrowser.layer.pipe(
-      Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),
-    ),
-  ),
   Layer.provide(PreviewBrowser.layer),
   // Links to other environments, shared by clients (WebSocket) and agents (/mcp).
   Layer.provide(
@@ -1104,28 +1064,7 @@ const layerMakeRoutes = Layer.mergeAll(
       Layer.provideMerge(PeerLinks.layer),
     ),
   ),
-  // Grouped because `.pipe` is only typed up to 20 steps.
-  Layer.provide(
-    SpeechSynthesisStreams.layer.pipe(
-      Layer.provideMerge(
-        Layer.mergeAll(
-          SpeechService.layer.pipe(
-            Layer.provide(layerServerSettings),
-            Layer.provide(SpeechCleanupTagger.layer),
-          ),
-          SpeechAligner.layer.pipe(Layer.provideMerge(LocalSpeechSynthesis.layer)),
-          MathSpeech.layer,
-        ).pipe(Layer.provide(SpeechModelStore.layer)),
-      ),
-    ),
-  ),
-  Layer.provide(
-    OpenRouterSignIn.layer.pipe(
-      Layer.provideMerge(CloudSpeech.layer.pipe(Layer.provide(SecretResolver.layer))),
-    ),
-  ),
   Layer.provide(layerServerSettings),
-  Layer.provide(PreviewAutomationBroker.layer),
   Layer.provide(
     ServerSelfUpdate.layer.pipe(
       Layer.provide(layerDesktopAppUpdate),

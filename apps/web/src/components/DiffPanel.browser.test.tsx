@@ -123,7 +123,7 @@ vi.mock("~/editorPreferences", () => ({
   },
 }));
 vi.mock("~/fileContextMenu", () => ({ useFileContextMenuHandler: () => () => {} }));
-vi.mock("~/browser/useOpenLink", () => ({ useOpenLink: () => async () => {} }));
+vi.mock("~/links/useOpenLink", () => ({ useOpenLink: () => async () => {} }));
 vi.mock("./diffs/DiffCommentAnnotation", () => ({
   DiffCommentAnnotation: ({
     kind,

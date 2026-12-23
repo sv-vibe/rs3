@@ -268,7 +268,6 @@ const savedContent = (prompt: string) => ({
   files: [],
   terminalContexts: [],
   reviewComments: [],
-  previewAnnotations: [],
   threadContexts: [],
   environmentContexts: [],
 });

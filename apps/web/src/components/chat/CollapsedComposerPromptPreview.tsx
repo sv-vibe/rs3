@@ -3,8 +3,6 @@ import { isProviderSkillUserInvocable } from "@t3tools/client-runtime/providerSk
 import type { ServerProviderSkill } from "@t3tools/contracts";
 import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
 import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
-import { msg, useMessages } from "gt-react";
 import { fileDisplayName } from "@t3tools/shared/path";
 import {
   CircleDashedIcon,
@@ -12,7 +10,6 @@ import {
   MessageCircleIcon,
   MessagesSquareIcon,
   MonitorIcon,
-  MousePointerClickIcon,
   QuoteIcon,
   TerminalIcon,
 } from "lucide-react";
@@ -40,7 +37,6 @@ const CONTEXT_REFERENCE_ICONS: Record<
   image: () => <ImageIcon />,
   file: (label, theme) => <PierreEntryIcon pathValue={label} kind="file" theme={theme} />,
   terminal: () => <TerminalIcon />,
-  "preview-annotation": () => <MousePointerClickIcon />,
   "review-comment": () => <MessageCircleIcon />,
   thread: () => <MessagesSquareIcon />,
   environment: () => <MonitorIcon />,
@@ -68,13 +64,10 @@ export function CollapsedComposerPromptPreview(props: {
   contextRecords: ComposerDraftContextRecords;
   theme: Theme;
 }) {
-  return renderSegments(props, useMessages());
+  return renderSegments(props);
 }
 
-function renderSegments(
-  props: Parameters<typeof CollapsedComposerPromptPreview>[0],
-  m: ReturnType<typeof useMessages>,
-): ReactNode[] {
+function renderSegments(props: Parameters<typeof CollapsedComposerPromptPreview>[0]): ReactNode[] {
   let offset = 0;
   return splitPromptIntoComposerSegments(props.prompt).map((segment) => {
     const key = offset;
@@ -112,11 +105,7 @@ function renderSegments(
             key={key}
             kind={entry.kind}
             icon={CONTEXT_REFERENCE_ICONS[entry.kind](segment.label, props.theme)}
-            label={
-              entry.kind === "file" && voiceMessageDuration(entry.record) !== null
-                ? m(msg("Voice"))
-                : segment.label
-            }
+            label={segment.label}
           />
         ) : (
           <ContextChipShell

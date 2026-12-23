@@ -167,7 +167,6 @@ it.each([
     questionAttachmentTarget: isQuestion ? target : null,
     pendingUserInputs: isQuestion ? [request] : [],
     composerContextRecords: new Map(),
-    composerImages: [],
     pendingThreadImportsRef: { current: new Map() },
     addComposerFilesToDraft: (files: Parameters<typeof store.addFiles>[1]) =>
       store.addFiles(target, files, { appendReference: !isQuestion }),
@@ -380,7 +379,6 @@ it.each([
       questionAttachmentTarget: null,
       pendingUserInputs: [],
       composerContextRecords: new Map(),
-      composerImages: [],
       pendingThreadImportsRef: { current: new Map() },
       addComposerFilesToDraft: (files: Parameters<typeof store.addFiles>[1]) =>
         store.addFiles(target, files, { appendReference: true }),
@@ -487,7 +485,6 @@ it.each([
       questionAttachmentTarget: null,
       pendingUserInputs: [],
       composerContextRecords: new Map(),
-      composerImages: [],
       pendingThreadImportsRef: { current: new Map() },
       addComposerFilesToDraft: (
         files: Parameters<typeof store.addFiles>[1],

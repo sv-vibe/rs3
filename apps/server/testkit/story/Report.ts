@@ -54,8 +54,6 @@ export const describeStep = (step: Step): string => {
       return `${step.threadId}: [${step.expected.join(", ")}]`;
     case "Absent":
       return `${step.threadId} absent`;
-    case "BrowserFocus":
-      return `${step.threadId} focus=${String(step.expected)}`;
     case "ResumeQueuedRuns":
       return "resumeQueuedRuns";
     case "Advance":

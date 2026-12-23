@@ -31,7 +31,6 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ShellSnapshot,
   type ModelSelection,
-  type PreviewAnnotationPayload,
   type ProviderOptionSelection,
   type ScopedThreadRef,
   type ServerProvider,
@@ -534,18 +533,6 @@ describe("composerDraftStore terminal contexts", () => {
 
 describe("composerDraftStore context persistence", () => {
   const threadRef = scopeThreadRef(TEST_ENVIRONMENT_ID, ThreadId.make("context-persistence"));
-  const annotation: PreviewAnnotationPayload = {
-    id: "retry-note",
-    pageUrl: "http://localhost:3000/checkout",
-    pageTitle: "Checkout",
-    comment: "Keep the cart after a failed payment",
-    elements: [],
-    regions: [{ id: "error-region", rect: { x: 10, y: 20, width: 100, height: 50 } }],
-    strokes: [],
-    styleChanges: [],
-    screenshot: null,
-    createdAt: "2026-09-06T10:00:00.000Z",
-  };
 
   beforeEach(resetComposerDraftStore);
 
@@ -556,9 +543,8 @@ describe("composerDraftStore context persistence", () => {
     };
     const store = useComposerDraftStore.getState();
     store.addTerminalContexts(threadRef, [terminal]);
-    store.addPreviewAnnotation(threadRef, annotation);
     const terminalLink = formatTerminalContextReference(terminal);
-    const prompt = `Inspect ${terminalLink}. Apply [Retry note](t3-context://v1/preview-annotation/preview-annotation_retry-note). Compare ${terminalLink} again.`;
+    const prompt = `Inspect ${terminalLink}. Compare ${terminalLink} again.`;
     store.setPrompt(threadRef, prompt);
     let state = useComposerDraftStore.getState();
     const merge = useComposerDraftStore.persist.getOptions().merge!;
@@ -571,7 +557,6 @@ describe("composerDraftStore context persistence", () => {
       const draft = state.draftsByThreadKey[scopedThreadKey(threadRef)];
       expect(draft?.prompt).toBe(prompt);
       expect(draft?.terminalContexts).toEqual([terminal]);
-      expect(draft?.previewAnnotations).toEqual([annotation]);
     }
   });
 
@@ -863,7 +848,6 @@ describe("composerDraftStore environment contexts", () => {
       buildMessageContext({
         terminalContexts: [],
         reviewComments: [],
-        previewAnnotations: [],
         environmentContexts: restored?.environmentContexts ?? [],
       })?.records,
     ).toEqual([

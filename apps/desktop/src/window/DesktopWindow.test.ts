@@ -49,12 +49,6 @@ import { QUIT_SHORTCUT_CHANNEL } from "../ipc/channels.ts";
 import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 import { QUIT_HOLD_DURATION_MS } from "./QuitHold.ts";
-import {
-  PASSKEY_BRIDGE_ARGUMENT,
-  PRIMARY_PASTE_DISABLED_ARGUMENT,
-} from "../preview/GuestProtocol.ts";
-import * as PreviewManager from "../preview/Manager.ts";
-import * as PreviewPasskeys from "../preview/Passkeys.ts";
 
 const environmentInput = {
   dirname: "/repo/apps/desktop/dist-electron",
@@ -257,7 +251,6 @@ function layerTest(input: {
   readonly openedExternalUrls?: unknown[];
   readonly onCopyText?: (text: string) => Effect.Effect<void>;
   readonly onPopupTemplate?: (input: ElectronMenu.ElectronMenuTemplateInput) => Effect.Effect<void>;
-  readonly previewZoomReapplies?: number[];
   readonly onReveal?: (window: Electron.BrowserWindow) => void;
   readonly focusedWindow?: Electron.BrowserWindow;
   readonly fallbackWindow?: Electron.BrowserWindow;
@@ -267,7 +260,6 @@ function layerTest(input: {
     readonly titleBarOverlay: boolean;
   }>;
   readonly primaryPasteEnabled?: boolean;
-  readonly previewPasskeyBridgeEnabled?: boolean;
 }) {
   let desktopSettings = input.desktopSettings ?? DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS;
   const layerDesktopAppSettings = Layer.succeed(DesktopAppSettings.DesktopAppSettings, {
@@ -369,7 +361,6 @@ function layerTest(input: {
               input.openedExternalUrls?.push(url);
               return true;
             }),
-          openSystemSettings: () => Effect.succeed(true),
           copyText: input.onCopyText ?? (() => Effect.void),
           showItemInFolder: () => Effect.void,
         } satisfies ElectronShell.ElectronShell["Service"]),
@@ -377,22 +368,6 @@ function layerTest(input: {
         layerElectronWindow,
         Layer.succeed(DesktopPrimaryPaste.DesktopPrimaryPaste, {
           enabled: input.primaryPasteEnabled ?? true,
-        }),
-        Layer.mock(PreviewPasskeys.PreviewPasskeys)({
-          bridgeEnabled: input.previewPasskeyBridgeEnabled ?? false,
-          installSessionHandlers: () => {},
-          attachGuest: () => () => {},
-        }),
-        Layer.mock(PreviewManager.PreviewManager)({
-          getBrowserSession: () => Effect.succeed({} as Electron.Session),
-          setMainWindow: input.setPreviewMainWindow ?? (() => Effect.void),
-          prepareWebview: () => Effect.void,
-          isBrowserPartition: (partition) => partition.startsWith("persist:t3code-preview-"),
-          getBrowserPartition: () => Effect.succeed("persist:t3code-preview-test"),
-          reapplyZoom: () =>
-            Effect.sync(() => {
-              input.previewZoomReapplies?.push(input.window.webContents.getZoomLevel());
-            }),
         }),
       ),
     ),
@@ -586,21 +561,16 @@ describe("DesktopWindow", () => {
     }),
   );
 
-  // Chromium hands the main window's zoom level down to embedded preview
-  // guests, so every app zoom has to put the preview browser back at its own
-  // zoom or zooming the UI drags the previewed page with it.
-  it.effect("zooms main with a focused popup and reapplies preview zoom", () =>
+  it.effect("zooms main with a focused popup", () =>
     Effect.gen(function* () {
       const fakeWindow = makeFakeBrowserWindow();
       const popup = makeFakeBrowserWindow();
       const createCount = yield* Ref.make(0);
       const mainWindow = yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none());
-      const previewZoomReapplies: number[] = [];
       const layer = layerTest({
         window: fakeWindow.window,
         createCount,
         mainWindow,
-        previewZoomReapplies,
         focusedWindow: popup.window,
       });
 
@@ -617,7 +587,6 @@ describe("DesktopWindow", () => {
           fakeWindow.setZoomLevel.mock.calls.map(([level]) => level),
           [-0.5, -1, -0.5, 0],
         );
-        assert.deepEqual(previewZoomReapplies, [-0.5, -1, -0.5, 0]);
         assert.equal(popup.setZoomLevel.mock.calls.length, 0);
       }).pipe(Effect.provide(layer));
     }),
@@ -811,48 +780,6 @@ describe("DesktopWindow", () => {
               `window shows nothing after renderer crash ${crash}`,
             );
           }
-        }).pipe(Effect.provide(layer));
-      }),
-  );
-
-  it.effect.each([
-    {
-      primaryPasteEnabled: false,
-      expected: [PASSKEY_BRIDGE_ARGUMENT, PRIMARY_PASTE_DISABLED_ARGUMENT],
-    },
-  ])(
-    "isolates preview guests and passes them the primary-paste setting (enabled: $primaryPasteEnabled)",
-    ({ primaryPasteEnabled, expected }) =>
-      Effect.gen(function* () {
-        const fakeWindow = makeFakeBrowserWindow();
-        const layer = layerTest({
-          window: fakeWindow.window,
-          createCount: yield* Ref.make(0),
-          mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
-          primaryPasteEnabled,
-          previewPasskeyBridgeEnabled: true,
-        });
-
-        yield* Effect.gen(function* () {
-          const desktopWindow = yield* DesktopWindow.DesktopWindow;
-          yield* desktopWindow.handleBackendReady(new URL("http://127.0.0.1:3773"));
-
-          const willAttachWebview = fakeWindow.webContentsListeners.get("will-attach-webview");
-          if (!willAttachWebview) {
-            return yield* Effect.die("will-attach-webview listener was not registered");
-          }
-          const webPreferences: Electron.WebPreferences = { preload: "/repo/elsewhere/other.cjs" };
-          willAttachWebview({ preventDefault: () => {} }, webPreferences, {
-            partition: "persist:t3code-preview-test",
-          });
-
-          assert.deepEqual(webPreferences.additionalArguments, expected);
-          assert.isTrue(webPreferences.contextIsolation);
-          assert.equal(webPreferences.zoomMode, "isolated");
-          assert.equal(
-            webPreferences.preload,
-            "/repo/apps/desktop/dist-electron/preview-pick-preload.cjs",
-          );
         }).pipe(Effect.provide(layer));
       }),
   );
@@ -1063,65 +990,6 @@ describe("DesktopWindow", () => {
         assert.deepEqual(fakeWindow.setOpacity.mock.calls, [[0]]);
         assert.deepEqual(popout.setOpacity.mock.calls, [[0]]);
       }).pipe(Effect.provide(layer), Effect.ensuring(Effect.sync(() => vi.useRealTimers())));
-    }),
-  );
-
-  it.effect("handles the quit shortcut only from a focused Browser page", () =>
-    Effect.gen(function* () {
-      const fakeWindow = makeFakeBrowserWindow();
-      const layer = layerTest({
-        window: fakeWindow.window,
-        createCount: yield* Ref.make(0),
-        mainWindow: yield* Ref.make<Option.Option<Electron.BrowserWindow>>(Option.none()),
-      });
-
-      yield* Effect.gen(function* () {
-        const desktopWindow = yield* DesktopWindow.DesktopWindow;
-        yield* desktopWindow.handleBackendReady(new URL("http://127.0.0.1:3773"));
-
-        const didAttachWebview = fakeWindow.webContentsListeners.get("did-attach-webview");
-        if (!didAttachWebview) {
-          return yield* Effect.die("did-attach-webview listener was not registered");
-        }
-        const guestListeners = new Map<string, (...args: readonly unknown[]) => void>();
-        let focused = false;
-        const guest = {
-          focusedFrame: {},
-          isFocused: () => focused,
-          on: (eventName: string, listener: (...args: readonly unknown[]) => void) => {
-            guestListeners.set(eventName, listener);
-          },
-        };
-        didAttachWebview({}, guest);
-        const guestBeforeInput = guestListeners.get("before-input-event");
-        if (!guestBeforeInput) {
-          return yield* Effect.die("guest before-input-event listener was not registered");
-        }
-
-        const keyDown = {
-          type: "keyDown",
-          key: "q",
-          code: "KeyQ",
-          meta: true,
-          control: false,
-          alt: false,
-          shift: false,
-          isAutoRepeat: false,
-        };
-        const unfocusedEvent = { preventDefault: vi.fn() };
-        guestBeforeInput(unfocusedEvent, keyDown);
-        assert.equal(unfocusedEvent.preventDefault.mock.calls.length, 0);
-
-        focused = true;
-        const focusedEvent = { preventDefault: vi.fn() };
-        guestBeforeInput(focusedEvent, keyDown);
-        assert.equal(focusedEvent.preventDefault.mock.calls.length, 1);
-        yield* Effect.promise(() => Promise.resolve());
-        yield* Effect.promise(() => Promise.resolve());
-        assert.deepEqual(fakeWindow.send.mock.calls, [
-          [QUIT_SHORTCUT_CHANNEL, { state: "down", mode: "hold" }],
-        ]);
-      }).pipe(Effect.provide(layer));
     }),
   );
 

@@ -10,7 +10,7 @@ import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
-import * as PortScanner from "../preview/PortScanner.ts";
+import * as PortScanner from "../ports/PortScanner.ts";
 import * as ServerLifecycleEvents from "../serverLifecycleEvents.ts";
 import { isOtherServerOnBaseDir } from "../serverOwnership.ts";
 import * as ServerSettings from "../serverSettings.ts";

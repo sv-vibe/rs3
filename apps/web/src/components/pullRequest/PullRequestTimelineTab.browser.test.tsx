@@ -10,7 +10,7 @@ const linkState = vi.hoisted(() => ({
   openLink: vi.fn(async () => {}),
   useOpenLink: vi.fn(),
 }));
-vi.mock(import("~/browser/useOpenLink"), () => ({
+vi.mock(import("~/links/useOpenLink"), () => ({
   useOpenLink: (threadRef: unknown) => {
     linkState.useOpenLink(threadRef);
     return linkState.openLink;

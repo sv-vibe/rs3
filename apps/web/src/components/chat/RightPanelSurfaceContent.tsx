@@ -3,9 +3,7 @@ import type {
   EditorId,
   EnvironmentId,
   IssueTrackerKind,
-  PreviewAnnotationPayload,
   ProjectId,
-  ProjectScript,
   ResolvedKeybindingsConfig,
   ScopedThreadRef,
   ThreadLinkedPullRequest,
@@ -16,7 +14,7 @@ import { lazy, Suspense, useState } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
 import SideThreadPane from "./SideThreadPane";
 import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
-import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
+import type { DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
 import { trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
 import { lazyPanel } from "../../lib/lazyPanel";
@@ -31,7 +29,6 @@ import {
   type PersistentThreadTerminalPanelProps,
 } from "../PersistentThreadTerminals";
 import { IssueGlyph } from "../issue/issuePresentation";
-import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
@@ -42,13 +39,7 @@ import {
   ThreadPullRequestsPanel,
 } from "./rightPanelSurfacePreload";
 
-const PreviewPanel = lazyPanel(async () => ({
-  default: (await import("../preview/PreviewPanel")).PreviewPanel,
-}));
 const DiffPanel = lazyPanel(() => import("../DiffPanel"));
-const DevicePanel = lazyPanel(async () => ({
-  default: (await import("../device/DevicePanel")).DevicePanel,
-}));
 const FilePreviewPanel = lazyPanel(() => import("../files/FilePreviewPanel"));
 const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
 
@@ -90,15 +81,10 @@ interface RightPanelSurfaceContentProps {
   readonly visible: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly keybindings: ResolvedKeybindingsConfig;
-  readonly previewScripts: ReadonlyArray<ProjectScript> | undefined;
   readonly workspaceMutationId: string | null;
   /** What the diff is read under, as the Changes totals are; see `useWorkspaceRevision`. */
   readonly workspaceRevision: string | null;
   readonly getShortcutContext: () => ShortcutMatchContext;
-  readonly onSendAnnotation: (
-    annotation: PreviewAnnotationPayload,
-    image: ComposerImageAttachment | null,
-  ) => void;
   readonly onCloseSurface: (surface: RightPanelSurface) => void;
   readonly terminal: RightPanelTerminalProps;
   readonly pullRequest: RightPanelPullRequestProps;
@@ -223,7 +209,6 @@ function FilePanel(
       environmentId={props.environmentId}
       cwd={files.workspaceRoot ?? ""}
       projectName={files.projectName ?? ""}
-      projectId={files.projectId}
       threadRef={threadRef}
       composerDraftTarget={props.composerDraftTarget}
       keybindings={props.keybindings}
@@ -254,19 +239,6 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
   const gt = useGT();
   if (surface === null) return null;
   switch (surface.kind) {
-    case "preview":
-      return (
-        <Suspense fallback={null}>
-          <PreviewPanel
-            mode="embedded"
-            threadRef={threadRef}
-            tabId={surface.resourceId}
-            configuredUrls={getConfiguredPreviewUrls(props.previewScripts)}
-            visible={visible}
-            onSendAnnotation={props.onSendAnnotation}
-          />
-        </Suspense>
-      );
     case "terminal":
       return (
         <PersistentThreadTerminalPanel
@@ -438,22 +410,6 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
           }
           onClose={() => onCloseSurface(surface)}
         />
-      );
-    case "device":
-      return (
-        <Suspense fallback={null}>
-          <DevicePanel
-            mode="embedded"
-            threadRef={threadRef}
-            key={surface.id}
-            surface={surface}
-            visible={visible}
-            onDismissSetup={() => {
-              props.onCloseSurface(surface);
-              useRightPanelStore.getState().show(threadRef);
-            }}
-          />
-        </Suspense>
       );
     case "files":
     case "file":

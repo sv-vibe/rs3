@@ -142,7 +142,7 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { ChangeBreakdownGrid } from "./pullRequest/ChangeBreakdownGrid";
-import { useOpenLink } from "~/browser/useOpenLink";
+import { useOpenLink } from "~/links/useOpenLink";
 
 /** The folder a Git actions control acts on: a thread's own folder or a tracked repository. */
 export interface GitActionsTarget {
@@ -359,10 +359,7 @@ function GitActionProgressButtonContent({
       id={id}
       aria-atomic="false"
       aria-live="polite"
-      className={cn(
-        "grid min-w-0 flex-1 items-center",
-        "grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[1.125rem] gap-x-2.5",
-      )}
+      className="grid min-w-0 flex-1 items-center grid-cols-[auto_minmax(0,1fr)_auto] grid-rows-[1.125rem] gap-x-2.5"
       role="status"
     >
       <Spinner aria-hidden="true" size="md" tone="muted" className="row-start-1" />

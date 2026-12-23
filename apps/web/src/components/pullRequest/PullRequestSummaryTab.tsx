@@ -43,7 +43,7 @@ import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { cn } from "~/lib/utils";
 import { markdownProseDirection } from "~/textDirection";
 import { LRUCache } from "~/lib/lruCache";
-import { useOpenLink } from "~/browser/useOpenLink";
+import { useOpenLink } from "~/links/useOpenLink";
 import { RelativeTime } from "~/components/RelativeTime";
 import { useClientSettings } from "~/hooks/useSettings";
 import { formatFullTimestamp } from "~/timestampFormat";
@@ -156,7 +156,7 @@ function CommentIdentity({
               className="text-muted-foreground hover:text-foreground hover:underline"
               onClick={(event) => {
                 event.preventDefault();
-                void openLink(url, { event }).catch(console.error);
+                void openLink(url).catch(console.error);
               }}
             />
           ) : (

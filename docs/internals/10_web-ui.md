@@ -141,9 +141,6 @@ The code runs in one window and the nodes live in another, so:
   `Suspense`. React can delay committing a suspended tree, and
   Tiptap destroys an editor that is not committed right after its first render. A lazy chat
   crashed the composer on the first pop-out of each launch.
-- A desktop-hosted browser page is a webview in the main document, and Electron destroys a
-  webview that moves. `BrowserSurfaceSlot` does not present it in a pop-out; it offers the way
-  back instead.
 
 ## React Compiler
 

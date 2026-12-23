@@ -1,8 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
-  AuthPreviewOperateScope,
   AuthTerminalOperateScope,
   type DiscoveredLocalServer,
   type EnvironmentId,
@@ -12,24 +10,17 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { isLoopbackHost } from "@t3tools/shared/preview";
 import { useMessages, T, useGT, Var } from "gt-react";
 
 import { CableIcon, GlobeIcon, SquareIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
-import { memo, type MouseEvent, useState } from "react";
+import { memo, useState } from "react";
 
-import {
-  resolveExternalServerUrl,
-  tunnelsEnvironmentLoopback,
-} from "../../browser/browserTargetResolver";
-import { readLocalApi } from "../../localApi";
-import { cn, isMacPlatform } from "../../lib/utils";
+import { useOpenInSystemBrowser } from "../../links/useOpenInSystemBrowser";
+import { cn } from "../../lib/utils";
 import { useThreadDiscoveredPorts } from "../../portDiscoveryState";
-import { readEnvironment } from "../../state/environments";
 import {
   canForwardPorts,
   findPortForward,
-  forwardedUrl,
   forwardPort,
   stopPortForward,
   useForwardLocality,
@@ -39,7 +30,6 @@ import { environmentPresentations } from "../../state/presentation";
 import { previewEnvironment } from "../../state/preview";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { openDiscoveredPort } from "../preview/openDiscoveredPort";
 import { Spinner } from "../ui/spinner";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
@@ -74,7 +64,6 @@ function ThreadServersList(props: ThreadServersPanelProps) {
   const m = useMessages();
   const gt = useGT();
   const servers = useThreadDiscoveredPorts(props);
-  const canOpen = useEnvironmentScope(props.environmentId, AuthPreviewOperateScope);
   const canStop = useAtomValue(
     previewEnvironment.stopLocalServer.permissionAtom(props.environmentId),
   );
@@ -93,7 +82,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
     useEnvironmentScope(props.environmentId, AuthTerminalOperateScope) && canForwardEnv;
   const locality = useForwardLocality(forwardable ? props.environmentId : null);
   const canForward = locality === "remote";
-  const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
+  const openInSystemBrowser = useOpenInSystemBrowser(props.environmentId);
   const stopServer = useAtomCommand(previewEnvironment.stopLocalServer, {
     label: "thread server stop",
   });
@@ -102,8 +91,6 @@ function ThreadServersList(props: ThreadServersPanelProps) {
   const [visibleCount, setVisibleCount] = useState(SERVER_PAGE_COUNT);
 
   if (servers.length === 0) return null;
-  const externalClickLabel = isMacPlatform(navigator.platform) ? "⌘-click" : "Ctrl-click";
-  const threadRef = scopeThreadRef(props.environmentId, props.threadId);
   const hiddenCount = Math.max(0, servers.length - visibleCount);
 
   const reportFailure = (title: string, error: unknown) => {
@@ -116,49 +103,10 @@ function ThreadServersList(props: ThreadServersPanelProps) {
     );
   };
 
-  const open = async (server: DiscoveredLocalServer, event: MouseEvent<HTMLElement>) => {
-    if (event.button > 1) return;
-    // Like links: modified and middle clicks go to the system browser.
-    if (event.metaKey || event.ctrlKey || event.button === 1) {
-      event.preventDefault();
-      // This machine's browser reaches another environment's loopback only through a forward.
-      // Starting a forward runs the probe; only a confirmed local environment opens directly.
-      const forwarding = forwardable && locality !== "local";
-      const url = forwarding
-        ? await forwardPort(props.environmentId, server.port, m).then(
-            (forward) => forwardedUrl(forward, server.url),
-            (error: unknown) => {
-              reportFailure(gt`Could not forward port ${{ port: server.port }}`, error);
-              return null;
-            },
-          )
-        : resolveExternalServerUrl(props.environmentId, server.url);
-      if (url === null) return;
-      // Without a forward, a remote environment's localhost would open this machine's instead.
-      if (
-        !forwarding &&
-        locality !== "local" &&
-        tunnelsEnvironmentLoopback(readEnvironment(props.environmentId)?.entry.target) &&
-        isLoopbackHost(new URL(url).hostname)
-      ) {
-        reportFailure(
-          gt`Unable to open in browser`,
-          new Error(
-            gt`localhost:${{ port: server.port }} runs on another machine, and port forwarding isn't available for it right now.`,
-          ),
-        );
-        return;
-      }
-      await readLocalApi()
-        ?.shell.openExternal(url)
-        .catch((error: unknown) => reportFailure(gt`Unable to open in browser`, error));
-      return;
-    }
-    const result = await openDiscoveredPort({ threadRef, port: server, openPreview });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      reportFailure(gt`Unable to open preview`, squashAtomCommandFailure(result));
-    }
-  };
+  const open = (server: DiscoveredLocalServer) =>
+    void openInSystemBrowser(server.url).catch((error: unknown) =>
+      reportFailure(gt`Unable to open in browser`, error),
+    );
 
   const stop = async (server: DiscoveredLocalServer) => {
     if (server.pid === null || stoppingKey !== null) return;
@@ -212,9 +160,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                       variant="ghost"
                       part="row"
                       multiline
-                      disabled={!canOpen}
-                      onClick={(event) => void open(server, event)}
-                      onAuxClick={(event) => void open(server, event)}
+                      onClick={() => open(server)}
                     />
                   }
                 >
@@ -249,9 +195,7 @@ function ThreadServersList(props: ThreadServersPanelProps) {
                   </span>
                 </TooltipTrigger>
                 <TooltipPopup side="left">
-                  <T>
-                    Open in the browser panel. <Var>{externalClickLabel}</Var> for your browser.
-                  </T>
+                  <T>Open in your browser</T>
                 </TooltipPopup>
               </Tooltip>
               {actionCount > 0 ? (

@@ -41,7 +41,6 @@ import { manageTailscaleServe } from "@t3tools/tailscale";
 import { m } from "../i18n/messages.ts";
 import * as DesktopObservability from "../app/DesktopObservability.ts";
 import * as DesktopTelemetryPublisher from "../telemetry/DesktopTelemetryPublisher.ts";
-import * as DesktopBrowserHost from "../preview/DesktopBrowserHost.ts";
 import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
 
 const INITIAL_RESTART_DELAY = Duration.millis(500);
@@ -832,7 +831,6 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
   | NetService.NetService
   | DesktopObservability.DesktopBackendOutputLogFactory
   | DesktopTelemetryPublisher.DesktopTelemetryPublisher
-  | DesktopBrowserHost.DesktopBrowserHost
   | DesktopWslEnvironment.DesktopWslEnvironment
   | Scope.Scope
 > {
@@ -841,7 +839,6 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
   const backendOutputLogFactory = yield* DesktopObservability.DesktopBackendOutputLogFactory;
   const backendOutputLog = yield* backendOutputLogFactory.forInstance(spec.id);
   const desktopTelemetryPublisher = yield* DesktopTelemetryPublisher.DesktopTelemetryPublisher;
-  const desktopBrowserHost = yield* DesktopBrowserHost.DesktopBrowserHost;
   const wslEnvironment = yield* DesktopWslEnvironment.DesktopWslEnvironment;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const httpClient = yield* HttpClient.HttpClient;
@@ -1132,8 +1129,6 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
             ...config.value,
             ...(spec.trackProcess === undefined ? {} : { trackProcess: spec.trackProcess }),
             desktopTelemetryStream: desktopTelemetryPublisher.encoded,
-            desktopBrowserStream: desktopBrowserHost.events,
-            onDesktopBrowserCommand: desktopBrowserHost.handleCommandLine,
             onDesktopTelemetryControl: (message) =>
               desktopTelemetryPublisher.handleControlForSource(spec.id, message),
             onStarted: Effect.fn("desktop.backendInstance.onStarted")(function* (pid) {

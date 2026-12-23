@@ -18,7 +18,6 @@ import { type DatabaseMigrationProgress, DEFAULT_CLIENT_SETTINGS } from "@t3tool
 import * as DesktopAssets from "../app/DesktopAssets.ts";
 import * as DesktopClerk from "../app/DesktopClerk.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
-import * as DesktopPrimaryPaste from "../app/DesktopPrimaryPaste.ts";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as DesktopState from "../app/DesktopState.ts";
 import * as ElectronMenu from "../electron/ElectronMenu.ts";
@@ -36,13 +35,6 @@ import {
   WINDOW_FULLSCREEN_STATE_CHANNEL,
   WINDOW_HIDDEN_STATE_CHANNEL,
 } from "../ipc/channels.ts";
-import {
-  PASSKEY_BRIDGE_ARGUMENT,
-  PRIMARY_PASTE_DISABLED_ARGUMENT,
-} from "../preview/GuestProtocol.ts";
-import { trackHostComposition } from "../preview/GuestInput.ts";
-import * as PreviewManager from "../preview/Manager.ts";
-import * as PreviewPasskeys from "../preview/Passkeys.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
@@ -127,12 +119,9 @@ type DesktopWindowRuntimeServices =
   | ElectronShell.ElectronShell
   | ElectronTheme.ElectronTheme
   | ElectronWindow.ElectronWindow
-  | DesktopRendererHistory.DesktopRendererHistory
-  | PreviewManager.PreviewManager;
+  | DesktopRendererHistory.DesktopRendererHistory;
 
-export type DesktopWindowError =
-  | ElectronWindow.ElectronWindowCreateError
-  | PreviewManager.PreviewManagerError;
+export type DesktopWindowError = ElectronWindow.ElectronWindowCreateError;
 
 export type MainWindowZoomDirection = "in" | "out" | "reset";
 export type MainWindowContentsCommand = "reload" | "forceReload" | "toggleDevTools";
@@ -498,9 +487,6 @@ export const make = Effect.gen(function* () {
   const electronShell = yield* ElectronShell.ElectronShell;
   const electronTheme = yield* ElectronTheme.ElectronTheme;
   const electronWindow = yield* ElectronWindow.ElectronWindow;
-  const previewManager = yield* PreviewManager.PreviewManager;
-  const previewPasskeys = yield* PreviewPasskeys.PreviewPasskeys;
-  const primaryPaste = yield* DesktopPrimaryPaste.DesktopPrimaryPaste;
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
   const electronApp = yield* ElectronApp.ElectronApp;
@@ -545,10 +531,7 @@ export const make = Effect.gen(function* () {
 
   const currentMainWindow = electronWindow.currentMainOrFirst.pipe(Effect.flatMap(withoutSplash));
 
-  const zoomWindow = Effect.fn("desktop.window.zoomWindow")(function* (
-    window: Electron.BrowserWindow,
-    direction: MainWindowZoomDirection,
-  ) {
+  const zoomWindow = (window: Electron.BrowserWindow, direction: MainWindowZoomDirection) => {
     const webContents = window.webContents;
     webContents.setZoomLevel(
       direction === "reset" ? 0 : webContents.getZoomLevel() + (direction === "in" ? 0.5 : -0.5),
@@ -558,16 +541,13 @@ export const make = Effect.gen(function* () {
       popout.webContents.setZoomLevel(webContents.getZoomLevel());
       if (environment.platform === "darwin") syncMacosWindowButtons(popout);
     }
-    // App zoom propagates to guests; restore each preview's own zoom.
-    yield* previewManager.reapplyZoom();
-  });
+  };
 
   const createWindow = Effect.fn("desktop.window.createWindow")(function* (): Effect.fn.Return<
     Option.Option<Electron.BrowserWindow>,
     DesktopWindowError
   > {
     if (yield* Ref.get(desktopState.quitting)) return Option.none();
-    yield* previewManager.getBrowserSession();
     const applicationUrl = getDesktopUrl(environment.isDevelopment);
     const iconPaths = yield* assets.iconPaths;
     const iconOption = getIconOption(iconPaths, environment.platform);
@@ -615,8 +595,6 @@ export const make = Effect.gen(function* () {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
-        webviewTag: true,
-        // Guest fullscreen propagates to the embedder; both must opt out to keep it inside the webview.
         // The app's own fullscreen elements reach OS fullscreen through syncHtmlFullscreen.
         disableHtmlFullscreenWindowResize: true,
       },
@@ -711,73 +689,24 @@ export const make = Effect.gen(function* () {
     );
     flushMainWindowBounds = flushBoundsPersist;
 
-    yield* previewManager.setMainWindow(window);
     if (yield* Ref.get(desktopState.quitting)) {
       yield* electronWindow.destroyAll;
       return Option.none();
     }
-    window.webContents.on("dom-ready", () => {
-      void trackHostComposition(window.webContents).catch(() => {});
-    });
-    window.webContents.on("will-attach-webview", (event, webPreferences, params) => {
-      if (
-        typeof params.partition !== "string" ||
-        !previewManager.isBrowserPartition(params.partition)
-      ) {
-        event.preventDefault();
-        return;
-      }
-      // The guest always runs the app's own preload, whatever the element asked for.
-      webPreferences.preload = environment.previewPickPreloadPath;
-      webPreferences.sandbox = true;
-      webPreferences.nodeIntegration = false;
-      webPreferences.nodeIntegrationInSubFrames = false;
-      webPreferences.contextIsolation = true;
-      webPreferences.disableHtmlFullscreenWindowResize = true;
-      // Default mode keys zoom by host across the partition and resets it to app zoom on every
-      // cross-document commit; isolated keeps each tab's zoom on its own frame across navigations.
-      webPreferences.zoomMode = "isolated";
-      if (previewPasskeys.bridgeEnabled) {
-        webPreferences.additionalArguments = [
-          ...(webPreferences.additionalArguments ?? []),
-          PASSKEY_BRIDGE_ARGUMENT,
-        ];
-      }
-      if (!primaryPaste.enabled) {
-        webPreferences.additionalArguments = [
-          ...(webPreferences.additionalArguments ?? []),
-          PRIMARY_PASTE_DISABLED_ARGUMENT,
-        ];
-      }
-    });
 
     const contextMenuContents = new WeakSet<Electron.WebContents>();
     const installContextMenu = (
       ownerWindow: Electron.BrowserWindow,
       contents: Electron.WebContents,
-      isBrowserContents = false,
     ): void => {
       if (contextMenuContents.has(contents)) return;
       contextMenuContents.add(contents);
       contents.on("context-menu", (event, params) => {
         event.preventDefault();
         if (contents.isDestroyed() || ownerWindow.isDestroyed()) return;
-        // Right-clicking a guest may leave native editing roles targeting the host renderer.
         contents.focus();
 
         const menuTemplate: Electron.MenuItemConstructorOptions[] = [];
-
-        if (isBrowserContents) {
-          menuTemplate.push(
-            {
-              label: m(msg("Reload")),
-              click: () => {
-                if (!contents.isDestroyed()) contents.reload();
-              },
-            },
-            { type: "separator" },
-          );
-        }
 
         if (params.misspelledWord) {
           for (const suggestion of params.dictionarySuggestions.slice(0, 5)) {
@@ -867,14 +796,10 @@ export const make = Effect.gen(function* () {
         );
       });
       contents.on("did-create-window", (popup) => {
-        installContextMenu(popup, popup.webContents, isBrowserContents);
+        installContextMenu(popup, popup.webContents);
       });
     };
     installContextMenu(window, window.webContents);
-    window.webContents.on("did-attach-webview", (_event, contents) => {
-      installContextMenu(window, contents, true);
-      void runPromise(previewManager.prepareWebview(contents));
-    });
 
     // Popups from every frame in this window arrive here without a caller, so only web links
     // pass. The app opens editors and other applications over IPC.
@@ -1040,23 +965,6 @@ export const make = Effect.gen(function* () {
     if (altMenuTap) {
       window.on("blur", altMenuTap.reset);
     }
-    // A focused Browser page receives the keys instead of the app page.
-    window.webContents.on("did-attach-webview", (_event, contents) => {
-      contents.on("before-input-event", (inputEvent, input) => {
-        // Agent input reaches unfocused pages too; only a page holding keyboard focus counts.
-        if (window.isDestroyed() || !contents.isFocused() || contents.focusedFrame === null) {
-          return;
-        }
-        quitShortcutHandler(inputEvent, input);
-        if (window.isDestroyed()) return;
-        altMenuTap?.onKey(input);
-      });
-      if (altMenuTap) {
-        contents.on("input-event", (_inputEvent, input) => {
-          if (input.type === "mouseDown" || input.type === "mouseWheel") altMenuTap.disarm();
-        });
-      }
-    });
     window.webContents.on("before-input-event", (event, input) => {
       quitShortcutHandler(event, input);
       if (window.isDestroyed()) return;
@@ -1084,10 +992,10 @@ export const make = Effect.gen(function* () {
         window.webContents.send(TRACKPAD_SCROLL_END_CHANNEL);
       }
     });
-    // Ctrl+wheel bypasses menus; guest contents emit their own zoom-changed event.
+    // Ctrl+wheel bypasses menus.
     window.webContents.on("zoom-changed", (_event, direction) => {
       if (window.isDestroyed()) return;
-      runFork(zoomWindow(window, direction));
+      zoomWindow(window, direction);
     });
 
     // The renderer titles the window after the open thread; only a blank title
@@ -1522,7 +1430,7 @@ export const make = Effect.gen(function* () {
       if (Option.isNone(window) || window.value.isDestroyed()) {
         return;
       }
-      yield* zoomWindow(window.value, direction);
+      yield* Effect.sync(() => zoomWindow(window.value, direction));
     }),
     allowThreadPopout: Effect.fn("desktop.window.allowThreadPopout")(function* (name) {
       yield* Effect.sync(() => {

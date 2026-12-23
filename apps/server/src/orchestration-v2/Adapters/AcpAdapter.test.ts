@@ -276,7 +276,6 @@ const setMcpSession = Effect.fn("setMcpSession")(function* (opts: {
   readonly instanceId: ProviderInstanceId;
   readonly endpoint?: string;
   readonly token?: string;
-  readonly browserToolsAvailable?: boolean;
   readonly capabilities?: ReadonlySet<string>;
   readonly tools?: Parameters<
     McpProviderSessions.McpProviderSessions["Service"]["set"]
@@ -289,7 +288,6 @@ const setMcpSession = Effect.fn("setMcpSession")(function* (opts: {
     providerInstanceId: opts.instanceId,
     endpoint: opts.endpoint ?? "http://127.0.0.1:43123/mcp",
     authorizationHeader: opts.token ?? `Bearer ${opts.id}-token`,
-    browserToolsAvailable: opts.browserToolsAvailable ?? true,
     ...(opts.capabilities === undefined ? {} : { capabilities: opts.capabilities }),
     ...(opts.tools === undefined ? {} : { tools: opts.tools }),
   });
@@ -973,7 +971,6 @@ describe("AcpAdapter", () => {
           id: "instruction-transitions",
           threadId,
           instanceId,
-          browserToolsAvailable: false,
         });
         const acp = yield* openAcpHarness({
           instanceId,
@@ -3086,8 +3083,6 @@ describe("AcpAdapter", () => {
               state: {
                 interactionMode: "default",
                 hasT3Mcp: false,
-                hasDeviceTools: false,
-                hasBrowserTools: false,
               },
             });
             yield* ctrl.emitSessionUpdate(u.user(envelope), target, { isReplay: true });
@@ -3112,8 +3107,6 @@ describe("AcpAdapter", () => {
       const state = {
         interactionMode: "default",
         hasT3Mcp: false,
-        hasDeviceTools: false,
-        hasBrowserTools: false,
       } as const;
       const prompt = `${"x".repeat(79_997)}END`;
       const envelope = t3AcpPromptWithInstructions({ prompt, state });
@@ -3847,7 +3840,6 @@ describe("AcpAdapter", () => {
         threadId,
         instanceId,
         endpoint: `http://127.0.0.1:${address.port}/mcp`,
-        browserToolsAvailable: false,
       });
       const acp = yield* openAcpHarness({
         instanceId,
@@ -4067,7 +4059,6 @@ describe("AcpAdapter", () => {
         instanceId,
         endpoint: "http://127.0.0.1:43124/mcp",
         token: "Bearer rollback-target-token",
-        browserToolsAvailable: false,
       });
       const promptGate = yield* Deferred.make<void>();
       let sessionEventCount = 0;
@@ -5233,7 +5224,6 @@ describe("AcpAdapter", () => {
         providerInstanceId: instanceId,
         endpoint: "http://127.0.0.1:43123/mcp",
         authorizationHeader: "Bearer paths-token",
-        browserToolsAvailable: true,
         tools: {
           servers: [
             {

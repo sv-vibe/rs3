@@ -599,7 +599,6 @@ const cleanupFixture = (
           ...settings,
           storageCleanup: {
             ...settings.storageCleanup,
-            browserArtifactsAfterDays: 8,
             logsAfterDays: 8,
           },
         };
@@ -3734,39 +3733,24 @@ describe("storage cleanup reports and local file policies", () => {
         }),
       ),
   );
-  it.live("aggregates expired artifacts and rotated logs while retaining current logs", () =>
+  it.live("aggregates rotated logs while retaining current logs", () =>
     runCleanupTest(
       Effect.gen(function* () {
         const { service, fs, config, enableFiles, disable } = yield* cleanupFixture();
         disable();
         enableFiles();
-        yield* fs.makeDirectory(config.browserArtifactsDir, { recursive: true });
         yield* fs.makeDirectory(config.logsDir, { recursive: true });
-        const screenshot = `${config.browserArtifactsDir}/one.png`;
-        const video = `${config.browserArtifactsDir}/two.webm`;
         const currentLog = `${config.logsDir}/server.log`;
         const rotatedLog = `${currentLog}.1`;
-        yield* fs.writeFileString(screenshot, "capture");
-        yield* fs.writeFileString(video, "start");
-        yield* fs.truncate(video, 1024 * 1024);
         yield* fs.writeFileString(currentLog, "current");
         yield* fs.writeFileString(rotatedLog, "log");
         yield* fs.link(currentLog, `${currentLog}.2`);
-        for (const file of [screenshot, video, currentLog, rotatedLog]) {
+        for (const file of [currentLog, rotatedLog]) {
           yield* fs.utimes(file, 1, 1);
         }
-        const artifactBytes =
-          (yield* allocatedBytes(fs, screenshot)) + (yield* allocatedBytes(fs, video));
         const logBytes = yield* allocatedBytes(fs, rotatedLog);
         const report = yield* service.runNow;
         expect(report.entries.filter((entry) => entry.kind !== "worktree")).toMatchObject([
-          {
-            kind: "browser-artifacts",
-            outcome: "removed",
-            reason: "Removed 2 browser artifacts",
-            bytes: artifactBytes,
-            files: 2,
-          },
           {
             kind: "logs",
             outcome: "removed",
@@ -3775,8 +3759,7 @@ describe("storage cleanup reports and local file policies", () => {
             files: 2,
           },
         ]);
-        expect(report.bytesFreed).toBe(artifactBytes + logBytes);
-        expect(yield* fs.readDirectory(config.browserArtifactsDir)).toEqual([]);
+        expect(report.bytesFreed).toBe(logBytes);
         expect(yield* fs.readFileString(currentLog)).toBe("current");
         expect(yield* fs.exists(rotatedLog)).toBe(false);
         expect(yield* fs.exists(`${currentLog}.2`)).toBe(false);
@@ -3828,11 +3811,7 @@ describe("storage cleanup reports and local file policies", () => {
         const report = yield* service.runNow;
         expect(report.entries[0]).toMatchObject({ outcome: "failed" });
         expect(report.entries[0]?.reason).toContain("git worktree remove: fatal:");
-        expect(report.entries.map((entry) => entry.kind)).toEqual([
-          "worktree",
-          "browser-artifacts",
-          "logs",
-        ]);
+        expect(report.entries.map((entry) => entry.kind)).toEqual(["worktree", "logs"]);
       }),
     ),
   );

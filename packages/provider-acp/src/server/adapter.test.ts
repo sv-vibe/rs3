@@ -15,7 +15,6 @@ describe("acpMcpContext", () => {
         providerInstanceId: ProviderInstanceId.make("fx"),
         endpoint,
         authorizationHeader: "Bearer session",
-        browserToolsAvailable: false,
         tools: {
           servers: [
             {

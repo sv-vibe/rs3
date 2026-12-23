@@ -52,21 +52,16 @@ environment without proxying traffic. A [hosted pairing URL](../../apps/web/src/
 puts the backend target in the query and the pairing secret in the URL fragment so the secret never
 reaches the hosted origin, then strips it from history.
 
-## Desktop previews tunnel loopback
+## Port forwarding tunnels loopback
 
-A desktop webview for a remote environment keeps `localhost` URLs and tunnels loopback connections
-through `/api/preview/tunnel` on the environment's own origin:
+A forwarded port is a local listener on the desktop that tunnels loopback connections through
+`/api/preview/tunnel` on the environment's own origin:
 
-- **Fixed SOCKS5 proxy, not PAC.** Chromium ignores PAC scripts for loopback hosts. Use a fixed
-  proxy that routes only loopback through the tunnel (excluding link-local addresses) and never
-  falls back directly—a failed or disabled tunnel must error rather than silently load the
-  reviewer's own localhost.
 - **Media tickets and local-owner check.** Desktop main holds no environment credentials, so the
-  renderer supplies a media ticket per connection (also tracking route switches). Because Chromium
-  cannot authenticate to SOCKS5 and a forwarded port is a plain local port, on Linux and macOS both
-  listeners serve only connections the system attributes to the current OS user (`/proc/net/tcp`
+  renderer supplies a media ticket per connection (also tracking route switches). Because a
+  forwarded port is a plain local port, on Linux and macOS its listener serves only connections the system attributes to the current OS user (`/proc/net/tcp`
   on Linux, `lsof` on macOS), and a connection whose owner cannot be read is refused. On Windows
-  the listeners do not check the owner.
+  the listener does not check the owner.
 
 ## Access and process ownership are separate
 

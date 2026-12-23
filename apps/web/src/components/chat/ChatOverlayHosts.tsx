@@ -2,7 +2,6 @@ import type {
   EnvironmentId,
   MessageId,
   OrchestrationV2ThreadProjection,
-  ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
 import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-repositories";
@@ -11,8 +10,6 @@ import { T, Var } from "gt-react";
 import { Atom } from "effect/reactivity";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { useRightPanelStore } from "~/rightPanelStore";
-import { DeviceSetup } from "../device/DeviceSetup";
 import { PullRequestThreadDialog } from "../PullRequestThreadDialog";
 import {
   AlertDialog,
@@ -24,10 +21,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
-import { WizardPopup } from "../ui/wizard";
 import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
-import { useDeviceState } from "../../state/device";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
 import { registerChatOverlay } from "./threadOverlayRetention";
@@ -104,46 +98,6 @@ export function PullRequestThreadDialogHost(props: {
       }}
       onPrepared={(input) => (isCurrent() ? props.onPrepared(input) : undefined)}
     />
-  );
-}
-
-const deviceSetupDialogAtom = makeThreadOverlayAtom<true>("device-setup-dialog");
-
-export function openDeviceSetupDialog(threadKey: string): void {
-  appAtomRegistry.set(deviceSetupDialogAtom, { threadKey, value: true });
-}
-
-function DeviceSetupDialogContent(props: { readonly threadRef: ScopedThreadRef }) {
-  const { state } = useDeviceState(props.threadRef.environmentId);
-  return (
-    <DeviceSetup
-      environmentId={props.threadRef.environmentId}
-      state={state}
-      onComplete={() => {
-        useRightPanelStore.getState().open(props.threadRef, "device");
-        closeThreadOverlay(deviceSetupDialogAtom);
-      }}
-    />
-  );
-}
-
-export function DeviceSetupDialogHost(props: {
-  readonly threadKey: string | null;
-  readonly threadRef: ScopedThreadRef | null;
-}) {
-  const open = useThreadOverlay(deviceSetupDialogAtom, props.threadKey) !== null;
-  const { threadRef } = props;
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) closeThreadOverlay(deviceSetupDialogAtom);
-      }}
-    >
-      <WizardPopup>
-        {open && threadRef ? <DeviceSetupDialogContent threadRef={threadRef} /> : null}
-      </WizardPopup>
-    </Dialog>
   );
 }
 

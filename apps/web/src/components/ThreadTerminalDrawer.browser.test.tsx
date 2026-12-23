@@ -447,14 +447,12 @@ it("closes an exited terminal on its own thread after navigating to one reusing 
 it("hands thread navigation shortcuts from a focused terminal back to the app", async () => {
   const { other: threadRef } = setup();
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
-  useRightPanelStore.getState().openBrowser(threadRef, null);
   await using _screen = await render(
     <Drawer
       threadRef={threadRef}
       onCloseTerminal={() => {}}
       keybindings={compileResolvedKeybindingsConfig([
         ...DEFAULT_KEYBINDINGS,
-        { key: "ctrl+r", command: "thread.next", when: "!previewOpen" },
         { key: "ctrl+g", command: "thread.previous", when: "terminalOpen" },
       ])}
     />,
@@ -472,11 +470,8 @@ it("hands thread navigation shortcuts from a focused terminal back to the app", 
     false,
   ]);
   expect(terminalHandles("C", "KeyC")).toBe(true);
-  // Sidebar sees the open preview and the closed drawer and rejects these, so the shell keeps them.
-  expect([terminalHandles("r", "KeyR", false), terminalHandles("g", "KeyG", false)]).toEqual([
-    true,
-    true,
-  ]);
+  // Sidebar sees the closed drawer and rejects this, so the shell keeps it.
+  expect(terminalHandles("g", "KeyG", false)).toBe(true);
 });
 
 it("refocuses and selects the find query when the find shortcut is pressed inside the find bar", async () => {

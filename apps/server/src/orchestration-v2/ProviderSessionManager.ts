@@ -1,7 +1,6 @@
 import * as NodeUtil from "node:util";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CommandId,
   isOrchestrationV2WorkActive,
@@ -58,8 +57,7 @@ import {
 import * as DocumentText from "../provider/DocumentText.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
-import * as PortScanner from "../preview/PortScanner.ts";
-import * as ProjectService from "../project/ProjectService.ts";
+import * as PortScanner from "../ports/PortScanner.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   EMPTY_MCP_PROVIDER_SESSION_TOOLS,
@@ -544,9 +542,7 @@ export const layerWithOptions = (
       const prepareTextCache = yield* DocumentText.makeAttachmentTextPreparer();
       const mcpSessionRegistry = yield* McpSessionRegistry.McpSessionRegistry;
       const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
-      /** Unreadable settings must preserve explicit browser-access opt-outs. */
       const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
-      const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
       const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
       const withEnvironmentReferences = Effect.fn(
         "ProviderSessionManagerV2.withEnvironmentReferences",
@@ -631,8 +627,6 @@ export const layerWithOptions = (
             return {
               mcpProject: undefined,
               mcpGatewayEnabled: false,
-              browser: true,
-              device: false,
               tools: EMPTY_MCP_PROVIDER_SESSION_TOOLS,
             };
           let settingsRead: ServerSettingsValue | undefined;
@@ -640,44 +634,16 @@ export const layerWithOptions = (
             const settings = yield* serverSettings.value.getSettings;
             settingsRead = settings;
             const thread = yield* projectionStore.getThread(threadId);
-            const mcp = {
+            return {
               mcpProject: mcpProjectFor(settings, thread),
               mcpGatewayEnabled: settings.mcpGatewayEnabled,
               tools: resolveAgentTools(settings, thread.projectId, thread.toolOverrides),
-            };
-            const entries = Object.values(settings.projectSettingsOverrides);
-            const browserOverridden = entries.some(
-              (entry) => entry.enableAgentBrowserAccess !== undefined,
-            );
-            const deviceOverridden = entries.some(
-              (entry) => entry.enableAgentDeviceAccess !== undefined,
-            );
-            if (browserOverridden || deviceOverridden) {
-              const project = Option.isSome(projectService)
-                ? yield* projectService.value.getById(thread.projectId)
-                : Option.none();
-              if (Option.isNone(project))
-                return {
-                  // Tool settings are keyed by id, so they apply without the project.
-                  ...mcp,
-                  browser: browserOverridden ? false : settings.enableAgentBrowserAccess,
-                  device:
-                    settings.enableDeviceSupport &&
-                    !deviceOverridden &&
-                    settings.enableAgentDeviceAccess,
-                };
-            }
-            const effective = resolveProjectSettings(settings, thread.projectId).settings;
-            return {
-              ...mcp,
-              browser: effective.enableAgentBrowserAccess,
-              device: settings.enableDeviceSupport && effective.enableAgentDeviceAccess,
             };
           }).pipe(
             Effect.catch((cause) =>
               Effect.gen(function* () {
                 yield* Effect.logWarning(
-                  "Could not resolve agent access; withholding browser, device and user MCP servers.",
+                  "Could not resolve agent access; withholding user MCP servers.",
                   { threadId, cause },
                 );
                 // Servers can be withheld, but skills and the agent's own servers belong to the
@@ -698,8 +664,6 @@ export const layerWithOptions = (
                   Effect.orElseSucceed(() => []),
                 );
                 return {
-                  browser: false,
-                  device: false,
                   mcpProject: undefined,
                   mcpGatewayEnabled: settingsRead?.mcpGatewayEnabled ?? false,
                   tools: agentTools([], [...lastKnown, ...threadOff], serversOff),
@@ -889,8 +853,6 @@ export const layerWithOptions = (
             const {
               mcpProject,
               mcpGatewayEnabled,
-              browser: browserToolsAvailable,
-              device: deviceToolsAvailable,
               tools: configured,
             } = yield* agentAccessSettings(threadId);
             // Switching the gateway on must route even an unchanged server list.
@@ -902,8 +864,6 @@ export const layerWithOptions = (
               "pull-requests",
               "issues",
             ]);
-            if (browserToolsAvailable) capabilities.add("preview");
-            if (deviceToolsAvailable) capabilities.add("device");
             const backgroundWait = yield* registry.get(providerInstanceId).pipe(
               Effect.flatMap((adapter) => adapter.getCapabilities()),
               Effect.map((adapter) => adapter.tools.supportsBackgroundWait === true),
@@ -935,8 +895,6 @@ export const layerWithOptions = (
                 resolved !== undefined &&
                 resolved.thread.threadId === threadId &&
                 resolved.thread.providerInstanceId === providerInstanceId &&
-                resolved.capabilities.has("preview") === browserToolsAvailable &&
-                resolved.capabilities.has("device") === deviceToolsAvailable &&
                 // A failed capability read cannot tell that the live credential is wrong.
                 (Option.isNone(backgroundWait) ||
                   resolved.capabilities.has("background-wait") === backgroundWait.value) &&
@@ -978,7 +936,6 @@ export const layerWithOptions = (
             const credential = yield* mcpSessionRegistry.issue({
               threadId,
               providerInstanceId,
-              browserToolsAvailable,
               capabilities,
               subagent,
             });

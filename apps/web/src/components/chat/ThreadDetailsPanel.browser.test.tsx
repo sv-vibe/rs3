@@ -320,12 +320,10 @@ function Panel({
         value={{
           container,
           lane: { padding: 48, minChatWidth: 640 },
-          layout: resolveChatCanvasLayout({ container, preview: null }),
-          previewKey: null,
+          layout: resolveChatCanvasLayout({ container }),
           measureDetailsCard: noop,
           detailsCardTopInset: 0,
           preferredDetailsCard: placement,
-          detailsCardPlacement: placement,
         }}
       >
         <ThreadDetailsPanel

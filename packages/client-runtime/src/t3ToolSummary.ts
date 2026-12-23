@@ -1781,52 +1781,6 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
-    case "browser": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Used browser ${{ count }} time`,
-                other: part`Used browser ${{ count }} times`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to use browser ${{ count }} time`,
-                other: part`Tried to use browser ${{ count }} times`,
-              },
-            )}`,
-          );
-      break;
-    }
-    case "device": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Used device controls ${{ count }} time`,
-                other: part`Used device controls ${{ count }} times`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to use device controls ${{ count }} time`,
-                other: part`Tried to use device controls ${{ count }} times`,
-              },
-            )}`,
-          );
-      break;
-    }
     case "capabilities": {
       const count = selected.length;
       label = done

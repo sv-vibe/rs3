@@ -19,7 +19,6 @@ import {
 } from "@t3tools/shared/keybindings";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { isElementOfAnyWindow, OwnerWindowContext } from "~/lib/ownerWindow";
-import { isPreviewFocused } from "~/lib/previewFocus";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { render } from "../../../test/render";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -34,7 +33,6 @@ const shortcutContext = {
   terminalFocus: false,
   terminalOpen: false,
   previewFocus: false,
-  previewOpen: false,
   isWeb: true,
   isDesktop: false,
   modelPickerOpen: false,
@@ -235,7 +233,6 @@ function SideChat(props: {
     scriptKeybindings: [],
     getShortcutContext: (target) => ({
       ...shortcutContext,
-      previewFocus: isPreviewFocused(),
       editableFocus: isEditableFocused(target),
       composerEmpty: true,
       composerFocus:

@@ -3035,7 +3035,7 @@ export const layer: Layer.Layer<
         handoffContext;
       const retryHandoff = resumedRetryHandoff ?? (yield* prepareRetryHandoff(handoffContext));
       // A provider switch hands history over as text only, so files from a request another
-      // provider thread never answered (e.g. a voice note that hit a usage limit) ride on this
+      // provider thread never answered (e.g. an image that hit a usage limit) ride on this
       // prompt.
       const deliveryRuns = effectiveHandoffs.length === 0 ? [] : yield* handoffRuns;
       const unansweredRunIds = new Set(

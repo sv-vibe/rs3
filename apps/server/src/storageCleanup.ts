@@ -2599,8 +2599,7 @@ const make = Effect.gen(function* () {
       stat: FileSystem.File.Info,
     ) {
       const current = (yield* settingsService.getSettings).storageCleanup;
-      if ((rotatedLogs ? current.logsAfterDays : current.browserArtifactsAfterDays) !== days)
-        return false;
+      if (current.logsAfterDays !== days) return false;
       yield* fs.remove(target);
       removed.files++;
       removed.bytes += reclaimableFileBytes(stat);
@@ -2966,13 +2965,6 @@ const make = Effect.gen(function* () {
     keptDeletedWorktrees = deletedWorktrees.kept;
     sweptDeletions = deletionsAtStart;
     for (const category of [
-      {
-        kind: "browser-artifacts" as const,
-        root: config.browserArtifactsDir,
-        days: settings.browserArtifactsAfterDays,
-        label: "browser artifacts",
-        singularLabel: "browser artifact",
-      },
       {
         kind: "logs" as const,
         root: config.logsDir,

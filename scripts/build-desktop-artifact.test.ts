@@ -24,13 +24,10 @@ import {
   createBuildConfig,
   DESKTOP_FILE_EXCLUSIONS,
   packWindowsServerAsar,
-  pruneOnnxBindings,
   renderMacPasskeyEntitlements,
   resolveMacFileExclusions,
-  resolveMacWebAuthnEntitlements,
   resolveMacPasskeySigningConfiguration,
   resolveMergedStageDependencies,
-  StagePackageMutationOutsideStageError,
   stageWslRuntimeArchive,
   validateLinuxPackagedPayload,
   validateMacPackagedPayload,
@@ -949,10 +946,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       T3CODE_CLERK_PASSKEY_RP_DOMAINS:
         " Clerk.Example.com,example.clerk.accounts.dev,clerk.example.com ",
     });
-    const entitlements = renderMacPasskeyEntitlements(configuration, {
-      touchIdKeychainAccessGroup: undefined,
-      browserPasskeys: false,
-    });
+    const entitlements = renderMacPasskeyEntitlements(configuration);
 
     assert.deepStrictEqual(configuration.rpDomains, [
       "clerk.example.com",
@@ -968,75 +962,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     );
     assert.match(entitlements, /<key>com\.apple\.security\.device\.camera<\/key>\s*<true\/>/u);
     assert.match(entitlements, /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/u);
-    assert.notInclude(entitlements, "keychain-access-groups");
-    assert.notInclude(entitlements, "com.apple.developer.web-browser.public-key-credential");
-  });
-
-  it("grants in-app browser passkey entitlements only when the provisioning profile does", () => {
-    const configuration = { appId: "com.t3tools.t3code", teamId: "ABC1234567" };
-    const profile = (entitlements: string, outside = "") =>
-      `0\x82\x1f\x9a\x06\t*\x86H<?xml version="1.0"?><plist version="1.0"><dict>${outside}<key>Entitlements</key><dict>${entitlements}</dict></dict></plist>\x00\x01`;
-    const teamWildcardGroups = `<key>keychain-access-groups</key>
-      <array>
-        <string>ABC1234567.*</string>
-        <string>com.apple.token</string>
-      </array>`;
-
-    assert.deepStrictEqual(resolveMacWebAuthnEntitlements(profile(""), configuration), {
-      touchIdKeychainAccessGroup: undefined,
-      browserPasskeys: false,
-    });
-    assert.deepStrictEqual(
-      resolveMacWebAuthnEntitlements(
-        profile("<key>keychain-access-groups</key><array><string>OTHERTEAM1.*</string></array>"),
-        configuration,
-      ),
-      { touchIdKeychainAccessGroup: undefined, browserPasskeys: false },
-    );
-    assert.deepStrictEqual(
-      resolveMacWebAuthnEntitlements(
-        profile(
-          `<!-- ${teamWildcardGroups}
-          <key>com.apple.developer.web-browser.public-key-credential</key><true/> -->
-          <key>com.apple.developer.web-browser.public-key-credential</key><false/>`,
-          teamWildcardGroups,
-        ),
-        configuration,
-      ),
-      { touchIdKeychainAccessGroup: undefined, browserPasskeys: false },
-    );
-    assert.deepStrictEqual(
-      resolveMacWebAuthnEntitlements(
-        profile(
-          `${teamWildcardGroups}
-          <key>com.apple.developer.web-browser.public-key-credential</key>
-          <true/>`,
-        ),
-        configuration,
-      ),
-      {
-        touchIdKeychainAccessGroup: "ABC1234567.com.t3tools.t3code.webauthn",
-        browserPasskeys: true,
-      },
-    );
-
-    const entitlements = renderMacPasskeyEntitlements(
-      { ...configuration, rpDomains: ["clerk.example.com"], provisioningProfilePath: "" },
-      resolveMacWebAuthnEntitlements(
-        profile(
-          `${teamWildcardGroups}<key>com.apple.developer.web-browser.public-key-credential</key><true/>`,
-        ),
-        configuration,
-      ),
-    );
-    assert.match(
-      entitlements,
-      /<key>keychain-access-groups<\/key>\s*<array>\s*<string>ABC1234567\.com\.t3tools\.t3code\.webauthn<\/string>\s*<\/array>/u,
-    );
-    assert.match(
-      entitlements,
-      /<key>com\.apple\.developer\.web-browser\.public-key-credential<\/key>\s*<true\/>/u,
-    );
   });
 
   it.effect("signs Windows builds with signtool on Windows and the jsign hook elsewhere", () =>
@@ -1096,111 +1021,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.deepStrictEqual(staged, source);
         const hash = yield* fs.readFileString(hashPath);
         assert.equal(hash, `${NodeCrypto.createHash("sha256").update(source).digest("hex")}\n`);
-      }),
-    ),
-  );
-
-  it.effect("refuses to prune onnxruntime-node bindings that resolve outside the stage", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stage-gvs-guard-" });
-        const externalStore = path.join(root, "global-virtual-store/onnxruntime-node");
-        const stageDir = path.join(root, "stage");
-
-        yield* fs.makeDirectory(path.join(externalStore, "bin/napi-v6/linux/x64"), {
-          recursive: true,
-        });
-        yield* fs.makeDirectory(path.join(externalStore, "bin/napi-v6/darwin/arm64"), {
-          recursive: true,
-        });
-        yield* fs.writeFileString(
-          path.join(externalStore, "bin/napi-v6/darwin/arm64/onnxruntime_binding.node"),
-          "darwin-binary",
-        );
-        yield* fs.makeDirectory(path.join(stageDir, "node_modules"), { recursive: true });
-
-        if (symlinksSupported) {
-          yield* fs.symlink(externalStore, path.join(stageDir, "node_modules/onnxruntime-node"));
-
-          const exit = yield* Effect.exit(pruneOnnxBindings(stageDir, "linux", "x64"));
-          assert.isTrue(Exit.isFailure(exit));
-          if (Exit.isFailure(exit)) {
-            const err = Cause.squash(exit.cause);
-            assert.instanceOf(err, StagePackageMutationOutsideStageError);
-          }
-          assert.isTrue(
-            yield* fs.exists(
-              path.join(externalStore, "bin/napi-v6/darwin/arm64/onnxruntime_binding.node"),
-            ),
-          );
-
-          yield* fs.remove(path.join(stageDir, "node_modules/onnxruntime-node"));
-        }
-
-        const localStore = path.join(
-          stageDir,
-          "node_modules/.pnpm/onnxruntime-node@1.0.0/node_modules/onnxruntime-node",
-        );
-        yield* fs.makeDirectory(path.join(localStore, "bin/napi-v6/linux/x64"), {
-          recursive: true,
-        });
-        yield* fs.makeDirectory(path.join(localStore, "bin/napi-v6/linux/arm64"), {
-          recursive: true,
-        });
-        yield* fs.makeDirectory(path.join(localStore, "bin/napi-v6/darwin/arm64"), {
-          recursive: true,
-        });
-        if (symlinksSupported) {
-          yield* fs.symlink(localStore, path.join(stageDir, "node_modules/onnxruntime-node"));
-        } else {
-          yield* fs.copy(localStore, path.join(stageDir, "node_modules/onnxruntime-node"));
-        }
-
-        yield* pruneOnnxBindings(stageDir, "linux", "x64");
-        assert.isTrue(
-          yield* fs.exists(
-            path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6/linux/x64"),
-          ),
-        );
-        assert.isFalse(
-          yield* fs.exists(
-            path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6/linux/arm64"),
-          ),
-        );
-        assert.isFalse(
-          yield* fs.exists(path.join(stageDir, "node_modules/onnxruntime-node/bin/napi-v6/darwin")),
-        );
-      }),
-    ),
-  );
-
-  it.effect("keeps only the ONNX dylib the macOS binding loads", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const stageDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stage-onnx-dylib-" });
-        const machineDir = path.join(
-          stageDir,
-          "node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64",
-        );
-        yield* fs.makeDirectory(machineDir, { recursive: true });
-        for (const file of [
-          "onnxruntime_binding.node",
-          "libonnxruntime.1.dylib",
-          "libonnxruntime.1.31.1.dylib",
-        ]) {
-          yield* fs.writeFileString(path.join(machineDir, file), file);
-        }
-
-        yield* pruneOnnxBindings(stageDir, "mac", "arm64");
-
-        assert.deepStrictEqual((yield* fs.readDirectory(machineDir)).toSorted(), [
-          "libonnxruntime.1.dylib",
-          "onnxruntime_binding.node",
-        ]);
       }),
     ),
   );

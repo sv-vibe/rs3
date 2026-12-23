@@ -1,4 +1,3 @@
-import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { useAtomValue } from "@effect/atom-react";
 import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -585,7 +584,7 @@ export function AttachmentFilePreview(props: {
     </div>
   );
 
-  const title = voiceMessageDuration(props) === null ? props.name : gt`Audio preview`;
+  const title = props.name;
   const breadcrumb = (
     <div className="flex min-w-0 flex-1 items-center text-xs">
       <span className="shrink-0 px-0.5 text-muted-foreground">

@@ -12,7 +12,6 @@ import {
   PickFolderOptionsSchema,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   REMOTE_CAPABLE_EDITOR_IDS,
-  SystemSettingsPaneSchema,
   type DesktopEnvironmentBootstrap,
   type PickedThemeFile,
 } from "@t3tools/contracts";
@@ -42,7 +41,6 @@ import * as DesktopShellEnvironment from "../../shell/DesktopShellEnvironment.ts
 import * as DesktopWslBackend from "../../wsl/DesktopWslBackend.ts";
 import * as DesktopWslEnvironment from "../../wsl/DesktopWslEnvironment.ts";
 import * as ElectronApp from "../../electron/ElectronApp.ts";
-import * as ElectronAudio from "../../electron/ElectronAudio.ts";
 import * as ElectronDialog from "../../electron/ElectronDialog.ts";
 import * as ElectronMenu from "../../electron/ElectronMenu.ts";
 import * as ElectronShell from "../../electron/ElectronShell.ts";
@@ -52,8 +50,6 @@ import * as WslImagePaste from "../../window/WslImagePaste.ts";
 import * as DesktopWindow from "../../window/DesktopWindow.ts";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
-import * as MacPermissions from "../../permissions/MacPermissions.ts";
-import { safariPermissionCheck } from "../../preview/BrowserImport/SafariPermission.ts";
 import { m } from "../../i18n/messages.ts";
 import { pickCustomFrontend } from "../../window/DesktopFrontendPicker.ts";
 import * as IpcChannels from "../channels.ts";
@@ -556,25 +552,6 @@ export const writeClipboardPng = DesktopIpc.makeIpcMethod({
   }),
 });
 
-export const openSystemSettings = DesktopIpc.makeIpcMethod({
-  channel: IpcChannels.OPEN_SYSTEM_SETTINGS_CHANNEL,
-  payload: SystemSettingsPaneSchema,
-  result: Schema.Boolean,
-  handler: Effect.fn("desktop.ipc.window.openSystemSettings")(function* (pane) {
-    const shell = yield* ElectronShell.ElectronShell;
-    const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    if (environment.platform !== "darwin") return false;
-    const owner = Electron.BrowserWindow.getFocusedWindow();
-    const opened = yield* shell.openSystemSettings(pane);
-    if (opened && environment.isPackaged) {
-      const permissions = yield* MacPermissions.MacPermissions;
-      const isGranted = yield* safariPermissionCheck;
-      yield* permissions.showHelper(pane, owner, isGranted);
-    }
-    return opened;
-  }),
-});
-
 const REMOTE_EDITOR_PROBE_CONCURRENCY = 8;
 
 export const probeRemoteEditors = DesktopIpc.makeIpcMethod({
@@ -684,8 +661,8 @@ const htmlFullscreenState = (window: Electron.BrowserWindow) => {
   return state;
 };
 
-// The main window keeps HTML fullscreen inside itself so preview guests stay in their webview,
-// so the app's own fullscreen elements, such as chat videos, take the screen here.
+// The main window opts out of Electron's own HTML fullscreen resizing, so the app's fullscreen
+// elements, such as chat videos, take the screen here.
 export const syncHtmlFullscreen = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.SYNC_HTML_FULLSCREEN_CHANNEL,
   payload: Schema.Boolean,
@@ -753,23 +730,4 @@ export const pickThemeFiles = DesktopIpc.makeIpcMethod({
       }).pipe(Effect.orElseSucceed((): PickedThemeFile => ({ name, size: 0, text: "" })));
     });
   }),
-});
-
-export const checkSystemPermission = DesktopIpc.makeIpcMethod({
-  channel: IpcChannels.CHECK_SYSTEM_PERMISSION_CHANNEL,
-  payload: SystemSettingsPaneSchema,
-  result: Schema.Boolean,
-  handler: Effect.fn("desktop.ipc.window.checkSystemPermission")(function* () {
-    const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    if (environment.platform !== "darwin") return false;
-    const check = yield* safariPermissionCheck;
-    return yield* Effect.promise(check);
-  }),
-});
-
-export const restartAudioService = DesktopIpc.makeIpcMethod({
-  channel: IpcChannels.RESTART_AUDIO_SERVICE_CHANNEL,
-  payload: Schema.Void,
-  result: Schema.Boolean,
-  handler: ElectronAudio.restart,
 });

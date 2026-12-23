@@ -17,10 +17,6 @@
     "branchNameInstructions": { "value": "", "locked": true },
     "branchNamePrefix": { "value": "corp", "locked": false },
     "branchNamingMode": { "value": "static", "locked": true },
-    "cloudSpeechCredentials": {
-      "value": { "openai": "", "xai": "", "openrouter": "", "elevenlabs": "" },
-      "locked": true
-    },
     "codexMcpToolApprovals": { "value": [], "locked": true },
     "continueThreadsAfterServerUpdate": { "value": true, "locked": true },
     "defaultAppearance": { "value": "", "locked": true },
@@ -34,19 +30,10 @@
     "defaultTheme": { "value": "", "locked": true },
     "defaultThemeSetAt": { "value": "", "locked": true },
     "defaultThreadEnvMode": { "value": "worktree", "locked": true },
-    "deviceHosts": {
-      "value": [{ "kind": "ssh", "id": "mac-1", "label": "Mac 1", "target": "ci@mac-1" }],
-      "locked": true
-    },
-    "deviceOnboardingCompleted": { "value": false, "locked": true },
     "disabledAgentMcpServers": { "value": [], "locked": true },
     "disabledSkills": { "value": [], "locked": true },
     "dismissedMcpSignIns": { "value": [], "locked": true },
     "eagerMcpServers": { "value": [], "locked": true },
-    "easDeviceHosts": { "value": [], "locked": true },
-    "enableAgentBrowserAccess": { "value": false, "locked": true },
-    "enableAgentDeviceAccess": { "value": false, "locked": true },
-    "enableDeviceSupport": { "value": false, "locked": true },
     "enablePreviewTunnel": { "value": false, "locked": true },
     "enableProviderUpdateChecks": { "value": true, "locked": true },
     "environmentIcon": { "value": null, "locked": true },
@@ -84,8 +71,6 @@
     "sidebarAutoSettleAfterDays": { "value": 7, "locked": true },
     "sidebarAutoSettleKeepPullRequests": { "value": false, "locked": true },
     "sidebarAutoSettleOnMerge": { "value": true, "locked": true },
-    "simlockDeviceHosts": { "value": [], "locked": true },
-    "simlockDeviceHostsEnabled": { "value": false, "locked": true },
     "snoozeLimitedThreads": { "value": false, "locked": true },
     "snoozePresets": {
       "value": [
@@ -107,11 +92,6 @@
       },
       "locked": true
     },
-    "speechAcceleration": { "value": "auto", "locked": true },
-    "speechModelId": { "value": "handy-computer/parakeet-unified-en-0.6b-gguf", "locked": true },
-    "speechModelUnloadTimeout": { "value": "min_15", "locked": true },
-    "speechPostProcessingModelSelection": { "value": null, "locked": true },
-    "speechProjectCustomWords": { "value": [], "locked": true },
     "storageCleanup": {
       "value": {
         "worktreeKeepWhen": "uncommitted-changes",
@@ -120,7 +100,6 @@
         "worktreeOnMerge": false,
         "worktreeOnDelete": false,
         "worktreeUnchanged": false,
-        "browserArtifactsAfterDays": 14,
         "logsAfterDays": 30
       },
       "locked": true
@@ -156,7 +135,6 @@
     "connect": false,
     "webhookTasks": false,
     "telemetry": false,
-    "browserCookieImport": false,
     "previewTunnel": false,
     "worktreeLayoutCommands": false,
     "linkedEnvironments": false,

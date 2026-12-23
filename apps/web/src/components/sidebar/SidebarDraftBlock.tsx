@@ -74,7 +74,6 @@ const EMPTY_COMPOSER_PARTS = {
   persistedAttachments: [],
   files: [],
   terminalContexts: [],
-  previewAnnotations: [],
   reviewComments: [],
 } as const;
 
@@ -168,7 +167,6 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     Math.max(composer.images.length, composer.persistedAttachments.length) +
     composer.files.length +
     composer.terminalContexts.length +
-    composer.previewAnnotations.length +
     composer.reviewComments.length;
   const preview =
     promptPreview.length > 0

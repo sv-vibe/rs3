@@ -134,26 +134,6 @@ vi.mock(import("~/assets/assetUrls"), async (original) => {
   };
 });
 
-const previewAccess = vi.hoisted(() => ({ granted: false }));
-vi.mock(import("~/browser/previewRuntime"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    isPreviewAvailableFor: ((...args) =>
-      previewAccess.granted ||
-      actual.isPreviewAvailableFor(...args)) as typeof actual.isPreviewAvailableFor,
-  };
-});
-vi.mock(import("~/state/session"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    readEnvironmentScope: ((...args) =>
-      previewAccess.granted ||
-      actual.readEnvironmentScope(...args)) as typeof actual.readEnvironmentScope,
-  };
-});
-
 const ENVIRONMENT_ID = EnvironmentId.make("environment-local");
 const CREATED_AT = "2026-03-17T19:12:28.000Z";
 

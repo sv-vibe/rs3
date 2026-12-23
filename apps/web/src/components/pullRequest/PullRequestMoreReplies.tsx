@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT, plural, part } from "gt-react";
 
-import { useOpenLink } from "~/browser/useOpenLink";
+import { useOpenLink } from "~/links/useOpenLink";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 
 import type { PullRequestReplyAvailability } from "./pullRequestDetail.logic";
@@ -37,7 +37,7 @@ export function PullRequestMoreReplies({
           className="hover:text-foreground hover:underline"
           onClick={(event) => {
             event.preventDefault();
-            void openLink(url, { event }).catch(console.error);
+            void openLink(url).catch(console.error);
           }}
         >
           <T>View on host</T>

@@ -30,7 +30,6 @@ const state = vi.hoisted(() => ({
   assetResources: [] as Array<import("@t3tools/contracts").AssetResource>,
   mintUrl: vi.fn<() => Promise<string | null>>(),
   browserAssetMints: 0,
-  openedBrowserUrls: [] as string[],
   diffWorkersReady: true,
 }));
 
@@ -86,10 +85,6 @@ vi.mock(import("~/assets/assetUrls"), async (original) => ({
     return state.assetUrlForRevision ? state.assetUrlForRevision(revision) : state.assetUrl;
   },
 }));
-vi.mock(import("~/browser/previewRuntime"), async (original) => ({
-  ...(await original()),
-  usePreviewAvailable: () => true,
-}));
 vi.mock(import("~/state/environments"), async (original) => ({
   ...(await original()),
   useEnvironmentHttpBaseUrl: () => "http://environment.test",
@@ -114,26 +109,6 @@ vi.mock(import("~/state/assets"), async (original) => {
       createUrl: ((target: { input: { resource: { path: string } } }) =>
         createUrl(target.input.resource.path)) as never,
     },
-  };
-});
-vi.mock(import("~/browser/openFileInPreview"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    openFileInPreview: (async (input: Parameters<typeof actual.openFileInPreview>[0]) => {
-      const result = await input.createAssetUrl({
-        environmentId: input.threadRef.environmentId,
-        input: {
-          resource: {
-            _tag: "workspace-file",
-            threadId: input.threadRef.threadId,
-            path: input.filePath,
-          },
-        },
-      });
-      if (result._tag === "Success") state.openedBrowserUrls.push(result.value.relativeUrl);
-      return AsyncResult.success(undefined);
-    }) as never,
   };
 });
 // The Word engine compiles a large WebAssembly bundle; these tests only need the URL it loads.
@@ -226,7 +201,6 @@ function setup() {
   state.assetUrl = { _tag: "Loading" };
   state.assetUrlForRevision = null;
   state.assetResources = [];
-  state.openedBrowserUrls = [];
   state.diffWorkersReady = true;
   let mints = 0;
   state.mintUrl.mockReset().mockImplementation(async () => `/assets/report.docx?mint=${++mints}`);
@@ -902,29 +876,6 @@ describe("workspace image previews", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
     await vi.waitFor(() => expect(image()).not.toBe(loaded));
-  });
-});
-
-describe("open file in preview browser", () => {
-  it("mints a fresh asset URL on every click so the browser cannot reuse cached bytes", async () => {
-    using _settings = setup();
-    state.file = {
-      relativePath: "page.html",
-      contents: "<h1>page</h1>",
-      byteLength: 13,
-      truncated: false,
-    };
-    await using screen = await render(filePreview("page.html"));
-    const button = screen.getByRole("button", { name: "Open file in preview browser" });
-
-    await userEvent.click(button);
-    await vi.waitFor(() => expect(state.openedBrowserUrls).toHaveLength(1));
-    await userEvent.click(button);
-    await vi.waitFor(() => expect(state.openedBrowserUrls).toHaveLength(2));
-
-    expect(state.openedBrowserUrls[1], "the second click reused the first signed URL").not.toBe(
-      state.openedBrowserUrls[0],
-    );
   });
 });
 

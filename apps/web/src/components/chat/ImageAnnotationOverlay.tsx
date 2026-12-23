@@ -3,9 +3,10 @@ import {
   openStrokePath,
   startStroke,
   strokeBounds,
+  type AnnotationPoint,
+  type AnnotationRect,
   type StrokeGeometry,
 } from "~/lib/annotationStroke";
-import type { PreviewAnnotationPoint, PreviewAnnotationRect } from "@t3tools/contracts";
 import { resolveEventKeys } from "@t3tools/shared/keybindingMatching";
 import { useGT } from "gt-react";
 import { EraserIcon, MoveUpRightIcon, PencilIcon, TypeIcon, Undo2Icon } from "lucide-react";
@@ -51,25 +52,22 @@ type DrawnStroke = {
   readonly color: string;
   readonly width: number;
   readonly path: string;
-} & (
-  | { readonly kind: "draw"; readonly bounds: PreviewAnnotationRect }
-  | { readonly kind: "arrow" }
-);
+} & ({ readonly kind: "draw"; readonly bounds: AnnotationRect } | { readonly kind: "arrow" });
 
-interface TextLabel extends PreviewAnnotationPoint {
+interface TextLabel extends AnnotationPoint {
   readonly kind: "text";
   readonly id: number;
   readonly color: string;
   readonly outline: string;
   readonly size: number;
   readonly text: string;
-  readonly bounds: PreviewAnnotationRect;
+  readonly bounds: AnnotationRect;
 }
 
 type Mark = DrawnStroke | TextLabel;
 
 interface LabelDraft {
-  readonly anchor: PreviewAnnotationPoint;
+  readonly anchor: AnnotationPoint;
   readonly size: number;
   readonly color: string;
   readonly outline: string;
@@ -122,8 +120,8 @@ function annotatedFileName(name: string, mimeType: string): string {
 }
 
 function arrowPath(
-  from: PreviewAnnotationPoint,
-  to: PreviewAnnotationPoint,
+  from: AnnotationPoint,
+  to: AnnotationPoint,
   width: number,
   image: { width: number; height: number },
 ) {

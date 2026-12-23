@@ -53,10 +53,6 @@ import type * as ProviderContinuationRequests from "@t3tools/provider-core/serve
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import type * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import {
-  T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
-  T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
-} from "@t3tools/provider-core/server/orchestrationInstructions";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { formatClaudeResumeCompactionQuestion } from "@t3tools/shared/claudeCompaction";
@@ -90,13 +86,12 @@ import { EnvironmentToolkit } from "../../mcp/toolkits/environment/tools.ts";
 import { HtmlToolkit } from "../../mcp/toolkits/html/tools.ts";
 import { MessageToolkit } from "../../mcp/toolkits/message/tools.ts";
 import { OrchestratorToolkit } from "../../mcp/toolkits/orchestrator/tools.ts";
-import { PreviewControlsToolkit } from "../../mcp/toolkits/previewControls/tools.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
 import { ThemeToolkit } from "../../mcp/toolkits/theme/tools.ts";
 import { HomeWidgetToolkit } from "../../mcp/toolkits/homeWidgets/tools.ts";
 import { ThreadToolkit } from "../../mcp/toolkits/thread/tools.ts";
 import { WorktreeToolkit } from "../../mcp/toolkits/worktree/tools.ts";
-import * as PortScanner from "../../preview/PortScanner.ts";
+import * as PortScanner from "../../ports/PortScanner.ts";
 import {
   BUNDLED_CLAUDE_MODEL_CATALOG,
   type ClaudeModelCatalog,
@@ -474,7 +469,6 @@ const makeMcpSession = (
   providerInstanceId: ClaudeAdapter.CLAUDE_DEFAULT_INSTANCE_ID,
   endpoint: "http://127.0.0.1:43123/mcp",
   authorizationHeader: "Bearer secret-claude-token",
-  browserToolsAvailable: true,
   ...overrides,
 });
 
@@ -965,7 +959,6 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       ...Object.values(EnvironmentToolkit.tools),
       ...Object.values(ThemeToolkit.tools),
       ...Object.values(HomeWidgetToolkit.tools),
-      ...Object.values(PreviewControlsToolkit.tools),
       ...Object.values(HtmlToolkit.tools),
       ...Object.values(MessageToolkit.tools),
     ]
@@ -1126,93 +1119,6 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     assert.deepEqual(logged.settingKeys, ["env", "showThinkingSummaries"]);
     assert.notInclude(encodeJsonString(logged), "secret-claude-token");
     assert.notInclude(encodeJsonString(logged), "secret-settings-key");
-  });
-
-  it("gives native subagents browser and device blocks only with the corresponding access", async () => {
-    const NOT_INSTALLED_BROWSER_RULE =
-      "A browser tool that project docs name but that is not installed is no reason to switch: use preview, and do not install it.";
-    const subagentContext = (input: {
-      readonly mcp: boolean;
-      readonly deviceToolsAvailable: boolean;
-      readonly browserToolsAvailable?: boolean;
-      readonly agentFeedback?: "off" | "on-request" | "auto";
-    }) => {
-      const opts = ClaudeAdapter.makeClaudeQueryOptions({
-        modelSelection: {
-          instanceId: ClaudeAdapter.CLAUDE_DEFAULT_INSTANCE_ID,
-          model: "claude-opus-5-5",
-        },
-        nativeThreadId: "native-thread-claude-devices",
-        resume: false,
-        cwd: "/workspace",
-        ...(input.mcp
-          ? { mcpServers: { "t3-code": { type: "http" as const, url: "http://127.0.0.1/mcp" } } }
-          : {}),
-        deviceToolsAvailable: input.deviceToolsAvailable,
-        browserToolsAvailable: input.browserToolsAvailable ?? false,
-        agentFeedback: input.agentFeedback ?? "off",
-        environment: {},
-      });
-      return Promise.all(
-        (opts.hooks?.SubagentStart ?? []).flatMap((matcher) =>
-          matcher.hooks.map((hook) =>
-            hook(
-              {
-                hook_event_name: "SubagentStart",
-                agent_id: "agent-1",
-                agent_type: "general-purpose",
-                session_id: "native-thread-claude-devices",
-                transcript_path: "/transcript.jsonl",
-                cwd: "/workspace",
-              },
-              undefined,
-              { signal: new AbortController().signal },
-            ),
-          ),
-        ),
-      );
-    };
-    assert.deepEqual(await subagentContext({ mcp: true, deviceToolsAvailable: true }), [
-      {
-        hookSpecificOutput: {
-          hookEventName: "SubagentStart",
-          additionalContext: T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
-        },
-      },
-    ]);
-    for (const deviceToolsAvailable of [false, true]) {
-      assert.deepEqual(
-        await subagentContext({ mcp: true, deviceToolsAvailable, browserToolsAvailable: true }),
-        [
-          {
-            hookSpecificOutput: {
-              hookEventName: "SubagentStart",
-              additionalContext: [
-                `${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()} ${NOT_INSTALLED_BROWSER_RULE}`,
-                ...(deviceToolsAvailable
-                  ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH]
-                  : []),
-              ].join("\n\n"),
-            },
-          },
-        ],
-      );
-    }
-    assert.deepEqual(await subagentContext({ mcp: true, deviceToolsAvailable: false }), []);
-    assert.deepEqual(
-      await subagentContext({
-        mcp: false,
-        deviceToolsAvailable: true,
-        browserToolsAvailable: true,
-      }),
-      [],
-    );
-    assert.notInclude(
-      encodeJsonString(
-        await subagentContext({ mcp: true, deviceToolsAvailable: true, agentFeedback: "auto" }),
-      ),
-      "t3_feedback",
-    );
   });
 
   it.effect(
@@ -2351,105 +2257,6 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
         }
         assert.lengthOf(recoveryCalls, 2);
         assert.equal(recoveryCalls[0]?.cwd, recoveryCalls[1]?.cwd);
-      }).pipe(Effect.provide(layerAdapterTest)),
-  );
-
-  it.effect(
-    "defaults Claude in Chrome on only with the extension, browser access, and no opt-out",
-    () =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const home = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-chrome-" });
-        const cwd = path.join(home, "project");
-        yield* fileSystem.makeDirectory(path.join(cwd, ".claude"), { recursive: true });
-        yield* fileSystem.writeFileString(
-          path.join(cwd, ".claude/settings.json"),
-          '{"env":{"CLAUDE_CODE_ENABLE_CFC":"1"}}',
-        );
-        const sharedEnv = { PATH: "/usr/bin" };
-        const opened = (opts?: {
-          readonly environment?: NodeJS.ProcessEnv;
-          readonly launchArgs?: string;
-          readonly browserAccess?: boolean;
-        }) =>
-          Effect.scoped(
-            Effect.gen(function* () {
-              const h = yield* makeClaudeHarness({
-                environment: opts?.environment ?? sharedEnv,
-                settings: { ...DEFAULT_CLAUDE_SETTINGS, launchArgs: opts?.launchArgs ?? "" },
-                runtimePolicy: { cwd },
-              }).pipe(
-                Effect.provideService(HostProcess.HomeDirectory, home),
-                Effect.provideService(HostProcess.Platform, "linux"),
-                Effect.provideService(HostProcess.Environment, {}),
-              );
-              const browserAccess = opts?.browserAccess ?? true;
-              yield* (yield* McpProviderSessions.McpProviderSessions).set(
-                makeMcpSession(h.threadId, {
-                  browserToolsAvailable: browserAccess,
-                  capabilities: new Set(
-                    browserAccess ? ["orchestration", "preview"] : ["orchestration"],
-                  ),
-                }),
-              );
-              yield* h.startTurn("Open my dashboard.");
-              const openedOpts = h.claude.latestOptions();
-              assert.notProperty(openedOpts?.extraArgs ?? {}, "chrome");
-              return { env: openedOpts?.env, extraArgs: openedOpts?.extraArgs ?? {} };
-            }),
-          );
-
-        assert.isUndefined((yield* opened()).env?.CLAUDE_CODE_ENABLE_CFC);
-        yield* fileSystem.makeDirectory(
-          path.join(
-            home,
-            ".config/google-chrome/Profile 1/Extensions/fcoeoabgfenejglbffodgkkbkcdhcgfn",
-          ),
-          { recursive: true },
-        );
-        assert.deepStrictEqual((yield* opened()).env, {
-          PATH: "/usr/bin",
-          CLAUDE_CODE_ENABLE_CFC: "1",
-        });
-        assert.deepStrictEqual(sharedEnv, { PATH: "/usr/bin" });
-
-        const reading = yield* Deferred.make<void>();
-        const release = yield* Deferred.make<void>();
-        const stalled = yield* opened().pipe(
-          Effect.provideService(FileSystem.FileSystem, {
-            ...fileSystem,
-            readDirectoryEntries: (root) =>
-              root === path.join(home, ".config/google-chrome")
-                ? Deferred.succeed(reading, undefined).pipe(
-                    Effect.andThen(Deferred.await(release)),
-                    Effect.as([]),
-                  )
-                : fileSystem.readDirectoryEntries(root),
-          }),
-          Effect.forkScoped,
-        );
-        yield* Deferred.await(reading);
-        yield* TestClock.adjust("1 second");
-        const fallback = yield* Fiber.join(stalled).pipe(
-          Effect.ensuring(Deferred.succeed(release, undefined)),
-        );
-        assert.isUndefined(fallback.env?.CLAUDE_CODE_ENABLE_CFC);
-
-        assert.isUndefined((yield* opened({ browserAccess: false })).env?.CLAUDE_CODE_ENABLE_CFC);
-        const optedOut = yield* opened({ launchArgs: "--no-chrome" });
-        assert.isUndefined(optedOut.env?.CLAUDE_CODE_ENABLE_CFC);
-        assert.isNull(optedOut.extraArgs["no-chrome"]);
-        assert.strictEqual(
-          (yield* opened({ environment: { CLAUDE_CODE_ENABLE_CFC: "0" } })).env
-            ?.CLAUDE_CODE_ENABLE_CFC,
-          "0",
-        );
-        yield* fileSystem.writeFileString(
-          path.join(home, ".claude.json"),
-          '{"claudeInChromeDefaultEnabled":false}',
-        );
-        assert.isUndefined((yield* opened()).env?.CLAUDE_CODE_ENABLE_CFC);
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 

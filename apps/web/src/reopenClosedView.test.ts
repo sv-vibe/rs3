@@ -1,15 +1,8 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  type PreviewSessionSnapshot,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { DEFAULT_CLIENT_SETTINGS, type ScopedThreadRef } from "@t3tools/contracts";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 
-import * as previewRuntime from "./browser/previewRuntime";
 import { type ClosedViewEntry, useClosedViewStore } from "./closedViewStore";
 import { __setClientSettingsForTests } from "./hooks/useSettings";
-import { readThreadPreviewState, resetPreviewStateForTests } from "./previewStateStore";
 import { planNextReopen, type ReopenOwnerState, reopenClosedView } from "./reopenClosedView";
 import {
   selectThreadRightPanelState,
@@ -21,22 +14,9 @@ const threadRef = {
   environmentId: "local" as ScopedThreadRef["environmentId"],
   threadId: "thread-1" as ScopedThreadRef["threadId"],
 };
-const snapshot: PreviewSessionSnapshot = {
-  threadId: threadRef.threadId,
-  tabId: "old-tab",
-  navStatus: { _tag: "Success", url: "https://example.com", title: "Example" },
-  canGoBack: false,
-  canGoForward: false,
-  viewport: { _tag: "freeform", width: 1200, height: 800 },
-  profileId: "work",
-  zoomFactor: 1.5,
-  colorScheme: "dark",
-  updatedAt: "2026-09-22T12:00:00.000Z",
-};
 
 beforeEach(() => {
   __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
-  resetPreviewStateForTests();
   useClosedViewStore.setState({ entries: [] });
   useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
 });
@@ -75,9 +55,7 @@ describe("reopenClosedView", () => {
       expect(entries).toEqual([
         { id: expect.any(String), kind: "panel-tab", threadRef, surface: expected },
       ]);
-      const openPreview = vi.fn();
       const reopened = await reopenClosedView(entries[0]!, {
-        openPreview,
         workspaceAvailable: true,
       });
       expect(reopened).toBe(true);
@@ -88,36 +66,8 @@ describe("reopenClosedView", () => {
       expect(state.isOpen).toBe(true);
       expect(state.activeSurfaceId).toBe(expected.id);
       expect(state.surfaces).toEqual([expected]);
-      expect(openPreview).not.toHaveBeenCalled();
     },
   );
-
-  it("recreates a server browser tab with its saved URL, viewport, profile, zoom and appearance, then selects its new ID", async () => {
-    using _runtime = vi.spyOn(previewRuntime, "previewRuntimeFor").mockReturnValue("server");
-    const openPreview = vi.fn(async () => AsyncResult.success({ ...snapshot, tabId: "new-tab" }));
-    const result = await reopenClosedView(
-      { kind: "browser", threadRef, snapshot },
-      { openPreview, workspaceAvailable: false },
-    );
-    expect(result).toBe(true);
-    expect(openPreview).toHaveBeenCalledWith({
-      environmentId: threadRef.environmentId,
-      input: {
-        threadId: threadRef.threadId,
-        url: "https://example.com",
-        viewport: snapshot.viewport,
-        profileId: "work",
-        runtime: "server",
-        zoomFactor: 1.5,
-        colorScheme: "dark",
-      },
-    });
-    expect(readThreadPreviewState(threadRef).snapshot?.tabId).toBe("new-tab");
-    expect(
-      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, threadRef)
-        .activeSurfaceId,
-    ).toBe("browser:new-tab");
-  });
 });
 
 describe("planNextReopen", () => {

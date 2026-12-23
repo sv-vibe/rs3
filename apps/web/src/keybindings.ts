@@ -52,7 +52,6 @@ export interface ShortcutMatchContext {
   terminalFocus: boolean;
   terminalOpen: boolean;
   previewFocus: boolean;
-  previewOpen: boolean;
   isWeb: boolean;
   isDesktop: boolean;
   editableFocus?: boolean;
@@ -90,7 +89,6 @@ function resolveContext(options: ShortcutMatchOptions | undefined): ShortcutMatc
     terminalFocus: false,
     terminalOpen: false,
     previewFocus: false,
-    previewOpen: false,
     isWeb: !isElectron,
     isDesktop: isElectron,
     editableFocus: false,

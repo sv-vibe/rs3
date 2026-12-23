@@ -670,7 +670,6 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
           providerInstanceId: h.instance.instanceId,
           endpoint,
           authorizationHeader: "Bearer antigravity-thread-token",
-          browserToolsAvailable: false,
         });
         // Running from source, the fallback entrypoint is this process's script.
         const entrypoint = h.path.resolve(process.argv[1]!);

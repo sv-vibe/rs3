@@ -729,7 +729,7 @@ export default function PdfViewer(props: {
           return;
         }
         const command = resolveShortcutCommand(event, keybindings, {
-          context: { previewFocus: true, previewOpen: true, rightPanelOpen: true },
+          context: { previewFocus: true, rightPanelOpen: true },
         });
         if (command !== "preview.find") return;
         event.preventDefault();

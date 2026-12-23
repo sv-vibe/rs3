@@ -10,7 +10,6 @@ import {
 import { readWorktreeBaseBranch } from "../../worktreeRepositoryChoiceStore";
 import { armFreshSession, disarmFreshSession, readFreshSessionArm } from "./freshSessionArms";
 import {
-  mergeDirectPreviewAnnotation,
   resolveBackgroundDraftWorkspaceOptions,
   shouldDockDraftHeroForSubmission,
   buildExpiredTerminalContextToastCopy,
@@ -32,7 +31,6 @@ import {
   DEFAULT_MODEL,
   type EnvironmentId,
   type ModelSelection,
-  type PreviewAnnotationPayload,
   type ResponseContextRecord,
   type ScopedThreadRef,
   type ThreadContextRecord,
@@ -100,14 +98,12 @@ import {
 import type { TerminalContextDraft } from "../../lib/terminalContext";
 import {
   collectInlineContextIds,
-  ensureInlineContextReferences,
   formatInlineContextReference,
 } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import {
   asKnownContextRecord,
   buildMessageContext,
   copyableAttachmentContextRecord,
-  previewAnnotationContextReference,
   responseContextReference,
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
@@ -479,19 +475,11 @@ export function useComposerSend(input: ComposerSendInput) {
     e?: { preventDefault: () => void },
     dispatchMode: ComposerDispatchMode = "auto",
     submissionIntent: ComposerSubmissionIntent = "foreground",
-    directAnnotation?: {
-      annotation: PreviewAnnotationPayload;
-      image: ComposerImageAttachment | null;
-    },
-    detachedOverride?: {
-      readonly prompt: string;
-      readonly sendContext: ReturnType<NonNullable<ComposerHandleRef["current"]>["getSendContext"]>;
-    },
   ) => {
     e?.preventDefault();
     // What the user pressed send on; uploads below can take a while, and a redirect must not
     // decline approvals for a draft that changed meanwhile.
-    let promptAtSend = detachedOverride ? detachedOverride.prompt : promptRef.current;
+    let promptAtSend = promptRef.current;
     const isCurrentRouteThread = () => currentRouteThreadKeyRef.current === routeThreadKey;
     const fork =
       !queuedRunEdit.isEditing &&
@@ -501,7 +489,6 @@ export function useComposerSend(input: ComposerSendInput) {
     if (
       (fork ||
         (usageLimitsOffered && usageLimitsKey !== null && isUsageLimitsCommand(promptAtSend))) &&
-      !directAnnotation &&
       !draftHasNonPromptContent(composerDraftTarget) &&
       countPreparingComposerImages(composerTargetKey(composerDraftTarget)) === 0
     ) {
@@ -533,39 +520,23 @@ export function useComposerSend(input: ComposerSendInput) {
     }
 
     // Read before any wait; the composer on screen may belong to another thread after it.
-    let sendCtx = detachedOverride
-      ? detachedOverride.sendContext
-      : composerRef.current?.getSendContext();
+    let sendCtx = composerRef.current?.getSendContext();
     // `/side` beats an open question and a plan follow-up, which would send the text to main.
     const sideChatCommand =
-      sendCtx && !directAnnotation && !queuedRunEdit.isEditing
-        ? parseSideChatCommand(promptAtSend)
-        : null;
+      sendCtx && !queuedRunEdit.isEditing ? parseSideChatCommand(promptAtSend) : null;
     const answeringQuestion =
       Boolean(activePendingUserInput) && sendCtx?.answeringPendingUserInput !== false;
     const startsSideChat =
       onSideChat !== undefined && sideChatCommand !== null && sideChatDisabledReason === null;
     // An answer responds to the open request rather than starting a turn, so the new-message
     // guards below (loading, busy, provider) must not swallow it.
-    if (answeringQuestion && !startsSideChat && !directAnnotation) {
+    if (answeringQuestion && !startsSideChat) {
       if (readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) && activeThread) {
         onAdvanceActivePendingUserInput();
       }
       return;
     }
 
-    const notifyDirectAnnotationAttached = () => {
-      if (!directAnnotation) return;
-      toastManager.add(
-        stackedThreadToast({
-          type: "info",
-          title: m(msg("Annotation attached to draft")),
-          description: m(
-            msg("Sending is unavailable right now. Finish the current action, then send."),
-          ),
-        }),
-      );
-    };
     if (
       !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope) ||
       !activeThread ||
@@ -578,13 +549,10 @@ export function useComposerSend(input: ComposerSendInput) {
       readPendingEnvironmentChange() !== null ||
       feedbackUploadsInFlightRef.current.has(routeThreadKey)
     ) {
-      notifyDirectAnnotationAttached();
       return;
     }
     if ((isSendBusy && !sendQueuesBehindSetup) || sendInFlightRef.current) {
-      if (directAnnotation) {
-        notifyDirectAnnotationAttached();
-      } else if (
+      if (
         promptAtSend.trim().length > 0 ||
         draftHasNonPromptContent(composerDraftTarget) ||
         countPreparingComposerImages(composerTargetKey(composerDraftTarget)) > 0
@@ -643,13 +611,12 @@ export function useComposerSend(input: ComposerSendInput) {
       );
       return;
     }
-    const heldForImages = directAnnotation ? null : holdComposerSend(composerDraftTarget);
+    const heldForImages = holdComposerSend(composerDraftTarget);
     if (heldForImages) {
       if ((await heldForImages).status === "cancelled") return;
       const draftAfterHold = useComposerDraftStore.getState().getComposerDraft(composerDraftTarget);
       if (!draftAfterHold) return;
-      // A dictation sent after leaving the thread carries its transcript outside the draft.
-      promptAtSend = detachedOverride ? detachedOverride.prompt : draftAfterHold.prompt;
+      promptAtSend = draftAfterHold.prompt;
       if (sendCtx) {
         sendCtx = {
           ...sendCtx,
@@ -657,7 +624,6 @@ export function useComposerSend(input: ComposerSendInput) {
           images: draftAfterHold.images,
           files: draftAfterHold.files,
           terminalContexts: draftAfterHold.terminalContexts,
-          previewAnnotations: draftAfterHold.previewAnnotations,
           reviewComments: draftAfterHold.reviewComments,
           threadContexts: draftAfterHold.threadContexts,
           environmentContexts: draftAfterHold.environmentContexts,
@@ -714,7 +680,6 @@ export function useComposerSend(input: ComposerSendInput) {
         terminalContexts: sendCtx.terminalContexts,
         elementContextCount:
           (replyTo === null ? 0 : 1) +
-          sendCtx.previewAnnotations.length +
           sendCtx.reviewComments.length +
           sendCtx.threadContexts.length +
           sendCtx.environmentContexts.length,
@@ -726,7 +691,6 @@ export function useComposerSend(input: ComposerSendInput) {
           sendCtx.images.length > 0 ||
           sendCtx.files.length > 0 ||
           sendableTerminalContexts.length > 0 ||
-          sendCtx.previewAnnotations.length > 0 ||
           sendCtx.reviewComments.length > 0 ||
           sendCtx.threadContexts.length > 0 ||
           sendCtx.environmentContexts.length > 0)
@@ -829,15 +793,10 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     if (answeringQuestion) {
-      if (directAnnotation) {
-        notifyDirectAnnotationAttached();
-        return;
-      }
       onAdvanceActivePendingUserInput();
       return;
     }
     if (!sendCtx?.providerAvailable) {
-      notifyDirectAnnotationAttached();
       return;
     }
     const multipleModelSelections = sendCtx.multipleModelSelections;
@@ -877,10 +836,9 @@ export function useComposerSend(input: ComposerSendInput) {
       return;
     }
     const {
-      images: sendContextImages,
+      images: composerImages,
       files: composerFiles,
       terminalContexts: composerTerminalContexts,
-      previewAnnotations: sendContextPreviewAnnotations,
       reviewComments: composerReviewComments,
       threadContexts: composerThreadContexts,
       environmentContexts: composerEnvironmentContexts,
@@ -890,27 +848,13 @@ export function useComposerSend(input: ComposerSendInput) {
       selectedPromptEffort: ctxSelectedPromptEffort,
       selectedModelSelection: ctxSelectedModelSelection,
     } = sendCtx;
-    const { images: composerImages, previewAnnotations: composerPreviewAnnotations } =
-      mergeDirectPreviewAnnotation({
-        images: sendContextImages,
-        fileCount: composerFiles.length,
-        previewAnnotations: sendContextPreviewAnnotations,
-        direct: directAnnotation,
-      });
-    // A direct "send annotation" writes the draft and sends in the same tick; the reference
-    // must be in the text now, not after the next render.
-    const draftPrompt = directAnnotation
-      ? ensureInlineContextReferences(promptAtSend, [
-          previewAnnotationContextReference(directAnnotation.annotation),
-        ])
-      : promptAtSend;
     const replyTo =
       useComposerDraftStore.getState().getComposerDraft(composerDraftTarget)?.replyTo ?? null;
-    const promptForSend = withReplyReference(draftPrompt, replyTo);
+    const promptForSend = withReplyReference(promptAtSend, replyTo);
     if (warnStrandedThreadContext(promptForSend, composerThreadContexts)) return;
     if (queuedRunEdit.isEditing) {
       // A queued message stays in its thread, so saving `/side` would send it to main.
-      if (!directAnnotation && parseSideChatCommand(promptAtSend)) {
+      if (parseSideChatCommand(promptAtSend)) {
         toastManager.add(
           stackedThreadToast({
             type: "warning",
@@ -932,7 +876,6 @@ export function useComposerSend(input: ComposerSendInput) {
           files: composerFiles,
           terminalContexts: composerTerminalContexts,
           reviewComments: composerReviewComments,
-          previewAnnotations: composerPreviewAnnotations,
           threadContexts: composerThreadContexts,
           environmentContexts: composerEnvironmentContexts,
           replyTo,
@@ -952,7 +895,6 @@ export function useComposerSend(input: ComposerSendInput) {
       imageCount: composerImages.length + composerFiles.length,
       terminalContexts: composerTerminalContexts,
       elementContextCount:
-        composerPreviewAnnotations.length +
         composerReviewComments.length +
         composerThreadContexts.length +
         composerEnvironmentContexts.length,
@@ -962,7 +904,6 @@ export function useComposerSend(input: ComposerSendInput) {
       composerImages.length === 0 &&
       composerFiles.length === 0 &&
       sendableComposerTerminalContexts.length === 0 &&
-      composerPreviewAnnotations.length === 0 &&
       composerReviewComments.length === 0 &&
       composerThreadContexts.length === 0 &&
       composerEnvironmentContexts.length === 0
@@ -1022,7 +963,6 @@ export function useComposerSend(input: ComposerSendInput) {
       composerImages.length === 0 &&
       composerFiles.length === 0 &&
       sendableComposerTerminalContexts.length === 0 &&
-      composerPreviewAnnotations.length === 0 &&
       composerReviewComments.length === 0 &&
       composerThreadContexts.length === 0 &&
       composerEnvironmentContexts.length === 0 &&
@@ -1069,7 +1009,6 @@ export function useComposerSend(input: ComposerSendInput) {
       files: composerFiles,
       terminalContexts: composerTerminalContexts,
       sendableTerminalContexts: sendableComposerTerminalContexts,
-      previewAnnotations: composerPreviewAnnotations,
       reviewComments: composerReviewComments,
       threadContexts: composerThreadContexts,
       environmentContexts: composerEnvironmentContexts,
@@ -1079,7 +1018,6 @@ export function useComposerSend(input: ComposerSendInput) {
       files: composerFilesSnapshot,
       attachments: composerAttachmentsSnapshot,
       terminalContexts: composerTerminalContextsSnapshot,
-      previewAnnotations: composerPreviewAnnotationsSnapshot,
       reviewComments: composerReviewCommentsSnapshot,
       threadContexts: composerThreadContextsSnapshot,
       environmentContexts: composerEnvironmentContextsSnapshot,
@@ -1207,7 +1145,6 @@ export function useComposerSend(input: ComposerSendInput) {
       buildMessageContext({
         terminalContexts: composerTerminalContextsSnapshot,
         reviewComments: composerReviewCommentsSnapshot,
-        previewAnnotations: composerPreviewAnnotationsSnapshot,
         threadContexts: composerThreadContextsSnapshot,
         environmentContexts: composerEnvironmentContextsSnapshot,
         replyTo,
@@ -1380,12 +1317,6 @@ export function useComposerSend(input: ComposerSendInput) {
       // A draft edited since send, or a paste still landing in it, is no longer the message
       // the user sent.
       const attachmentIdsAtSend = composerAttachmentsSnapshot.map((attachment) => attachment.id);
-      // A direct annotation send writes its image and reference into the draft as it sends,
-      // so the live draft may still lack them; anything else differing is a real edit.
-      const annotationImageId = directAnnotation?.image?.id;
-      const attachmentIdsBeforeAnnotation = attachmentIdsAtSend.filter(
-        (id) => id !== annotationImageId,
-      );
       const sameIds = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
         left.length === right.length && left.every((id, index) => id === right[index]);
       const draftChangedSinceSend = () => {
@@ -1402,10 +1333,7 @@ export function useComposerSend(input: ComposerSendInput) {
           ? promptRef.current
           : (liveDraft?.prompt ?? promptAtSend);
         const promptUnchanged = livePrompt === promptAtSend || livePrompt === promptForSend;
-        const attachmentsUnchanged =
-          sameIds(attachmentIds, attachmentIdsAtSend) ||
-          (annotationImageId !== undefined &&
-            sameIds(attachmentIds, attachmentIdsBeforeAnnotation));
+        const attachmentsUnchanged = sameIds(attachmentIds, attachmentIdsAtSend);
         // The reply is not in the prompt, so cancelling or changing it is checked on its own.
         const liveReply = liveDraft?.replyTo ?? null;
         return !promptUnchanged || !attachmentsUnchanged || liveReply !== replyTo;
@@ -1865,15 +1793,11 @@ export function useComposerSend(input: ComposerSendInput) {
         // Its attachments copy as context records, so pasting the message brings them back.
         const inlineContextIds = new Set(collectInlineContextIds(sendSnapshot.draftText));
         const failedRecords: ComposerContextRecord[] = [];
-        const screenshotContextIds = new Set<string>();
         for (const candidate of outgoingMessageContext?.records ?? []) {
           const record = asKnownContextRecord(candidate);
           if (record?.kind === "image" || record?.kind === "file") continue;
           if (!inlineContextIds.has(candidate.contextId)) continue;
           failedRecords.push(candidate);
-          if (record?.kind === "preview-annotation" && record.screenshotContextId) {
-            screenshotContextIds.add(record.screenshotContextId);
-          }
         }
         const failedFiles = new Map<string, File>();
         const standaloneReferences: string[] = [];
@@ -1885,10 +1809,7 @@ export function useComposerSend(input: ComposerSendInput) {
           if (!record) continue;
           failedRecords.push(record);
           if (attachment.file) failedFiles.set(record.attachmentId, attachment.file);
-          if (
-            !inlineContextIds.has(record.contextId) &&
-            !screenshotContextIds.has(record.contextId)
-          ) {
+          if (!inlineContextIds.has(record.contextId)) {
             standaloneReferences.push(
               formatInlineContextReference({
                 kind: record.kind,
@@ -2048,7 +1969,7 @@ export function useComposerSend(input: ComposerSendInput) {
   };
   const sendWithEnvironmentRefresh = async (...args: Parameters<typeof onSend>) => {
     const refresh =
-      args[3] || sendInFlightRef.current || readPendingEnvironmentChange() !== null
+      sendInFlightRef.current || readPendingEnvironmentChange() !== null
         ? null
         : refreshBeforeSend(isGitRepo);
     if (refresh === null) return onSend(...args);
@@ -2068,8 +1989,5 @@ export function useComposerSend(input: ComposerSendInput) {
     if (result === false || result === "moved" || !draftReady || !sameRoute) return;
     return sendWithEnvironmentRefreshLatest(...args);
   };
-  // No load-balancing refresh: it bails once the draft is no longer displayed, which is the
-  // only time a detached send runs, so the draft keeps the environment it was dictated for.
-  const captureDetachedSend = useStableCallback(() => onSend);
-  return { onSend: onSendWithRouting, captureDetachedSend };
+  return { onSend: onSendWithRouting };
 }

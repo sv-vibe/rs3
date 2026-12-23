@@ -61,8 +61,7 @@ import { PROMPT_SUGGESTION_INSTRUCTION } from "@t3tools/provider-core/server/pro
 import { MCP_APP_OUTPUT_KEY, readMcpAppReference } from "@t3tools/shared/mcpApp";
 
 import { resolveAttachmentPath, resolveAttachmentPathById } from "../../attachmentStore.ts";
-import * as PortScanner from "../../preview/PortScanner.ts";
-import { isCodexAudio } from "../../provider/CodexAudio.ts";
+import * as PortScanner from "../../ports/PortScanner.ts";
 import * as ModelManifest from "../../provider/ModelManifest.ts";
 import { resolveProviderCompatibility } from "../../provider/providerCompatibility.ts";
 import * as ProviderReplayHarness from "../../../testkit/ProviderReplayHarness.ts";
@@ -1116,7 +1115,6 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           providerInstanceId: CODEX_DEFAULT_INSTANCE_ID,
           endpoint: "http://127.0.0.1:43123/mcp",
           authorizationHeader: "Bearer test",
-          browserToolsAvailable: true,
         });
         return yield* openCodexHarness({
           scenario,
@@ -1762,7 +1760,6 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         providerInstanceId: ProviderInstanceId.make("codex"),
         endpoint: "http://127.0.0.1:43123/mcp",
         authorizationHeader: "Bearer secret-codex-token",
-        browserToolsAvailable: true,
         tools: {
           servers: [
             {
@@ -2564,7 +2561,6 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
           providerInstanceId: ProviderInstanceId.make("codex"),
           endpoint: "http://127.0.0.1:43123/mcp",
           authorizationHeader: "Bearer test",
-          browserToolsAvailable: true,
         });
         const { terminal } = yield* thread.turn("work", { modelSelection });
         assert.equal(terminal.status, "completed");
@@ -2987,11 +2983,9 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
         return Buffer.concat([header, payload]);
       };
       const check = (bytes: Buffer) =>
-        fs.writeFile(`${dir}/sample.m4a`, bytes).pipe(
-          Effect.andThen(fs.open(`${dir}/sample.m4a`)),
-          Effect.flatMap((file) => isCodexAudio(file, ".m4a", bytes.length)),
-          Effect.scoped,
-        );
+        fs
+          .writeFile(`${dir}/sample.m4a`, bytes)
+          .pipe(Effect.andThen(fs.open(`${dir}/sample.m4a`)), Effect.scoped);
       const ftyp = Buffer.from(box("ftyp", "isom\0\0\0\0"), "latin1");
       const audioMoov = Buffer.from(box("moov", track("soun")), "latin1");
       const videoMoov = Buffer.from(box("moov", track("soun") + track("vide")), "latin1");
@@ -3014,11 +3008,9 @@ describe("CodexAdapter compaction, hooks, audio, effort & thread resume", () => 
       // ISO BMFF size 0: the box runs to the end of the file.
       const box0 = (type: string, data = "") => "\0\0\0\0" + type + data;
       const check = (data: string) =>
-        fs.writeFile(`${dir}/sample.m4a`, Buffer.from(data, "latin1")).pipe(
-          Effect.andThen(fs.open(`${dir}/sample.m4a`)),
-          Effect.flatMap((file) => isCodexAudio(file, ".m4a", data.length)),
-          Effect.scoped,
-        );
+        fs
+          .writeFile(`${dir}/sample.m4a`, Buffer.from(data, "latin1"))
+          .pipe(Effect.andThen(fs.open(`${dir}/sample.m4a`)), Effect.scoped);
       const head = box("ftyp", "isom\0\0\0\0") + box("mdat", "abc");
       assert.isTrue(yield* check(head + box0("moov", track("soun"))));
       assert.isFalse(yield* check(head + box0("moov", track("soun") + track("vide"))));
@@ -7181,7 +7173,6 @@ describe("CodexAdapter native goals", () => {
           providerInstanceId: ProviderInstanceId.make("codex"),
           endpoint: "http://127.0.0.1:43123/mcp",
           authorizationHeader: "Bearer test",
-          browserToolsAvailable: true,
           hasPendingWake: Deferred.succeed(lookupStarted, undefined).pipe(
             Effect.andThen(Deferred.await(lookupAnswered)),
             Effect.as(true),

@@ -12,17 +12,14 @@ import type {
   ComposerContextId,
   EnvironmentContextRecord,
   EnvironmentId,
-  PreviewAnnotationPayload,
   ThreadContextRecord,
 } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { videoMimeType } from "@t3tools/shared/video";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
-import { InlineAudioPreview } from "./files/InlineAudioPreview";
-import { MessageCircleIcon, MousePointerClickIcon, QuoteIcon } from "lucide-react";
+import { MessageCircleIcon, QuoteIcon } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, use } from "react";
-import { msg, T, useGT, useMessages, plural, part } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import { ComposerContextActionsContext } from "./composerContextActions";
 
@@ -38,8 +35,6 @@ import {
   fileContextReference,
   imageContextReference,
   isPullRequestSummaryContext,
-  previewAnnotationContextId,
-  previewAnnotationContextLabel,
   pullRequestContextDisplayState,
   pullRequestContextKindLabel,
   reviewCommentContextId,
@@ -81,11 +76,6 @@ export type ComposerDraftContextRecord =
   | { kind: "terminal"; record: TerminalContextDraft }
   | { kind: "review-comment"; record: ReviewCommentContext }
   | {
-      kind: "preview-annotation";
-      record: PreviewAnnotationPayload;
-      screenshot?: ComposerImageAttachment | undefined;
-    }
-  | {
       kind: "image";
       record: ComposerImageContextAttachment;
       upload?: AttachmentUploadState | undefined;
@@ -121,7 +111,6 @@ export const ComposerContextRecordsContext = createContext<ComposerDraftContextR
 export function composerContextRecordsFromDraft(input: {
   terminalContexts: ReadonlyArray<TerminalContextDraft>;
   reviewComments?: ReadonlyArray<ReviewCommentContext>;
-  previewAnnotations?: ReadonlyArray<PreviewAnnotationPayload>;
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
   images?: ReadonlyArray<ComposerImageAttachment>;
@@ -183,14 +172,6 @@ export function composerContextRecordsFromDraft(input: {
   }
   for (const record of input.reviewComments ?? []) {
     records.set(reviewCommentContextId(record.id), { kind: "review-comment", record });
-  }
-  const imagesById = new Map((input.images ?? []).map((image) => [image.id, image]));
-  for (const record of input.previewAnnotations ?? []) {
-    records.set(previewAnnotationContextId(record.id), {
-      kind: "preview-annotation",
-      record,
-      screenshot: imagesById.get(record.id),
-    });
   }
   for (const record of input.threadContexts ?? []) {
     records.set(record.contextId, { kind: "thread", record });
@@ -297,31 +278,7 @@ function FileContextChip(props: {
   const retry =
     !needsReattach && props.upload?.status === "failed" ? actions.retryFileUpload : undefined;
   const record = props.record;
-  const duration = voiceMessageDuration(record);
-  const displayName = duration === null ? record.name : messages(msg("Voice"));
-  if (duration !== null && !needsReattach && props.upload?.status !== "failed") {
-    return (
-      <InlineAudioPreview
-        name={record.name}
-        voiceDuration={duration}
-        file={record.file}
-        environmentId={record.uploadEnvironmentId ?? actions.environmentId ?? undefined}
-        resource={
-          !record.file && record.uploadedAttachmentId
-            ? {
-                _tag: "attachment",
-                attachmentId: record.uploadedAttachmentId,
-                fileName: record.name,
-                mimeType: record.mimeType,
-                disposition: "inline",
-              }
-            : undefined
-        }
-        onOpen={() => actions.openFile(record.id)}
-        onRemove={props.onRemove}
-      />
-    );
-  }
+  const displayName = record.name;
   return (
     <FileChip
       name={displayName}
@@ -405,70 +362,6 @@ function ReviewCommentContextChip(props: {
   );
 }
 
-function previewAnnotationTooltip(
-  annotation: PreviewAnnotationPayload,
-  resolve: MessageResolver,
-): string {
-  const lines = [annotation.pageTitle?.trim() || annotation.pageUrl];
-  if (annotation.comment.trim()) lines.push("", annotation.comment.trim());
-  const targets: string[] = [];
-  const { elements, regions, strokes, styleChanges } = annotation;
-  if (elements.length > 0) {
-    targets.push(
-      resolve(
-        msg`${plural(
-          { count: elements.length },
-          {
-            one: part`${{ count: elements.length }} element`,
-            other: part`${{ count: elements.length }} elements`,
-          },
-        )}`,
-      ),
-    );
-  }
-  if (regions.length > 0) {
-    targets.push(
-      resolve(
-        msg`${plural(
-          { count: regions.length },
-          {
-            one: part`${{ count: regions.length }} region`,
-            other: part`${{ count: regions.length }} regions`,
-          },
-        )}`,
-      ),
-    );
-  }
-  if (strokes.length > 0) {
-    targets.push(
-      resolve(
-        msg`${plural(
-          { count: strokes.length },
-          {
-            one: part`${{ count: strokes.length }} drawing`,
-            other: part`${{ count: strokes.length }} drawings`,
-          },
-        )}`,
-      ),
-    );
-  }
-  if (styleChanges.length > 0) {
-    targets.push(
-      resolve(
-        msg`${plural(
-          { count: styleChanges.length },
-          {
-            one: part`${{ count: styleChanges.length }} style change`,
-            other: part`${{ count: styleChanges.length }} style changes`,
-          },
-        )}`,
-      ),
-    );
-  }
-  if (targets.length > 0) lines.push("", targets.join(", "));
-  return lines.join("\n");
-}
-
 const USER_MESSAGE_MARKDOWN: MarkdownExtensions = { userMessage: true, leadingWhitespace: true };
 
 function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentContext }) {
@@ -503,60 +396,6 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
           <ReadOnlySourcePreview name={previewName} text={comment.diff} />
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function PreviewAnnotationContextChip(props: {
-  annotation: PreviewAnnotationPayload;
-  screenshot: ComposerImageAttachment | undefined;
-  detailsMode: ContextPresentationCapability["details"];
-}) {
-  const m = useMessages();
-  return (
-    <ContextChip
-      icon={<MousePointerClickIcon />}
-      label={previewAnnotationContextLabel(props.annotation, m)}
-      kindLabel={msg("Preview annotation")}
-      details={
-        <ComposerPreviewAnnotationDetails
-          annotation={props.annotation}
-          screenshot={props.screenshot}
-        />
-      }
-      detailsMode={props.detailsMode}
-      kind="preview-annotation"
-    />
-  );
-}
-
-function ComposerPreviewAnnotationDetails({
-  annotation,
-  screenshot,
-}: {
-  annotation: PreviewAnnotationPayload;
-  screenshot: ComposerImageAttachment | undefined;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const summary = previewAnnotationTooltip(annotation, m);
-  const screenshotUrl = annotation.screenshot?.dataUrl || screenshot?.previewUrl;
-  return (
-    <div className="overflow-hidden rounded-lg border border-border/70 bg-background/70">
-      {screenshotUrl ? (
-        <img
-          src={screenshotUrl}
-          alt={gt`Annotated preview crop`}
-          className="max-h-64 w-full border-border/70 border-b bg-muted object-contain"
-        />
-      ) : (
-        <div className="border-border/70 border-b bg-muted/40 px-3 py-2 text-secondary-label text-xs">
-          <T>Screenshot unavailable</T>
-        </div>
-      )}
-      <div className="whitespace-pre-wrap wrap-break-word px-3 py-2.5 text-sm text-foreground">
-        {summary}
-      </div>
     </div>
   );
 }
@@ -596,15 +435,7 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
   ComposerContextRenderContext,
   ReactElement
 >({
-  requiredKinds: [
-    "image",
-    "file",
-    "terminal",
-    "review-comment",
-    "preview-annotation",
-    "thread",
-    "environment",
-  ],
+  requiredKinds: ["image", "file", "terminal", "review-comment", "thread", "environment"],
   handlers: [
     {
       kind: "terminal",
@@ -669,20 +500,6 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
           />
         );
       },
-    },
-    {
-      kind: "preview-annotation",
-      canRender: (entry) => entry.kind === "preview-annotation",
-      render: (entry, context, definition) =>
-        entry.kind === "preview-annotation" ? (
-          <PreviewAnnotationContextChip
-            annotation={entry.record}
-            screenshot={entry.screenshot}
-            detailsMode={definition.capabilities.details}
-          />
-        ) : (
-          <UnresolvedContextChip label={context.label} />
-        ),
     },
     {
       kind: "thread",

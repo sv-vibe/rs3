@@ -1,14 +1,11 @@
 import {
   AntigravitySettings,
   ClaudeSettings,
-  CloudSpeechCredentials,
   CodexSettings,
-  EasDeviceHostConfig,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
   type ServerSettings,
   type SettingsSecretValue,
-  SimlockDeviceHostConfig,
   TextGeneratorConfig,
   UsageLimitSourceConfig,
   type UsageLimitSourceId,
@@ -42,9 +39,6 @@ const providerSecretFields = new Map([
 ]);
 const usageLimitSecretFields = secretSettingsFields(UsageLimitSourceConfig);
 const textGeneratorSecretFields = secretSettingsFields(TextGeneratorConfig);
-const voiceSecretFields = secretSettingsFields(CloudSpeechCredentials);
-const easDeviceHostSecretFields = secretSettingsFields(EasDeviceHostConfig);
-const simlockDeviceHostSecretFields = secretSettingsFields(SimlockDeviceHostConfig);
 const encode = (value: string) => Buffer.from(value, "utf8").toString("base64url");
 
 export interface SettingsSecret {
@@ -218,42 +212,12 @@ function mapSecretFieldGroups(
     ]),
   ) as ServerSettings["textGenerators"];
 
-  const easDeviceHosts = settings.easDeviceHosts.map(
-    (host) =>
-      mapFields(
-        host,
-        easDeviceHostSecretFields,
-        (field, serverHost) =>
-          `device-host-${encode(host.id)}-${encode(field)}` +
-          (serverHost === null ? "" : `-${encode(serverHost)}`),
-      ) as EasDeviceHostConfig,
-  );
-
-  // Its own prefix: an Expo and a Simlock host may share an id.
-  const simlockDeviceHosts = settings.simlockDeviceHosts.map(
-    (host) =>
-      mapFields(
-        host,
-        simlockDeviceHostSecretFields,
-        (field, serverHost) =>
-          `simlock-device-host-${encode(host.id)}-${encode(field)}` +
-          (serverHost === null ? "" : `-${encode(serverHost)}`),
-      ) as SimlockDeviceHostConfig,
-  );
-
   return {
     ...settings,
-    cloudSpeechCredentials: mapFields(
-      settings.cloudSpeechCredentials,
-      voiceSecretFields,
-      (provider) => `voice-cloud-${provider}`,
-    ) as ServerSettings["cloudSpeechCredentials"],
     providerInstances,
     sourceControlHosts,
     usageLimitSources,
     textGenerators,
-    easDeviceHosts,
-    simlockDeviceHosts,
   };
 }
 
@@ -328,7 +292,6 @@ export function withoutRedirectedSecrets(
       ? { ...entry, [secret]: "" }
       : entry;
   };
-  const simlockHosts = new Map(current.simlockDeviceHosts.map((host) => [host.id, host]));
   return {
     ...next,
     providerInstances: Object.fromEntries(
@@ -363,8 +326,5 @@ export function withoutRedirectedSecrets(
         rebound(generator, current.textGenerators[id as ProviderInstanceId], "apiKey", "baseUrl"),
       ]),
     ) as ServerSettings["textGenerators"],
-    simlockDeviceHosts: next.simlockDeviceHosts.map((host) =>
-      rebound(host, simlockHosts.get(host.id), "agentToken", "gatewayUrl"),
-    ),
   };
 }

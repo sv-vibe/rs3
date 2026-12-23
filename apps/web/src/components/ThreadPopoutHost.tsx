@@ -39,7 +39,6 @@ import { ConfirmDialogHost } from "./ConfirmDialogHost";
 import { QuitHoldOverlay } from "./QuitHoldOverlay";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "./ui/empty";
-import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { PortalContainerContext } from "./ui/portal-container";
 import { SharedTooltipProvider } from "./ui/shared-tooltip";
 
@@ -88,13 +87,6 @@ function startPopoutWindow(view: Window): () => void {
       void window.desktopBridge?.revealWindow();
     };
   }
-  // The main window's handler acts on the thread of its route. This window's panel hears the
-  // action instead, and checks what the user may do.
-  commands["preview.toggle"] = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    dispatchPreviewAction("toggle-panel", view);
-  };
   const moveFocus = (direction: 1 | -1) => (event: KeyboardEvent) => {
     if (event.isComposing) return false;
     event.preventDefault();

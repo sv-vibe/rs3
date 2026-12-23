@@ -26,7 +26,6 @@ import {
   createStagePatchedDependencies,
   createStageWorkspaceConfig,
   pruneCursorSdkBuilds,
-  pruneOnnxBindings,
   resolveFffNativeDependencies,
   STAGE_INSTALL_ARGS,
 } from "./build-desktop-artifact.ts";
@@ -208,7 +207,6 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
     "vp install --prod (cli archive runtime externals)",
   );
 
-  yield* pruneOnnxBindings(input.stageDir, input.platform, input.arch);
   yield* pruneCursorSdkBuilds(input.stageDir);
   const platformKey = cliArchivePlatformKey(input.platform, input.arch);
   const prebuildsDir = path.join(input.stageDir, "node_modules/node-pty/prebuilds");

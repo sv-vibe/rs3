@@ -149,7 +149,6 @@ function PanelWithChatShortcuts({
       terminalFocus: false,
       terminalOpen: false,
       previewFocus: false,
-      previewOpen: false,
       isWeb: true,
       isDesktop: false,
       modelPickerOpen: false,

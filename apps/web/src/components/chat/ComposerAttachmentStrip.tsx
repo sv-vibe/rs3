@@ -5,7 +5,6 @@ import type {
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import {
@@ -38,13 +37,11 @@ import { cn } from "~/lib/utils";
 import { getRestingComposerImagePreviewCounts } from "../composerFooterLayout";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
-import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { ComposerImageThumbnail } from "./ComposerImageThumbnail";
-import { isQueuedFileAttachment } from "./queuedMessageEdit";
 import { fileFitsUploadLimit } from "./composerAttachmentFiles";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import type { PreparingComposerImage } from "./preparingComposerImages";
@@ -637,12 +634,8 @@ export function ComposerRestingImagePreviews({
 /** Attachments of the queued message being edited; they are already uploaded. */
 export function ComposerQueuedAttachmentRow({
   attachments,
-  environmentId,
-  onOpen,
   onRemove,
 }: {
-  readonly environmentId: EnvironmentId;
-  readonly onOpen: (file: ChatFileAttachment) => void;
   readonly attachments: ReadonlyArray<{
     readonly attachment: ChatAttachment;
     readonly url: string | null;
@@ -653,28 +646,6 @@ export function ComposerQueuedAttachmentRow({
   return (
     <div className="mb-3 flex flex-wrap gap-2">
       {attachments.map(({ attachment, url }) => {
-        if (isQueuedFileAttachment(attachment)) {
-          const duration = voiceMessageDuration(attachment);
-          if (duration !== null) {
-            return (
-              <InlineAudioPreview
-                key={attachment.id}
-                name={attachment.name}
-                voiceDuration={duration}
-                environmentId={environmentId}
-                resource={{
-                  _tag: "attachment",
-                  attachmentId: attachment.id,
-                  fileName: attachment.name,
-                  mimeType: attachment.mimeType,
-                  disposition: "inline",
-                }}
-                onOpen={() => onOpen(attachment)}
-                onRemove={() => onRemove(attachment.id)}
-              />
-            );
-          }
-        }
         return (
           <div
             key={attachment.id}

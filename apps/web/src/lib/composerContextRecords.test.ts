@@ -3,16 +3,13 @@ import {
   MessageId,
   OrchestrationMessageContext,
   ThreadId,
-  type PreviewAnnotationContextRecord,
-  type PreviewAnnotationPayload,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildMessageContext,
-  previewAnnotationContextRecord,
-  previewAnnotationFromRecord,
   previewAnnotationTargetText,
   resolveUserMessageContext,
   selectedMessageContextFragment,
@@ -20,41 +17,8 @@ import {
   terminalContextRecord,
   uploadedAttachmentContextRecord,
 } from "./composerContextRecords";
-import { mSource } from "gt-react";
 
 const decodeMessageContext = Schema.decodeUnknownSync(OrchestrationMessageContext);
-
-const annotation: PreviewAnnotationPayload = {
-  id: "ann_1",
-  pageUrl: "http://localhost:3000/checkout",
-  pageTitle: "Checkout",
-  comment: "  Make this   bigger ",
-  elements: [
-    {
-      id: "el_1",
-      rect: { x: 0, y: 0, width: 10, height: 10 },
-      element: {
-        pageUrl: "http://localhost:3000/checkout",
-        pageTitle: "Checkout",
-        tagName: "BUTTON",
-        selector: "#pay",
-        htmlPreview: '<button id="pay">Pay</button>',
-        componentName: "Button",
-        source: null,
-        stack: [],
-        styles: "color: red;",
-        pickedAt: "2026-01-01T00:00:00.000Z",
-      },
-    },
-  ],
-  regions: [],
-  strokes: [],
-  styleChanges: [
-    { targetId: "el_1", selector: "#pay", property: "font-size", previousValue: "", value: "20px" },
-  ],
-  screenshot: null,
-  createdAt: "2026-01-01T00:00:00.000Z",
-};
 
 describe("composerContextRecords", () => {
   it("copies only ready or persisted server-side attachment IDs", () => {
@@ -103,7 +67,7 @@ describe("composerContextRecords", () => {
       ),
     ).toMatchObject({ attachmentId: "persisted-file", contextId: "file_local-file" });
   });
-  it("scopes colliding producer ids and links the annotation to its screenshot record", () => {
+  it("scopes colliding producer ids", () => {
     const id = "same.id:1";
     const context = buildMessageContext({
       terminalContexts: [
@@ -131,7 +95,6 @@ describe("composerContextRecords", () => {
           diff: "",
         },
       ],
-      previewAnnotations: [{ ...annotation, id }],
       attachments: [
         {
           attachment: {
@@ -158,114 +121,9 @@ describe("composerContextRecords", () => {
         },
       ],
     })!;
-    expect(decodeMessageContext(context).records).toHaveLength(5);
-    const preview = context.records.find((record) => record.kind === "preview-annotation");
+    expect(decodeMessageContext(context).records).toHaveLength(4);
     const image = context.records.find((record) => record.kind === "image");
-    expect(preview).toMatchObject({ screenshotContextId: image!.contextId });
     expect(image).toMatchObject({ attachmentId: "uploaded-image" });
-  });
-
-  it("restores multiple edits on one target without parsing display strings", () => {
-    const styleChanges = [
-      ...annotation.styleChanges,
-      {
-        targetId: "el_1",
-        selector: "#pay",
-        property: "content",
-        previousValue: "a → b",
-        value: "first\nsecond → third",
-      },
-    ];
-    const restored = previewAnnotationFromRecord(
-      previewAnnotationContextRecord({ ...annotation, styleChanges }),
-    );
-    expect(restored.styleChanges).toEqual(styleChanges);
-    expect(restored.elements[0]?.id).toBe("el_1");
-  });
-
-  it.each([
-    ["a joined emoji", "\u{1F469}\u200D\u{1F4BB}"],
-    ["combining marks", "e\u0301\u0302"],
-  ])("drops %s that would cross the annotation label limit whole", (_name, cluster) => {
-    const prefix = "a".repeat(45);
-    const record = previewAnnotationContextRecord({
-      ...annotation,
-      comment: `${prefix}${cluster} and make the button bigger`,
-    });
-    expect(record.label).toBe(`${prefix}…`);
-  });
-
-  it("keeps an annotation whose element metadata exceeds the contract limits", () => {
-    const longSelector = `body > ${"div:nth-child(1) > ".repeat(120)}button`;
-    const longTagName = `custom-${"x".repeat(260)}`;
-    const longFileName = `/repo/${"f".repeat(2_100)}.tsx`;
-    const longStyleValue = "8px ".repeat(2_100);
-    const record = previewAnnotationContextRecord({
-      ...annotation,
-      elements: annotation.elements.map((target) => ({
-        ...target,
-        element: {
-          ...target.element,
-          tagName: longTagName,
-          selector: longSelector,
-          componentName: longSelector,
-          source: {
-            functionName: "Button",
-            fileName: longFileName,
-            lineNumber: -1,
-            columnNumber: 1.5,
-          },
-        },
-      })),
-      styleChanges: annotation.styleChanges.map((change) => ({
-        ...change,
-        selector: longSelector,
-        previousValue: longStyleValue,
-        value: longStyleValue,
-      })),
-    });
-
-    expect(decodeMessageContext({ version: 1, records: [record] }).records).toEqual([record]);
-    expect(record.elements?.[0]).toMatchObject({
-      tagName: `${longTagName.slice(0, 254)}…`,
-      selector: `${longSelector.slice(0, 2_047)}…`,
-      componentName: `${longSelector.slice(0, 2_047)}…`,
-      source: {
-        functionName: "Button",
-        fileName: `${longFileName.slice(0, 2_047)}…`,
-        lineNumber: null,
-        columnNumber: null,
-      },
-    });
-    expect(record.styleChangeDetails?.[0]?.selector).toBe(`${longSelector.slice(0, 2_047)}…`);
-    const clampedStyleValue = `${longStyleValue.slice(0, 7_999)}…`;
-    expect(record.styleChangeDetails?.[0]).toMatchObject({
-      previousValue: clampedStyleValue,
-      value: clampedStyleValue,
-    });
-    expect(record.styleChanges[0]).toBe(`font-size: ${longStyleValue.slice(0, 2_036)}…`);
-  });
-
-  it("keeps an annotation with more selected elements and style changes than a record holds", () => {
-    // Each Region drag adds up to 20 elements to the selection, so three drags pass 50.
-    const elements = Array.from({ length: 60 }, (_, index) => ({
-      ...annotation.elements[0]!,
-      id: `el_${index}`,
-    }));
-    const styleChanges = elements.flatMap((target) =>
-      ["font-size", "color", "padding", "margin"].map((property) => ({
-        targetId: target.id,
-        selector: "#pay",
-        property,
-        previousValue: "",
-        value: "1px",
-      })),
-    );
-    const record = previewAnnotationContextRecord({ ...annotation, elements, styleChanges });
-
-    expect(decodeMessageContext({ version: 1, records: [record] }).records).toEqual([record]);
-    expect(record.elementIds).toHaveLength(50);
-    expect(record.elementIds?.[49]).toBe("el_49");
   });
 
   it("clamps oversized review and terminal selections so the records still encode", () => {
@@ -306,24 +164,13 @@ describe("composerContextRecords", () => {
     ]);
   });
 
-  it("keeps marked regions and drawings that older messages list only in their summary", () => {
+  it("reads marked regions and drawings from the summary of an older annotation", () => {
     const targetText = (targetSummary: string) =>
       previewAnnotationTargetText({ targetSummary }, mSource);
     expect(targetText("1 selected element, 2 marked regions, 3 drawings.")).toBe(
       "1 selected element, 2 marked regions, 3 drawings",
     );
     expect(targetText("1 marked region, 1 drawing.")).toBe("1 marked region, 1 drawing");
-
-    const { elements: _e, elementIds: _ids, ...older } = previewAnnotationContextRecord(annotation);
-    const pasted = (fields: Partial<PreviewAnnotationContextRecord>) =>
-      previewAnnotationContextRecord(previewAnnotationFromRecord({ ...older, ...fields }))
-        .targetSummary;
-    expect(pasted({ targetSummary: "1 selected element, 2 marked regions, 3 drawings." })).toBe(
-      "2 marked regions, 3 drawings",
-    );
-    expect(
-      pasted({ targetSummary: `${"9".repeat(400)} marked regions`, strokeCount: 2 ** 31 }),
-    ).toBe("500 marked regions, 500 drawings");
   });
 
   it("resolves structured context directly and upgrades legacy text otherwise", () => {

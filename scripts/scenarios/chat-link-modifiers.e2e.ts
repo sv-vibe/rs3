@@ -11,10 +11,7 @@ test(
   async ({ t3, app, browser, screen }) => {
     // The setting's control is desktop-only, so seed the stored web preference.
     await browser.addInitScript(() => {
-      localStorage.setItem(
-        "t3code:client-settings:v1",
-        JSON.stringify({ browserLinkTarget: "app" }),
-      );
+      localStorage.setItem("t3code:client-settings:v1", JSON.stringify({}));
     });
     const project = await t3.project("demo");
     const thread = await t3.thread({ project, title: "Docs", messages: [MESSAGE] });

@@ -1,10 +1,5 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import {
-  ChatFileAttachment,
-  INCOGNITO_BROWSER_PROFILE_ID,
-  PreviewSessionSnapshot,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import { ChatFileAttachment, ScopedThreadRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -14,13 +9,11 @@ import { createMemoryStorage, resolveStorage } from "./lib/storage";
 import { randomUUID } from "./lib/utils";
 import { decodeThreadSurface, type RightPanelSurface } from "./rightPanelStore";
 
-export type ClosedView =
-  | {
-      kind: "panel-tab";
-      threadRef: ScopedThreadRef;
-      surface: Exclude<RightPanelSurface, { kind: "terminal" }>;
-    }
-  | { kind: "browser"; threadRef: ScopedThreadRef; snapshot: PreviewSessionSnapshot };
+export type ClosedView = {
+  kind: "panel-tab";
+  threadRef: ScopedThreadRef;
+  surface: Exclude<RightPanelSurface, { kind: "terminal" }>;
+};
 
 export type ClosedViewEntry = ClosedView & { id: string };
 
@@ -32,32 +25,16 @@ interface ClosedViewStoreState {
   forget: (view: ClosedView) => void;
 }
 
-const sameTarget = (entry: ClosedViewEntry, view: ClosedView): boolean => {
-  if (
-    entry.kind !== view.kind ||
-    scopedThreadKey(entry.threadRef) !== scopedThreadKey(view.threadRef)
-  ) {
-    return false;
-  }
-  switch (entry.kind) {
-    case "panel-tab":
-      return view.kind === "panel-tab" && entry.surface.id === view.surface.id;
-    case "browser":
-      return view.kind === "browser" && entry.snapshot.tabId === view.snapshot.tabId;
-  }
-};
-
-const isPersistentView = (entry: ClosedViewEntry) =>
-  entry.kind !== "browser" || entry.snapshot.profileId !== INCOGNITO_BROWSER_PROFILE_ID;
+const sameTarget = (entry: ClosedViewEntry, view: ClosedView): boolean =>
+  scopedThreadKey(entry.threadRef) === scopedThreadKey(view.threadRef) &&
+  entry.surface.id === view.surface.id;
 
 const isThreadRef = Schema.is(ScopedThreadRef);
-const isSnapshot = Schema.is(PreviewSessionSnapshot);
 const isAttachment = Schema.is(ChatFileAttachment);
 
 const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
   const view = entry as ClosedViewEntry | null;
   if (!view || typeof view.id !== "string" || !isThreadRef(view.threadRef)) return false;
-  if (view.kind === "browser") return isSnapshot(view.snapshot);
   if (view.kind !== "panel-tab") return false;
   const surface = view.surface;
   if (!surface || typeof surface.id !== "string") return false;
@@ -67,24 +44,12 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
     case "pull-requests":
     case "subagents":
       return surface.id === surface.kind;
-    case "preview":
-      return surface.resourceId === null || typeof surface.resourceId === "string";
     case "file":
       return (
         typeof surface.relativePath === "string" &&
         (surface.revealLine === null || Number.isSafeInteger(surface.revealLine)) &&
         Number.isSafeInteger(surface.revealRequestId) &&
         (surface.attachment === undefined || isAttachment(surface.attachment))
-      );
-    case "device":
-      return (
-        (surface.title === undefined || typeof surface.title === "string") &&
-        (surface.target === undefined ||
-          (surface.target !== null &&
-            typeof surface.target.hostId === "string" &&
-            typeof surface.target.deviceId === "string" &&
-            typeof surface.target.name === "string" &&
-            (surface.target.platform === "ios" || surface.target.platform === "android")))
       );
     case "thread":
       return typeof surface.threadId === "string" && surface.id === `thread:${surface.threadId}`;
@@ -175,11 +140,11 @@ export const useClosedViewStore = create<ClosedViewStoreState>()(
           ?.entries;
         return {
           entries: Array.isArray(entries)
-            ? entries.map(renamedSideChatTab).filter(isClosedViewEntry).filter(isPersistentView)
+            ? entries.map(renamedSideChatTab).filter(isClosedViewEntry)
             : [],
         };
       },
-      partialize: ({ entries }) => ({ entries: entries.filter(isPersistentView) }),
+      partialize: ({ entries }) => ({ entries }),
     },
   ),
 );

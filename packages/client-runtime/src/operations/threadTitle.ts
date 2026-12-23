@@ -4,7 +4,6 @@ import type { ChatAttachment } from "@t3tools/contracts";
 import { assistantCitationsToPlainText } from "@t3tools/shared/assistantCitations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { truncate } from "@t3tools/shared/String";
 
 import { collectComposerModelMentions } from "../composerModelMentions.ts";
@@ -63,7 +62,6 @@ export function deriveThreadTitleSeed(input: ThreadTitleSeedInput, resolve: M = 
   }
 
   const first = input.attachments[0];
-  if (first && voiceMessageDuration(first) !== null) return resolve(msg("Voice"));
   const attachmentName = normalizeTitleSeed(first?.name ?? "");
   if (attachmentName.length > 0) {
     return truncate(resolve(msg`File: ${{ name: attachmentName }}`));

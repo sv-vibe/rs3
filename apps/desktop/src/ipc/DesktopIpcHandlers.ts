@@ -3,11 +3,6 @@ import { startFileDrag } from "./methods/fileDrag.ts";
 import * as Effect from "effect/Effect";
 
 import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
-import {
-  appleSpeechAvailable,
-  appleSpeechPrepare,
-  appleSpeechTranscribe,
-} from "./methods/appleSpeech.ts";
 import * as DesktopIpc from "./DesktopIpc.ts";
 import { installNotificationBadge } from "./methods/notificationBadge.ts";
 import { getClientSettings, setClientSettings } from "./methods/clientSettings.ts";
@@ -58,9 +53,6 @@ import {
   readMedia,
   takeWslImagePaste,
   writeClipboardPng,
-  restartAudioService,
-  openSystemSettings,
-  checkSystemPermission,
   pasteAsText,
   probeRemoteEditors,
   revealWindow,
@@ -74,7 +66,7 @@ import {
   syncHtmlFullscreen,
   showContextMenu,
 } from "./methods/window.ts";
-import * as PreviewIpc from "./methods/preview.ts";
+import * as PortForwardsIpc from "./methods/portForwards.ts";
 import * as AppActivationIpc from "./methods/appActivation.ts";
 import * as WebLinksIpc from "./methods/webLinks.ts";
 import {
@@ -92,7 +84,7 @@ import {
 export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
   yield* installNotificationBadge();
-  yield* PreviewIpc.installPreviewEventForwarding();
+  yield* PortForwardsIpc.installPortForwardEvents();
 
   yield* ipc.handle(AppActivationIpc.setReady);
   yield* ipc.handle(AppActivationIpc.complete);
@@ -119,7 +111,6 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(startFileDrag);
   yield* ipc.handle(copyFile);
   yield* removeStaleCopies.pipe(Effect.forkScoped);
-  yield* ipc.handle(restartAudioService);
   yield* ipc.handle(getClientSettings);
   yield* ipc.handle(setClientSettings);
   yield* ipc.handle(getConnectionCatalog);
@@ -157,11 +148,6 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(writeClipboardPng);
   yield* ipc.handle(receiveProviderAuthCallback);
   yield* ipc.handle(cancelProviderAuthCallback);
-  yield* ipc.handle(openSystemSettings);
-  yield* ipc.handle(checkSystemPermission);
-  yield* ipc.handle(appleSpeechAvailable);
-  yield* ipc.handle(appleSpeechPrepare);
-  yield* ipc.handle(appleSpeechTranscribe);
   yield* ipc.handle(pasteAsText);
   yield* ipc.handle(revealWindow);
   yield* ipc.handle(allowThreadPopout);
@@ -177,13 +163,9 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(installCliCommand);
   yield* ipc.handle(uninstallCliCommand);
   yield* ipc.handle(addCliCommandToPath);
-  for (const previewMethod of PreviewIpc.methods) {
-    // Explicit types preserve the error/service union of these heterogeneous preview methods.
-    yield* ipc.handle<
-      Effect.Error<ReturnType<(typeof PreviewIpc.methods)[number]["handler"]>>,
-      Effect.Services<ReturnType<(typeof PreviewIpc.methods)[number]["handler"]>>
-    >(previewMethod);
-  }
-  yield* ipc.handle(PreviewIpc.listBrowserImportSources);
-  yield* ipc.handle(PreviewIpc.importBrowserCookies);
+  yield* ipc.handle(PortForwardsIpc.resolveTunnelAccess);
+  yield* ipc.handle(PortForwardsIpc.forwardPort);
+  yield* ipc.handle(PortForwardsIpc.stopPortForward);
+  yield* ipc.handle(PortForwardsIpc.listPortForwards);
+  yield* ipc.handle(PortForwardsIpc.sharesLoopback);
 });

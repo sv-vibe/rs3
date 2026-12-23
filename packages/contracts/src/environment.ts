@@ -199,8 +199,6 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   desktopAppChannelSwitch: Schema.optionalKey(Schema.Boolean),
   /** Subscribe to command output only when advertised; older servers never send it. */
   commandOutputStreaming: Schema.optionalKey(Schema.Boolean),
-  /** Hosts headless Chromium tabs streamed over /api/preview-stream for clients without a local runtime. */
-  serverBrowser: Schema.optionalKey(Schema.Boolean),
   /** Server links to other environments (`PeerLink`) and its agents can work
       in them. Absent on servers from before linking, which clients must not
       offer linking for. */
@@ -248,13 +246,6 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   scheduledTaskSendMode: Schema.optionalKey(Schema.Boolean),
   /** Server saves and runs scheduled task `gateScript`; older servers ignore it. */
   scheduledTaskGateScripts: Schema.optionalKey(Schema.Boolean),
-  /** Server can transcribe 16 kHz mono PCM audio on the environment machine. */
-  voiceTranscription: Schema.optionalKey(Schema.Boolean),
-  cloudVoiceTranscription: Schema.optionalKey(Schema.Boolean),
-  /** Server reads 16-bit PCM voice uploads; older servers read only Float32 and reject them. */
-  voicePcm16: Schema.optionalKey(Schema.Boolean),
-  /** Both modes forward AAC to compatible providers. Decode also supports local STT and WAV-only providers. */
-  voiceM4a: Schema.optionalKey(Schema.Literals(["passthrough", "decode"])),
   /**
    * The server config's flags of the same names. A server that names them here lets a client
    * load the shell snapshot before the socket opens, and answers its `resumeFrom`.

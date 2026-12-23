@@ -24,7 +24,7 @@ import { AgentScope } from "@t3tools/shared/AgentScope";
 import { ProviderEventLoggers } from "@t3tools/provider-core/server/ProviderEventLoggers";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
-import * as PortScanner from "../../preview/PortScanner.ts";
+import * as PortScanner from "../../ports/PortScanner.ts";
 import { FetchHttpClient } from "effect/http";
 import * as Gateway from "../../mcp/McpGateway.ts";
 import * as McpClientOAuth from "../../mcp/McpClientOAuth.ts";
@@ -662,7 +662,6 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude CLI pro
           providerSessionId: "credential",
           endpoint,
           authorizationHeader,
-          browserToolsAvailable: false,
           tools: {
             servers: [{ name: "files", transport: { type: "stdio", command, args, env: [] } }],
             disabledSkills: [],

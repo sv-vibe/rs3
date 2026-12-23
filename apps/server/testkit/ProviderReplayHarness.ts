@@ -29,7 +29,6 @@ import * as ServerConfig from "../src/config.ts";
 import * as McpSessionRegistryTestkit from "../src/mcp/McpSessionRegistry.testkit.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 import * as ManagedPolicy from "../src/policy/ManagedPolicy.ts";
-import * as PreviewAgentActivity from "../src/preview/PreviewAgentActivity.ts";
 import * as ProjectSetupScriptRunner from "../src/project/ProjectSetupScriptRunner.ts";
 import * as WorktreeSetupTracker from "../src/project/WorktreeSetupTracker.ts";
 import * as ProviderInstallationGate from "../src/provider/ProviderInstallationGate.ts";
@@ -141,7 +140,6 @@ export function makeReplayServerConfig(
       worktreeCheckoutCacheDir: path.join(providerStatusCacheDir, "worktree-checkouts"),
       workflowsDir: path.join(baseDir, "workflows"),
       attachmentsDir,
-      browserArtifactsDir: path.join(stateDir, "browser-artifacts"),
       environmentThemesDir,
       logsDir,
       serverLogPath: path.join(logsDir, "server.log"),
@@ -414,8 +412,6 @@ export function layerWithRegistry<Error>(
     RuntimeLayer.layerCore,
     RuntimeLayer.layerEventSink,
     EffectOutbox.layer,
-    // The same memoized instances the orchestrator and run execution service use.
-    PreviewAgentActivity.layer,
     ThreadCommandExecutor.layer,
     WorktreeSetupTracker.layer,
   ).pipe(

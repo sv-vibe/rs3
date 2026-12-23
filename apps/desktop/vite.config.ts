@@ -2,14 +2,12 @@ import "vite-plus/test/config";
 import * as NodeOS from "node:os";
 
 import type { DesktopBridge } from "@t3tools/contracts";
-import { defaultInclude, defineConfig } from "vite-plus";
-import { Rolldown } from "vite-plus/pack";
+import { defineConfig } from "vite-plus";
 
 import { isDesktopRuntimeExternalDependency } from "../../scripts/lib/desktop-external-packages.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
 const repoEnv = loadRepoEnv();
-const domTests = ["src/preview/PickPreload.test.ts"];
 
 // Install only bundle externals; the server bundle already carries its dependency tree.
 const isMainProcessExternal = (id: string) =>
@@ -34,63 +32,26 @@ const publicConfigDefine = {
   __T3CODE_BUILD_CONNECT_CONFIG__: JSON.stringify(connectConfig),
 };
 
-// vp pack uses Rolldown directly, without Vite's ?raw loader.
-const rawAssets: Rolldown.Plugin = {
-  name: "t3code:raw-assets",
-  async load(id) {
-    if (!id.endsWith("?raw")) return null;
-    const file = id.slice(0, -4);
-    this.addWatchFile(file);
-    return { code: await this.fs.readFile(file, { encoding: "utf8" }), moduleType: "text" };
-  },
-};
-
-const PAGE_WORLD_MODULE = /[\\/]src[\\/]preview[\\/]PageWorld\.ts$/;
-
-/**
- * The preview preload passes `installPageWorld` to `contextBridge.executeInMainWorld`, which runs
- * the function's source text in the page. Inline the module's imports into the function body so
- * that text is complete on its own.
- */
-const pageWorldFunction = (): Rolldown.Plugin => ({
-  name: "t3code:preview-page-world",
-  async load(id) {
-    if (!PAGE_WORLD_MODULE.test(id)) return null;
-    const bundle = await Rolldown.rolldown({ input: id, platform: "browser" });
-    try {
-      const { output } = await bundle.generate({ format: "iife", name: "pageWorld" });
-      for (const file of await bundle.watchFiles) this.addWatchFile(file);
-      return `export function installPageWorld(host) {\n${output[0].code}\nreturn pageWorld.installPageWorld(host);\n}\n`;
-    } finally {
-      await bundle.close();
-    }
-  },
-});
-
 export default defineConfig({
   run: {
     tasks: {
       build: {
-        command:
-          "node scripts/build-browser-secret.mjs && node scripts/build-apple-speech.mjs && node scripts/build-preview-annotation-css.mjs && vp pack",
+        command: "vp pack",
         dependsOn: ["t3#build"],
         cache: false,
       },
-      // CI bundle jobs skip the Linux browser secret helper; packaging stages one per arch.
       "build:bundle": {
-        command: "node scripts/build-preview-annotation-css.mjs && vp pack",
+        command: "vp pack",
         dependsOn: ["t3#build"],
         cache: false,
       },
       dev: {
-        command:
-          "node scripts/build-browser-secret.mjs && node scripts/build-apple-speech.mjs && node scripts/build-preview-annotation-css.mjs && cross-env T3CODE_DESKTOP_DEV=1 vp pack --watch",
+        command: "cross-env T3CODE_DESKTOP_DEV=1 vp pack --watch",
         dependsOn: ["t3#build"],
         cache: false,
       },
       "dev:bundle": {
-        command:
-          "node scripts/build-browser-secret.mjs && node scripts/build-apple-speech.mjs && node scripts/build-preview-annotation-css.mjs && vp pack --watch",
+        command: "vp pack --watch",
         cache: false,
       },
       "dev:electron": {
@@ -131,7 +92,6 @@ export default defineConfig({
       },
       outputOptions: { codeSplitting: false },
       entry: ["src/main.ts"],
-      plugins: [rawAssets],
       clean: true,
       deps: {
         alwaysBundle: (id) => !id.startsWith("node:") && !isMainProcessExternal(id),
@@ -184,35 +144,6 @@ export default defineConfig({
         alwaysBundle: (id) => id === "@clerk/electron" || id.startsWith("@clerk/electron/"),
       },
     },
-    {
-      format: "cjs",
-      outDir: "dist-electron",
-      dts: false,
-      sourcemap: true,
-      outExtensions: () => ({ js: ".cjs" }),
-      entry: ["src/preview-pick-preload.ts"],
-      plugins: [pageWorldFunction()],
-      deps: {
-        alwaysBundle: (id) => id === "@t3tools/shared/keybindingMatching",
-      },
-    },
-    {
-      format: "cjs",
-      outDir: "dist-electron",
-      dts: false,
-      sourcemap: true,
-      outExtensions: () => ({ js: ".cjs" }),
-      entry: ["src/preview-pip-preload.ts"],
-    },
-    {
-      // Sandboxed preloads must be self-contained, without shared runtime chunks.
-      format: "cjs",
-      outDir: "dist-electron",
-      dts: false,
-      sourcemap: true,
-      outExtensions: () => ({ js: ".cjs" }),
-      entry: ["src/mac-permission-preload.ts"],
-    },
   ],
   test: {
     // The Windows lane runs workspace suites concurrently; filesystem-heavy
@@ -221,33 +152,10 @@ export default defineConfig({
     // `require("electron")` downloads a missing binary, so concurrent workers race to
     // extract it into the same dist/. Install it once before any worker starts.
     globalSetup: ["./scripts/ensure-electron-runtime.mjs"],
-    projects: [
-      {
-        extends: true,
-        test: {
-          name: "unit",
-          include: [...defaultInclude],
-          exclude: ["**/node_modules/**", ...domTests],
-          setupFiles: [
-            "../../packages/shared/src/testing/longTempDir.ts",
-            "../../packages/shared/src/testing/providerEnv.ts",
-            "../../packages/shared/src/testing/gitEnv.ts",
-          ],
-        },
-      },
-      {
-        extends: true,
-        test: {
-          name: "dom",
-          include: domTests,
-          // Guest preloads run in the page; these tests drive them against a DOM.
-          environment: "jsdom",
-          setupFiles: [
-            "../../packages/shared/src/testing/providerEnv.ts",
-            "../../packages/shared/src/testing/gitEnv.ts",
-          ],
-        },
-      },
+    setupFiles: [
+      "../../packages/shared/src/testing/longTempDir.ts",
+      "../../packages/shared/src/testing/providerEnv.ts",
+      "../../packages/shared/src/testing/gitEnv.ts",
     ],
   },
 });

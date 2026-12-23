@@ -14,7 +14,7 @@ import {
 } from "../cloud/serviceProtocol.ts";
 import { databaseLiveBytes } from "../persistence/databaseMigrationHead.ts";
 import { migrationPrefetchBytes } from "../persistence/Migrations.ts";
-import { AGENT_THREAD_ENV } from "../preview/PortScanner.ts";
+import { AGENT_THREAD_ENV } from "../ports/PortScanner.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { hostShellWord } from "./invocation.ts";
 

@@ -420,7 +420,7 @@ const atCeilingClient: McpInvocationContext.McpInvocationScope = {
     narrowedTo: { runtimeMode: "auto", interactionMode: "default" },
   },
 };
-const previewOnly = { ...fullAccess, capabilities: new Set(["preview"] as const) };
+const issuesOnly = { ...fullAccess, capabilities: new Set(["issues"] as const) };
 
 it.layer(probeServer())("local tool access", (it) => {
   it.effect.each([
@@ -444,10 +444,9 @@ it.layer(probeServer())("local tool access", (it) => {
     ["writes", supervised, {}, "ran"],
     ["writes", ended, {}, "parent_not_active"],
     ["writes", supervisedClient, {}, "ran"],
-    ["writes", previewOnly, {}, "capability_denied"],
-    ["writes_environment", previewOnly, {}, "capability_denied"],
-
-    ["writes_with_capability", previewOnly, {}, "ran"],
+    ["writes", issuesOnly, {}, "capability_denied"],
+    ["writes_environment", issuesOnly, {}, "capability_denied"],
+    ["writes_with_capability", issuesOnly, {}, "ran"],
     ["writes_with_capability", readOnlyClient, {}, "capability_denied"],
     ["writes_with_capability", ended, {}, "parent_not_active"],
     ["writes", linkedClient, {}, "capability_denied"],

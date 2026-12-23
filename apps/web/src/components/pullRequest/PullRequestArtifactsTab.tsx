@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useImperativeHandle, useState, type Ref } from "react";
 
-import { useOpenLink } from "~/browser/useOpenLink";
+import { useOpenLink } from "~/links/useOpenLink";
 import { Button } from "~/components/ui/button";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "~/components/ui/empty";
 import { Spinner } from "~/components/ui/spinner";
@@ -214,7 +214,7 @@ export default function PullRequestArtifactsTab({
                 }
                 onClick={(event) => {
                   event.preventDefault();
-                  void openLink(url, { event }).catch(console.error);
+                  void openLink(url).catch(console.error);
                 }}
               >
                 {expandable ? host.openLabel : label}

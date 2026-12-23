@@ -14,7 +14,7 @@ const state = vi.hoisted(() => ({
   openLink: vi.fn(async () => {}),
 }));
 
-vi.mock(import("~/browser/useOpenLink"), () => ({ useOpenLink: () => state.openLink }));
+vi.mock(import("~/links/useOpenLink"), () => ({ useOpenLink: () => state.openLink }));
 
 vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),

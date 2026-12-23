@@ -522,29 +522,6 @@ export function waitForThreadShellRemoval(
 
 const FALSE_BOOLEAN_ATOM = Atom.make(false).pipe(Atom.withLabel("web-boolean:false"));
 
-const environmentSupportsServerBrowserAtomFamily = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make(
-    (get) =>
-      get(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
-        .serverBrowser === true,
-  ).pipe(Atom.withLabel(`web-env-supports-server-browser:${environmentId}`)),
-);
-
-export function useEnvironmentSupportsServerBrowser(environmentId: EnvironmentId | null): boolean {
-  return useAtomValue(
-    environmentId === null
-      ? FALSE_BOOLEAN_ATOM
-      : environmentSupportsServerBrowserAtomFamily(environmentId),
-  );
-}
-
-export function readEnvironmentSupportsServerBrowser(environmentId: EnvironmentId): boolean {
-  return (
-    appAtomRegistry.get(environmentServerConfigsAtom).get(environmentId)?.environment.capabilities
-      .serverBrowser === true
-  );
-}
-
 export function readEnvironmentServerConfigLoaded(environmentId: EnvironmentId): boolean {
   return appAtomRegistry.get(environmentServerConfigsAtom).has(environmentId);
 }

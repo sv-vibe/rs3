@@ -127,7 +127,6 @@ describe("MuseAdapter", () => {
         providerInstanceId: INSTANCE_ID,
         endpoint: "http://127.0.0.1:43210/mcp",
         authorizationHeader: "Bearer thread-scoped-test-token",
-        browserToolsAvailable: true,
       };
       for (const nativeId of [undefined, "saved-native-session"]) {
         const browser = nativeId === undefined;

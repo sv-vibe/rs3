@@ -103,8 +103,6 @@ export function ProjectActionsSettings() {
       runOnSettle: fileScript.runOnSettle ?? false,
       stopOnSettle: fileScript.stopOnSettle ?? false,
       keybinding: null,
-      previewUrl: fileScript.previewUrl ?? null,
-      autoOpenPreview: fileScript.previewUrl ? (fileScript.autoOpenPreview ?? false) : false,
     };
     let createdScriptId: string | undefined;
     const result = await submit(null, payload, (id) => {

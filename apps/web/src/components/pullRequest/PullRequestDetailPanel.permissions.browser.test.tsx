@@ -169,7 +169,6 @@ const panel = (
       terminalFocus: false,
       terminalOpen: false,
       previewFocus: false,
-      previewOpen: false,
       isWeb: true,
       isDesktop: false,
     })}

@@ -26,7 +26,7 @@ import { mSource, msg, T, useGT, useMessages, plural, part, type Msg } from "gt-
 import { Children, type CSSProperties, isValidElement, type ReactNode, useState } from "react";
 
 import type { MessageResolver } from "~/i18n/messages";
-import { useOpenLink } from "~/browser/useOpenLink";
+import { useOpenLink } from "~/links/useOpenLink";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 
@@ -557,7 +557,7 @@ export function PullRequestActorLabel({
             }
             onClick={(event) => {
               event.preventDefault();
-              void openLink(profileUrl, { event }).catch(console.error);
+              void openLink(profileUrl).catch(console.error);
             }}
           />
         ) : (

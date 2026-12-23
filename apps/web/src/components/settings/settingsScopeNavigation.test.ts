@@ -81,7 +81,6 @@ describe("settings scope navigation", () => {
   it.each([
     ["/settings", "/settings/general"],
     ["/settings/", "/settings/general"],
-    ["/settings/integrations/", "/settings/browser"],
   ])("redirects %s to %s", (pathname, to) => {
     const location = { pathname, hash: "" } as ParsedLocation;
     expect(() => redirectSettingsEntry({ location })).toThrow(
@@ -127,7 +126,7 @@ describe("settings scope navigation", () => {
   it("preserves the checkout through category and settings-search navigation", async () => {
     const router = createSettingsRouter();
     await router.navigate({ to: "/settings/general", search: checkoutSearch, hash: "new-threads" });
-    await router.navigate({ to: "/settings/integrations", hash: "", replace: true });
+    await router.navigate({ to: "/settings/tools", hash: "", replace: true });
     expect(router.state.location.search).toEqual(checkoutSearch);
     expect(router.state.location.hash).toBe("");
     await router.navigate({ to: "/settings/source-control", hash: "source-control-writing-style" });

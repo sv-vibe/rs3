@@ -61,11 +61,6 @@ export type Step =
       readonly expected: ReadonlyArray<RunStatusSpec>;
     }
   | { readonly _tag: "Absent"; readonly threadId: ThreadId }
-  | {
-      readonly _tag: "BrowserFocus";
-      readonly threadId: ThreadId;
-      readonly expected: boolean;
-    }
   | { readonly _tag: "ResumeQueuedRuns" }
   | { readonly _tag: "Advance"; readonly by: Duration.Input }
   | {
@@ -154,12 +149,6 @@ export const runs = (threadId: ThreadId, expected: ReadonlyArray<RunStatusSpec>)
 });
 
 export const absent = (threadId: ThreadId): Step => ({ _tag: "Absent", threadId });
-
-export const browserFocus = (threadId: ThreadId, expected: boolean): Step => ({
-  _tag: "BrowserFocus",
-  threadId,
-  expected,
-});
 
 export const resumeQueuedRuns = (): Step => ({ _tag: "ResumeQueuedRuns" });
 

@@ -32,9 +32,6 @@ import {
   asKnownContextRecord,
   composerContextImportLookupIds,
   isSameComposerContextPayload,
-  previewAnnotationContextId,
-  previewAnnotationContextRecord,
-  previewAnnotationFromRecord,
   reviewCommentContextId,
   reviewCommentContextRecord,
   reviewCommentFromRecord,
@@ -53,7 +50,6 @@ import {
   collectInlineContextIds,
   formatInlineContextReference,
 } from "@t3tools/client-runtime/composer-editor/inline-context-references";
-import { elementContextToPreviewAnnotation } from "../../lib/elementContext";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { pendingDraftWork } from "./pendingDraftWork";
 import {
@@ -111,7 +107,6 @@ export function useComposerContextImport(input: {
   readonly questionAttachmentTarget: DraftId | null;
   readonly pendingUserInputs: ReadonlyArray<PendingUserInput>;
   readonly composerContextRecords: ComposerDraftContextRecords;
-  readonly composerImages: ReadonlyArray<ComposerImageAttachment>;
   readonly pendingThreadImportsRef: RefObject<Map<string, number>>;
   readonly addComposerFilesToDraft: (
     files: ComposerFileAttachment[],
@@ -134,7 +129,6 @@ export function useComposerContextImport(input: {
     questionAttachmentTarget,
     pendingUserInputs,
     composerContextRecords,
-    composerImages,
     pendingThreadImportsRef,
     addComposerFilesToDraft,
     removedQueuedAttachments,
@@ -146,9 +140,6 @@ export function useComposerContextImport(input: {
     (store) => store.addTerminalContexts,
   );
   const addComposerDraftReviewComment = useComposerDraftStore((store) => store.addReviewComment);
-  const addComposerDraftPreviewAnnotation = useComposerDraftStore(
-    (store) => store.addPreviewAnnotation,
-  );
   const addComposerDraftThreadContexts = useComposerDraftStore((store) => store.addThreadContexts);
   const addComposerDraftEnvironmentContexts = useComposerDraftStore(
     (store) => store.addEnvironmentContexts,
@@ -260,15 +251,9 @@ export function useComposerContextImport(input: {
     const ownsAttachment = () => {
       // Resolving the question or setting its attachments aside ends the slot this holds.
       if (questionPreparation) return questionPreparation.owns();
-      // An annotation can own a screenshot without a separate image chip.
       const draft = getComposerDraft(composerDraftTarget);
       const references = new Set(collectInlineContextIds(draft?.prompt ?? ""));
-      return (
-        references.has(toKindScopedComposerContextId(record.kind, localId)) ||
-        (record.kind === "image" &&
-          references.has(previewAnnotationContextId(localId)) &&
-          draft?.previewAnnotations.some((annotation) => annotation.id === localId))
-      );
+      return references.has(toKindScopedComposerContextId(record.kind, localId));
     };
     // A cached copy resolves before the paste inserts its chip; only a download can outlive it.
     if (!copiedFile && !ownsAttachment()) return;
@@ -276,16 +261,11 @@ export function useComposerContextImport(input: {
     const serialized = stagedImage ? await serializeComposerImages([stagedImage], []) : [];
     if (stagedImage && !ownsAttachment()) return;
     const metadata = { name: record.name, mimeType: file.type, sizeBytes: file.size };
-    const allowDuplicates =
-      getComposerDraft(composerDraftTarget)?.previewAnnotations.some(
-        (annotation) => annotation.id === localId,
-      ) ?? false;
     // The draft would drop a repeat of an attachment it holds; point the chip at that one.
     // A question answer keeps its chips outside the draft prompt, so it keeps the error.
-    const candidates =
-      questionPreparation || allowDuplicates || stagedImage ? [] : heldFiles(metadata);
+    const candidates = questionPreparation || stagedImage ? [] : heldFiles(metadata);
     let held: ComposerImageAttachment | ComposerFileAttachment | undefined;
-    if (stagedImage && !questionPreparation && !allowDuplicates) {
+    if (stagedImage && !questionPreparation) {
       held = getComposerDraft(attachmentDraftTarget)?.images.find(
         (image) => composerImageDedupKey(image) === composerImageDedupKey(stagedImage),
       );
@@ -338,7 +318,7 @@ export function useComposerContextImport(input: {
     questionPreparation?.release();
     if (stagedImage) {
       const image = { ...stagedImage, previewUrl: URL.createObjectURL(file) };
-      const accepted = addComposerDraftImages(attachmentDraftTarget, [image], { allowDuplicates });
+      const accepted = addComposerDraftImages(attachmentDraftTarget, [image]);
       if (!accepted.includes(localId)) {
         fail(m(msg("The draft rejected this attachment (duplicate or attachment limit reached).")));
         return;
@@ -391,30 +371,16 @@ export function useComposerContextImport(input: {
     threadDraftTarget = attachmentDraftTarget,
   ): ReadonlyMap<string, string> => {
     const rewritten = new Map<string, string>();
-    const dependentAttachmentLocalIds = new Map<string, string>();
-    const skippedDependentAttachmentIds = new Set<string>();
-    // Resolve annotations before their dependent screenshot records even if a foreign
-    // clipboard producer emitted the records in a different order.
-    const orderedRecords = records.toSorted((left, right) =>
-      left.kind === "preview-annotation" && right.kind !== "preview-annotation"
-        ? -1
-        : right.kind === "preview-annotation" && left.kind !== "preview-annotation"
-          ? 1
-          : 0,
-    );
-    for (const candidate of orderedRecords) {
+    for (const candidate of records) {
       // Producer ids fold into context ids, so two different excerpts can collide. Only skip
       // when the draft already holds the same payload; a colliding but different record is
       // re-minted under a fresh id so both survive the paste. Threads resolve below.
       const record = asKnownContextRecord(candidate);
       if (!record) continue;
-      // A reminted annotation needs its screenshot under the new annotation id.
-      const existing = dependentAttachmentLocalIds.has(record.contextId)
-        ? undefined
-        : composerContextImportLookupIds(record).flatMap((contextId) => {
-            const found = composerContextRecords.get(contextId);
-            return found ? [found] : [];
-          })[0];
+      const existing = composerContextImportLookupIds(record).flatMap((contextId) => {
+        const found = composerContextRecords.get(contextId);
+        return found ? [found] : [];
+      })[0];
       // Upload completion can change the server id since copy; the local bytes still match.
       if (
         sourceEnvironmentId !== null &&
@@ -430,27 +396,16 @@ export function useComposerContextImport(input: {
           ? terminalContextRecord(existing.record)
           : existing?.kind === "review-comment"
             ? reviewCommentContextRecord(existing.record)
-            : existing?.kind === "preview-annotation"
-              ? previewAnnotationContextRecord(existing.record, {
-                  screenshotContextId: composerImages.some(
-                    (image) => image.id === existing.record.id,
-                  )
-                    ? existing.record.id
-                    : undefined,
-                })
-              : existing?.kind === "thread" || existing?.kind === "environment"
-                ? existing.record
-                : existing
-                  ? (uploadedContextRecordFromDraft(existing) ?? undefined)
-                  : undefined;
+            : existing?.kind === "thread" || existing?.kind === "environment"
+              ? existing.record
+              : existing
+                ? (uploadedContextRecordFromDraft(existing) ?? undefined)
+                : undefined;
       if (
         existingRecord &&
         isSameComposerContextPayload(existingRecord, record) &&
         record.kind !== "thread"
       ) {
-        if (record.kind === "preview-annotation" && record.screenshotContextId) {
-          skippedDependentAttachmentIds.add(record.screenshotContextId);
-        }
         continue;
       }
       const conflicts = existing !== undefined;
@@ -481,21 +436,9 @@ export function useComposerContextImport(input: {
           break;
         }
         case "element":
-        case "preview-annotation": {
-          const imported =
-            record.kind === "element"
-              ? elementContextToPreviewAnnotation(record, randomUUID(), new Date().toISOString())
-              : previewAnnotationFromRecord(record);
-          const annotation = conflicts ? { ...imported, id: randomUUID() } : imported;
-          if (record.kind === "preview-annotation" && record.screenshotContextId) {
-            dependentAttachmentLocalIds.set(record.screenshotContextId, annotation.id);
-          }
-          addComposerDraftPreviewAnnotation(composerDraftTarget, annotation, {
-            appendReference: false,
-          });
-          rewritten.set(record.contextId, previewAnnotationContextId(annotation.id));
+        case "preview-annotation":
+          // Browser annotations have no composer chip; the message text still names them.
           break;
-        }
         case "thread": {
           // The agent reads threads on its own server and the machines it links to; a pasted
           // thread from any other machine is dropped.
@@ -533,7 +476,6 @@ export function useComposerContextImport(input: {
         }
         case "image":
         case "file": {
-          if (skippedDependentAttachmentIds.has(record.contextId)) break;
           if (questionAttachmentTarget === null && !conflicts) {
             const restored = matchRestorableQueuedAttachment({
               environmentId,
@@ -567,7 +509,7 @@ export function useComposerContextImport(input: {
             rewritten.set(record.contextId, toKindScopedComposerContextId(record.kind, held.id));
             break;
           }
-          const localId = dependentAttachmentLocalIds.get(record.contextId) ?? randomUUID();
+          const localId = randomUUID();
           rewritten.set(record.contextId, toKindScopedComposerContextId(record.kind, localId));
           void importAttachmentRecord(record, localId, sourceEnvironmentId);
           break;

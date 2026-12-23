@@ -1,5 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts";
-import type { ResolvedKeybindingsConfig, ScopedThreadRef } from "@t3tools/contracts";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import {
   createMemoryHistory,
@@ -20,8 +20,6 @@ const state = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   workspaceAvailable: true,
   navigate: vi.fn(),
-  openPreview: vi.fn(),
-  setShortcuts: vi.fn(async () => undefined),
   toast: vi.fn(),
   workflowIds: ["remote"],
   shellLive: true,
@@ -29,10 +27,6 @@ const state = vi.hoisted(() => ({
 
 vi.mock(import("./workflows/useWorkflowEnvironmentIds"), () => ({
   readWorkflowEnvironmentIds: () => state.workflowIds.map((id) => EnvironmentId.make(id)),
-}));
-vi.mock(import("./preview/openPreviewSession"), async (original) => ({
-  ...(await original()),
-  openPreviewSession: state.openPreview,
 }));
 vi.mock(import("@effect/atom-react"), async (original) => ({
   ...(await original()),
@@ -47,13 +41,6 @@ vi.mock(import("../state/use-atom-command"), async (original) => ({
   ...(await original()),
   useAtomCommand: ((command: unknown) => command) as never,
 }));
-vi.mock(import("../state/preview"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    previewEnvironment: { ...actual.previewEnvironment, open: state.openPreview as never },
-  };
-});
 vi.mock(import("../connection/catalog"), async (original) => {
   const actual = await original();
   const { Atom } = await import("effect/reactivity");
@@ -112,15 +99,6 @@ import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { writePullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
 import { ReopenClosedViewShortcut } from "./ReopenClosedViewShortcut";
 
-const ref = { environmentId: "remote", threadId: "thread-1" } as ScopedThreadRef;
-const snapshot = {
-  threadId: ref.threadId,
-  tabId: "closed-tab",
-  navStatus: { _tag: "Success", url: "https://example.com", title: "Example" },
-  canGoBack: false,
-  canGoForward: false,
-  updatedAt: "2026-09-22T12:00:00.000Z",
-} as const;
 /** Sets what every environment's workflow run list currently reports. */
 function setWorkflowRuns(result: readonly string[] | "pending" | "failed") {
   appAtomRegistry.set(
@@ -152,37 +130,12 @@ function setup() {
   });
   setWorkflowRuns(["run-1"]);
   state.navigate.mockResolvedValue(undefined);
-  state.openPreview.mockReset();
   useClosedViewStore.setState({ entries: [] });
   useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
   useTerminalUiStateStore.setState({
     terminalUiStateByThreadKey: {},
     suppressedTerminalIdsByThreadKey: {},
   });
-}
-
-async function renderShortcut() {
-  await using stack = new AsyncDisposableStack();
-  stack.use(vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64"));
-  window.desktopBridge = {
-    preview: { setForwardedShortcuts: state.setShortcuts },
-    onMenuAction: () => () => {},
-  } as unknown as NonNullable<typeof window.desktopBridge>;
-  stack.defer(() => {
-    delete window.desktopBridge;
-  });
-  const screen = stack.use(await render(<ReopenClosedViewShortcut />));
-  const environment = stack.move();
-  return {
-    router: screen.router!,
-    /** Attaches an element to the document until the test ends. */
-    append(element: HTMLElement) {
-      document.body.append(element);
-      environment.defer(() => element.remove());
-      return element;
-    },
-    [Symbol.asyncDispose]: () => environment.disposeAsync(),
-  };
 }
 
 function press(target: Element = document.body) {
@@ -198,32 +151,6 @@ function press(target: Element = document.body) {
 }
 
 describe("root reopen shortcut", () => {
-  it("serializes deliberate presses while a browser restore waits for RPC", async () => {
-    setup();
-    useClosedViewStore
-      .getState()
-      .remember({ kind: "panel-tab", threadRef: ref, surface: { kind: "files", id: "files" } });
-    useClosedViewStore.getState().remember({ kind: "browser", threadRef: ref, snapshot });
-    let finish!: (value: ReturnType<typeof AsyncResult.success>) => void;
-    state.openPreview.mockReturnValue(
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-    );
-    await using _view = await renderShortcut();
-    await act(() => {
-      press();
-      press();
-    });
-    expect(state.openPreview).toHaveBeenCalledTimes(1);
-    expect(state.navigate).not.toHaveBeenCalled();
-    await act(() => {
-      finish(AsyncResult.success({ tabId: "new-tab" }));
-    });
-    expect(state.navigate).toHaveBeenCalledTimes(2);
-    expect(useClosedViewStore.getState().entries).toEqual([]);
-  });
-
   it("reopens a closed pull request tab from another route with saved list preferences and no foreign search params", async () => {
     setup();
     window.localStorage.removeItem("t3.pullRequests.preferences");
@@ -283,14 +210,5 @@ describe("root reopen shortcut", () => {
       selectedHost: "github.com",
       selectedEnvironmentId: "remote",
     });
-  });
-
-  it("forwards thread.copyReference to the desktop preview bridge", async () => {
-    setup();
-    await using _view = await renderShortcut();
-
-    expect(state.setShortcuts).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.objectContaining({ command: "thread.copyReference" })]),
-    );
   });
 });

@@ -19,7 +19,7 @@ A managed policy lets an administrator set defaults, lock settings, and restrict
   "supportUrl": "https://it.example.com/t3",
   "settings": {
     "defaultRuntimeMode": { "value": "approval-required", "locked": false },
-    "enableAgentBrowserAccess": { "value": false, "locked": true }
+    "defaultAutoPull": { "value": false, "locked": true }
   },
   "limits": {
     "maxRuntimeMode": "auto-accept-edits",
@@ -104,7 +104,6 @@ Key constraints:
     "clients": ["desktop"],
     "connect": false,
     "webhookTasks": false,
-    "browserCookieImport": false,
     "previewTunnel": false,
     "worktreeLayoutCommands": false,
     "telemetry": false,
@@ -138,11 +137,10 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 ### Other capabilities
 
 - `webhookTasks: false`: Disables scheduled-task and workflow webhooks.
-- `browserCookieImport: false`: Disables importing cookies from other browsers.
-- `previewTunnel: false`: Disables remote `localhost` tunneling and port forwarding (streams tabs instead).
+- `previewTunnel: false`: Disables remote `localhost` port forwarding.
 - `worktreeLayoutCommands: false`: Disables `t3.json` `worktreeLayout` `create`/`remove` commands.
 - `linkedEnvironments: false`: Disables [linked environments](remote-access.md), including existing links: T3 Code stops reading, waiting on, or interrupting threads through them and stops checking whether linked machines are reachable. Users can still unlink and revoke access. Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working and mean the same.
-- `telemetry: false`: Disables product usage data and relay tracing for the server, desktop app, and server-opened browsers (does not control `app.t3.codes` or mobile).
+- `telemetry: false`: Disables product usage data and relay tracing for the server and desktop app (does not control `app.t3.codes` or mobile).
 
 ### Providers
 

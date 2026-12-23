@@ -1,6 +1,6 @@
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { useOpenLink } from "~/browser/useOpenLink";
+import { useOpenLink } from "~/links/useOpenLink";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { T, useGT } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
@@ -72,7 +72,7 @@ export function PullRequestsUnavailableState({
               render={<a href={host.url} target="_blank" rel="noopener noreferrer" />}
               onClick={(event) => {
                 event.preventDefault();
-                void openLink(host.url, { event }).catch(console.error);
+                void openLink(host.url).catch(console.error);
               }}
             >
               <ExternalLinkIcon aria-hidden className="size-3.5" />

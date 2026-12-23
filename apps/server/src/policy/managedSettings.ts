@@ -28,7 +28,6 @@ const PROJECT_OVERRIDE_KEYS: ReadonlySet<string> = new Set(
  */
 const UNMANAGEABLE_KEYS: ReadonlySet<string> = new Set([
   "projectSettingsOverrides",
-  "projectAgentBrowserAccessOverrides",
   "projectAutoPullOverrides",
   "projectScriptOverrides",
   "telemetryTier",

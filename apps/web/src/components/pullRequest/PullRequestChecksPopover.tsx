@@ -9,7 +9,7 @@ import type {
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
-import { useOpenLink } from "~/browser/useOpenLink";
+import { useOpenLink } from "~/links/useOpenLink";
 
 import { cn } from "~/lib/utils";
 import { pullRequestEnvironment } from "~/state/pullRequests";

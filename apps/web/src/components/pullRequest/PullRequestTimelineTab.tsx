@@ -34,7 +34,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { useOpenLink } from "~/browser/useOpenLink";
+import { useOpenLink } from "~/links/useOpenLink";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
@@ -1013,8 +1013,8 @@ export function PullRequestTimelineTab({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the hold observes DOM outside React and must end with the tab
   useEffect(() => () => stopHolding.current?.(), []);
   const openLink = useOpenLink(threadRef);
-  const openOnHost: OpenOnHost = (url, event) => {
-    void openLink(url, { event }).catch(console.error);
+  const openOnHost: OpenOnHost = (url) => {
+    void openLink(url).catch(console.error);
   };
 
   const rowKey = (row: PullRequestTimelineRow) => {

@@ -1,7 +1,6 @@
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { findRevealRef } from "./markdownFindContext";
@@ -687,9 +686,7 @@ function UserTimelineRow({
   const userFiles = (row.message.attachments ?? []).filter(isFileAttachment);
   const userVideos = userFiles.filter(isVideoAttachment);
   const userAudio = userFiles.filter(
-    (file) =>
-      voiceMessageDuration(file) !== null ||
-      (file.downloadable !== false && filePreviewKind(file) === "audio"),
+    (file) => file.downloadable !== false && filePreviewKind(file) === "audio",
   );
   const otherUserFiles = userFiles.filter(
     (file) => !isVideoAttachment(file) && !userAudio.includes(file),
@@ -1192,7 +1189,6 @@ function UserTimelineRow({
                     <InlineAudioPreview
                       key={file.id}
                       name={file.name}
-                      voiceDuration={voiceMessageDuration(file)}
                       variant={audioOnly ? "bubble" : "chip"}
                       environmentId={ctx.activeThreadEnvironmentId}
                       resource={

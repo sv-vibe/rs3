@@ -159,7 +159,6 @@ const SORT_OPTIONS = [
 
 const PAGE_SIZE = 50;
 const EMPTY_SET: ReadonlySet<string> = new Set();
-const EMPTY_RECORD = {} as const;
 const EMPTY_MAP = new Map<string, string>();
 
 function getShortcutContext() {
@@ -167,7 +166,6 @@ function getShortcutContext() {
     terminalFocus: isTerminalFocused(),
     terminalOpen: false,
     previewFocus: false,
-    previewOpen: false,
     modelPickerOpen: false,
     isWeb: !isElectron,
     isDesktop: isElectron,
@@ -915,8 +913,6 @@ export function IssuesPage() {
             environmentId={panelEnvironmentId}
             activeSurfaceId={renderedSurface.id}
             pendingSurfaceIds={EMPTY_SET}
-            previewSessions={EMPTY_RECORD}
-            desktopByTabId={EMPTY_RECORD}
             terminalLabelsById={EMPTY_MAP}
             onActivate={(surface) => {
               useRightPanelStore.getState().activateSurface(rightPanelRef, surface.id);
@@ -945,21 +941,16 @@ export function IssuesPage() {
               useRightPanelStore.getState().moveSurfaces(rightPanelRef, surfaceIds, targetId)
             }
             onCopyFilePath={() => undefined}
-            onAddBrowser={() => undefined}
-            onAddBrowserInProfile={() => undefined}
             onAddTerminal={() => undefined}
             onAddDiff={() => undefined}
             onAddFiles={() => undefined}
             onAddPullRequest={() => undefined}
             onAddPullRequests={() => undefined}
-            onAddDevice={() => undefined}
-            browserAvailable={false}
             terminalAvailable={false}
             diffAvailable={false}
             filesAvailable={false}
             pullRequestAvailable={false}
             pullRequestsAvailable={false}
-            deviceAvailable={false}
           >
             <PullRequestMarkdownPanelContext value={rightPanelRef}>
               {renderedSurface.kind === "issue" ? (

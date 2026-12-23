@@ -981,7 +981,6 @@ describe("AcpRegistryAdapter", () => {
           providerSessionId: "mcp-session-acp-registry-mcp-transport",
           providerInstanceId: instanceId,
           endpoint,
-          browserToolsAvailable: false,
         };
         yield* mcpSessions.set({ ...baseSession, authorizationHeader: "Bearer opened-token" });
         let loadActivation: FakeAcpRuntimeAttachment | undefined;
@@ -1100,8 +1099,6 @@ describe("AcpRegistryAdapter", () => {
                     state: {
                       interactionMode: "default",
                       hasT3Mcp: false,
-                      hasDeviceTools: false,
-                      hasBrowserTools: false,
                     },
                   })
                 : "test prompt",

@@ -25,7 +25,6 @@ it.effect("a healthy server cannot clear a different project’s same-named MCP 
         providerInstanceId: instance,
         endpoint: "http://127.0.0.1/mcp",
         authorizationHeader: "Bearer token",
-        browserToolsAvailable: false,
         mcpProject: { id: ProjectId.make(`project-${threadId}`), servers: new Set([name]) },
         tools: {
           servers: [{ name, transport: { type: "stdio", command: "docs", args: [], env: [] } }],
@@ -63,7 +62,6 @@ it.effect("a thread's MCP sign-in stays until that thread recovers or is unloade
         providerInstanceId: instance,
         endpoint: "http://127.0.0.1/mcp",
         authorizationHeader: "Bearer token",
-        browserToolsAvailable: false,
       });
     const signInThreads = sessions.startupFailures.pipe(
       Effect.map((failures) => failures.map((failure) => failure.signIn?.threadId ?? null)),
@@ -248,7 +246,6 @@ describe("McpProviderSessions tool results", () => {
         providerInstanceId: ProviderInstanceId.make("codex"),
         endpoint: "http://127.0.0.1/mcp",
         authorizationHeader: "Bearer token",
-        browserToolsAvailable: false,
       });
       // A handler finishing for replaced session-1 must not populate session-2.
       yield* sessions.recordToolResult(
@@ -304,7 +301,6 @@ describe("McpProviderSessions approval requests", () => {
     providerInstanceId: ProviderInstanceId.make("codex"),
     endpoint: "http://127.0.0.1/mcp",
     authorizationHeader: "Bearer token",
-    browserToolsAvailable: false,
   });
 
   it.effect("keeps what a thread was asked until it is answered, per thread and message", () =>

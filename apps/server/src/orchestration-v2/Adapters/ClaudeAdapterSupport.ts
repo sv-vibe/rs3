@@ -43,7 +43,7 @@ import type * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../../config.ts";
 import { isProcessAlive } from "../../serverRuntimeState.ts";
-import type * as PortScanner from "../../preview/PortScanner.ts";
+import type * as PortScanner from "../../ports/PortScanner.ts";
 import { claudeLaunchArgParseOptions } from "../../provider/Drivers/ClaudeSkills.ts";
 import type * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
 

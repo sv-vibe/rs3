@@ -51,7 +51,6 @@ import {
 } from "../../pendingUserInput";
 import {
   changeQuestionAttachmentPreparation,
-  hasActiveVoiceInputForQuestionRequest,
   moveDraftAttachments,
   questionAttachmentDraftId,
   setQuestionAttachmentsAside,
@@ -718,17 +717,6 @@ export function usePendingThreadRequests(input: {
       return;
     }
     if (activePendingProgress.isLastQuestion) {
-      if (
-        activeThreadId &&
-        hasActiveVoiceInputForQuestionRequest(
-          environmentId,
-          activeThreadId,
-          activePendingUserInput.requestId,
-          activePendingUserInput.questions,
-        )
-      ) {
-        return;
-      }
       if (activePendingResolvedAnswers) {
         void onRespondToUserInput(activePendingUserInput.requestId, activePendingResolvedAnswers);
       }

@@ -196,7 +196,6 @@ export function FilePreviewDialogHost(props: {
                   environmentId={threadRef.environmentId}
                   cwd={workspaceRoot}
                   projectName={projectName}
-                  projectId={props.projectId}
                   threadRef={threadRef}
                   composerDraftTarget={props.composerDraftTarget}
                   keybindings={props.keybindings}

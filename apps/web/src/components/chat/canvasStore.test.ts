@@ -19,7 +19,6 @@ const measurements = (width: number, height = 900): ChatCanvasMeasurements => ({
   maxHtmlPreviewWidth: 768,
   minChatWidth: 640,
   detailsCardWidth: 280,
-  composerHeight: 180,
   timelineGutter: 0,
   findBar: null,
 });
@@ -31,36 +30,11 @@ describe("chat canvas model", () => {
         measurements: { ...measurements(width), narrowestWidth },
         detailsCardMeasurement: null,
         threadRef,
-        preview: null,
         detailsCardInlineOpen: true,
       }).detailsCardMode;
     expect(resolve(1400)).toBe("inline");
     expect(resolve(900)).toBe("popover");
     expect(resolve(1400, 900)).toBe("popover");
-  });
-
-  it("gives a closed card the presentation it opens in beside a dragged preview", () => {
-    const resolve = (detailsCardInlineOpen: boolean, fullContentHeight: number | null = 400) =>
-      resolveChatCanvasModel({
-        measurements: measurements(1100, 300),
-        detailsCardMeasurement:
-          fullContentHeight === null ? null : { threadRef, width: 280, fullContentHeight },
-        threadRef,
-        preview: {
-          key: "browser:one",
-          width: 320,
-          position: { x: 760, y: 150 },
-          source: { width: 1600, height: 1000 },
-        },
-        detailsCardInlineOpen,
-      });
-    const closed = resolve(false);
-    expect(resolve(true).detailsCardMode).toBe("popover");
-    expect(closed.detailsCardMode).toBe("popover");
-    // A card that has never measured is assumed to fill its column until it does.
-    expect(resolve(false, null).detailsCardMode).toBe("popover");
-    // A closed card still leaves the chat lane and the preview where they were.
-    expect(closed.layout).toEqual(resolve(false, 0).layout);
   });
 
   describe("while a panel transition hides the open card", () => {
@@ -85,7 +59,6 @@ describe("chat canvas model", () => {
         measurements: canvas,
         detailsCardMeasurement: null,
         threadRef,
-        preview: null,
         detailsCardInlineOpen: true,
       });
       // The inset the browser computes from the live width, here the measured one.

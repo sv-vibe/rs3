@@ -3,13 +3,8 @@ import {
   sourceControlClients,
 } from "@t3tools/client-runtime/source-control-clients";
 import {
-  COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS,
-  COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
-  COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX,
-  COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX,
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
-  COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
 } from "@t3tools/contracts";
 import type {
@@ -25,16 +20,14 @@ import type {
   MessageId,
   OrchestrationMessageContext,
   PreviewAnnotationContextRecord,
-  PreviewAnnotationPayload,
   ResponseContextRecord,
   ReviewCommentContextRecord,
   TerminalContextRecord,
   ThreadContextRecord,
   ThreadId,
 } from "@t3tools/contracts";
-import { mSource, msg, plural as gtPlural, part, select } from "gt-react";
+import { msg, plural as gtPlural, part, select } from "gt-react";
 import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
-import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import {
   collectComposerContextReferences,
@@ -55,23 +48,14 @@ import {
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import type { AttachmentUploadState } from "./attachmentUploadState";
 import {
-  clampOptionalShortString,
-  clampPageTitle,
-  clampPageUrl,
-  normalizeElementContextSelection,
-  truncateString,
-} from "./elementContext";
-import {
   formatTerminalContextLabel,
   normalizeTerminalContextText,
   type TerminalContextDraft,
 } from "./terminalContext";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 import type { MessageResolver } from "~/i18n/messages";
-import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { changeRequestTermKind } from "~/components/pullRequest/changeRequestTerm";
 
-const PREVIEW_LABEL_MAX_CHARS = 48;
 const RESPONSE_LABEL_MAX_CHARS = 64;
 
 // Truncate selections to wire bounds before persistence to avoid send-time encoding failures.
@@ -324,26 +308,6 @@ export function pullRequestContextKindLabel(
   return `${capitalizeTerm(state)} ${term}`;
 }
 
-/** Without `resolve` the fallback stays English, for records sent to the agent. */
-export function previewAnnotationContextLabel(
-  annotation: PreviewAnnotationPayload,
-  resolve?: MessageResolver,
-): string {
-  const comment = annotation.comment.trim().replace(/\s+/g, " ");
-  if (comment) {
-    if (comment.length <= PREVIEW_LABEL_MAX_CHARS) return comment;
-    const characters = Array.from(comment);
-    let end = 0;
-    for (let units = 0; units + characters[end]!.length < PREVIEW_LABEL_MAX_CHARS; end++) {
-      units += characters[end]!.length;
-    }
-    end = graphemeCutIndex(characters, end);
-    return `${trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "")}…`;
-  }
-  const fallback = msg("Preview annotation");
-  return annotation.pageTitle?.trim() || (resolve ?? mSource)(fallback);
-}
-
 export function terminalContextReference(context: TerminalContextDraft): ComposerContextReference {
   return {
     kind: "terminal",
@@ -367,16 +331,6 @@ export function reviewCommentContextReference(
     kind: "review-comment",
     contextId: reviewCommentContextId(comment.id),
     label: reviewCommentContextLabel(comment),
-  };
-}
-
-export function previewAnnotationContextReference(
-  annotation: PreviewAnnotationPayload,
-): ComposerContextReference {
-  return {
-    kind: "preview-annotation",
-    contextId: previewAnnotationContextId(annotation.id),
-    label: previewAnnotationContextLabel(annotation),
   };
 }
 
@@ -476,74 +430,6 @@ export function reviewCommentContextRecord(
   };
 }
 
-// Stored in the record and read by the agent, so it stays English.
-function previewAnnotationTargetSummary(annotation: PreviewAnnotationPayload): string {
-  const parts: string[] = [];
-  const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-  if (annotation.elements.length > 0)
-    parts.push(plural(annotation.elements.length, "selected element"));
-  if (annotation.regions.length > 0) parts.push(plural(annotation.regions.length, "marked region"));
-  if (annotation.strokes.length > 0) parts.push(plural(annotation.strokes.length, "drawing"));
-  return parts.join(", ");
-}
-
-export function previewAnnotationContextRecord(
-  annotation: PreviewAnnotationPayload,
-  options?: { screenshotContextId?: string | undefined },
-): PreviewAnnotationContextRecord {
-  // The screenshot still shows every target; the record keeps as many as it can hold.
-  const targets = annotation.elements
-    .flatMap((target) => {
-      const element = normalizeElementContextSelection(target.element);
-      return element ? [{ id: target.id, element }] : [];
-    })
-    .slice(0, COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX);
-  const styleChanges = annotation.styleChanges.slice(0, COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX);
-  return {
-    version: 1,
-    contextId: previewAnnotationContextId(annotation.id),
-    kind: "preview-annotation",
-    label: sanitizeComposerContextLabel(
-      previewAnnotationContextLabel(annotation),
-      "preview-annotation",
-    ),
-    annotationId: annotation.id,
-    pageUrl: clampPageUrl(annotation.pageUrl),
-    pageTitle: clampPageTitle(annotation.pageTitle),
-    comment: clampContextText(
-      annotation.comment.trim(),
-      COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
-    ),
-    targetSummary: previewAnnotationTargetSummary(annotation),
-    styleChanges: styleChanges.map((change) =>
-      truncateString(
-        `${change.property}: ${change.previousValue || "(unset)"} → ${change.value}`,
-        COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
-      ),
-    ),
-    ...(targets.length > 0
-      ? {
-          elements: targets.map((target) => target.element),
-          elementIds: targets.map((target) => target.id),
-        }
-      : {}),
-    styleChangeDetails: styleChanges.map((change) => ({
-      ...change,
-      selector: clampOptionalShortString(change.selector),
-      previousValue: truncateString(
-        change.previousValue,
-        COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS,
-      ),
-      value: truncateString(change.value, COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS),
-    })),
-    ...(annotation.regions.length > 0 ? { regionCount: annotation.regions.length } : {}),
-    ...(annotation.strokes.length > 0 ? { strokeCount: annotation.strokes.length } : {}),
-    ...(options?.screenshotContextId !== undefined
-      ? { screenshotContextId: toKindScopedComposerContextId("image", options.screenshotContextId) }
-      : {}),
-  };
-}
-
 export function imageContextReference(image: ComposerImageAttachment): ComposerContextReference {
   return {
     kind: "image",
@@ -556,7 +442,7 @@ export function fileContextReference(file: ComposerFileAttachment): ComposerCont
   return {
     kind: "file",
     contextId: toKindScopedComposerContextId("file", file.id),
-    label: voiceMessageDuration(file) === null ? file.name : mSource(msg("Voice")),
+    label: file.name,
   };
 }
 
@@ -628,28 +514,17 @@ export function attachmentContextRecord(
 export function buildMessageContext(input: {
   terminalContexts: ReadonlyArray<TerminalContextDraft>;
   reviewComments: ReadonlyArray<ReviewCommentContext>;
-  previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
   threadContexts?: ReadonlyArray<ThreadContextRecord>;
   environmentContexts?: ReadonlyArray<EnvironmentContextRecord>;
   replyTo?: ResponseContextRecord | null;
   attachments?: ReadonlyArray<BoundComposerAttachment>;
 }): OrchestrationMessageContext | undefined {
-  const screenshotAttachmentIds = new Set(
-    (input.attachments ?? []).flatMap(({ attachment }) =>
-      attachment.type === "image" ? [attachment.id] : [],
-    ),
-  );
   const records: ComposerContextRecord[] = [
     ...input.terminalContexts.map(terminalContextRecord),
     ...input.reviewComments.map(reviewCommentContextRecord),
     ...(input.threadContexts ?? []),
     ...(input.environmentContexts ?? []),
     ...(input.replyTo ? [input.replyTo] : []),
-    ...input.previewAnnotations.map((annotation) =>
-      previewAnnotationContextRecord(annotation, {
-        screenshotContextId: screenshotAttachmentIds.has(annotation.id) ? annotation.id : undefined,
-      }),
-    ),
     ...(input.attachments ?? []).map(attachmentContextRecord),
   ];
   return records.length === 0 ? undefined : { version: 1, records };
@@ -752,58 +627,6 @@ export function reviewCommentFromRecord(record: ReviewCommentContextRecord): Rev
     diff: record.diff,
     ...(record.fenceLanguage !== undefined ? { fenceLanguage: record.fenceLanguage } : {}),
     ...(record.pullRequest !== undefined ? { pullRequest: record.pullRequest } : {}),
-  };
-}
-
-const PREVIEW_ANNOTATION_SHAPES_MAX = 500;
-
-export function previewAnnotationFromRecord(
-  record: PreviewAnnotationContextRecord,
-): PreviewAnnotationPayload {
-  // Pasted records are untrusted and placeholders only carry the count, so cap the allocation.
-  const counts = previewAnnotationShapeCounts(record);
-  const regions = Math.min(counts.regions, PREVIEW_ANNOTATION_SHAPES_MAX);
-  const strokes = Math.min(counts.strokes, PREVIEW_ANNOTATION_SHAPES_MAX);
-  return {
-    id:
-      record.annotationId ||
-      producerIdFromComposerContextId("preview-annotation", record.contextId),
-    pageUrl: record.pageUrl,
-    pageTitle: record.pageTitle,
-    comment: record.comment,
-    elements: (record.elements ?? []).map((element, index) => ({
-      id: record.elementIds?.[index] ?? `${record.contextId}-element-${index + 1}`,
-      rect: { x: 0, y: 0, width: 0, height: 0 },
-      element: { ...element, stack: [], pickedAt: new Date().toISOString() },
-    })),
-    regions: Array.from({ length: regions }, (_unused, index) => ({
-      id: `${record.contextId}-region-${index + 1}`,
-      rect: { x: 0, y: 0, width: 0, height: 0 },
-    })),
-    strokes: Array.from({ length: strokes }, (_unused, index) => ({
-      id: `${record.contextId}-stroke-${index + 1}`,
-      color: "",
-      width: 0,
-      points: [],
-      bounds: { x: 0, y: 0, width: 0, height: 0 },
-    })),
-    styleChanges:
-      record.styleChangeDetails ??
-      record.styleChanges.flatMap((change) => {
-        const match = /^(.+?): ([\s\S]*?) → ([\s\S]*)$/.exec(change);
-        if (!match) return [];
-        return [
-          {
-            targetId: record.elementIds?.[0] ?? `${record.contextId}-element-1`,
-            selector: null,
-            property: match[1]!,
-            previousValue: match[2] === "(unset)" ? "" : match[2]!,
-            value: match[3]!,
-          },
-        ];
-      }),
-    screenshot: null,
-    createdAt: new Date().toISOString(),
   };
 }
 

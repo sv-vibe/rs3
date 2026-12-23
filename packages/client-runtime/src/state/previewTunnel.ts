@@ -9,13 +9,47 @@ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
 import type { PreparedConnection } from "../connection/model.ts";
 import { environmentEndpointUrl } from "../environment/endpoint.ts";
-import { mintMediaTicket } from "./deviceHubAccess.ts";
+import * as ManagedRelay from "../relay/managedRelay.ts";
+import { issueWebSocketTicketWithFallback } from "../authorization/remote.ts";
+import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
+import { executeAuthenticatedEnvironmentHttpRequest } from "./environmentHttpAuth.ts";
 
 const TICKET_REFRESH_MARGIN_MS = 30_000;
+const TICKET_TIMEOUT_MS = 8_000;
 
 /**
- * Reads an environment's loopback tunnel URL (`/api/preview/tunnel` with a media ticket) for a
- * native webview proxy. Tickets are reused until shortly before they expire, and reading the
+ * A WebSocket cannot set bearer or DPoP headers, so the tunnel authenticates with a short-lived
+ * ticket, the same way the app's own `/ws` upgrade does.
+ */
+const mintMediaTicket = Effect.fn("clientRuntime.state.mintMediaTicket")(function* (
+  prepared: PreparedConnection,
+) {
+  const signer = yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner);
+  const remoteAuthorization = yield* Effect.serviceOption(
+    RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization,
+  );
+  // Each attempt signs its own URL, so the bare-path fallback carries a matching DPoP proof.
+  return yield* issueWebSocketTicketWithFallback("media", (use) =>
+    executeAuthenticatedEnvironmentHttpRequest({
+      prepared,
+      signer,
+      remoteAuthorization,
+      group: "auth",
+      method: "POST",
+      url: (urls) =>
+        use === undefined ? urls.webSocketTicket() : urls.webSocketTicketFor({ params: { use } }),
+      timeoutMs: TICKET_TIMEOUT_MS,
+      request: ({ client, headers }) =>
+        use === undefined
+          ? client.webSocketTicket({ headers })
+          : client.webSocketTicketFor({ headers, params: { use } }),
+    }),
+  );
+});
+
+/**
+ * Reads an environment's loopback tunnel URL (`/api/preview/tunnel` with a media ticket) for
+ * the desktop's port forwards. Tickets are reused until shortly before they expire, and reading the
  * prepared connection re-mints for the route in use after a route switch.
  */
 export function createPreviewTunnelUrlReader<R, E>(input: {
@@ -29,9 +63,9 @@ export function createPreviewTunnelUrlReader<R, E>(input: {
     input.runtime
       .atom((get) => {
         const prepared = Option.getOrNull(get(input.preparedConnectionAtom(environmentId)));
-        // Mid-reconnect, wait for the connection rather than refuse the page; the read times out.
+        // Mid-reconnect, wait for the connection rather than refuse; the read times out.
         if (prepared === null) return Effect.never;
-        // The proxy cannot send cookies, so only ticketed connections tunnel.
+        // The desktop cannot send cookies, so only ticketed connections tunnel.
         if (prepared.httpAuthorization === null) return Effect.succeed(null);
         return mintMediaTicket(prepared).pipe(
           Effect.map((ticket) => {

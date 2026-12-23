@@ -31,7 +31,7 @@ import * as ProviderHostLive from "./ProviderHostLive.ts";
 import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import type * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
-import type * as PortScanner from "../preview/PortScanner.ts";
+import type * as PortScanner from "../ports/PortScanner.ts";
 
 type ProviderInstanceRegistryHydrationEnv =
   | Exclude<

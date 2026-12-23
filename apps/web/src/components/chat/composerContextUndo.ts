@@ -2,13 +2,12 @@ import type {
   ChatAttachment,
   ComposerContextId,
   EnvironmentContextRecord,
-  PreviewAnnotationPayload,
   ThreadContextRecord,
 } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 
-import type { ComposerFileAttachment, ComposerImageAttachment } from "../../composerDraftStore";
-import { fileContextReference, previewAnnotationContextId } from "../../lib/composerContextRecords";
+import type { ComposerFileAttachment } from "../../composerDraftStore";
+import { fileContextReference } from "../../lib/composerContextRecords";
 import type { TerminalContextDraft } from "../../lib/terminalContext";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import {
@@ -17,11 +16,6 @@ import {
 } from "@t3tools/client-runtime/composer-editor/draft-history-cache";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./queuedMessageEdit";
 
-interface RetainedPreviewAnnotation {
-  annotation: PreviewAnnotationPayload;
-  image: ComposerImageAttachment | undefined;
-}
-
 export interface QueuedAttachmentContextBinding {
   readonly attachment: ChatAttachment;
   readonly contextIds: ReadonlyArray<ComposerContextId>;
@@ -29,7 +23,6 @@ export interface QueuedAttachmentContextBinding {
 
 export interface RetainedAttachmentContextPayloads {
   files: Map<string, ComposerFileAttachment>;
-  previewAnnotations: Map<string, RetainedPreviewAnnotation>;
   /** Queued images brought back because their chip reappeared. */
   restoredQueuedImageIds: Set<string>;
 }
@@ -48,7 +41,6 @@ function createRetainedContextPayloads(): RetainedContextPayloads {
     threads: new Map(),
     environments: new Map(),
     files: new Map(),
-    previewAnnotations: new Map(),
     restoredQueuedImageIds: new Set(),
   };
 }
@@ -90,16 +82,12 @@ export function reconcileAttachmentContextReferences(input: {
   removedQueuedAttachments?: ReadonlyArray<QueuedAttachmentContextBinding>;
   /** The change came from undo or redo. */
   fromHistory?: boolean;
-  images: ReadonlyArray<ComposerImageAttachment>;
-  previewAnnotations: ReadonlyArray<PreviewAnnotationPayload>;
   retained: RetainedAttachmentContextPayloads;
 }): {
   filesToRemove: string[];
   filesToRestore: ComposerFileAttachment[];
   queuedAttachmentIdsToRemove: string[];
   queuedAttachmentsToRestore: ChatAttachment[];
-  annotationIdsToRemove: string[];
-  annotationsToRestore: RetainedPreviewAnnotation[];
 } {
   const liveFileContextIds = new Set<string>(
     input.files.map((file) => fileContextReference(file).contextId),
@@ -134,32 +122,10 @@ export function reconcileAttachmentContextReferences(input: {
     return [entry.attachment];
   });
 
-  const imagesById = new Map(input.images.map((image) => [image.id, image]));
-  const liveAnnotationContextIds = new Set<string>(
-    input.previewAnnotations.map((annotation) => previewAnnotationContextId(annotation.id)),
-  );
-  const annotationIdsToRemove: string[] = [];
-  for (const annotation of input.previewAnnotations) {
-    const contextId = previewAnnotationContextId(annotation.id);
-    if (input.referencedContextIds.has(contextId)) continue;
-    input.retained.previewAnnotations.set(contextId, {
-      annotation,
-      image: imagesById.get(annotation.id),
-    });
-    annotationIdsToRemove.push(annotation.id);
-  }
-  const annotationsToRestore = [...input.referencedContextIds].flatMap((contextId) => {
-    if (liveAnnotationContextIds.has(contextId)) return [];
-    const retained = input.retained.previewAnnotations.get(contextId);
-    return retained ? [retained] : [];
-  });
-
   return {
     filesToRemove,
     filesToRestore,
     queuedAttachmentIdsToRemove,
     queuedAttachmentsToRestore,
-    annotationIdsToRemove,
-    annotationsToRestore,
   };
 }

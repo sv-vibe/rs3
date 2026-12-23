@@ -159,7 +159,6 @@ const setUserTools = Effect.fn("setUserTools")(function* (
     providerInstanceId: ProviderInstanceId.make("opencode-test"),
     endpoint: "http://t3.invalid/mcp",
     authorizationHeader: "Bearer test",
-    browserToolsAvailable: false,
     tools: { ...EMPTY_MCP_PROVIDER_SESSION_TOOLS, ...tools },
   });
 });

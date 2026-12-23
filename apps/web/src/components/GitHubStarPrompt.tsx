@@ -231,7 +231,7 @@ function waitForIdle() {
       clearTimeout(timer);
       timer = setTimeout(() => {
         // Input inside another app or an embedded frame never reaches us; the next focus restarts.
-        if (!document.hasFocus() || document.activeElement?.matches("iframe, webview")) return;
+        if (!document.hasFocus() || document.activeElement?.matches("iframe")) return;
         for (const type of ACTIVITY_EVENTS) window.removeEventListener(type, restart, true);
         resolve();
       }, GITHUB_STAR_PROMPT_IDLE_MS);

@@ -264,41 +264,6 @@ describe("Spec: Authenticated Environment HTTP Requests", () => {
   });
 
   it.effect(
-    "falls back from 404 media WS ticket to legacy websocket-ticket with a distinct DPoP proof",
-    () => {
-      const host = HttpAuth.host("env-http-media-ticket", {
-        httpBaseUrl: CURRENT_ORIGIN,
-        aliasOrigins: [PREVIOUS_ORIGIN],
-        dpopEnabled: true,
-      });
-
-      return Story.make({
-        name: "media-ws-ticket-404-fallback",
-        initialCloudAccount: { accountId: "account-1" },
-        hosts: [host],
-      })(
-        Story.Relay.linkHost(host, { httpBaseUrl: CURRENT_ORIGIN }),
-        HttpAuth.respond(host, "media-ticket", {
-          kind: "status",
-          status: 404,
-          body: { message: "Not Found" },
-        }),
-        HttpAuth.fetch(host, "device-hub", { hubBasePath: "/api/preview-stream" }),
-        HttpAuth.expectSuccess({ query: { wsTicket: "ws-ticket-1" } }, { match: true }),
-        HttpAuth.expectLastCall({
-          urls: [
-            `${CURRENT_ORIGIN}/api/auth/websocket-ticket/media`,
-            `${CURRENT_ORIGIN}/api/auth/websocket-ticket`,
-          ],
-          distinctDpopProofs: true,
-          proofsForAllUrls: { method: "POST", sameAccessToken: true },
-          relayConnects: 1,
-        }),
-      );
-    },
-  );
-
-  it.effect(
     "renews on unauthenticated 200 session and denies scopes when persistent after renewal",
     () => {
       const host = HttpAuth.host("env-http-session-200", {

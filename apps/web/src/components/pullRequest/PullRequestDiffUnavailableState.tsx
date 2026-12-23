@@ -2,7 +2,7 @@ import type { ScopedThreadRef, SourceControlProviderKind } from "@t3tools/contra
 import { T, useMessages, Var } from "gt-react";
 import { ExternalLinkIcon, TriangleAlertIcon } from "lucide-react";
 
-import { useOpenLink } from "~/browser/useOpenLink";
+import { useOpenLink } from "~/links/useOpenLink";
 import { getSourceControlPresentationForKind } from "~/sourceControlPresentation";
 
 import { Button } from "../ui/button";
@@ -54,7 +54,7 @@ export function PullRequestDiffUnavailableState({
           render={<a href={url} target="_blank" rel="noopener noreferrer" />}
           onClick={(event) => {
             event.preventDefault();
-            void openLink(url, { event }).catch(console.error);
+            void openLink(url).catch(console.error);
           }}
         >
           <ExternalLinkIcon aria-hidden />

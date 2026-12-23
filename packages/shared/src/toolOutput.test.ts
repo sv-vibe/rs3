@@ -42,14 +42,6 @@ describe("compactDynamicToolOutput", () => {
     expect(compactT3McpToolOutput("t3-code.send_to_user", output)).toEqual({
       sentMessage: "Draft",
     });
-    expect(
-      compactT3McpToolOutput("t3-code.preview_recording_stop", {
-        structuredContent: { id: "thread-rec-1", path: "/tmp/rec.webm" },
-      }),
-    ).toEqual({ id: "thread-rec-1" });
-    expect(
-      compactT3McpToolOutput("t3-code.preview_recording_stop", { isError: true, id: "ignored" }),
-    ).toEqual({ isError: true });
     expect(compactT3McpToolOutput("other.send_to_user", output)).toBeUndefined();
   });
 

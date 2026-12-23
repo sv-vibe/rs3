@@ -48,11 +48,6 @@ export function ProjectActionsList({
                 <T>on settle</T>
               </span>
             ) : null}
-            {script.previewUrl ? (
-              <span className="shrink-0 rounded-sm border border-border/60 px-1.5 py-px text-2xs font-normal text-muted-foreground max-sm:hidden">
-                <T>preview · desktop only</T>
-              </span>
-            ) : null}
           </span>
         }
         description={<code className="block max-w-full truncate font-mono">{script.command}</code>}

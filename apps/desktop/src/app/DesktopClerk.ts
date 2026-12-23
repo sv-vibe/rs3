@@ -1,5 +1,4 @@
 import { createClerkBridge } from "@clerk/electron";
-import * as NodeURL from "node:url";
 import { storage } from "@clerk/electron/storage";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -168,17 +167,6 @@ export const make = Effect.gen(function* () {
   yield* electronApp.on("open-url", (event: { preventDefault: () => void }, url: string) => {
     if (handleOpenUrl(url)) event.preventDefault();
   });
-  // open-file can too, and a remote managed policy can hold configure back for seconds.
-  const pendingOpenFiles: Array<string> = [];
-  let handleOpenFile = (file: string): void => {
-    pendingOpenFiles.push(file);
-  };
-  yield* electronApp.on("open-file", (event: { preventDefault: () => void }, file: string) => {
-    if (!DesktopWebLinks.isWebPageFile(file)) return;
-    event.preventDefault();
-    handleOpenFile(file);
-  });
-
   yield* Effect.acquireRelease(
     Effect.try({
       try: () =>
@@ -335,21 +323,9 @@ export const make = Effect.gen(function* () {
       };
       const args = yield* HostProcess.Arguments;
       args.some((value) => startProviderAuthHandoff(value) || openAppLink(value));
-      const openWebLink = (url: string) => {
-        if (!DesktopWebLinks.isWebLink(url)) return false;
-        void runPromise(webLinks.receive(url));
-        return true;
-      };
       handleOpenUrl = (url) =>
-        startProviderAuthHandoff(url) ||
-        resumeProviderAuth(url) ||
-        openWebLink(url) ||
-        openAppLink(url);
+        startProviderAuthHandoff(url) || resumeProviderAuth(url) || openAppLink(url);
       for (const url of pendingOpenUrls.splice(0)) handleOpenUrl(url);
-      handleOpenFile = (file) => {
-        void runPromise(webLinks.receive(NodeURL.pathToFileURL(file).href));
-      };
-      for (const file of pendingOpenFiles.splice(0)) handleOpenFile(file);
       const appSchemePrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}://`;
       let relaunchAfterQuit = false;
       handleSecondInstance = (argv, additionalData) => {

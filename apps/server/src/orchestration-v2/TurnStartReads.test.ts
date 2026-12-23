@@ -482,22 +482,19 @@ it.effect.each(["sqlite"] as const)(
           },
         },
       });
-      const recordingId = "thread-completion-reads-0b9f6c1e-3c1d-4f7a-9d2e-5a6b7c8d9e0f-webm";
       yield* store.apply({
-        id: EventId.make("attachment:recording-event"),
+        id: EventId.make("attachment:tool-event"),
         type: "turn-item.updated",
         threadId,
         runId: oldRunId,
         occurredAt: now,
         payload: {
           ...item,
-          id: TurnItemId.make("attachment:recording"),
+          id: TurnItemId.make("attachment:tool"),
           type: "dynamic_tool",
-          toolName: "mcp__t3-code__preview_recording_stop",
+          toolName: "mcp__t3-code__t3_thread_list",
           input: {},
-          output: [
-            { type: "text", text: JSON.stringify({ id: recordingId, mimeType: "video/webm" }) },
-          ],
+          output: [{ type: "text", text: JSON.stringify({ threads: [] }) }],
         },
       });
       yield* store.apply({
@@ -526,9 +523,9 @@ it.effect.each(["sqlite"] as const)(
       const largeInput = switchItems.find((entry) => entry.id === largeInputId);
       assert.ok(largeInput && "type" in largeInput && largeInput.type === "command_execution");
       assert.isBelow(largeInput.input.length, 10_000);
-      const tool = switchItems.find((entry) => entry.id === "attachment:recording");
+      const tool = switchItems.find((entry) => entry.id === "attachment:tool");
       assert.ok(tool && "type" in tool && tool.type === "dynamic_tool");
-      assert.equal(tool.toolName, "mcp__t3-code__preview_recording_stop");
+      assert.equal(tool.toolName, "mcp__t3-code__t3_thread_list");
       assert.isUndefined(tool.output);
       const fetch = switchItems.find((entry) => entry.id === "attachment:fetch");
       assert.ok(fetch && "type" in fetch && fetch.type === "web_search");
@@ -538,7 +535,6 @@ it.effect.each(["sqlite"] as const)(
         "answer-image",
         "attachment:old",
         "message-file",
-        recordingId,
       ]);
     }).pipe(Effect.provide(layerDatabase)),
 );

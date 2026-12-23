@@ -755,7 +755,6 @@ const setMcpSession = (
     providerInstanceId: instanceId,
     endpoint: "http://127.0.0.1:3773/mcp",
     authorizationHeader: "Bearer thread-credential",
-    browserToolsAvailable: false,
     ...(tools ? { tools } : {}),
   });
 

@@ -76,7 +76,7 @@ const scope: McpInvocationContext.McpInvocationScope = {
     providerInstanceId: claudeInstanceId,
   },
   client: undefined,
-  capabilities: new Set(["preview", "worktree"]),
+  capabilities: new Set(["worktree"]),
   issuedAt: 1,
 };
 

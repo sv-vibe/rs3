@@ -13,7 +13,6 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
       terminalFocus: false,
       terminalOpen: false,
       previewFocus: false,
-      previewOpen: false,
       isWeb: true,
       isDesktop: false,
     }),

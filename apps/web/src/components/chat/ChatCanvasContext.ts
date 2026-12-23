@@ -14,18 +14,14 @@ export const ChatCanvasContext = createContext<{
   container: { width: number; height: number };
   lane: { padding: number; minChatWidth: number };
   layout: ReturnType<typeof resolveChatCanvasLayout>;
-  previewKey: string | null;
   measureDetailsCard: (measurement: DetailsCardMeasurement) => void;
   detailsCardTopInset: number;
-  /** Where an inline card sits when nothing overlaps it; null when the canvas is too narrow. */
+  /** Where the inline card sits; null when the canvas is too narrow and it shows as a popover. */
   preferredDetailsCard: ReturnType<typeof resolveThreadDetailsCardLayout>;
-  /** Where the inline card sits now; null when it shows as a popover. */
-  detailsCardPlacement: ReturnType<typeof resolveThreadDetailsCardLayout>;
 } | null>(null);
 
 export const useChatCanvas = () => useContext(ChatCanvasContext);
 
 export const ChatCanvasTimelineContext = createContext<{
-  previewEndInset: number | null;
   registerTimeline: (element: HTMLElement | null) => void;
 } | null>(null);

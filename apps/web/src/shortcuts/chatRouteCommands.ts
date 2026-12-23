@@ -1,18 +1,11 @@
-import {
-  AuthPreviewOperateScope,
-  type EnvironmentId,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
+import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
-import { msg, mSource, type M } from "gt-react";
+import { mSource, type M } from "gt-react";
 
-import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { isPreviewAvailableFor } from "../browser/previewRuntime";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { useComposerDraftStore } from "../composerDraftStore";
-import { dispatchPreviewAction, type PreviewAction } from "../components/preview/previewActionBus";
 import { isAppModalPage } from "../components/sidebar/mainAppLocation";
-import { isBrowserSurfaceFocused, isPanelFindAvailable } from "../lib/previewFocus";
+import { dispatchPanelFind, isPanelFindAvailable } from "../lib/previewFocus";
 import {
   resolveScopedNewThreadProjectRef,
   shouldCreateNewThreadInCurrentProject,
@@ -30,7 +23,7 @@ import {
   pickableProjectGroups,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
-import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
+import { isRightPanelOpen } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
   buildSidebarProjectSnapshots,
@@ -40,7 +33,6 @@ import { readProjects, readThreadShell } from "../state/entities";
 import { defaultProjectFallbackReadyAtom } from "../state/projects";
 import { environmentPresentations } from "../state/presentation";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
-import { readEnvironmentScope } from "../state/session";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
 import { resolveThreadRouteTarget } from "../threadRoutes";
@@ -70,21 +62,6 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
   const readRouteThreadRef = () => {
     const target = readRouteTarget();
     return target?.kind === "server" ? target.threadRef : null;
-  };
-  const readRouteEnvironmentId = () => {
-    const target = readRouteTarget();
-    if (!target) return null;
-    return target.kind === "server"
-      ? target.threadRef.environmentId
-      : (useComposerDraftStore.getState().getDraftSession(target.draftId)?.environmentId ?? null);
-  };
-  const readPreviewOpen = () => {
-    const threadRef = readRouteThreadRef();
-    // Store-only on purpose: the URL-aware arbitration lives in ChatView's
-    // preview toggle, which the action bus reaches.
-    return threadRef
-      ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) === "preview"
-      : false;
   };
   const readThreadContext = () => {
     const lastUsedProjectKey = readLastUsedProjectKey();
@@ -122,9 +99,6 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       },
       m,
     );
-  const canOperatePreview = (environmentId: EnvironmentId) =>
-    readEnvironmentScope(environmentId, AuthPreviewOperateScope);
-
   const claim = (event: KeyboardEvent) => {
     event.preventDefault();
     event.stopPropagation();
@@ -137,15 +111,6 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       if (!started) openCommandPalette({ open: "new-thread-in" });
     });
   };
-
-  const previewCommand =
-    (action: PreviewAction): CommandHandler =>
-    (event) => {
-      if (!isBrowserSurfaceFocused()) return false;
-      claim(event);
-      const environmentId = readRouteEnvironmentId();
-      if (environmentId && canOperatePreview(environmentId)) dispatchPreviewAction(action);
-    };
 
   return registerCommands(
     {
@@ -201,35 +166,10 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         }
         startNewLocal(event);
       },
-      "preview.toggle": (event) => {
-        claim(event);
-        const threadRef = readRouteThreadRef();
-        if (!threadRef || (!canOperatePreview(threadRef.environmentId) && !readPreviewOpen())) {
-          return;
-        }
-        if (!isPreviewAvailableFor(threadRef.environmentId)) {
-          toastManager.add(
-            stackedThreadToast({
-              type: "info",
-              title: m(msg("Preview is desktop-only")),
-              description: m(msg("Open T3 Code in the desktop app to use the in-app preview.")),
-            }),
-          );
-          return;
-        }
-        dispatchPreviewAction("toggle-panel");
-      },
-      "preview.refresh": previewCommand("refresh"),
-      "preview.focusUrl": previewCommand("focus-url"),
-      "preview.zoomIn": previewCommand("zoom-in"),
-      "preview.zoomOut": previewCommand("zoom-out"),
-      "preview.resetZoom": previewCommand("reset-zoom"),
       "preview.find": (event) => {
         if (!isPanelFindAvailable()) return false;
-        const environmentId = readRouteEnvironmentId();
-        if (!environmentId || !canOperatePreview(environmentId)) return false;
         claim(event);
-        dispatchPreviewAction("find");
+        dispatchPanelFind();
       },
     },
     {
@@ -247,7 +187,6 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
               ).terminalOpen
             : false,
           rightPanelOpen: isRightPanelOpen(threadRef),
-          previewOpen: readPreviewOpen(),
           draftThreadRoute: readRouteTarget()?.kind === "draft",
         };
       },

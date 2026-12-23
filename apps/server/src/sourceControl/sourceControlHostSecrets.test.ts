@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { DeviceHostId, SecretProviderId, UsageLimitSourceId } from "@t3tools/contracts";
+import { SecretProviderId, UsageLimitSourceId } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 
@@ -114,32 +114,7 @@ it.effect("reads a collected reference again once it is invalidated", () =>
         enabled: true,
       },
     } as const;
-    const easDeviceHosts = [
-      {
-        kind: "eas" as const,
-        id: DeviceHostId.make("ref"),
-        label: "Ref",
-        maxSessionMinutes: 30,
-        idleMinutes: 10,
-        maxConcurrentSessions: 2,
-        accessToken: source("expo#token"),
-      },
-    ];
-    const simlockDeviceHosts = [
-      {
-        kind: "simlock" as const,
-        id: DeviceHostId.make("pool"),
-        label: "Pool",
-        gatewayUrl: "https://simlock.test:4700",
-        agentToken: source("simlock#token"),
-        maxLeases: 2,
-        maxLeaseMinutes: 60,
-      },
-    ];
     cache.set("cliproxy#key", "stale");
-    cache.set("voice#key", "stale");
-    cache.set("expo#token", "stale");
-    cache.set("simlock#token", "stale");
     assert.deepEqual((yield* read()).bitbucket, {
       email: "me@example.test",
       accessToken: "stale",
@@ -149,22 +124,11 @@ it.effect("reads a collected reference again once it is invalidated", () =>
       resolver,
       Effect.succeed({
         sourceControlHosts: hosts,
-        cloudSpeechCredentials: {
-          openai: source("voice#key"),
-          xai: "",
-          openrouter: "",
-          elevenlabs: "",
-        },
         usageLimitSources,
         textGenerators: {},
-        easDeviceHosts,
-        simlockDeviceHosts,
       }),
     );
     assert.isFalse(cache.has("cliproxy#key"));
-    assert.isFalse(cache.has("voice#key"));
-    assert.isFalse(cache.has("expo#token"));
-    assert.isFalse(cache.has("simlock#token"));
     assert.deepEqual((yield* read()).bitbucket, {
       email: "me@example.test",
       accessToken: "rotated",
