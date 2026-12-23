@@ -20,7 +20,7 @@ import {
 
 /**
  * Which tracker an issue lives in. Git hosts reuse their `SourceControlProviderKind` spelling
- * (`github`, `gitlab`); standalone trackers get their own (`linear`, `jira`). Branded apart from
+ * (`github`, `gitlab`); standalone trackers get their own (`linear`). Branded apart from
  * the source control kind because the two sets are not the same: Bitbucket is a git host with no
  * tracker, and Linear is a tracker with no git host.
  */
@@ -161,7 +161,7 @@ export const IssueComment = Schema.Struct({
   url: Schema.NullOr(Schema.String),
   /** Absent from a tracker with no reactions, which differs from none on this comment. */
   reactions: Schema.optional(Schema.Array(IssueReaction)),
-  /** Hidden from the customer: a Jira Service Management internal note. */
+  /** Hidden from the customer: an internal note. */
   internal: Schema.optional(Schema.Boolean),
 });
 export type IssueComment = typeof IssueComment.Type;
@@ -628,7 +628,7 @@ export const StandaloneIssueTrackerDescriptor = Schema.Struct({
   displayName: TrimmedNonEmptyString,
   /** Where the tracker is served from; what `IssueRef.host` carries for its issues. */
   host: TrimmedNonEmptyString,
-  /** What the tracker calls its container, in the singular: "team" on Linear, "project" on Jira. */
+  /** What the tracker calls its container, in the singular: "team" on Linear. */
   scopeNoun: TrimmedNonEmptyString,
   credential: Schema.Struct({
     /** What the tracker calls the credential: "Personal API key", "API token". */
@@ -636,7 +636,7 @@ export const StandaloneIssueTrackerDescriptor = Schema.Struct({
     /** Where to mint one, or null when the tracker has no stable page for it. */
     helpUrl: Schema.NullOr(TrimmedNonEmptyString),
     /**
-     * What the tracker must be told beside the secret, in the order a form asks: a Jira site, the
+     * What the tracker must be told beside the secret, in the order a form asks: a site, the
      * account's email. None of it is secret. Absent for a tracker its key alone identifies.
      */
     fields: Schema.optional(

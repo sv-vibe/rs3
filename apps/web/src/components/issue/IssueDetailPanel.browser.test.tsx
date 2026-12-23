@@ -86,7 +86,7 @@ vi.mock(import("~/state/issues"), async (original) => {
   const detailAtom = Atom.make(AsyncResult.success(detail));
   const serviceDeskDetail = {
     ...detail,
-    tracker: "jira",
+    tracker: "linear",
     host: "example.atlassian.net",
     scope: "SUP",
     key: "SUP-12",
@@ -209,7 +209,7 @@ describe("IssueDetailPanel", () => {
       <IssueDetailPanel
         key={key}
         environmentId={EnvironmentId.make("draft-env")}
-        reference={{ ...reference, tracker: "jira" as never, scope: "SUP", key }}
+        reference={{ ...reference, tracker: "linear" as never, scope: "SUP", key }}
       />
     );
     const body = "The billing portal is available again.";

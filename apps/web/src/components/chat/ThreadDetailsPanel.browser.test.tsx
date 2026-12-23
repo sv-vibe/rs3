@@ -452,7 +452,7 @@ it("lists a linked issue when the project root is not a repository", async () =>
     folder: "/work/plain",
     issues: [
       decodeIssueLink({
-        tracker: "jira",
+        tracker: "linear",
         host: "example.atlassian.net",
         scope: "PROJ",
         key: "PROJ-7",

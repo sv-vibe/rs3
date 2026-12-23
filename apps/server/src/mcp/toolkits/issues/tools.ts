@@ -309,7 +309,7 @@ const CreateIssueTool = Tool.make("create_issue", {
 
 const CommentOnIssueTool = Tool.make("comment_on_issue", {
   description:
-    "Post a comment on an issue. On a Jira Service Management issue it is an internal note the customer never sees unless audience is public. Never resend a refused internal note as public.",
+    "Post a comment on an issue. Where the tracker has internal notes it is one, unless audience is public. Never resend a refused internal note as public.",
   parameters: Schema.Struct({
     ...IssueTargetInput.fields,
     body: Schema.String.check(Schema.isNonEmpty()).check(Schema.isMaxLength(65_536)),
