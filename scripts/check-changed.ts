@@ -605,8 +605,6 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     }),
   ).pipe(Effect.catch((error) => Effect.succeed({ ok: false, output: error.message })));
 
-  // CI's Lint job checks that generated GraphQL operations match their sources.
-  const graphql = ["apps/server"].filter((dir) => files.some((file) => file.startsWith(`${dir}/`)));
   // CI's Lint job checks the GT catalogs, which gt generates from these apps and the
   // packages they depend on.
   // The affected packages include dependents, so a change is checked against its callers too.
@@ -644,9 +642,6 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
         ]
       : []),
     ...(runKnip ? [command("knip", ["run", "knip:check"])] : []),
-    ...graphql.map((dir) =>
-      command(`graphql (${dir})`, ["run", "--filter", `./${dir}`, "generate", "--check"]),
-    ),
     ...(affected.includes("@t3tools/shared") || files.includes("scripts/generate-html-render.ts")
       ? [command("HTML preview assets", ["run", "html-render:generate", "--check"])]
       : []),
