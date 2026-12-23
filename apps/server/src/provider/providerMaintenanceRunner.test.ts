@@ -237,7 +237,6 @@ function makeRegistry(
       refreshWorkspaceSnapshot: () => Ref.get(providersRef),
       rescanWorkspace: () => Effect.void,
       preloadAdapter: () => Effect.void,
-      runtimeModeLimits: () => Effect.succeed([]),
       invalidateModelCaches: () => Effect.void,
       refreshUsageLimits: () => Effect.void,
       getProviderMaintenanceCapabilitiesForInstance: (_instanceId, provider) =>
@@ -473,7 +472,7 @@ describe("providerMaintenanceRunner", () => {
       Effect.provide(
         Layer.mergeAll(
           SqlitePersistence.layerMemory,
-          Settings.ServerSettingsService.layerTest(),
+          Settings.ServerSettingsService.layerTest({ enableProviderUpdateChecks: true }),
           ProviderInstallationGate.layer,
           layerNonWindowsPlatform,
           layerLatestVersionHttpClient("1.0.0"),
@@ -513,7 +512,10 @@ describe("providerMaintenanceRunner", () => {
       Effect.provide(
         Layer.mergeAll(
           SqlitePersistence.layerMemory,
-          Settings.ServerSettingsService.layerTest({ autoUpdateProviders: true }),
+          Settings.ServerSettingsService.layerTest({
+            enableProviderUpdateChecks: true,
+            autoUpdateProviders: true,
+          }),
           ProviderInstallationGate.layer,
           layerNonWindowsPlatform,
           layerLatestVersionHttpClient("1.0.0"),
