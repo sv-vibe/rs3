@@ -105,7 +105,7 @@ export class WorkspaceFilePathEscapeError extends Schema.TaggedError<WorkspaceFi
   }
 }
 
-export class WorkspacePathNotFileError extends Schema.TaggedError<WorkspacePathNotFileError>()(
+class WorkspacePathNotFileError extends Schema.TaggedError<WorkspacePathNotFileError>()(
   "WorkspacePathNotFileError",
   {
     workspaceRoot: Schema.String,

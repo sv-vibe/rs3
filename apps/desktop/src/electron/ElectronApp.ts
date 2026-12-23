@@ -44,7 +44,6 @@ export class ElectronApp extends Context.Service<
     readonly metadata: Effect.Effect<ElectronAppMetadata, ElectronAppMetadataReadError>;
     /** Packaged builds ship only en-US; app.getLocale() and Intl defaults do not reflect the OS locale. */
     readonly systemLocale: Effect.Effect<string>;
-    readonly preferredSystemLanguages: Effect.Effect<ReadonlyArray<string>>;
     readonly whenReady: Effect.Effect<void, ElectronAppWhenReadyError>;
     readonly requestSingleInstanceLock: (
       additionalData: Record<string, unknown>,
@@ -145,11 +144,15 @@ export const make = ElectronApp.of({
     }
     return toSystemLocaleTag(identifier, hourCycle);
   }),
-  preferredSystemLanguages: Effect.sync(() => Electron.app.getPreferredSystemLanguages()),
   whenReady: Effect.gen(function* () {
     const isPackaged = Electron.app.isPackaged;
     yield* Effect.tryPromise({
-      try: () => Electron.app.whenReady(),
+      try: () =>
+        Electron.app.whenReady().then(() => {
+          // Off macOS, where this does nothing, Chromium fetches spelling dictionaries from Google.
+          // Clearing the list in the tick that reports ready stops it; setSpellCheckerEnabled is late.
+          Electron.session.defaultSession.setSpellCheckerLanguages([]);
+        }),
       catch: (cause) => new ElectronAppWhenReadyError({ isPackaged, cause }),
     });
   }),

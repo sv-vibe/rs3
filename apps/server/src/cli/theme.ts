@@ -49,7 +49,7 @@ const decodeThemeFileJsonExit = Schema.decodeUnknownExit(
 const isEnvironmentThemeId = Schema.is(EnvironmentThemeId);
 const THEME_JSON_SUFFIX = /\.json$/i;
 
-export class ThemeSettingsUnreadableError extends Schema.TaggedError<ThemeSettingsUnreadableError>()(
+class ThemeSettingsUnreadableError extends Schema.TaggedError<ThemeSettingsUnreadableError>()(
   "ThemeSettingsUnreadableError",
   { settingsPath: Schema.String, cause: Schema.Defect() },
 ) {
@@ -58,7 +58,7 @@ export class ThemeSettingsUnreadableError extends Schema.TaggedError<ThemeSettin
   }
 }
 
-export class ThemeSettingsMalformedError extends Schema.TaggedError<ThemeSettingsMalformedError>()(
+class ThemeSettingsMalformedError extends Schema.TaggedError<ThemeSettingsMalformedError>()(
   "ThemeSettingsMalformedError",
   { settingsPath: Schema.String, cause: Schema.Defect() },
 ) {
@@ -67,7 +67,7 @@ export class ThemeSettingsMalformedError extends Schema.TaggedError<ThemeSetting
   }
 }
 
-export class ThemeSettingsBusyError extends Schema.TaggedError<ThemeSettingsBusyError>()(
+class ThemeSettingsBusyError extends Schema.TaggedError<ThemeSettingsBusyError>()(
   "ThemeSettingsBusyError",
   { settingsPath: Schema.String, attempts: Schema.Number },
 ) {
@@ -76,7 +76,7 @@ export class ThemeSettingsBusyError extends Schema.TaggedError<ThemeSettingsBusy
   }
 }
 
-export class ThemeSettingsWriteError extends Schema.TaggedError<ThemeSettingsWriteError>()(
+class ThemeSettingsWriteError extends Schema.TaggedError<ThemeSettingsWriteError>()(
   "ThemeSettingsWriteError",
   { settingsPath: Schema.String, cause: Schema.Defect() },
 ) {
@@ -85,7 +85,7 @@ export class ThemeSettingsWriteError extends Schema.TaggedError<ThemeSettingsWri
   }
 }
 
-export class ThemeFileUnreadableError extends Schema.TaggedError<ThemeFileUnreadableError>()(
+class ThemeFileUnreadableError extends Schema.TaggedError<ThemeFileUnreadableError>()(
   "ThemeFileUnreadableError",
   { filePath: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {
@@ -94,7 +94,7 @@ export class ThemeFileUnreadableError extends Schema.TaggedError<ThemeFileUnread
   }
 }
 
-export class ThemeFileInvalidError extends Schema.TaggedError<ThemeFileInvalidError>()(
+class ThemeFileInvalidError extends Schema.TaggedError<ThemeFileInvalidError>()(
   "ThemeFileInvalidError",
   { filePath: Schema.String, cause: Schema.Defect() },
 ) {
@@ -103,7 +103,7 @@ export class ThemeFileInvalidError extends Schema.TaggedError<ThemeFileInvalidEr
   }
 }
 
-export class ThemeFileTooLargeError extends Schema.TaggedError<ThemeFileTooLargeError>()(
+class ThemeFileTooLargeError extends Schema.TaggedError<ThemeFileTooLargeError>()(
   "ThemeFileTooLargeError",
   { filePath: Schema.String, limit: Schema.Number },
 ) {
@@ -112,7 +112,7 @@ export class ThemeFileTooLargeError extends Schema.TaggedError<ThemeFileTooLarge
   }
 }
 
-export class ThemeFileColorlessError extends Schema.TaggedError<ThemeFileColorlessError>()(
+class ThemeFileColorlessError extends Schema.TaggedError<ThemeFileColorlessError>()(
   "ThemeFileColorlessError",
   { filePath: Schema.String },
 ) {
@@ -121,16 +121,16 @@ export class ThemeFileColorlessError extends Schema.TaggedError<ThemeFileColorle
   }
 }
 
-export class ThemePublishError extends Schema.TaggedError<ThemePublishError>()(
-  "ThemePublishError",
-  { themesDir: Schema.String, cause: Schema.Defect() },
-) {
+class ThemePublishError extends Schema.TaggedError<ThemePublishError>()("ThemePublishError", {
+  themesDir: Schema.String,
+  cause: Schema.Defect(),
+}) {
   override get message(): string {
     return `Could not publish the theme into ${this.themesDir}.`;
   }
 }
 
-export class ThemeDestinationDirectoryError extends Schema.TaggedError<ThemeDestinationDirectoryError>()(
+class ThemeDestinationDirectoryError extends Schema.TaggedError<ThemeDestinationDirectoryError>()(
   "ThemeDestinationDirectoryError",
   { themeId: Schema.String, destinationPath: Schema.String },
 ) {
@@ -144,25 +144,24 @@ const isThemeDestinationDirectoryError = Schema.is(ThemeDestinationDirectoryErro
 const INVALID_THEME_ID_REASON =
   "is not a valid theme id (lowercase letters, digits, and hyphens; not an appearance keyword)";
 
-export class ThemeIdUnknownError extends Schema.TaggedError<ThemeIdUnknownError>()(
-  "ThemeIdUnknownError",
-  { themeId: Schema.String, known: Schema.Array(Schema.String) },
-) {
+class ThemeIdUnknownError extends Schema.TaggedError<ThemeIdUnknownError>()("ThemeIdUnknownError", {
+  themeId: Schema.String,
+  known: Schema.Array(Schema.String),
+}) {
   override get message(): string {
     return `No theme named "${this.themeId}". Available: ${this.known.join(", ")}. Publish one by passing a theme file instead of an id.`;
   }
 }
 
-export class ThemeIdInvalidError extends Schema.TaggedError<ThemeIdInvalidError>()(
-  "ThemeIdInvalidError",
-  { themeId: Schema.String },
-) {
+class ThemeIdInvalidError extends Schema.TaggedError<ThemeIdInvalidError>()("ThemeIdInvalidError", {
+  themeId: Schema.String,
+}) {
   override get message(): string {
     return `"${this.themeId}" ${INVALID_THEME_ID_REASON}.`;
   }
 }
 
-export class ThemeFileIdInvalidError extends Schema.TaggedError<ThemeFileIdInvalidError>()(
+class ThemeFileIdInvalidError extends Schema.TaggedError<ThemeFileIdInvalidError>()(
   "ThemeFileIdInvalidError",
   { themeId: Schema.String, filePath: Schema.String },
 ) {
@@ -171,7 +170,7 @@ export class ThemeFileIdInvalidError extends Schema.TaggedError<ThemeFileIdInval
   }
 }
 
-export class ThemeIdFlagUnusedError extends Schema.TaggedError<ThemeIdFlagUnusedError>()(
+class ThemeIdFlagUnusedError extends Schema.TaggedError<ThemeIdFlagUnusedError>()(
   "ThemeIdFlagUnusedError",
   { themeId: Schema.String },
 ) {
@@ -180,7 +179,7 @@ export class ThemeIdFlagUnusedError extends Schema.TaggedError<ThemeIdFlagUnused
   }
 }
 
-export class ThemeTargetMissingError extends Schema.TaggedError<ThemeTargetMissingError>()(
+class ThemeTargetMissingError extends Schema.TaggedError<ThemeTargetMissingError>()(
   "ThemeTargetMissingError",
   { clearCommand: Schema.String },
 ) {

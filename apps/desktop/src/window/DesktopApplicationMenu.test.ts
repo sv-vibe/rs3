@@ -38,7 +38,6 @@ const environmentInput = {
 const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
   metadata: Effect.die("unexpected metadata read"),
   systemLocale: Effect.succeed("en-US"),
-  preferredSystemLanguages: Effect.succeed(["en-US"]),
   whenReady: Effect.void,
   requestSingleInstanceLock: () => Effect.succeed(true),
   quit: Effect.void,

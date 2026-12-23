@@ -80,8 +80,6 @@ it.each([
   { kind: "image", edit: "question-switch" },
   { kind: "image", edit: "question-close" },
   { kind: "image", edit: "question-close-during-serialization" },
-  { kind: "image", edit: "annotation" },
-  { kind: "image", edit: "delete-annotation" },
 ] as const)("settles a delayed $kind import after $edit", async ({ kind, edit }) => {
   const isQuestion = edit.startsWith("question");
   const thread = scopeThreadRef(
@@ -218,32 +216,15 @@ it.each([
           kind: "image" as const,
         }
   ) satisfies ComposerContextRecord;
-  const annotation = {
-    version: 1,
-    kind: "preview-annotation",
-    contextId: ComposerContextId.make("preview-annotation_source"),
-    label: "Page annotation",
-    annotationId: "source",
-    pageUrl: "http://localhost/page",
-    pageTitle: "Page",
-    comment: "Check this",
-    targetSummary: "Page",
-    styleChanges: [],
-    screenshotContextId: contextId,
-  } satisfies ComposerContextRecord;
-  const annotated = edit === "annotation" || edit === "delete-annotation";
   let pastedPrompt = "";
   let pastedContextId: string | undefined;
   await act(async () => {
-    const remapped = importer.importContextRecords(
-      annotated ? [attachment, annotation] : [attachment],
-      sourceEnvironmentId,
-    );
+    const remapped = importer.importContextRecords([attachment], sourceEnvironmentId);
     pastedContextId = remapped.get(contextId);
     pastedPrompt = formatInlineContextReference({
-      kind: annotated ? "preview-annotation" : kind,
-      contextId: remapped.get(annotated ? annotation.contextId : contextId)!,
-      label: annotated ? "Page annotation" : "notes.txt",
+      kind,
+      contextId: remapped.get(contextId)!,
+      label: "notes.txt",
     });
     if (isQuestion) pastedPrompt = "Question answer";
     store.setPrompt(target, pastedPrompt);
@@ -251,7 +232,7 @@ it.each([
   });
   if (edit !== "cached") expect(pendingDraftWork.has(target)).toBe(true);
   await act(() => {
-    if (edit === "delete" || edit === "delete-annotation" || edit === "undo") {
+    if (edit === "delete" || edit === "undo") {
       store.setPrompt(target, "Keep this edit");
     }
     if (edit === "undo") {
@@ -281,10 +262,7 @@ it.each([
   });
   expect(pendingDraftWork.has(target)).toBe(false);
   expect(toast).not.toHaveBeenCalled();
-  if (
-    kind === "image" &&
-    (edit === "delete" || edit === "delete-annotation" || edit === "question-close")
-  ) {
+  if (kind === "image" && (edit === "delete" || edit === "question-close")) {
     expect(reader).not.toHaveBeenCalled();
   }
   if (pauseSerialization) expect(slotsDuringSerialization).toBe(1);
@@ -302,9 +280,7 @@ it.each([
     return;
   }
   const draft = store.getComposerDraft(target)!;
-  expect(draft.prompt).toBe(
-    edit === "delete" || edit === "delete-annotation" ? "Keep this edit" : pastedPrompt,
-  );
+  expect(draft.prompt).toBe(edit === "delete" ? "Keep this edit" : pastedPrompt);
   const attachments = kind === "file" ? draft.files : draft.images;
   if (edit === "marker") {
     expect(draft.files.map((file) => toKindScopedComposerContextId("file", file.id))).toEqual([
@@ -317,7 +293,6 @@ it.each([
       edit === "retain" ||
       edit === "switch" ||
       edit === "reload" ||
-      edit === "annotation" ||
       edit === "cached" ||
       edit === "marker" ||
       isQuestion

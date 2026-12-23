@@ -16,7 +16,7 @@ import {
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { expiredOutputMark, makeStepRetention, shownThreads } from "./StepRetention.ts";
 
-export class ProjectionMaintenanceError extends Schema.TaggedError<ProjectionMaintenanceError>()(
+class ProjectionMaintenanceError extends Schema.TaggedError<ProjectionMaintenanceError>()(
   "ProjectionMaintenanceError",
   {
     operation: Schema.String,

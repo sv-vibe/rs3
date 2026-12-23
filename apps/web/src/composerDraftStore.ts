@@ -57,6 +57,7 @@ import {
   createModelSelection,
   draftModelPickMatchesThread,
   normalizeCustomModelSlug,
+  resolveSelectableModel,
 } from "@t3tools/shared/model";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import * as Option from "effect/Option";
@@ -1407,7 +1408,9 @@ export function deriveEffectiveComposerModelState(input: {
   // Base options belong to the base model, so a draft pick of another model gets none of them.
   const draftPick = activeSelection ?? requestedDraft;
   const draftPicksOtherModel =
-    !!draftPick?.model && !!baseSelection && !isSameModel(draftPick, baseSelection);
+    !!draftPick?.model &&
+    !!baseSelection &&
+    !isSameModel(input.providers, draftPick, baseSelection);
   // An existing thread's options, even none, outrank the project's. Next to draft options, they
   // fill in only for the model they were stored with. Each source keeps its selections so a
   // fallback instance can check which model its options belong to.
@@ -1417,7 +1420,7 @@ export function deriveEffectiveComposerModelState(input: {
     if (
       selectedInstanceId &&
       source?.options?.length &&
-      isSameModel(source, { instanceId: selectedInstanceId, model: selectedModel })
+      isSameModel(input.providers, source, { instanceId: selectedInstanceId, model: selectedModel })
     ) {
       return { ...options, [selectedInstanceId]: source.options };
     }
@@ -1426,7 +1429,7 @@ export function deriveEffectiveComposerModelState(input: {
   const draftOptions = optionsFrom(draft?.modelSelectionByProvider ?? null);
   const storedIsShownModel =
     baseSelection != null &&
-    isSameModel(baseSelection, {
+    isSameModel(input.providers, baseSelection, {
       instanceId: input.selectedInstanceId ?? baseSelection.instanceId,
       model: selectedModel,
     });
@@ -1447,10 +1450,19 @@ interface InstanceModel {
   readonly model: string | undefined;
 }
 
-export function isSameModel(a: InstanceModel, b: InstanceModel): boolean {
-  return (
-    a.model === b.model || normalizeCustomModelSlug(a.model) === normalizeCustomModelSlug(b.model)
-  );
+export function isSameModel(
+  providers: ReadonlyArray<ServerProvider>,
+  a: InstanceModel,
+  b: InstanceModel,
+): boolean {
+  const identity = (selection: InstanceModel) => {
+    const provider = providers.find((candidate) => candidate.instanceId === selection.instanceId);
+    return (
+      (provider && resolveSelectableModel(provider.driver, selection.model, provider.models)) ??
+      normalizeCustomModelSlug(selection.model)
+    );
+  };
+  return a.model === b.model || identity(a) === identity(b);
 }
 
 function revokeObjectPreviewUrl(previewUrl: string): void {

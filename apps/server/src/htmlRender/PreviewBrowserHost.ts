@@ -10,7 +10,7 @@ export const sandboxDisabled = (env: Readonly<Record<string, string | undefined>
   env.T3CODE_SERVER_BROWSER_SANDBOX === "0";
 
 /** Ubuntu's AppArmor profiles cover packaged browsers only, so an unpacked one is refused. */
-export class PreviewBrowserSandboxError extends Schema.TaggedError<PreviewBrowserSandboxError>()(
+class PreviewBrowserSandboxError extends Schema.TaggedError<PreviewBrowserSandboxError>()(
   "PreviewBrowserSandboxError",
   { executable: Schema.String },
 ) {
@@ -20,7 +20,7 @@ export class PreviewBrowserSandboxError extends Schema.TaggedError<PreviewBrowse
 }
 
 /** Chrome will not start its sandbox as root (crbug.com/638180), which no host setup fixes. */
-export class PreviewBrowserRootError extends Schema.TaggedError<PreviewBrowserRootError>()(
+class PreviewBrowserRootError extends Schema.TaggedError<PreviewBrowserRootError>()(
   "PreviewBrowserRootError",
   {},
 ) {

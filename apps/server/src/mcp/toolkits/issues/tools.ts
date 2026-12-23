@@ -117,7 +117,7 @@ export class IssueLinkFailedError extends Schema.TaggedError<IssueLinkFailedErro
   }
 }
 
-export const IssueToolError = Schema.Union([
+const IssueToolError = Schema.Union([
   OrchestratorMcpFailure,
   McpCapabilityUnavailableError,
   IssueUnavailableError,
@@ -129,7 +129,7 @@ export const IssueToolError = Schema.Union([
   IssueProjectNotFoundError,
   IssueLinkFailedError,
 ]);
-export type IssueToolError = typeof IssueToolError.Type;
+type IssueToolError = typeof IssueToolError.Type;
 
 /** How a tool names an issue back: enough to pass to any other issue tool. */
 const IssueKeyIdentity = {
@@ -143,7 +143,7 @@ const IssueIdentity = { ...IssueKeyIdentity, url: Schema.String };
 /** A write named by key alone never read the issue, so it has no URL to hand back. */
 const IssueIdentityAfterWrite = { ...IssueKeyIdentity, url: Schema.optional(Schema.String) };
 
-export const IssueEntry = Schema.Struct({
+const IssueEntry = Schema.Struct({
   ...IssueIdentity,
   displayKey: Schema.String,
   title: Schema.String,
@@ -154,17 +154,17 @@ export const IssueEntry = Schema.Struct({
   updatedAt: Schema.String,
   commentCount: Schema.Int,
 });
-export type IssueEntry = typeof IssueEntry.Type;
+type IssueEntry = typeof IssueEntry.Type;
 
-export const ListIssuesResult = Schema.Struct({
+const ListIssuesResult = Schema.Struct({
   issues: Schema.Array(IssueEntry),
   /** Pass back as `cursors` to read the next slice of each scope that has one. */
   nextCursors: Schema.Record(Schema.String, Schema.String),
   errors: Schema.Array(Schema.Struct({ projectId: ProjectId, message: Schema.String })),
 });
-export type ListIssuesResult = typeof ListIssuesResult.Type;
+type ListIssuesResult = typeof ListIssuesResult.Type;
 
-export const ReadIssueResult = Schema.Struct({
+const ReadIssueResult = Schema.Struct({
   ...IssueIdentity,
   displayKey: Schema.String,
   title: Schema.String,
@@ -201,40 +201,40 @@ export const ReadIssueResult = Schema.Struct({
     }),
   ),
 });
-export type ReadIssueResult = typeof ReadIssueResult.Type;
+type ReadIssueResult = typeof ReadIssueResult.Type;
 
-export const CreateIssueResult = Schema.Struct({
+const CreateIssueResult = Schema.Struct({
   ...IssueIdentity,
   displayKey: Schema.String,
 });
-export type CreateIssueResult = typeof CreateIssueResult.Type;
+type CreateIssueResult = typeof CreateIssueResult.Type;
 
-export const IssueWriteResult = Schema.Struct({ ...IssueIdentityAfterWrite });
+const IssueWriteResult = Schema.Struct({ ...IssueIdentityAfterWrite });
 
-export const ThreadIssueEntry = Schema.Struct({
+const ThreadIssueEntry = Schema.Struct({
   ...IssueIdentity,
   source: ThreadIssueLinkSource,
   /** As the tracker named the issue when it was linked; `read_issue` has its current state. */
   displayKey: Schema.String,
   title: Schema.String,
 });
-export type ThreadIssueEntry = typeof ThreadIssueEntry.Type;
+type ThreadIssueEntry = typeof ThreadIssueEntry.Type;
 
-export const LinkIssueResult = Schema.Struct({
+const LinkIssueResult = Schema.Struct({
   ...IssueIdentity,
   alreadyLinked: Schema.Boolean.annotate({
     description: "True when the issue was linked to this thread before the call.",
   }),
 });
-export type LinkIssueResult = typeof LinkIssueResult.Type;
+type LinkIssueResult = typeof LinkIssueResult.Type;
 
-export const UnlinkIssueResult = Schema.Struct({
+const UnlinkIssueResult = Schema.Struct({
   ...IssueIdentityAfterWrite,
   wasLinked: Schema.Boolean.annotate({
     description: "False when the issue was not linked to this thread to begin with.",
   }),
 });
-export type UnlinkIssueResult = typeof UnlinkIssueResult.Type;
+type UnlinkIssueResult = typeof UnlinkIssueResult.Type;
 
 export const ListThreadIssuesResult = Schema.Struct({
   issues: Schema.Array(ThreadIssueEntry),

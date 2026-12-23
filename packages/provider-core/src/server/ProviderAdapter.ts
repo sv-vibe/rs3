@@ -53,7 +53,7 @@ import type {
 } from "./selectionTransition.ts";
 
 /** The folders of a multi-folder thread besides `cwd`. Single-folder threads omit it. */
-export const ProviderAdapterRuntimeWorkspace = Schema.Struct({
+const ProviderAdapterRuntimeWorkspace = Schema.Struct({
   folders: Schema.Array(
     Schema.Struct({
       name: Schema.String,
@@ -64,7 +64,7 @@ export const ProviderAdapterRuntimeWorkspace = Schema.Struct({
   /** Folder paths outside `cwd`. Adapters grant them as writable roots where the provider can. */
   extraRoots: Schema.Array(Schema.String),
 });
-export type ProviderAdapterRuntimeWorkspace = typeof ProviderAdapterRuntimeWorkspace.Type;
+type ProviderAdapterRuntimeWorkspace = typeof ProviderAdapterRuntimeWorkspace.Type;
 
 export const ProviderAdapterRuntimePolicy = Schema.Struct({
   runtimeMode: RuntimeMode,
@@ -122,16 +122,6 @@ export const ProviderAdapterTurnMessage = Schema.Struct({
   carriedSteerMessageIds: Schema.optional(Schema.Array(MessageId)),
 });
 export type ProviderAdapterTurnMessage = typeof ProviderAdapterTurnMessage.Type;
-
-export const ProviderAdapterSessionStatus = Schema.Literals([
-  "starting",
-  "ready",
-  "running",
-  "waiting",
-  "stopped",
-  "error",
-]);
-export type ProviderAdapterSessionStatus = typeof ProviderAdapterSessionStatus.Type;
 
 export const ProviderAdapterEvent = Schema.Union([
   Schema.Struct({
@@ -332,7 +322,7 @@ export class ProviderAdapterOpenSessionError extends Schema.TaggedError<Provider
   }
 }
 
-export class ProviderAdapterCloseSessionError extends Schema.TaggedError<ProviderAdapterCloseSessionError>()(
+class ProviderAdapterCloseSessionError extends Schema.TaggedError<ProviderAdapterCloseSessionError>()(
   "ProviderAdapterCloseSessionError",
   {
     driver: ProviderDriverKind,
@@ -471,7 +461,7 @@ export class ProviderAdapterTurnStartError extends Schema.TaggedError<ProviderAd
   }
 }
 
-export class ProviderAdapterSteerRunUnsupportedError extends Schema.TaggedError<ProviderAdapterSteerRunUnsupportedError>()(
+class ProviderAdapterSteerRunUnsupportedError extends Schema.TaggedError<ProviderAdapterSteerRunUnsupportedError>()(
   "ProviderAdapterSteerRunUnsupportedError",
   {
     driver: ProviderDriverKind,
@@ -587,7 +577,7 @@ export class ProviderAdapterProtocolError extends Schema.TaggedError<ProviderAda
   }
 }
 
-export class ProviderAdapterSessionStoppedError extends Schema.TaggedError<ProviderAdapterSessionStoppedError>()(
+class ProviderAdapterSessionStoppedError extends Schema.TaggedError<ProviderAdapterSessionStoppedError>()(
   "ProviderAdapterSessionStoppedError",
   { driver: ProviderDriverKind },
 ) {

@@ -41,13 +41,8 @@ import { toHostDrivePath } from "../workspace/hostDrivePath.ts";
 import { WindowsVerbatimSpawn } from "./windowsVerbatimSpawn.ts";
 export {
   ExternalLauncherError,
-  ExternalLauncherBrowserSpawnError,
   ExternalLauncherCommandNotFoundError,
-  ExternalLauncherEditorSpawnError,
   ExternalLauncherNoDesktopSessionError,
-  ExternalLauncherRevealTargetMissingError,
-  ExternalLauncherUnknownEditorError,
-  ExternalLauncherUnsupportedEditorError,
   ExternalLauncherUnsupportedTargetError,
 } from "@t3tools/contracts";
 export type { LaunchEditorInput };

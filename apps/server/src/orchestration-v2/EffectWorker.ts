@@ -770,7 +770,7 @@ const boundExecution =
         )
       : execution;
 
-export class OrchestrationEffectWorkerError extends Schema.TaggedError<OrchestrationEffectWorkerError>()(
+class OrchestrationEffectWorkerError extends Schema.TaggedError<OrchestrationEffectWorkerError>()(
   "OrchestrationEffectWorkerError",
   {
     operation: Schema.String,

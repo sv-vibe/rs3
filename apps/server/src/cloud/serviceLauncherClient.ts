@@ -19,7 +19,7 @@ import {
   serviceUnitLogPathOf,
 } from "./serviceProtocol.ts";
 
-export class ServiceLauncherClientError extends Schema.TaggedError<ServiceLauncherClientError>()(
+class ServiceLauncherClientError extends Schema.TaggedError<ServiceLauncherClientError>()(
   "ServiceLauncherClientError",
   {
     operation: Schema.Literals([

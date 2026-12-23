@@ -31,11 +31,11 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
 
 const environmentId = EnvironmentId.make("primary");
-const prompt = (driver: string): UsageAccessPrompt => ({
+const prompt = (instanceId: string): UsageAccessPrompt => ({
   environmentId,
   environmentLabel: "cups",
-  instanceId: ProviderInstanceId.make(driver),
-  driver: ProviderDriverKind.make(driver),
+  instanceId: ProviderInstanceId.make(instanceId),
+  driver: ProviderDriverKind.make("opencode"),
 });
 
 it("says what each agent's access reads and saves only the agents left on", async () => {
@@ -43,21 +43,31 @@ it("says what each agent's access reads and saves only the agents left on", asyn
   state.mutateProviderInstance.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   await using screen = await render(
     <RegistryContext.Provider value={appAtomRegistry}>
-      <UsageAccessQuestion prompts={[prompt("claudeAgent"), prompt("codex")]} />
+      <UsageAccessQuestion prompts={[prompt("opencode"), prompt("work")]} />
     </RegistryContext.Provider>,
   );
-  await expect.element(screen.getByText("Session history and sign-in")).toBeVisible();
-  await expect.element(screen.getByText("Session history", { exact: true })).toBeVisible();
+  const labels = screen.getByText("Usage database and Go key");
+  expect(labels.elements()).toHaveLength(2);
+  await expect.element(labels.first()).toBeVisible();
+  await expect.element(labels.last()).toBeVisible();
 
-  await screen.getByRole("switch", { name: /Codex/ }).click();
+  await screen.getByRole("switch", { name: "Work" }).click();
   await screen.getByRole("button", { name: "Allow", exact: true }).click();
   await vi.waitFor(() => expect(state.mutateProviderInstance).toHaveBeenCalledTimes(2));
 
   const saved = state.mutateProviderInstance.mock.calls.map(
-    ([call]) => call.input.providerInstanceMutation.instance,
+    ([call]) => call.input.providerInstanceMutation,
   );
   expect(saved).toEqual([
-    { driver: "claudeAgent", usageAccess: "allowed" },
-    { driver: "codex", usageAccess: "denied" },
+    {
+      operation: "upsert",
+      instanceId: "opencode",
+      instance: { driver: "opencode", usageAccess: "allowed" },
+    },
+    {
+      operation: "upsert",
+      instanceId: "work",
+      instance: { driver: "opencode", usageAccess: "denied" },
+    },
   ]);
 });

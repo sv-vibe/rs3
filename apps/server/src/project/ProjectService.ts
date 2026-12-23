@@ -102,7 +102,7 @@ export class ProjectConflictError extends Schema.TaggedError<ProjectConflictErro
   }
 }
 
-export class ProjectNotEmptyError extends Schema.TaggedError<ProjectNotEmptyError>()(
+class ProjectNotEmptyError extends Schema.TaggedError<ProjectNotEmptyError>()(
   "ProjectNotEmptyError",
   { projectId: ProjectId },
 ) {

@@ -206,12 +206,12 @@ export const PullRequestReviewThread = Schema.Struct({
 export type PullRequestReviewThread = typeof PullRequestReviewThread.Type;
 
 /** A thread on the change request as a whole, such as a GitLab overview thread. */
-export const PullRequestOverviewThread = Schema.Struct({
+const PullRequestOverviewThread = Schema.Struct({
   ...PullRequestReviewThread.fields,
   path: Schema.Null,
   line: Schema.Null,
 });
-export type PullRequestOverviewThread = typeof PullRequestOverviewThread.Type;
+type PullRequestOverviewThread = typeof PullRequestOverviewThread.Type;
 
 export type PullRequestConversationThread = PullRequestReviewThread | PullRequestOverviewThread;
 
@@ -269,12 +269,12 @@ export const PullRequestReviewCapabilities = Schema.Struct({
 });
 export type PullRequestReviewCapabilities = typeof PullRequestReviewCapabilities.Type;
 
-export const PullRequestEditCapabilities = Schema.Struct({
+const PullRequestEditCapabilities = Schema.Struct({
   changeRequest: Schema.Boolean,
   comment: Schema.Boolean,
   maintainerEdits: Schema.optional(Schema.Boolean),
 });
-export type PullRequestEditCapabilities = typeof PullRequestEditCapabilities.Type;
+type PullRequestEditCapabilities = typeof PullRequestEditCapabilities.Type;
 
 export const PullRequestReviewerCapabilities = Schema.Struct({
   request: Schema.Boolean,
@@ -287,8 +287,8 @@ export const PullRequestReviewerCapabilities = Schema.Struct({
 });
 export type PullRequestReviewerCapabilities = typeof PullRequestReviewerCapabilities.Type;
 
-export const PullRequestViewedFilesStore = Schema.Literals(["host", "environment"]);
-export type PullRequestViewedFilesStore = typeof PullRequestViewedFilesStore.Type;
+const PullRequestViewedFilesStore = Schema.Literals(["host", "environment"]);
+type PullRequestViewedFilesStore = typeof PullRequestViewedFilesStore.Type;
 
 /** `#` references issues; `!` references GitLab merge requests. */
 export const PullRequestReferenceSigil = Schema.Literals(["#", "!"]);
@@ -642,8 +642,8 @@ export const PullRequestListStatsResult = Schema.Struct({
 });
 export type PullRequestListStatsResult = typeof PullRequestListStatsResult.Type;
 
-export const PullRequestFilterOptionKind = Schema.Literals(["labels", "authors", "references"]);
-export type PullRequestFilterOptionKind = typeof PullRequestFilterOptionKind.Type;
+const PullRequestFilterOptionKind = Schema.Literals(["labels", "authors", "references"]);
+type PullRequestFilterOptionKind = typeof PullRequestFilterOptionKind.Type;
 
 /** Scoped like `PullRequestListInput`, so the options come from the repositories it lists. */
 export const PullRequestFilterOptionsInput = Schema.Struct({
@@ -1094,13 +1094,13 @@ export type PullRequestSubscribeRefreshesInput = typeof PullRequestSubscribeRefr
  * The names keep their `cli-` prefix for wire compatibility; for a host read with a credential
  * rather than a tool they mean "no credential" and "a refused credential".
  */
-export const PullRequestUnavailableReason = Schema.Literals([
+const PullRequestUnavailableReason = Schema.Literals([
   "cli-missing",
   "cli-unauthenticated",
   "provider-unsupported",
   "repository-without-project",
 ]);
-export type PullRequestUnavailableReason = typeof PullRequestUnavailableReason.Type;
+type PullRequestUnavailableReason = typeof PullRequestUnavailableReason.Type;
 
 /**
  * `author:me` names whoever is signed in to the host being read, with `@me` spelled either

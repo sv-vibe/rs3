@@ -105,8 +105,8 @@ export const OrchestrationV2CreationSource = Schema.Literals([
 ]);
 export type OrchestrationV2CreationSource = typeof OrchestrationV2CreationSource.Type;
 
-export const OrchestrationV2ThreadHistoryOrigin = Schema.Literals(["native", "v1_import"]);
-export type OrchestrationV2ThreadHistoryOrigin = typeof OrchestrationV2ThreadHistoryOrigin.Type;
+const OrchestrationV2ThreadHistoryOrigin = Schema.Literals(["native", "v1_import"]);
+type OrchestrationV2ThreadHistoryOrigin = typeof OrchestrationV2ThreadHistoryOrigin.Type;
 
 const OrchestrationV2CreationFields = {
   createdBy: OrchestrationV2Actor,
@@ -234,8 +234,8 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
 ]);
 export type OrchestrationV2ThreadHandoff = typeof OrchestrationV2ThreadHandoff.Type;
 
-export const OrchestrationV2NativeRefStrength = Schema.Literals(["strong", "weak", "none"]);
-export type OrchestrationV2NativeRefStrength = typeof OrchestrationV2NativeRefStrength.Type;
+const OrchestrationV2NativeRefStrength = Schema.Literals(["strong", "weak", "none"]);
+type OrchestrationV2NativeRefStrength = typeof OrchestrationV2NativeRefStrength.Type;
 
 export const OrchestrationV2ProviderRef = Schema.Struct({
   driver: ProviderDriverKind,
@@ -270,14 +270,14 @@ export const isListedThreadLineage = (lineage: OrchestrationV2AppThreadLineage):
   lineage.sideChat !== true &&
   lineage.workflowStep !== true;
 
-export const OrchestrationV2ContextTransferType = Schema.Literals([
+const OrchestrationV2ContextTransferType = Schema.Literals([
   "fork",
   "provider_handoff",
   "merge_back",
   "subagent_spawn",
   "subagent_result",
 ]);
-export type OrchestrationV2ContextTransferType = typeof OrchestrationV2ContextTransferType.Type;
+type OrchestrationV2ContextTransferType = typeof OrchestrationV2ContextTransferType.Type;
 
 export const OrchestrationV2ContextSourcePoint = Schema.Struct({
   threadId: ThreadId,
@@ -364,16 +364,16 @@ export const OrchestrationV2ContextTransfer = Schema.Struct({
 });
 export type OrchestrationV2ContextTransfer = typeof OrchestrationV2ContextTransfer.Type;
 
-export const OrchestrationV2SessionCapabilities = Schema.Struct({
+const OrchestrationV2SessionCapabilities = Schema.Struct({
   supportsMultipleProviderThreadsPerSession: Schema.Boolean,
   supportsModelSwitchInSession: Schema.Boolean,
   supportsProviderSwitchingViaHandoff: Schema.Boolean,
   supportsRuntimeModeSwitchInSession: Schema.Boolean,
   pendingRequestsSurviveRestart: Schema.Boolean,
 });
-export type OrchestrationV2SessionCapabilities = typeof OrchestrationV2SessionCapabilities.Type;
+type OrchestrationV2SessionCapabilities = typeof OrchestrationV2SessionCapabilities.Type;
 
-export const OrchestrationV2ThreadCapabilities = Schema.Struct({
+const OrchestrationV2ThreadCapabilities = Schema.Struct({
   canCreateEmptyThread: Schema.Boolean,
   canReadThreadSnapshot: Schema.Boolean,
   canRollbackThread: Schema.Boolean,
@@ -384,9 +384,9 @@ export const OrchestrationV2ThreadCapabilities = Schema.Struct({
   canForkFromSubagentThread: Schema.Boolean,
   exposesNativeThreadId: Schema.Boolean,
 });
-export type OrchestrationV2ThreadCapabilities = typeof OrchestrationV2ThreadCapabilities.Type;
+type OrchestrationV2ThreadCapabilities = typeof OrchestrationV2ThreadCapabilities.Type;
 
-export const OrchestrationV2TurnCapabilities = Schema.Struct({
+const OrchestrationV2TurnCapabilities = Schema.Struct({
   supportsNativeGoals: Schema.optional(Schema.Boolean),
   exposesNativeTurnId: Schema.Boolean,
   emitsTurnStarted: Schema.Boolean,
@@ -405,18 +405,18 @@ export const OrchestrationV2TurnCapabilities = Schema.Struct({
   supportsQueuedMessages: Schema.Boolean,
   terminalStatusQuality: Schema.Literals(["strong", "weak", "none"]),
 });
-export type OrchestrationV2TurnCapabilities = typeof OrchestrationV2TurnCapabilities.Type;
+type OrchestrationV2TurnCapabilities = typeof OrchestrationV2TurnCapabilities.Type;
 
-export const OrchestrationV2StreamingCapabilities = Schema.Struct({
+const OrchestrationV2StreamingCapabilities = Schema.Struct({
   streamsAssistantText: Schema.Boolean,
   streamsReasoning: Schema.Boolean,
   streamsToolOutput: Schema.Boolean,
   streamsPlanText: Schema.Boolean,
   emitsMessageCompleted: Schema.Boolean,
 });
-export type OrchestrationV2StreamingCapabilities = typeof OrchestrationV2StreamingCapabilities.Type;
+type OrchestrationV2StreamingCapabilities = typeof OrchestrationV2StreamingCapabilities.Type;
 
-export const OrchestrationV2ToolCapabilities = Schema.Struct({
+const OrchestrationV2ToolCapabilities = Schema.Struct({
   exposesToolItemIds: Schema.Boolean,
   emitsToolStarted: Schema.Boolean,
   emitsToolCompleted: Schema.Boolean,
@@ -426,9 +426,9 @@ export const OrchestrationV2ToolCapabilities = Schema.Struct({
   /** The agent can mark background work it resumes from, so the thread holds as waiting. */
   supportsBackgroundWait: Schema.optional(Schema.Boolean),
 });
-export type OrchestrationV2ToolCapabilities = typeof OrchestrationV2ToolCapabilities.Type;
+type OrchestrationV2ToolCapabilities = typeof OrchestrationV2ToolCapabilities.Type;
 
-export const OrchestrationV2ApprovalCapabilities = Schema.Struct({
+const OrchestrationV2ApprovalCapabilities = Schema.Struct({
   supportsCommandApproval: Schema.Boolean,
   supportsFileReadApproval: Schema.Boolean,
   supportsFileChangeApproval: Schema.Boolean,
@@ -437,18 +437,18 @@ export const OrchestrationV2ApprovalCapabilities = Schema.Struct({
   approvalCallbacksAreLiveOnly: Schema.Boolean,
   approvalsCanOriginateFromSubagents: Schema.Boolean,
 });
-export type OrchestrationV2ApprovalCapabilities = typeof OrchestrationV2ApprovalCapabilities.Type;
+type OrchestrationV2ApprovalCapabilities = typeof OrchestrationV2ApprovalCapabilities.Type;
 
-export const OrchestrationV2PlanningCapabilities = Schema.Struct({
+const OrchestrationV2PlanningCapabilities = Schema.Struct({
   emitsPlanUpdated: Schema.Boolean,
   emitsTodoList: Schema.Boolean,
   emitsProposedPlan: Schema.Boolean,
   supportsStructuredQuestions: Schema.Boolean,
   planDeltasHaveItemIds: Schema.Boolean,
 });
-export type OrchestrationV2PlanningCapabilities = typeof OrchestrationV2PlanningCapabilities.Type;
+type OrchestrationV2PlanningCapabilities = typeof OrchestrationV2PlanningCapabilities.Type;
 
-export const OrchestrationV2SubagentCapabilities = Schema.Struct({
+const OrchestrationV2SubagentCapabilities = Schema.Struct({
   supportsSubagents: Schema.Boolean,
   exposesSubagentThreadIds: Schema.Boolean,
   emitsSubagentLifecycle: Schema.Boolean,
@@ -456,9 +456,9 @@ export const OrchestrationV2SubagentCapabilities = Schema.Struct({
   canCloseSubagents: Schema.Boolean,
   canForkSubagentThread: Schema.Boolean,
 });
-export type OrchestrationV2SubagentCapabilities = typeof OrchestrationV2SubagentCapabilities.Type;
+type OrchestrationV2SubagentCapabilities = typeof OrchestrationV2SubagentCapabilities.Type;
 
-export const OrchestrationV2ContextCapabilities = Schema.Struct({
+const OrchestrationV2ContextCapabilities = Schema.Struct({
   acceptsSystemContext: Schema.Boolean,
   acceptsDeveloperContext: Schema.Boolean,
   acceptsSyntheticUserContext: Schema.Boolean,
@@ -468,31 +468,30 @@ export const OrchestrationV2ContextCapabilities = Schema.Struct({
   supportsFullThreadHandoff: Schema.Boolean,
   maxRecommendedHandoffChars: Schema.NullOr(PositiveInt),
 });
-export type OrchestrationV2ContextCapabilities = typeof OrchestrationV2ContextCapabilities.Type;
+type OrchestrationV2ContextCapabilities = typeof OrchestrationV2ContextCapabilities.Type;
 
-export const OrchestrationV2CheckpointCapabilities = Schema.Struct({
+const OrchestrationV2CheckpointCapabilities = Schema.Struct({
   appCanCheckpointFilesystem: Schema.Boolean,
   supportsNestedCheckpointScopes: Schema.Boolean,
   providerCanRollbackConversation: Schema.Boolean,
   providerRollbackReturnsSnapshot: Schema.Boolean,
   providerCanReadConversationSnapshot: Schema.Boolean,
 });
-export type OrchestrationV2CheckpointCapabilities =
-  typeof OrchestrationV2CheckpointCapabilities.Type;
+type OrchestrationV2CheckpointCapabilities = typeof OrchestrationV2CheckpointCapabilities.Type;
 
-export const OrchestrationV2RuntimePolicyCapabilities = Schema.Struct({
+const OrchestrationV2RuntimePolicyCapabilities = Schema.Struct({
   enforcement: Schema.Literals(["native", "client-boundary"]),
 });
-export type OrchestrationV2RuntimePolicyCapabilities =
+type OrchestrationV2RuntimePolicyCapabilities =
   typeof OrchestrationV2RuntimePolicyCapabilities.Type;
 
-export const OrchestrationV2IdentityCapabilities = Schema.Struct({
+const OrchestrationV2IdentityCapabilities = Schema.Struct({
   nativeThreadIds: OrchestrationV2NativeRefStrength,
   nativeTurnIds: OrchestrationV2NativeRefStrength,
   nativeItemIds: OrchestrationV2NativeRefStrength,
   nativeRequestIds: OrchestrationV2NativeRefStrength,
 });
-export type OrchestrationV2IdentityCapabilities = typeof OrchestrationV2IdentityCapabilities.Type;
+type OrchestrationV2IdentityCapabilities = typeof OrchestrationV2IdentityCapabilities.Type;
 
 export const OrchestrationV2ProviderCapabilities = Schema.Struct({
   sessions: OrchestrationV2SessionCapabilities,
@@ -869,13 +868,13 @@ export const OrchestrationV2DelegatedCompletionTaskDeliveryState = Schema.Litera
 export type OrchestrationV2DelegatedCompletionTaskDeliveryState =
   typeof OrchestrationV2DelegatedCompletionTaskDeliveryState.Type;
 
-export const OrchestrationV2DelegatedCompletionTaskDelivery = Schema.Struct({
+const OrchestrationV2DelegatedCompletionTaskDelivery = Schema.Struct({
   state: OrchestrationV2DelegatedCompletionTaskDeliveryState,
   observedByRunId: Schema.NullOr(RunId),
   /** Another task is delivering this answer. This task can take over if that wake is cancelled. */
   sharedRemoteResult: Schema.optional(Schema.Literal(true)),
 });
-export type OrchestrationV2DelegatedCompletionTaskDelivery =
+type OrchestrationV2DelegatedCompletionTaskDelivery =
   typeof OrchestrationV2DelegatedCompletionTaskDelivery.Type;
 
 export const OrchestrationV2DelegatedCompletionDelivery = Schema.Struct({
@@ -908,11 +907,11 @@ export const OrchestrationV2RestartCancelledBackgroundWork = Schema.Struct({
 export type OrchestrationV2RestartCancelledBackgroundWork =
   typeof OrchestrationV2RestartCancelledBackgroundWork.Type;
 
-export const OrchestrationV2RunBackgroundWorkCancelled = Schema.Struct({
+const OrchestrationV2RunBackgroundWorkCancelled = Schema.Struct({
   runId: RunId,
   restartCancelledBackgroundWork: Schema.Array(OrchestrationV2RestartCancelledBackgroundWork),
 });
-export type OrchestrationV2RunBackgroundWorkCancelled =
+type OrchestrationV2RunBackgroundWorkCancelled =
   typeof OrchestrationV2RunBackgroundWorkCancelled.Type;
 
 const WorktreeLaunchStrategy = Schema.Struct({
@@ -952,12 +951,12 @@ export type OrchestrationV2ThreadLaunchWorkspaceStrategy =
 export const ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE = "workspace_preparation_failed";
 
 /** What a run returned as data: a value the server accepted against the run's `outputSchema`. */
-export const OrchestrationV2RunOutput = Schema.Struct({
+const OrchestrationV2RunOutput = Schema.Struct({
   value: Schema.Json,
   // A string, not a DateTime: the run's JSON form only converts its own top-level dates.
   submittedAt: IsoDateTime,
 });
-export type OrchestrationV2RunOutput = typeof OrchestrationV2RunOutput.Type;
+type OrchestrationV2RunOutput = typeof OrchestrationV2RunOutput.Type;
 
 export const OrchestrationV2Run = Schema.Struct({
   id: RunId,
@@ -1008,11 +1007,11 @@ export const OrchestrationV2Run = Schema.Struct({
 });
 export type OrchestrationV2Run = typeof OrchestrationV2Run.Type;
 
-export const OrchestrationV2RunOutputSubmitted = Schema.Struct({
+const OrchestrationV2RunOutputSubmitted = Schema.Struct({
   runId: RunId,
   output: OrchestrationV2RunOutput,
 });
-export type OrchestrationV2RunOutputSubmitted = typeof OrchestrationV2RunOutputSubmitted.Type;
+type OrchestrationV2RunOutputSubmitted = typeof OrchestrationV2RunOutputSubmitted.Type;
 
 export function orchestrationV2RunWorkStartedAt(
   run: Pick<OrchestrationV2Run, "workStartedAt" | "startedAt" | "requestedAt">,
@@ -1091,14 +1090,14 @@ export const OrchestrationV2ExecutionNode = Schema.Struct({
 export type OrchestrationV2ExecutionNode = typeof OrchestrationV2ExecutionNode.Type;
 
 /** Append-only: phases discovered at runtime join when they start. */
-export const OrchestrationV2WorkflowPhase = Schema.Struct({
+const OrchestrationV2WorkflowPhase = Schema.Struct({
   index: NonNegativeInt,
   title: TrimmedNonEmptyString,
 });
-export type OrchestrationV2WorkflowPhase = typeof OrchestrationV2WorkflowPhase.Type;
+type OrchestrationV2WorkflowPhase = typeof OrchestrationV2WorkflowPhase.Type;
 
 /** Nested timestamps use epoch milliseconds; only top-level DateTimeUtc fields are remapped for JSON. */
-export const OrchestrationV2WorkflowAgent = Schema.Struct({
+const OrchestrationV2WorkflowAgent = Schema.Struct({
   index: NonNegativeInt,
   label: TrimmedNonEmptyString,
   agentId: Schema.optional(TrimmedNonEmptyString),
@@ -1123,14 +1122,14 @@ export const OrchestrationV2WorkflowAgent = Schema.Struct({
   prompt: Schema.optional(Schema.NonEmptyString),
   result: Schema.optional(Schema.NonEmptyString),
 });
-export type OrchestrationV2WorkflowAgent = typeof OrchestrationV2WorkflowAgent.Type;
+type OrchestrationV2WorkflowAgent = typeof OrchestrationV2WorkflowAgent.Type;
 
-export const OrchestrationV2WorkflowRunHandles = Schema.Struct({
+const OrchestrationV2WorkflowRunHandles = Schema.Struct({
   runId: Schema.optional(TrimmedNonEmptyString),
   transcriptDir: Schema.optional(TrimmedNonEmptyString),
   scriptPath: Schema.optional(TrimmedNonEmptyString),
 });
-export type OrchestrationV2WorkflowRunHandles = typeof OrchestrationV2WorkflowRunHandles.Type;
+type OrchestrationV2WorkflowRunHandles = typeof OrchestrationV2WorkflowRunHandles.Type;
 
 export const OrchestrationV2SubagentWorkflow = Schema.Struct({
   name: Schema.optional(TrimmedNonEmptyString),
@@ -1296,13 +1295,12 @@ export const OrchestrationV2ProviderSession = Schema.Struct({
 });
 export type OrchestrationV2ProviderSession = typeof OrchestrationV2ProviderSession.Type;
 
-export const OrchestrationV2ProviderSessionDetached = Schema.Struct({
+const OrchestrationV2ProviderSessionDetached = Schema.Struct({
   providerSessionId: ProviderSessionId,
   detachedAt: Schema.DateTimeUtc,
   reason: Schema.optional(Schema.String),
 });
-export type OrchestrationV2ProviderSessionDetached =
-  typeof OrchestrationV2ProviderSessionDetached.Type;
+type OrchestrationV2ProviderSessionDetached = typeof OrchestrationV2ProviderSessionDetached.Type;
 
 function encodedKind(member: Schema.Top): string {
   const encoded = SchemaAST.toEncoded(member.ast);
@@ -1851,14 +1849,14 @@ export const OrchestrationV2PlanArtifact = Schema.Union([
 ]);
 export type OrchestrationV2PlanArtifact = typeof OrchestrationV2PlanArtifact.Type;
 
-export const OrchestrationV2CheckpointFileSummary = Schema.Struct({
+const OrchestrationV2CheckpointFileSummary = Schema.Struct({
   // Exact, as git reports it: file names may start or end with whitespace.
   path: Schema.NonEmptyString,
   kind: TrimmedNonEmptyString,
   additions: NonNegativeInt,
   deletions: NonNegativeInt,
 });
-export type OrchestrationV2CheckpointFileSummary = typeof OrchestrationV2CheckpointFileSummary.Type;
+type OrchestrationV2CheckpointFileSummary = typeof OrchestrationV2CheckpointFileSummary.Type;
 
 /** Sent only when the wire carries a prefix of `files`; the totals cover the full list. */
 export const OrchestrationV2CheckpointFileTotals = Schema.Struct({
@@ -1951,12 +1949,12 @@ export function repositoryRewindCheckpoint<
   return unrecorded ? null : first;
 }
 
-export const OrchestrationV2CheckpointRollbackRequest = Schema.Struct({
+const OrchestrationV2CheckpointRollbackRequest = Schema.Struct({
   scopeId: CheckpointScopeId,
   checkpointId: CheckpointId,
   requestedAt: Schema.DateTimeUtc,
 });
-export type OrchestrationV2CheckpointRollbackRequest =
+type OrchestrationV2CheckpointRollbackRequest =
   typeof OrchestrationV2CheckpointRollbackRequest.Type;
 
 export class OrchestrationV2CheckpointUnavailableError extends Schema.TaggedError<OrchestrationV2CheckpointUnavailableError>()(
@@ -2103,36 +2101,36 @@ export const OrchestrationV2FileSearchResult = Schema.Struct({
 });
 export type OrchestrationV2FileSearchResult = typeof OrchestrationV2FileSearchResult.Type;
 
-export const OrchestrationV2WebSearchResult = Schema.Struct({
+const OrchestrationV2WebSearchResult = Schema.Struct({
   title: Schema.optional(Schema.String),
   url: Schema.optional(TrimmedNonEmptyString),
   snippet: Schema.optional(Schema.String),
 });
-export type OrchestrationV2WebSearchResult = typeof OrchestrationV2WebSearchResult.Type;
+type OrchestrationV2WebSearchResult = typeof OrchestrationV2WebSearchResult.Type;
 
-export const OrchestrationV2SecretRequestStatus = Schema.Literals([
+const OrchestrationV2SecretRequestStatus = Schema.Literals([
   "pending",
   "saved",
   "declined",
   "cancelled",
 ]);
-export type OrchestrationV2SecretRequestStatus = typeof OrchestrationV2SecretRequestStatus.Type;
+type OrchestrationV2SecretRequestStatus = typeof OrchestrationV2SecretRequestStatus.Type;
 
 /** `file`: the value goes to an owner-only file the agent's shell commands can read. */
-export const OrchestrationV2SecretRequestDelivery = Schema.Literal("file");
+const OrchestrationV2SecretRequestDelivery = Schema.Literal("file");
 
 /**
  * One input of a multi-value card. `secret: false` shows what the user types, such as an email.
  * `optional: true` may be left empty; the answer then omits it.
  */
-export const OrchestrationV2SecretRequestField = Schema.Struct({
+const OrchestrationV2SecretRequestField = Schema.Struct({
   name: TrimmedNonEmptyString,
   label: TrimmedNonEmptyString,
   placeholder: Schema.optional(Schema.String),
   secret: Schema.optional(Schema.Boolean),
   optional: Schema.optional(Schema.Boolean),
 });
-export type OrchestrationV2SecretRequestField = typeof OrchestrationV2SecretRequestField.Type;
+type OrchestrationV2SecretRequestField = typeof OrchestrationV2SecretRequestField.Type;
 
 const OrchestrationV2SecretRequestFields = {
   type: Schema.Literal("secret_request"),
@@ -2145,14 +2143,14 @@ const OrchestrationV2SecretRequestFields = {
   secretStatus: OrchestrationV2SecretRequestStatus,
 } as const;
 
-export const OrchestrationV2LinkRequestStatus = Schema.Literals([
+const OrchestrationV2LinkRequestStatus = Schema.Literals([
   "pending",
   "linked",
   "declined",
   "cancelled",
   "failed",
 ]);
-export type OrchestrationV2LinkRequestStatus = typeof OrchestrationV2LinkRequestStatus.Type;
+type OrchestrationV2LinkRequestStatus = typeof OrchestrationV2LinkRequestStatus.Type;
 
 /**
  * An agent asked the user to link another environment. The user picks the
@@ -2182,13 +2180,13 @@ const OrchestrationV2LinkRequestFields = {
   failure: Schema.optional(Schema.String),
 } as const;
 
-export const OrchestrationV2HandoffRequestStatus = Schema.Literals([
+const OrchestrationV2HandoffRequestStatus = Schema.Literals([
   "pending",
   "accepted",
   "declined",
   "cancelled",
 ]);
-export type OrchestrationV2HandoffRequestStatus = typeof OrchestrationV2HandoffRequestStatus.Type;
+type OrchestrationV2HandoffRequestStatus = typeof OrchestrationV2HandoffRequestStatus.Type;
 
 /**
  * An agent asked the user to move its thread to a linked environment. The user picks the
@@ -2757,13 +2755,13 @@ export const OrchestrationV2PendingRuntimeRequestSummary = Schema.Struct({
 export type OrchestrationV2PendingRuntimeRequestSummary =
   typeof OrchestrationV2PendingRuntimeRequestSummary.Type;
 
-export const OrchestrationV2LatestVisibleMessageSummary = Schema.Struct({
+const OrchestrationV2LatestVisibleMessageSummary = Schema.Struct({
   id: MessageId,
   role: OrchestrationV2ConversationMessage.fields.role,
   text: Schema.String,
   updatedAt: Schema.DateTimeUtc,
 });
-export type OrchestrationV2LatestVisibleMessageSummary =
+type OrchestrationV2LatestVisibleMessageSummary =
   typeof OrchestrationV2LatestVisibleMessageSummary.Type;
 
 export const OrchestrationV2ThreadShell = Schema.Struct({
@@ -3192,7 +3190,7 @@ export const OrchestrationV2AppThreadJson = OrchestrationV2AppThread.mapFields((
 }));
 export type OrchestrationV2AppThreadJson = typeof OrchestrationV2AppThreadJson.Type;
 
-export const OrchestrationV2ThreadVisitJson = Schema.Struct({
+const OrchestrationV2ThreadVisitJson = Schema.Struct({
   lastVisitedAt: OrchestrationV2AppThreadJson.fields.lastVisitedAt,
   opens: OrchestrationV2AppThreadJson.fields.opens,
 });
@@ -3247,12 +3245,13 @@ export const OrchestrationV2ProviderSessionJson = OrchestrationV2ProviderSession
 );
 export type OrchestrationV2ProviderSessionJson = typeof OrchestrationV2ProviderSessionJson.Type;
 
-export const OrchestrationV2ProviderSessionDetachedJson =
-  OrchestrationV2ProviderSessionDetached.mapFields((fields) => ({
+const OrchestrationV2ProviderSessionDetachedJson = OrchestrationV2ProviderSessionDetached.mapFields(
+  (fields) => ({
     ...fields,
     detachedAt: Schema.DateTimeUtcFromString,
-  }));
-export type OrchestrationV2ProviderSessionDetachedJson =
+  }),
+);
+type OrchestrationV2ProviderSessionDetachedJson =
   typeof OrchestrationV2ProviderSessionDetachedJson.Type;
 
 export const OrchestrationV2ProviderThreadJson = OrchestrationV2ProviderThread.mapFields(
@@ -3315,7 +3314,7 @@ export const OrchestrationV2CheckpointJson = OrchestrationV2Checkpoint.mapFields
 }));
 export type OrchestrationV2CheckpointJson = typeof OrchestrationV2CheckpointJson.Type;
 
-export const OrchestrationV2CheckpointRollbackRequestJson =
+const OrchestrationV2CheckpointRollbackRequestJson =
   OrchestrationV2CheckpointRollbackRequest.mapFields((fields) => ({
     ...fields,
     requestedAt: Schema.DateTimeUtcFromString,
@@ -3363,20 +3362,20 @@ export const OrchestrationV2ThreadProjectionJson = OrchestrationV2ThreadProjecti
 );
 export type OrchestrationV2ThreadProjectionJson = typeof OrchestrationV2ThreadProjectionJson.Type;
 
-export const OrchestrationV2PendingRuntimeRequestSummaryJson =
+const OrchestrationV2PendingRuntimeRequestSummaryJson =
   OrchestrationV2PendingRuntimeRequestSummary.mapFields((fields) => ({
     ...fields,
     createdAt: Schema.DateTimeUtcFromString,
   }));
-export type OrchestrationV2PendingRuntimeRequestSummaryJson =
+type OrchestrationV2PendingRuntimeRequestSummaryJson =
   typeof OrchestrationV2PendingRuntimeRequestSummaryJson.Type;
 
-export const OrchestrationV2LatestVisibleMessageSummaryJson =
+const OrchestrationV2LatestVisibleMessageSummaryJson =
   OrchestrationV2LatestVisibleMessageSummary.mapFields((fields) => ({
     ...fields,
     updatedAt: Schema.DateTimeUtcFromString,
   }));
-export type OrchestrationV2LatestVisibleMessageSummaryJson =
+type OrchestrationV2LatestVisibleMessageSummaryJson =
   typeof OrchestrationV2LatestVisibleMessageSummaryJson.Type;
 
 export const OrchestrationV2ThreadShellJson = OrchestrationV2ThreadShell.mapFields((fields) => ({
@@ -4453,7 +4452,7 @@ export class OrchestrationV2CommandOutputError extends Schema.TaggedError<Orches
   },
 ) {}
 
-export const OrchestrationV2SubscribePromptSuggestionInput = Schema.Struct({
+const OrchestrationV2SubscribePromptSuggestionInput = Schema.Struct({
   threadId: ThreadId,
 });
 
@@ -4519,14 +4518,14 @@ export const OrchestrationV2ThreadLaunchInput = Schema.Struct({
 });
 export type OrchestrationV2ThreadLaunchInput = typeof OrchestrationV2ThreadLaunchInput.Type;
 
-export const OrchestrationV2ThreadLaunchResult = Schema.Struct({
+const OrchestrationV2ThreadLaunchResult = Schema.Struct({
   threadId: ThreadId,
   projection: OrchestrationV2ThreadProjection,
   resumed: Schema.Boolean,
   /** The initial message's commit sequence. Older servers omit it. */
   sequence: Schema.optionalKey(NonNegativeInt),
 });
-export type OrchestrationV2ThreadLaunchResult = typeof OrchestrationV2ThreadLaunchResult.Type;
+type OrchestrationV2ThreadLaunchResult = typeof OrchestrationV2ThreadLaunchResult.Type;
 
 export const OrchestrationV2DispatchCommandResult = Schema.Struct({
   sequence: NonNegativeInt,
@@ -4597,12 +4596,12 @@ export const OrchestrationV2SubscribeShellInput = Schema.Struct({
 });
 export type OrchestrationV2SubscribeShellInput = typeof OrchestrationV2SubscribeShellInput.Type;
 
-export const OrchestrationV2GetThreadFamilyInput = Schema.Struct({
+const OrchestrationV2GetThreadFamilyInput = Schema.Struct({
   threadId: ThreadId,
   compactShell: Schema.optionalKey(Schema.Boolean),
   compactIds: Schema.optionalKey(Schema.Boolean),
 });
-export type OrchestrationV2GetThreadFamilyInput = typeof OrchestrationV2GetThreadFamilyInput.Type;
+type OrchestrationV2GetThreadFamilyInput = typeof OrchestrationV2GetThreadFamilyInput.Type;
 
 /**
  * The active threads that share the requested thread's `lineage.rootThreadId`: the root, its
@@ -4629,7 +4628,7 @@ export const OrchestrationV2GetThreadTitlesInput = Schema.Struct({
 });
 
 /** Titles of the requested threads that exist, archived ones included. Deleted and unknown ids are absent. */
-export const OrchestrationV2ThreadTitles = Schema.Record(ThreadId, Schema.String);
+const OrchestrationV2ThreadTitles = Schema.Record(ThreadId, Schema.String);
 
 export const OrchestrationV2ThreadLinkMetadata = Schema.Struct({
   title: Schema.String,
@@ -4637,10 +4636,10 @@ export const OrchestrationV2ThreadLinkMetadata = Schema.Struct({
 });
 export type OrchestrationV2ThreadLinkMetadata = typeof OrchestrationV2ThreadLinkMetadata.Type;
 
-export const OrchestrationV2GetWorktreeThreadIdsInput = Schema.Struct({
+const OrchestrationV2GetWorktreeThreadIdsInput = Schema.Struct({
   worktreePath: TrimmedNonEmptyString,
 });
-export type OrchestrationV2GetWorktreeThreadIdsInput =
+type OrchestrationV2GetWorktreeThreadIdsInput =
   typeof OrchestrationV2GetWorktreeThreadIdsInput.Type;
 
 /**
@@ -4674,7 +4673,7 @@ export const OrchestrationV2OlderSettledCursor = Schema.Struct({
 });
 export type OrchestrationV2OlderSettledCursor = typeof OrchestrationV2OlderSettledCursor.Type;
 
-export const OrchestrationV2GetOlderSettledThreadsInput = Schema.Struct({
+const OrchestrationV2GetOlderSettledThreadsInput = Schema.Struct({
   before: OrchestrationV2OlderSettledCursor,
   /** Every project when absent. */
   projectIds: Schema.optionalKey(Schema.Array(ProjectId)),
@@ -4683,7 +4682,7 @@ export const OrchestrationV2GetOlderSettledThreadsInput = Schema.Struct({
   compactShell: Schema.optionalKey(Schema.Boolean),
   compactIds: Schema.optionalKey(Schema.Boolean),
 });
-export type OrchestrationV2GetOlderSettledThreadsInput =
+type OrchestrationV2GetOlderSettledThreadsInput =
   typeof OrchestrationV2GetOlderSettledThreadsInput.Type;
 
 /**
@@ -4709,10 +4708,10 @@ export type OrchestrationV2OlderSettledThreadsPage =
   typeof OrchestrationV2OlderSettledThreadsPage.Type;
 
 /** Active and archived threads on a worktree path or in a folder inside it, including subagent children a shell may leave out. */
-export const OrchestrationV2WorktreeThreadIds = Schema.Struct({
+const OrchestrationV2WorktreeThreadIds = Schema.Struct({
   threadIds: Schema.Array(ThreadId),
 });
-export type OrchestrationV2WorktreeThreadIds = typeof OrchestrationV2WorktreeThreadIds.Type;
+type OrchestrationV2WorktreeThreadIds = typeof OrchestrationV2WorktreeThreadIds.Type;
 
 export const OrchestrationV2SubscribeThreadInput = Schema.Struct({
   threadId: ThreadId,
@@ -5022,29 +5021,18 @@ export class OrchestrationV2ForceStopThreadError extends Schema.TaggedError<Orch
   }
 }
 
-export const OrchestrationV2GetWorkflowScriptInput = Schema.Struct({
+const OrchestrationV2GetWorkflowScriptInput = Schema.Struct({
   threadId: ThreadId,
   scriptPath: TrimmedNonEmptyString,
 });
-export type OrchestrationV2GetWorkflowScriptInput =
-  typeof OrchestrationV2GetWorkflowScriptInput.Type;
+type OrchestrationV2GetWorkflowScriptInput = typeof OrchestrationV2GetWorkflowScriptInput.Type;
 
-export const OrchestrationV2GetWorkflowScriptResult = Schema.Struct({
+const OrchestrationV2GetWorkflowScriptResult = Schema.Struct({
   scriptPath: TrimmedNonEmptyString,
   contents: Schema.String,
   truncated: Schema.Boolean,
 });
-export type OrchestrationV2GetWorkflowScriptResult =
-  typeof OrchestrationV2GetWorkflowScriptResult.Type;
-
-export const OrchestrationV2NativeChildStep = Schema.Struct({
-  index: NonNegativeInt,
-  type: Schema.String,
-  status: Schema.NullOr(Schema.String),
-  text: Schema.NullOr(Schema.String),
-  toolCalls: Schema.Array(Schema.Struct({ name: Schema.String, input: Schema.String })),
-});
-export type OrchestrationV2NativeChildStep = typeof OrchestrationV2NativeChildStep.Type;
+type OrchestrationV2GetWorkflowScriptResult = typeof OrchestrationV2GetWorkflowScriptResult.Type;
 
 const WORKFLOW_FILE_ERROR_MESSAGES = {
   "invalid-path": "Workflow files must be absolute paths with the expected extension.",
@@ -5162,7 +5150,7 @@ export const OrchestrationV2SearchThreadInput = Schema.Struct({
 });
 export type OrchestrationV2SearchThreadInput = typeof OrchestrationV2SearchThreadInput.Type;
 
-export const OrchestrationV2ThreadFindMatch = Schema.Struct({
+const OrchestrationV2ThreadFindMatch = Schema.Struct({
   entryId: TrimmedNonEmptyString,
   runId: Schema.NullOr(RunId),
   occurrence: NonNegativeInt,

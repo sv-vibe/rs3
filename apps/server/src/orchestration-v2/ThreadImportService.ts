@@ -30,7 +30,7 @@ import * as ThreadManagement from "./ThreadManagementService.ts";
 const IMPORT_EVENT_PREFIX = "thread-import:v1";
 
 /** The imported thread's events could not be written. */
-export class ThreadImportWriteError extends Schema.TaggedError<ThreadImportWriteError>()(
+class ThreadImportWriteError extends Schema.TaggedError<ThreadImportWriteError>()(
   "ThreadImportWriteError",
   { threadId: ThreadId, cause: Schema.Defect() },
 ) {
@@ -40,7 +40,7 @@ export class ThreadImportWriteError extends Schema.TaggedError<ThreadImportWrite
 }
 
 /** A retried import named another project than the one the thread landed in. */
-export class ThreadImportProjectMismatchError extends Schema.TaggedError<ThreadImportProjectMismatchError>()(
+class ThreadImportProjectMismatchError extends Schema.TaggedError<ThreadImportProjectMismatchError>()(
   "ThreadImportProjectMismatchError",
   { threadId: ThreadId, existingProjectId: ProjectId },
 ) {
@@ -50,7 +50,7 @@ export class ThreadImportProjectMismatchError extends Schema.TaggedError<ThreadI
 }
 
 /** A retried import came over another link than the one that moved the thread here. */
-export class ThreadImportOtherLinkError extends Schema.TaggedError<ThreadImportOtherLinkError>()(
+class ThreadImportOtherLinkError extends Schema.TaggedError<ThreadImportOtherLinkError>()(
   "ThreadImportOtherLinkError",
   { threadId: ThreadId },
 ) {

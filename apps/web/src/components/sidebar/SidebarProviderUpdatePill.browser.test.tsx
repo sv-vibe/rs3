@@ -18,7 +18,7 @@ const checkedAt = "2026-10-19T03:00:00.000Z";
 
 function provider(status: "running" | "succeeded" | "failed"): ServerProvider {
   return {
-    instanceId: ProviderInstanceId.make("claude"),
+    instanceId: ProviderInstanceId.make("opencode"),
     driver: ProviderDriverKind.make("opencode"),
     enabled: true,
     installed: true,
@@ -57,7 +57,7 @@ describe("SidebarProviderUpdatePill exit", () => {
     setup([provider("succeeded")]);
     await screen.rerender(<SidebarProviderUpdatePill />);
     await advance(180);
-    expect(screen.container.textContent).toContain("Claude updated: v2.1.303");
+    expect(screen.container.textContent).toContain("OpenCode updated: v2.1.303");
     expect(screen.container.querySelector('[role="status"]')).toBeNull();
 
     await advance(3_000);

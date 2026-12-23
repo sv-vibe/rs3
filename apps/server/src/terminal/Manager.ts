@@ -13,7 +13,6 @@ import {
   TERMINAL_BRACKETED_PASTE_START,
   terminalSequenceEnd,
   terminalSequenceStateAfter,
-  TerminalCwdError,
   TerminalCwdNotDirectoryError,
   TerminalCwdNotFoundError,
   TerminalCwdStatError,
@@ -89,18 +88,11 @@ import { terminalOutputStream } from "./OutputProtocol.ts";
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 
 export {
-  TerminalCwdError,
-  TerminalCwdNotDirectoryError,
   TerminalCwdNotFoundError,
-  TerminalCwdStatError,
   TerminalError,
-  TerminalHistoryError,
-  TerminalNotRunningError,
   TerminalProviderInstanceNotFoundError,
   TerminalProviderEnvironmentError,
-  TerminalResizeError,
   TerminalSessionLookupError,
-  TerminalWriteError,
 };
 
 const DEFAULT_HISTORY_LINE_LIMIT = 5_000;

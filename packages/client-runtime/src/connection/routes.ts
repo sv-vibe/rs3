@@ -130,8 +130,9 @@ export function connectionRouteKind(route: ConnectionRoute): ConnectionRouteKind
 
 /**
  * Whether the route's address reaches the same machine on every network: TLS
- * proves who answers, and loopback cannot move. Any other plain http address,
- * a network change, so an answer from it is not kept.
+ * proves who answers, and loopback cannot move. Any other plain http address
+ * can belong to another machine after a network change, so an answer from it is
+ * not kept.
  */
 export function routeKeepsItsHost(route: ConnectionRoute): boolean {
   if (routeHttpBaseUrl(route)?.startsWith("https:") === true) return true;
@@ -141,7 +142,6 @@ export function routeKeepsItsHost(route: ConnectionRoute): boolean {
 /**
  * Whether uploads reach the server with no tunnel or forward between. Only then may a
  * file pass the usual size cap, and the server checks the same from its side.
- *
  */
 export function isDirectUploadConnection(
   connection: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null,

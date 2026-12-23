@@ -342,7 +342,7 @@ function decodeChromiumString(bytes: Uint8Array): string | null {
   return null;
 }
 
-export class ChromiumLocalStorageReadError extends Schema.TaggedError<ChromiumLocalStorageReadError>()(
+class ChromiumLocalStorageReadError extends Schema.TaggedError<ChromiumLocalStorageReadError>()(
   "ChromiumLocalStorageReadError",
   {
     directory: Schema.String,

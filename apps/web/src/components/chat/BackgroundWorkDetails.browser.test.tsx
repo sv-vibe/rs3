@@ -1,12 +1,5 @@
 import "~/index.css";
-import {
-  EnvironmentId,
-  NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProviderDriverKind, ThreadId, TurnItemId } from "@t3tools/contracts";
 import type { CommandOutputView } from "@t3tools/client-runtime/state/command-output";
 import { EMPTY_TERMINAL_OUTPUT } from "@t3tools/shared/terminalOutput";
 import * as DateTime from "effect/DateTime";
@@ -39,73 +32,6 @@ vi.mock(import("../../state/orchestration"), async (importOriginal) => {
 import { render } from "../../../test/render";
 import { backgroundWorkNowItems } from "./ThreadActivityBanners";
 import { ThreadNow } from "./ThreadNow";
-
-it("offers to open a subagent running in a linked environment", async () => {
-  const remoteItemId = TurnItemId.make("subagent-item-1");
-  await using screen = await render(
-    <ThreadNow
-      attention={null}
-      goal={null}
-      work={
-        backgroundWorkNowItems({
-          environmentId: EnvironmentId.make("mac"),
-          threadId: ThreadId.make("parent"),
-          locale: undefined,
-          tasks: [
-            {
-              taskId: "remote-task",
-              itemId: remoteItemId,
-              kind: "subagent",
-              description: "Implement Anzen",
-            },
-          ],
-          turnItems: [
-            {
-              id: remoteItemId,
-              threadId: ThreadId.make("parent"),
-              runId: null,
-              nodeId: null,
-              providerThreadId: null,
-              providerTurnId: null,
-              nativeItemRef: null,
-              parentItemId: null,
-              ordinal: 1,
-              status: "running",
-              title: "Implement Anzen",
-              startedAt: DateTime.makeUnsafe("2026-11-09T00:00:00Z"),
-              completedAt: null,
-              updatedAt: DateTime.makeUnsafe("2026-11-09T00:00:00Z"),
-              type: "subagent",
-              subagentId: NodeId.make("subagent-1"),
-              origin: "app_owned",
-              driver: ProviderDriverKind.make("remote"),
-              providerInstanceId: ProviderInstanceId.make("remote"),
-              childThreadId: null,
-              remoteChild: {
-                environmentId: EnvironmentId.make("boat"),
-                threadId: ThreadId.make("remote-child"),
-                label: "Boat",
-              },
-              prompt: "",
-              result: null,
-            },
-          ],
-          stopDisabled: false,
-          stopping: false,
-          onStop: async () => undefined,
-          onOpenThread: () => undefined,
-        }).background
-      }
-    />,
-  );
-  await screen.getByRole("button", { name: "Details", exact: true }).click();
-  const details = page.getByRole("region", { name: "Background work" });
-  await expect.element(details.getByRole("heading", { name: "Subagents" })).toBeVisible();
-  const agent = details.getByRole("button", { name: "Open subagent: Implement Anzen" });
-  await expect.element(agent.getByText("Running")).toBeVisible();
-  await screen.getByRole("button", { name: "Hide", exact: true }).click();
-  await expect.element(details).not.toBeInTheDocument();
-});
 
 it("offers Details for a task the line already shows only when the line is cut off", async () => {
   const view = (width: number) => (

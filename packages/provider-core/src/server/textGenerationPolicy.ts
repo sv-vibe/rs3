@@ -1,12 +1,12 @@
 import * as Schema from "effect/Schema";
 
-export const TextGenerationPolicyKind = Schema.Literals([
+const TextGenerationPolicyKind = Schema.Literals([
   "default",
   "conventional_commits",
   "repo_conventions",
   "custom",
 ]);
-export type TextGenerationPolicyKind = typeof TextGenerationPolicyKind.Type;
+type TextGenerationPolicyKind = typeof TextGenerationPolicyKind.Type;
 
 export const TextGenerationPolicy = Schema.Struct({
   kind: TextGenerationPolicyKind,

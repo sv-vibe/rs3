@@ -229,7 +229,7 @@ export class AgentToolsListError extends Schema.TaggedError<AgentToolsListError>
 // ── Servers agents configure themselves ─────────────────────────────
 
 /** Where an agent's own config names a server. */
-export const AgentMcpServerSource = Schema.Struct({
+const AgentMcpServerSource = Schema.Struct({
   /** The agent display name. */
   agent: Schema.String,
   /** The provider driver that runs that agent, for its icon. */
@@ -241,7 +241,7 @@ export const AgentMcpServerSource = Schema.Struct({
   /** Switched off in that agent's config. */
   disabled: Schema.optionalKey(Schema.Boolean),
 });
-export type AgentMcpServerSource = typeof AgentMcpServerSource.Type;
+type AgentMcpServerSource = typeof AgentMcpServerSource.Type;
 
 /**
  * A server an agent loads from its own config, as T3 would save it. Written environment and
@@ -263,9 +263,6 @@ export const AgentMcpServer = Schema.Struct({
   icon: Schema.optionalKey(Schema.String),
 });
 export type AgentMcpServer = typeof AgentMcpServer.Type;
-
-export const AgentMcpServers = Schema.Struct({ servers: Schema.Array(AgentMcpServer) });
-export type AgentMcpServers = typeof AgentMcpServers.Type;
 
 const mcpServerNameBase = (name: string) =>
   name

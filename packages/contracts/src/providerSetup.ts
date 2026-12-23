@@ -6,7 +6,7 @@ import {
   IsoDateTime,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
-import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
+import { ProviderInstanceId } from "./providerInstance.ts";
 
 export const ProviderSetupInput = Schema.Struct({
   instanceId: ProviderInstanceId,
@@ -20,7 +20,7 @@ export const SignInUrl = TrimmedNonEmptyString.check(
   Schema.isPattern(/^https?:\/\//i),
 );
 
-export const ProviderAuthMethod = Schema.Struct({
+const ProviderAuthMethod = Schema.Struct({
   id: SetupOperationId,
   accountEmail: Schema.optional(TrimmedNonEmptyString),
   canRemove: Schema.optionalKey(Schema.Boolean),
@@ -28,7 +28,7 @@ export const ProviderAuthMethod = Schema.Struct({
   description: Schema.NullOr(Schema.String),
   type: Schema.Literals(["agent", "terminal", "credentials"]),
 });
-export type ProviderAuthMethod = typeof ProviderAuthMethod.Type;
+type ProviderAuthMethod = typeof ProviderAuthMethod.Type;
 
 export const ProviderAuthInteraction = Schema.Union([
   Schema.Struct({
@@ -149,37 +149,6 @@ export const ProviderAuthCancelInput = Schema.Struct({
   flowId: SetupOperationId,
 });
 export type ProviderAuthCancelInput = typeof ProviderAuthCancelInput.Type;
-
-const ByteCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
-
-export const ProviderInstallState = Schema.Struct({
-  driver: ProviderDriverKind,
-  operationId: Schema.NullOr(SetupOperationId),
-  phase: Schema.Literals([
-    "idle",
-    "downloading",
-    "extracting",
-    "verifying",
-    "succeeded",
-    "failed",
-    "cancelled",
-  ]),
-  downloadedBytes: ByteCount,
-  totalBytes: Schema.NullOr(ByteCount),
-  version: Schema.NullOr(TrimmedNonEmptyString),
-  installedVersion: Schema.NullOr(TrimmedNonEmptyString),
-  executablePath: Schema.optionalKey(Schema.NullOr(TrimmedNonEmptyString)),
-  source: Schema.optionalKey(Schema.NullOr(Schema.Literals(["managed", "local"]))),
-  canRemove: Schema.Boolean,
-  message: Schema.NullOr(Schema.String),
-});
-export type ProviderInstallState = typeof ProviderInstallState.Type;
-
-export const ProviderInstallCancelInput = Schema.Struct({
-  instanceId: ProviderInstanceId,
-  operationId: SetupOperationId,
-});
-export type ProviderInstallCancelInput = typeof ProviderInstallCancelInput.Type;
 
 /** Safe setup failure text. Never include OAuth codes, URLs, or native token data. */
 export class ProviderSetupError extends Schema.TaggedError<ProviderSetupError>()(

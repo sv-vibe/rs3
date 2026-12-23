@@ -138,7 +138,7 @@ export class BackendReadinessTimeoutError extends Schema.TaggedError<BackendRead
   }
 }
 
-export class BackendProcessBootstrapEncodeError extends Schema.TaggedError<BackendProcessBootstrapEncodeError>()(
+class BackendProcessBootstrapEncodeError extends Schema.TaggedError<BackendProcessBootstrapEncodeError>()(
   "BackendProcessBootstrapEncodeError",
   {
     ...backendProcessContextSchema,
@@ -150,7 +150,7 @@ export class BackendProcessBootstrapEncodeError extends Schema.TaggedError<Backe
   }
 }
 
-export class BackendProcessSpawnError extends Schema.TaggedError<BackendProcessSpawnError>()(
+class BackendProcessSpawnError extends Schema.TaggedError<BackendProcessSpawnError>()(
   "BackendProcessSpawnError",
   {
     ...backendProcessContextSchema,
@@ -162,7 +162,7 @@ export class BackendProcessSpawnError extends Schema.TaggedError<BackendProcessS
   }
 }
 
-export class BackendProcessOutputReadError extends Schema.TaggedError<BackendProcessOutputReadError>()(
+class BackendProcessOutputReadError extends Schema.TaggedError<BackendProcessOutputReadError>()(
   "BackendProcessOutputReadError",
   {
     ...backendProcessContextSchema,
@@ -176,7 +176,7 @@ export class BackendProcessOutputReadError extends Schema.TaggedError<BackendPro
   }
 }
 
-export class BackendProcessOutputHandlingError extends Schema.TaggedError<BackendProcessOutputHandlingError>()(
+class BackendProcessOutputHandlingError extends Schema.TaggedError<BackendProcessOutputHandlingError>()(
   "BackendProcessOutputHandlingError",
   {
     ...backendProcessContextSchema,
@@ -195,7 +195,7 @@ export type BackendProcessOutputError =
   | BackendProcessOutputReadError
   | BackendProcessOutputHandlingError;
 
-export class BackendProcessExitStatusError extends Schema.TaggedError<BackendProcessExitStatusError>()(
+class BackendProcessExitStatusError extends Schema.TaggedError<BackendProcessExitStatusError>()(
   "BackendProcessExitStatusError",
   {
     ...backendProcessContextSchema,

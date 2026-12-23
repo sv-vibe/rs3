@@ -6,11 +6,8 @@ import {
 import {
   MessageId,
   ORCHESTRATION_V2_WS_METHODS,
-  type OrchestrationV2ProviderThread,
   type OrchestrationV2ThreadLaunchInput,
-  ProviderDriverKind,
   ProviderInstanceId,
-  ProviderThreadId,
   RunId,
   ThreadId,
   WS_METHODS,
@@ -21,7 +18,7 @@ import {
 } from "@t3tools/shared/composerContextClipboard";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import type * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
+
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
@@ -42,7 +39,6 @@ import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRe
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
 import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
 import {
-  CLAUDE_PROVIDER,
   OPENCODE_PROVIDER,
   ENVIRONMENT_ID,
   PROJECT_ID,
@@ -1275,9 +1271,25 @@ it("a model picked for an existing thread reaches the server before any message 
   const thread = { ...threadWithHistory("thread-model-pick", 1), modelSelection: stored };
   const aliasThread = {
     ...threadWithHistory("thread-model-alias", 1),
-    modelSelection: { ...stored, model: "gpt-5-codex" },
+    modelSelection: { ...stored, model: "default" },
   };
-  using _environment = installFakeEnvironment([thread, aliasThread], { acceptCommands: true });
+  using _environment = installFakeEnvironment([thread, aliasThread], {
+    acceptCommands: true,
+    providers: [
+      {
+        ...OPENCODE_PROVIDER,
+        models: OPENCODE_PROVIDER.models.map((model) =>
+          model.slug === stored.model
+            ? {
+                ...model,
+                isDefault: true,
+                aliases: ["default"],
+              }
+            : model,
+        ),
+      },
+    ],
+  });
   await using app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   await expect.element(page.getByText("Answer 0 for thread-model-pick.")).toBeVisible();
 
@@ -1308,122 +1320,18 @@ it("a model picked for an existing thread reaches the server before any message 
   );
 });
 
-const CLAUDE = ProviderInstanceId.make("claudeAgent");
-const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
-
-/** A Claude thread whose 250k-token context went cold long ago, with its native thread kept for handoff. */
-function coldClaudeThread(threadId = "thread-claude") {
-  const thread = threadWithHistory(threadId, 3, {
-    instanceId: CLAUDE,
-    model: "claude-opus-4-6",
-  });
-  const at = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
-  const providerThread: OrchestrationV2ProviderThread = {
-    id: ProviderThreadId.make("provider-thread-claude"),
-    driver: CLAUDE_DRIVER,
-    providerInstanceId: CLAUDE,
-    providerSessionId: null,
-    appThreadId: thread.id,
-    ownerNodeId: null,
-    nativeThreadRef: { driver: CLAUDE_DRIVER, nativeId: "native-claude", strength: "strong" },
-    nativeConversationHeadRef: null,
-    status: "idle",
-    firstRunOrdinal: 1,
-    lastRunOrdinal: 3,
-    handoffIds: [],
-    forkedFrom: null,
-    pendingBackgroundTasks: [],
-    contextUsage: { usedTokens: 250_000, maxTokens: 1_000_000 },
-    nativeMetadata: null,
-    goal: null,
-    createdAt: at,
-    updatedAt: at,
-  };
-  return { ...thread, providerThreads: [providerThread] };
-}
-
-it("sends a OpenCode follow-up on a cold Claude thread without compacting first", async () => {
-  const thread = coldClaudeThread();
-  using _environment = installFakeEnvironment([thread], {
-    acceptCommands: true,
-    providers: [CLAUDE_PROVIDER, OPENCODE_PROVIDER],
-  });
-  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
-  await expect.element(page.getByText(`Answer 2 for ${thread.id}.`)).toBeVisible();
-  const compactAndSend = page.getByRole("button", { name: "Compact and send" });
-  await expect.element(compactAndSend).toBeVisible();
-
-  await page.getByRole("button", { name: "Claude Opus 4.6", exact: true }).click();
-  // The picker lists only the active provider's models until you search.
-  await userEvent.type(page.getByPlaceholder("Search models..."), "GPT-5.4");
-  await page.getByRole("option", { name: "GPT-5.4", exact: false }).click();
-  await expect.element(page.getByRole("button", { name: "GPT-5.4", exact: true })).toBeVisible();
-  await expect.element(compactAndSend).not.toBeInTheDocument();
-  // Picking a model leaves the composer's settings menu open.
-  await userEvent.keyboard("{Escape}");
-
-  const editor = page.getByTestId("composer-editor");
-  await userEvent.click(editor);
-  await userEvent.type(editor, "keep going");
-  await userEvent.keyboard("{Enter}");
-
-  const messages = () =>
-    dispatchedCommands().flatMap((command) =>
-      command.type === "message.dispatch"
-        ? [{ text: command.text, instanceId: command.modelSelection?.instanceId }]
-        : [],
-    );
-  const sent = { text: "keep going", instanceId: OPENCODE_PROVIDER.instanceId };
-  await vi.waitFor(() => expect(messages()).toContainEqual(sent));
-  expect(messages()).toEqual([sent]);
-});
-
 async function openBootstrapThread(opencode: Record<string, unknown>) {
   const thread = { ...threadWithHistory("thread-bootstrap", 0), title: "New thread" };
   await using stack = new AsyncDisposableStack();
   stack.use(
     installFakeEnvironment([thread], {
-      providers: [opencode, CLAUDE_PROVIDER],
+      providers: [opencode],
       acceptCommands: true,
     }),
   );
   stack.use(await openApp(`/${ENVIRONMENT_ID}/${thread.id}`));
   return stack.move();
 }
-
-// `t3` in a folder makes one empty thread there on OpenCode, whether or not OpenCode is installed.
-it("the empty thread the server made on OpenCode uses the agent that is set up", async () => {
-  await using _app = await openBootstrapThread({
-    ...OPENCODE_PROVIDER,
-    installed: false,
-    version: null,
-    status: "error",
-    auth: { status: "unknown" },
-    message: "OpenCode CLI (`opencode`) is not installed or not on PATH.",
-    setup: { canAuthenticate: true, canInstall: true },
-  });
-
-  await expect.element(page.getByRole("button", { name: /Opus 4\.6/ })).toBeVisible();
-  await expect
-    .element(page.getByRole("button", { name: "GPT-5.4", exact: true }))
-    .not.toBeInTheDocument();
-  await expect.element(page.getByText(/OpenCode is not set up/)).not.toBeInTheDocument();
-
-  // The first message goes to the agent the composer shows.
-  const editor = page.getByTestId("composer-editor");
-  // The send needs the project, which arrives with the shell snapshot.
-  await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
-  await userEvent.click(editor);
-  await userEvent.keyboard("hello{Enter}");
-  await vi.waitFor(() =>
-    expect(dispatchedCommands()).toContainEqual(
-      expect.objectContaining({
-        type: "message.dispatch",
-        modelSelection: expect.objectContaining({ instanceId: CLAUDE_PROVIDER.instanceId }),
-      }),
-    ),
-  );
-});
 
 it("keeps OpenCode while it is still being checked", async () => {
   // The first status before a check reads as not installed, but is not known yet.

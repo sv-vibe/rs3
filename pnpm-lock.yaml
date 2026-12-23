@@ -468,12 +468,6 @@ importers:
       proper-lockfile:
         specifier: 4.1.2
         version: 4.1.2
-      stream-chain:
-        specifier: ^4.2.5
-        version: 4.2.5
-      stream-json:
-        specifier: 3.7.0
-        version: 3.7.0
       tldts:
         specifier: 'catalog:'
         version: 7.4.2
@@ -846,9 +840,6 @@ importers:
       effect:
         specifier: 4.2.0
         version: 4.2.0(patch_hash=d4ec8893d28ee89bb884a206b9585a610945b518118e7d2bf764007994cbf0ea)
-      emoji-regex:
-        specifier: 10.6.0
-        version: 10.6.0
       emojibase-data:
         specifier: 18.0.0
         version: 18.0.0(emojibase@18.0.0)
@@ -861,9 +852,6 @@ importers:
       jszip:
         specifier: 3.10.1
         version: 3.10.1
-      lucide:
-        specifier: 0.564.0
-        version: 0.564.0
       unbash:
         specifier: ^5.0.0
         version: 5.0.0
@@ -7247,9 +7235,6 @@ packages:
     peerDependencies:
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  lucide@0.564.0:
-    resolution: {integrity: sha512-FasyXKHWon773WIl3HeCQpd5xS6E0aLjqxiQStlHNKktni+HDncc1sqY+6vRUbCfmDsIaKQz43EEQLAUDLZO0g==}
-
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
     hasBin: true
@@ -8469,15 +8454,8 @@ packages:
   std-env@4.3.0:
     resolution: {integrity: sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag==}
 
-  stream-chain@4.2.5:
-    resolution: {integrity: sha512-Wtyq3bNE3ggLR0v2vftqvuhltym3WbZAkZpfIrkr5F/6vpeUmWmwTgXa16zD87gpahwJ/Qulq3zVfUlgIc0J2A==}
-    engines: {node: '>=22'}
-
   stream-combiner@0.0.4:
     resolution: {integrity: sha512-rT00SPnTVyRsaSz5zgSPma/aHSOic5U1prhYdRy5HS2kTZviFpmDgzilbtsJsxiroqACmayynDN/9VzIbX5DOw==}
-
-  stream-json@3.7.0:
-    resolution: {integrity: sha512-rCSBdcBP/bPk6T8QFcxAj1MSzAuc5i49cYW6IE7sYObNEPccBJIUiL6fU9c9BWt40aJK0siVynLX7lWaW8alXw==}
 
   string-width@4.2.3:
     resolution: {integrity: sha512-wKyQRQpjJ0sIp62ErSZdGsjMJWsap5oRNihHhu6G7JVO/9jIB6UyevL+tXuOqrng8j/cxKTWyWUwvSTriiZz/g==}
@@ -14874,8 +14852,6 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  lucide@0.564.0: {}
-
   lz-string@1.5.0: {}
 
   magic-string@0.30.21:
@@ -16591,15 +16567,9 @@ snapshots:
 
   std-env@4.3.0: {}
 
-  stream-chain@4.2.5: {}
-
   stream-combiner@0.0.4:
     dependencies:
       duplexer: 0.1.2
-
-  stream-json@3.7.0:
-    dependencies:
-      stream-chain: 4.2.5
 
   string-width@4.2.3:
     dependencies:

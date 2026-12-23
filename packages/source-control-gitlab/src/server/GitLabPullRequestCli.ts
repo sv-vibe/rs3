@@ -128,7 +128,7 @@ export class GitLabMergeRequestReadError extends Schema.TaggedError<GitLabMergeR
   }
 }
 
-export class GitLabViewerUnavailableError extends Schema.TaggedError<GitLabViewerUnavailableError>()(
+class GitLabViewerUnavailableError extends Schema.TaggedError<GitLabViewerUnavailableError>()(
   "GitLabViewerUnavailableError",
   {
     command: Schema.Literal("glab"),
@@ -144,7 +144,7 @@ export class GitLabViewerUnavailableError extends Schema.TaggedError<GitLabViewe
   }
 }
 
-export class GitLabDiffRefsUnavailableError extends Schema.TaggedError<GitLabDiffRefsUnavailableError>()(
+class GitLabDiffRefsUnavailableError extends Schema.TaggedError<GitLabDiffRefsUnavailableError>()(
   "GitLabDiffRefsUnavailableError",
   {
     command: Schema.Literal("glab"),
@@ -161,7 +161,7 @@ export class GitLabDiffRefsUnavailableError extends Schema.TaggedError<GitLabDif
   }
 }
 
-export class GitLabRevertUnavailableError extends Schema.TaggedError<GitLabRevertUnavailableError>()(
+class GitLabRevertUnavailableError extends Schema.TaggedError<GitLabRevertUnavailableError>()(
   "GitLabRevertUnavailableError",
   {
     command: Schema.Literal("glab"),
@@ -181,7 +181,7 @@ export class GitLabRevertUnavailableError extends Schema.TaggedError<GitLabRever
   }
 }
 
-export class GitLabDiffCursorError extends Schema.TaggedError<GitLabDiffCursorError>()(
+class GitLabDiffCursorError extends Schema.TaggedError<GitLabDiffCursorError>()(
   "GitLabDiffCursorError",
   {
     command: Schema.Literal("glab"),
@@ -197,7 +197,7 @@ export class GitLabDiffCursorError extends Schema.TaggedError<GitLabDiffCursorEr
   }
 }
 
-export class GitLabDiffCommitError extends Schema.TaggedError<GitLabDiffCommitError>()(
+class GitLabDiffCommitError extends Schema.TaggedError<GitLabDiffCommitError>()(
   "GitLabDiffCommitError",
   {
     command: Schema.Literal("glab"),
@@ -213,7 +213,7 @@ export class GitLabDiffCommitError extends Schema.TaggedError<GitLabDiffCommitEr
   }
 }
 
-export class GitLabDiffCommitParentUnavailableError extends Schema.TaggedError<GitLabDiffCommitParentUnavailableError>()(
+class GitLabDiffCommitParentUnavailableError extends Schema.TaggedError<GitLabDiffCommitParentUnavailableError>()(
   "GitLabDiffCommitParentUnavailableError",
   {
     command: Schema.Literal("glab"),
@@ -230,7 +230,7 @@ export class GitLabDiffCommitParentUnavailableError extends Schema.TaggedError<G
   }
 }
 
-export class GitLabDiffFileContentsUnavailableError extends Schema.TaggedError<GitLabDiffFileContentsUnavailableError>()(
+class GitLabDiffFileContentsUnavailableError extends Schema.TaggedError<GitLabDiffFileContentsUnavailableError>()(
   "GitLabDiffFileContentsUnavailableError",
   {
     command: Schema.Literal("glab"),
@@ -250,7 +250,7 @@ export class GitLabDiffFileContentsUnavailableError extends Schema.TaggedError<G
   }
 }
 
-export class GitLabMutationRefusedError extends Schema.TaggedError<GitLabMutationRefusedError>()(
+class GitLabMutationRefusedError extends Schema.TaggedError<GitLabMutationRefusedError>()(
   "GitLabMutationRefusedError",
   {
     command: Schema.Literal("glab"),
@@ -313,7 +313,7 @@ export class GitLabBranchDeletionRefusedError extends Schema.TaggedError<GitLabB
   }
 }
 
-export class GitLabUnknownLabelError extends Schema.TaggedError<GitLabUnknownLabelError>()(
+class GitLabUnknownLabelError extends Schema.TaggedError<GitLabUnknownLabelError>()(
   "GitLabUnknownLabelError",
   {
     command: Schema.Literal("glab"),

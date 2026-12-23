@@ -7,7 +7,7 @@ import { NonBlankString, NonNegativeInt, ThreadId, TrimmedNonEmptyString } from 
 /** Ends a checkpoint diff the server cut off at its output size limit. */
 export const CHECKPOINT_DIFF_TRUNCATED_MARKER = "\n\n[truncated]";
 
-export const TurnCountRange = Schema.Struct({
+const TurnCountRange = Schema.Struct({
   fromTurnCount: NonNegativeInt,
   toTurnCount: NonNegativeInt,
 }).check(
@@ -33,7 +33,7 @@ export const ThreadTurnRepositoryDiff = Schema.Struct({
 });
 export type ThreadTurnRepositoryDiff = typeof ThreadTurnRepositoryDiff.Type;
 
-export const ThreadTurnDiff = TurnCountRange.mapFields(
+const ThreadTurnDiff = TurnCountRange.mapFields(
   Struct.assign({
     threadId: ThreadId,
     /** The thread folder's own patch; empty when that folder is not a Git repository. */

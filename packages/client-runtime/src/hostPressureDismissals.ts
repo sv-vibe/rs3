@@ -72,7 +72,7 @@ export function macOSMemoryMessage(
 }
 
 /** One machine's warning of one kind, hidden on this device. */
-export const HostPressureDismissal = Schema.Struct({
+const HostPressureDismissal = Schema.Struct({
   environmentId: Schema.String,
   kind: HostPressureKind,
   /** The episode's start time; null from a server that does not send it. */
@@ -80,7 +80,7 @@ export const HostPressureDismissal = Schema.Struct({
   /** When it may show again, in epoch ms; null hides it until the episode ends. */
   until: Schema.NullOr(Schema.Number),
 });
-export type HostPressureDismissal = typeof HostPressureDismissal.Type;
+type HostPressureDismissal = typeof HostPressureDismissal.Type;
 
 export const HostPressureDismissals = Schema.Array(HostPressureDismissal);
 export type HostPressureDismissals = typeof HostPressureDismissals.Type;

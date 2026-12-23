@@ -6,6 +6,7 @@ import {
 } from "@t3tools/shared/htmlRender";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
@@ -460,6 +461,23 @@ it.each([{ name: "a fitted inline frame", containScroll: true, fitted: true }])(
   },
 );
 
+// Chrome can load a blob before laying out its iframe. Give the page a viewport
+// before its load handler scrolls or the parent sends the saved position.
+function DocumentViewport({ children }: { children: ReactNode }) {
+  const container = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    container.current?.getBoundingClientRect();
+  });
+  return (
+    <div
+      ref={container}
+      style={{ display: "flex", flexDirection: "column", height: "300px", width: "400px" }}
+    >
+      {children}
+    </div>
+  );
+}
+
 describe("BrowserDocumentFrame", () => {
   it("opens the next revision where the reader left the page", async () => {
     // The first page scrolls itself, as a reader would; the second is served without scrolling.
@@ -482,7 +500,7 @@ describe("BrowserDocumentFrame", () => {
     window.addEventListener("message", onMessage);
     using _listener = { [Symbol.dispose]: () => window.removeEventListener("message", onMessage) };
     const frame = (revision: string, src: string) => (
-      <div className="flex h-75 w-100 flex-col">
+      <DocumentViewport>
         <BrowserDocumentFrame
           src={src}
           title="Report"
@@ -490,7 +508,7 @@ describe("BrowserDocumentFrame", () => {
           documentKey={`report:${revision}`}
           documentId="report"
         />
-      </div>
+      </DocumentViewport>
     );
     await using screen = await render(frame("1", first));
     const iframes = () => Array.from(screen.container.querySelectorAll("iframe"));
@@ -528,7 +546,7 @@ describe("BrowserDocumentFrame", () => {
     // Each visit mints a new URL, so only the preview's position key identifies the file.
     const frame = (positionKey: string, src: string) => (
       <PreviewPositionKey key={src} value={positionKey}>
-        <div className="flex h-75 w-100 flex-col">
+        <DocumentViewport>
           <BrowserDocumentFrame
             src={src}
             title="Report"
@@ -536,7 +554,7 @@ describe("BrowserDocumentFrame", () => {
             documentKey={`${src}:1`}
             documentId={src}
           />
-        </div>
+        </DocumentViewport>
       </PreviewPositionKey>
     );
     await using screen = await render(frame("thread-a:report.html", first));
@@ -583,9 +601,7 @@ describe("BrowserDocumentFrame", () => {
     const frame = (revision: string, src: string) =>
       createPortal(
         <OwnerWindowContext value={popoutWindow}>
-          <div
-            style={{ display: "flex", flexDirection: "column", height: "300px", width: "400px" }}
-          >
+          <DocumentViewport>
             <BrowserDocumentFrame
               src={src}
               title="Report"
@@ -593,7 +609,7 @@ describe("BrowserDocumentFrame", () => {
               documentKey={`report:${revision}`}
               documentId="report"
             />
-          </div>
+          </DocumentViewport>
         </OwnerWindowContext>,
         popoutWindow.document.body,
       );

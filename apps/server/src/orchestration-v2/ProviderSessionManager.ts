@@ -174,13 +174,13 @@ const delegatedTaskWillWake = (records: {
     );
   });
 
-export const ProviderSessionReleaseReason = Schema.Literals([
+const ProviderSessionReleaseReason = Schema.Literals([
   "idle_timeout",
   "runtime_error",
   "manual_shutdown",
   "server_shutdown",
 ]);
-export type ProviderSessionReleaseReason = typeof ProviderSessionReleaseReason.Type;
+type ProviderSessionReleaseReason = typeof ProviderSessionReleaseReason.Type;
 
 // Tool calls that only a live provider process can end.
 const releasedToolCallTypes: ReadonlyArray<OrchestrationV2TurnItem["type"]> = [
@@ -215,7 +215,7 @@ export class ProviderSessionOpenError extends Schema.TaggedError<ProviderSession
   }
 }
 
-export class ProviderSessionLookupError extends Schema.TaggedError<ProviderSessionLookupError>()(
+class ProviderSessionLookupError extends Schema.TaggedError<ProviderSessionLookupError>()(
   "ProviderSessionLookupError",
   {
     providerSessionId: ProviderSessionId,
@@ -227,7 +227,7 @@ export class ProviderSessionLookupError extends Schema.TaggedError<ProviderSessi
   }
 }
 
-export class ProviderSessionCloseError extends Schema.TaggedError<ProviderSessionCloseError>()(
+class ProviderSessionCloseError extends Schema.TaggedError<ProviderSessionCloseError>()(
   "ProviderSessionCloseError",
   {
     providerSessionId: ProviderSessionId,
@@ -252,7 +252,7 @@ export class ProviderSessionReleaseError extends Schema.TaggedError<ProviderSess
   }
 }
 
-export class ProviderSessionActivityError extends Schema.TaggedError<ProviderSessionActivityError>()(
+class ProviderSessionActivityError extends Schema.TaggedError<ProviderSessionActivityError>()(
   "ProviderSessionActivityError",
   {
     providerSessionId: ProviderSessionId,

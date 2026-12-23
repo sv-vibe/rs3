@@ -55,7 +55,7 @@ export class ServerAlreadyRunningError extends Schema.TaggedError<ServerAlreadyR
   }
 }
 
-export class OlderBootServiceError extends Schema.TaggedError<OlderBootServiceError>()(
+class OlderBootServiceError extends Schema.TaggedError<OlderBootServiceError>()(
   "OlderBootServiceError",
   { baseDir: Schema.String },
 ) {
@@ -66,7 +66,7 @@ export class OlderBootServiceError extends Schema.TaggedError<OlderBootServiceEr
   }
 }
 
-export class BootServiceUpdatingError extends Schema.TaggedError<BootServiceUpdatingError>()(
+class BootServiceUpdatingError extends Schema.TaggedError<BootServiceUpdatingError>()(
   "BootServiceUpdatingError",
   { baseDir: Schema.String },
 ) {
@@ -77,7 +77,7 @@ export class BootServiceUpdatingError extends Schema.TaggedError<BootServiceUpda
   }
 }
 
-export class ServerOwnershipError extends Schema.TaggedError<ServerOwnershipError>()(
+class ServerOwnershipError extends Schema.TaggedError<ServerOwnershipError>()(
   "ServerOwnershipError",
   { stateDir: Schema.String, cause: Schema.Defect() },
 ) {

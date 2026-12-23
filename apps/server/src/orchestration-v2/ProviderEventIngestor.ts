@@ -42,7 +42,7 @@ import { stripUnservedToolOutputImageBytes } from "./toolOutputImageBytes.ts";
 import { capToolItemForStorage } from "./toolItemStorage.ts";
 import { boundFileChangeForStorage } from "./WireProjection.ts";
 
-export class ProviderEventNormalizeError extends Schema.TaggedError<ProviderEventNormalizeError>()(
+class ProviderEventNormalizeError extends Schema.TaggedError<ProviderEventNormalizeError>()(
   "ProviderEventNormalizeError",
   {
     providerSessionId: ProviderSessionId,
@@ -57,7 +57,7 @@ export class ProviderEventNormalizeError extends Schema.TaggedError<ProviderEven
   }
 }
 
-export class ProviderEventPublishError extends Schema.TaggedError<ProviderEventPublishError>()(
+class ProviderEventPublishError extends Schema.TaggedError<ProviderEventPublishError>()(
   "ProviderEventPublishError",
   {
     providerSessionId: ProviderSessionId,
@@ -78,11 +78,11 @@ const isLockTimeout = (error: EventSink.EventSinkV2Error) =>
 const retryLockTimeout = <A, R>(write: Effect.Effect<A, EventSink.EventSinkV2Error, R>) =>
   Effect.retry(write, { while: isLockTimeout, times: 2 });
 
-export const ProviderEventIngestorV2Error = Schema.Union([
+const ProviderEventIngestorV2Error = Schema.Union([
   ProviderEventNormalizeError,
   ProviderEventPublishError,
 ]);
-export type ProviderEventIngestorV2Error = typeof ProviderEventIngestorV2Error.Type;
+type ProviderEventIngestorV2Error = typeof ProviderEventIngestorV2Error.Type;
 
 type TodoListPlan = Extract<OrchestrationV2PlanArtifact, { readonly kind: "todo_list" }>;
 

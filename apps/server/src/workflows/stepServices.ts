@@ -330,7 +330,7 @@ export const layerKeyValues = Layer.effect(
 );
 
 /** A value that no longer fits its schema, or never did. */
-export class StoreValueError extends Schema.TaggedError<StoreValueError>()("StoreValueError", {
+class StoreValueError extends Schema.TaggedError<StoreValueError>()("StoreValueError", {
   key: Schema.String,
   problem: Schema.String,
 }) {

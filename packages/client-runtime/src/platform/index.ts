@@ -1,7 +1,5 @@
 export * as ClientCapabilities from "./capabilities.ts";
 export * as Persistence from "./persistence.ts";
-// Flat so consumers' inferred types can name it.
-export { ConnectionPersistenceError } from "./persistence.ts";
 export * from "./orchestrationCache.ts";
 export * from "./shellCacheDecoding.ts";
 export * from "./serverConfigReuse.ts";

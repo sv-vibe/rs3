@@ -2,7 +2,6 @@ import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts"
 import { mSource, type M } from "gt-i18n";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { editedThreadGroup, groupDraft, threadGroupEdits } from "../threadGroupEditor.ts";
 import { previewThreads } from "../threadRowPreviewThreads.ts";
 import { threadGroupEditTargets } from "./threadGroups.ts";
 import { sortActiveThreadsByOrderKey } from "./threadSort.ts";
@@ -198,19 +197,6 @@ describe("buildThreadListItems", () => {
       active!.id,
       working!.id,
     ]);
-    const draft = groupDraft(groupA, threads);
-    expect(editedThreadGroup({ ...draft, name: "Renamed" })?.icon).toEqual(icon);
-    expect(editedThreadGroup({ ...draft, iconName: undefined })).toEqual(groupA);
-    const live = { ...groupA, name: "Remote", icon: { ...icon, name: "star" } };
-    const members = [{ ...active!, group: live }];
-    expect(threadGroupEdits({ ...draft, name: "Local" }, members)[0]?.group).toEqual({
-      ...live,
-      name: "Local",
-    });
-    expect(threadGroupEdits({ ...draft, iconName: undefined }, members)[0]?.group).toEqual({
-      id: groupA.id,
-      name: live.name,
-    });
     expect(threadGroupHeadingsEqual(heading, { ...heading, group: groupA })).toBe(false);
     expect(rows[0]).toMatchObject({ heading: { pullRequestCount: 2 } });
     // Active groupA is toggled collapsed (no selected thread -> 0 rows under its heading).

@@ -51,7 +51,7 @@ export class AdapterHarnessWaitError extends Schema.TaggedError<AdapterHarnessWa
   }
 }
 
-export class AdapterHarnessInvariantError extends Schema.TaggedError<AdapterHarnessInvariantError>()(
+class AdapterHarnessInvariantError extends Schema.TaggedError<AdapterHarnessInvariantError>()(
   "AdapterHarnessInvariantError",
   {
     violations: Schema.Array(Schema.String),

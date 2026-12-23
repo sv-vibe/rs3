@@ -233,10 +233,10 @@ const TerminalEnvSchema = Schema.Record(TerminalEnvKeySchema, TerminalEnvValueSc
   Schema.isMaxProperties(128),
 );
 
-export const TerminalThreadInput = Schema.Struct({
+const TerminalThreadInput = Schema.Struct({
   threadId: TrimmedNonEmptyStringSchema,
 });
-export type TerminalThreadInput = typeof TerminalThreadInput.Type;
+type TerminalThreadInput = typeof TerminalThreadInput.Type;
 
 // Terminal ids are client-chosen; the server never allocates them.
 const TerminalSessionInput = Schema.Struct({
@@ -539,12 +539,12 @@ export class TerminalCwdStatError extends Schema.TaggedError<TerminalCwdStatErro
   }
 }
 
-export const TerminalCwdError = Schema.Union([
+const TerminalCwdError = Schema.Union([
   TerminalCwdNotFoundError,
   TerminalCwdNotDirectoryError,
   TerminalCwdStatError,
 ]);
-export type TerminalCwdError = typeof TerminalCwdError.Type;
+type TerminalCwdError = typeof TerminalCwdError.Type;
 
 export class TerminalHistoryError extends Schema.TaggedError<TerminalHistoryError>()(
   "TerminalHistoryError",

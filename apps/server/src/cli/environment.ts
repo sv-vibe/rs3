@@ -12,7 +12,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import { baseDirFlag } from "./config.ts";
 import { readSettingsObject, resolveSettingsPaths, updateSettingsFile } from "./theme.ts";
 
-export class EnvironmentNameUsageError extends Schema.TaggedError<EnvironmentNameUsageError>()(
+class EnvironmentNameUsageError extends Schema.TaggedError<EnvironmentNameUsageError>()(
   "EnvironmentNameUsageError",
   { detail: Schema.String },
 ) {

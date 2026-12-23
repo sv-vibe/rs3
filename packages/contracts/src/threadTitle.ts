@@ -8,8 +8,8 @@ export const ThreadTitleRegeneration = Schema.Struct({
 });
 export type ThreadTitleRegeneration = typeof ThreadTitleRegeneration.Type;
 
-export const ThreadTitleRegenerationStatus = Schema.Literals(["renamed", "unchanged", "failed"]);
-export type ThreadTitleRegenerationStatus = typeof ThreadTitleRegenerationStatus.Type;
+const ThreadTitleRegenerationStatus = Schema.Literals(["renamed", "unchanged", "failed"]);
+type ThreadTitleRegenerationStatus = typeof ThreadTitleRegenerationStatus.Type;
 
 export const ThreadTitleRegenerationOutcome = Schema.Struct({
   status: ThreadTitleRegenerationStatus,

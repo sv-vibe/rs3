@@ -19,11 +19,11 @@ import { UsageLimitsPooled } from "./UsageLimitsPooled";
 
 const now = Date.parse("2026-01-01T00:00:00.000Z");
 
-function claude(instanceId: string, usedPercent: number, resetsAt: string): ServerProvider {
+function opencode(instanceId: string, usedPercent: number, resetsAt: string): ServerProvider {
   return {
     instanceId: ProviderInstanceId.make(instanceId),
-    driver: ProviderDriverKind.make("claudeAgent"),
-    displayName: "Claude",
+    driver: ProviderDriverKind.make("opencode"),
+    displayName: "OpenCode",
     enabled: true,
     installed: true,
     version: null,
@@ -54,8 +54,8 @@ it.each([
   ["second account resets first", "2026-01-07T00:00:00.000Z", "2026-01-03T00:00:00.000Z"],
 ])("popover badges match the model picker when the %s", async (_, defaultReset, secondReset) => {
   const providers = [
-    claude("claudeAgent", 88, defaultReset),
-    claude("claudeAgent_2", 0, secondReset),
+    opencode("opencode", 88, defaultReset),
+    opencode("opencode_2", 0, secondReset),
   ];
   const entries = deriveProviderInstanceEntries(providers);
   const [defaultBadge, secondBadge] = entries.map((entry) =>

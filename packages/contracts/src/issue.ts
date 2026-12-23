@@ -37,8 +37,8 @@ export type IssueLabel = typeof IssueLabel.Type;
  * tracker has, which only filters and colours key off. Nothing moves an issue to "open" or
  * "closed": it moves to one of the states its `IssueDetail.states` lists.
  */
-export const IssueStateCategory = Schema.Literals(["open", "closed"]);
-export type IssueStateCategory = typeof IssueStateCategory.Type;
+const IssueStateCategory = Schema.Literals(["open", "closed"]);
+type IssueStateCategory = typeof IssueStateCategory.Type;
 
 export const IssueState = Schema.Struct({
   category: IssueStateCategory,
@@ -445,13 +445,13 @@ export const IssueTemplate = Schema.Struct({
 export type IssueTemplate = typeof IssueTemplate.Type;
 
 /** A starting point only the tracker's own site can render. */
-export const IssueExternalTemplate = Schema.Struct({
+const IssueExternalTemplate = Schema.Struct({
   name: TrimmedNonEmptyString,
   about: Schema.String,
   /** Opens the exact template on the tracker, ready to fill in. */
   url: TrimmedNonEmptyString,
 });
-export type IssueExternalTemplate = typeof IssueExternalTemplate.Type;
+type IssueExternalTemplate = typeof IssueExternalTemplate.Type;
 
 export const IssueTemplateList = Schema.Struct({
   templates: Schema.Array(IssueTemplate),
@@ -486,12 +486,12 @@ export const IssueCandidates = Schema.Struct({
 });
 export type IssueCandidates = typeof IssueCandidates.Type;
 
-export const IssueUnavailableReason = Schema.Literals([
+const IssueUnavailableReason = Schema.Literals([
   "tool-missing",
   "unauthenticated",
   "tracker-unsupported",
 ]);
-export type IssueUnavailableReason = typeof IssueUnavailableReason.Type;
+type IssueUnavailableReason = typeof IssueUnavailableReason.Type;
 
 /** The tracker cannot be read at all for this project, as opposed to one request failing. */
 export class IssueUnavailableError extends Schema.TaggedError<IssueUnavailableError>()(

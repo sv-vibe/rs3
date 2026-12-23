@@ -73,18 +73,6 @@ export function projectCloneProgressSummary(
 }
 
 /** @public */
-export function managedUpdatesMessage(organization: string, resolve: M = mSource): string {
-  return resolve(msg`${{ organization }} manages T3 Code updates.`);
-}
-
-/** @public */
-export function managedNightlyDeniedMessage(organization: string, resolve: M = mSource): string {
-  return resolve(
-    msg`${{ organization }} manages T3 Code updates. Only stable releases can be installed.`,
-  );
-}
-
-/** @public */
 export function managedRuntimeModeCeilingMessage(
   organization: string,
   ceiling: RuntimeMode,

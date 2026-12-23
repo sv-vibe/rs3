@@ -59,7 +59,7 @@ const project = {
     },
   },
 };
-const commitUrl = `https://gitlab.com/Effect-TS/effect/commit/${"a".repeat(40)}?plain=1#diff-original`;
+const commitUrl = `https://gitlab.com/Effect-TS/effect/-/commit/${"a".repeat(40)}?plain=1#diff-original`;
 const pullRequestUrl = "https://gitlab.com/Effect-TS/effect/-/merge_requests/86";
 
 function CommitLink({

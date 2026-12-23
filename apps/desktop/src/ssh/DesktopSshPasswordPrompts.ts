@@ -45,7 +45,7 @@ const DesktopSshPromptPresentationOperation = Schema.Literals([
 ]);
 type DesktopSshPromptPresentationOperation = typeof DesktopSshPromptPresentationOperation.Type;
 
-export class DesktopSshPromptRequestIdGenerationError extends Schema.TaggedError<DesktopSshPromptRequestIdGenerationError>()(
+class DesktopSshPromptRequestIdGenerationError extends Schema.TaggedError<DesktopSshPromptRequestIdGenerationError>()(
   "DesktopSshPromptRequestIdGenerationError",
   {
     destination: Schema.String,
@@ -57,7 +57,7 @@ export class DesktopSshPromptRequestIdGenerationError extends Schema.TaggedError
   }
 }
 
-export class DesktopSshPromptWindowUnavailableError extends Schema.TaggedError<DesktopSshPromptWindowUnavailableError>()(
+class DesktopSshPromptWindowUnavailableError extends Schema.TaggedError<DesktopSshPromptWindowUnavailableError>()(
   "DesktopSshPromptWindowUnavailableError",
   {
     destination: Schema.String,
@@ -71,7 +71,7 @@ export class DesktopSshPromptWindowUnavailableError extends Schema.TaggedError<D
   }
 }
 
-export class DesktopSshPromptPresentationError extends Schema.TaggedError<DesktopSshPromptPresentationError>()(
+class DesktopSshPromptPresentationError extends Schema.TaggedError<DesktopSshPromptPresentationError>()(
   "DesktopSshPromptPresentationError",
   {
     requestId: Schema.NullOr(Schema.String),
@@ -85,7 +85,7 @@ export class DesktopSshPromptPresentationError extends Schema.TaggedError<Deskto
   }
 }
 
-export class DesktopSshPromptTimedOutError extends Schema.TaggedError<DesktopSshPromptTimedOutError>()(
+class DesktopSshPromptTimedOutError extends Schema.TaggedError<DesktopSshPromptTimedOutError>()(
   "DesktopSshPromptTimedOutError",
   {
     requestId: Schema.String,
@@ -97,7 +97,7 @@ export class DesktopSshPromptTimedOutError extends Schema.TaggedError<DesktopSsh
   }
 }
 
-export class DesktopSshPromptCancelledError extends Schema.TaggedError<DesktopSshPromptCancelledError>()(
+class DesktopSshPromptCancelledError extends Schema.TaggedError<DesktopSshPromptCancelledError>()(
   "DesktopSshPromptCancelledError",
   {
     requestId: Schema.String,
@@ -109,7 +109,7 @@ export class DesktopSshPromptCancelledError extends Schema.TaggedError<DesktopSs
   }
 }
 
-export class DesktopSshPromptWindowClosedError extends Schema.TaggedError<DesktopSshPromptWindowClosedError>()(
+class DesktopSshPromptWindowClosedError extends Schema.TaggedError<DesktopSshPromptWindowClosedError>()(
   "DesktopSshPromptWindowClosedError",
   {
     requestId: Schema.String,
@@ -121,7 +121,7 @@ export class DesktopSshPromptWindowClosedError extends Schema.TaggedError<Deskto
   }
 }
 
-export class DesktopSshPromptServiceStoppedError extends Schema.TaggedError<DesktopSshPromptServiceStoppedError>()(
+class DesktopSshPromptServiceStoppedError extends Schema.TaggedError<DesktopSshPromptServiceStoppedError>()(
   "DesktopSshPromptServiceStoppedError",
   {
     requestId: Schema.String,
@@ -133,7 +133,7 @@ export class DesktopSshPromptServiceStoppedError extends Schema.TaggedError<Desk
   }
 }
 
-export class DesktopSshPromptInvalidRequestIdError extends Schema.TaggedError<DesktopSshPromptInvalidRequestIdError>()(
+class DesktopSshPromptInvalidRequestIdError extends Schema.TaggedError<DesktopSshPromptInvalidRequestIdError>()(
   "DesktopSshPromptInvalidRequestIdError",
   {
     requestId: Schema.String,
@@ -144,7 +144,7 @@ export class DesktopSshPromptInvalidRequestIdError extends Schema.TaggedError<De
   }
 }
 
-export class DesktopSshPromptExpiredError extends Schema.TaggedError<DesktopSshPromptExpiredError>()(
+class DesktopSshPromptExpiredError extends Schema.TaggedError<DesktopSshPromptExpiredError>()(
   "DesktopSshPromptExpiredError",
   {
     requestId: Schema.String,
@@ -168,13 +168,13 @@ export type DesktopSshPasswordPromptResolveError =
   | DesktopSshPromptInvalidRequestIdError
   | DesktopSshPromptExpiredError;
 
-export const DesktopSshPasswordPromptCancellation = Schema.Union([
+const DesktopSshPasswordPromptCancellation = Schema.Union([
   DesktopSshPromptCancelledError,
   DesktopSshPromptWindowClosedError,
   DesktopSshPromptServiceStoppedError,
   DesktopSshPromptTimedOutError,
 ]);
-export type DesktopSshPasswordPromptCancellation = typeof DesktopSshPasswordPromptCancellation.Type;
+type DesktopSshPasswordPromptCancellation = typeof DesktopSshPasswordPromptCancellation.Type;
 
 export const isDesktopSshPasswordPromptCancellation = Schema.is(
   DesktopSshPasswordPromptCancellation,

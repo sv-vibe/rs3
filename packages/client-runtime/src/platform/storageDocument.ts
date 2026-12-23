@@ -14,17 +14,17 @@ import { credentialConnectionId, connectionRouteId } from "../connection/routes.
 
 import { StoredPullRequestRoutingPermission } from "../connection/pullRequestRoutingPermissions.ts";
 
-export const StoredConnectionCredential = Schema.Struct({
+const StoredConnectionCredential = Schema.Struct({
   connectionId: Schema.String,
   credential: ConnectionCredential,
 });
-export type StoredConnectionCredential = typeof StoredConnectionCredential.Type;
+type StoredConnectionCredential = typeof StoredConnectionCredential.Type;
 
-export const StoredLastConnectedRoute = Schema.Struct({
+const StoredLastConnectedRoute = Schema.Struct({
   environmentId: EnvironmentId,
   routeId: Schema.String,
 });
-export type StoredLastConnectedRoute = typeof StoredLastConnectedRoute.Type;
+type StoredLastConnectedRoute = typeof StoredLastConnectedRoute.Type;
 
 const Catalog = Schema.Struct({
   schemaVersion: Schema.Literal(1),

@@ -391,70 +391,58 @@ describe("MessagesTimeline work rows", () => {
     expect(Math.max(...shortfalls)).toBeLessThanOrEqual(1);
   });
 
-  it.each([
-    { targetEnvironment: ENVIRONMENT_ID, href: `/${ENVIRONMENT_ID}/older-thread`, refresh: true },
-    {
-      targetEnvironment: "linked-machine",
-      href: `/linked/${ENVIRONMENT_ID}/linked-machine/older-thread`,
-      refresh: false,
-    },
-  ])(
-    "links a thread read using its recorded title and environment",
-    async ({ targetEnvironment, href, refresh }) => {
-      setup();
-      const titles = Atom.make<AsyncResult.AsyncResult<Record<ThreadId, string>, never>>(
-        AsyncResult.initial(),
-      );
-      const registry = AtomRegistry.make();
-      using _registry = { [Symbol.dispose]: () => registry.dispose() };
-      environmentQuery.titles = titles;
-      environmentQuery.titleEnvironments = [];
-      onTestFinished(() => {
-        environmentQuery.titles = null;
-      });
-      const projectedItem = v2Item("dynamic_tool", {
-        runId: null,
-        toolName: "mcp__t3-code__t3_thread_read",
-        input: { threadId: "older-thread" },
-        output: {
-          thread: {
-            threadId: "older-thread",
-            title: "Recorded title",
-            link: `[Recorded title](t3-thread://v2/${targetEnvironment}/older-thread)`,
-          },
+  it("links a thread read using its recorded title and environment", async () => {
+    const targetEnvironment = ENVIRONMENT_ID;
+    const href = `/${ENVIRONMENT_ID}/older-thread`;
+    setup();
+    const titles = Atom.make<AsyncResult.AsyncResult<Record<ThreadId, string>, never>>(
+      AsyncResult.initial(),
+    );
+    const registry = AtomRegistry.make();
+    using _registry = { [Symbol.dispose]: () => registry.dispose() };
+    environmentQuery.titles = titles;
+    environmentQuery.titleEnvironments = [];
+    onTestFinished(() => {
+      environmentQuery.titles = null;
+    });
+    const projectedItem = v2Item("dynamic_tool", {
+      runId: null,
+      toolName: "mcp__t3-code__t3_thread_read",
+      input: { threadId: "older-thread" },
+      output: {
+        thread: {
+          threadId: "older-thread",
+          title: "Recorded title",
+          link: `[Recorded title](t3-thread://v2/${targetEnvironment}/older-thread)`,
         },
-        outputOmitted: true,
-        updatedAt: DateTime.makeUnsafe(CREATED_AT),
-      });
-      const entries = deriveTimelineEntriesFromVisibleTurnItems({
-        visibleTurnItems: [projectedItem],
-        optimisticMessages: [],
-      });
-      const props = baseProps();
-      await using screen = await renderElement(
-        <RegistryContext value={registry}>
-          <MessagesTimeline {...props} timelineEntries={entries} />
-        </RegistryContext>,
-      );
-      await expect
-        .element(screen.getByRole("link", { name: "Recorded title" }))
-        .toHaveAttribute("href", href);
-      if (refresh) {
-        expect(new Set(environmentQuery.titleEnvironments)).toEqual(new Set([targetEnvironment]));
-        await act(() =>
-          registry.set(
-            titles,
-            AsyncResult.success({ [ThreadId.make("older-thread")]: "Current title" }),
-          ),
-        );
-        await expect
-          .element(screen.getByRole("link", { name: "Current title" }))
-          .toHaveAttribute("href", href);
-      } else {
-        expect(environmentQuery.titleEnvironments).toEqual([]);
-      }
-    },
-  );
+      },
+      outputOmitted: true,
+      updatedAt: DateTime.makeUnsafe(CREATED_AT),
+    });
+    const entries = deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [projectedItem],
+      optimisticMessages: [],
+    });
+    const props = baseProps();
+    await using screen = await renderElement(
+      <RegistryContext value={registry}>
+        <MessagesTimeline {...props} timelineEntries={entries} />
+      </RegistryContext>,
+    );
+    await expect
+      .element(screen.getByRole("link", { name: "Recorded title" }))
+      .toHaveAttribute("href", href);
+    expect(new Set(environmentQuery.titleEnvironments)).toEqual(new Set([targetEnvironment]));
+    await act(() =>
+      registry.set(
+        titles,
+        AsyncResult.success({ [ThreadId.make("older-thread")]: "Current title" }),
+      ),
+    );
+    await expect
+      .element(screen.getByRole("link", { name: "Current title" }))
+      .toHaveAttribute("href", href);
+  });
 
   it("keeps following a streaming turn after a heading is expanded at the bottom", async () => {
     const props = { ...baseProps(), isWorking: true };

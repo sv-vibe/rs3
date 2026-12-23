@@ -44,7 +44,7 @@ type ProjectCliDispatchCommand = ProjectMutation;
 const isEnvironmentHttpCommonError = Schema.is(EnvironmentHttpCommonError);
 const isEnvironmentRequestInvalidError = Schema.is(EnvironmentRequestInvalidError);
 
-export class ProjectCommandIdGenerationError extends Schema.TaggedError<ProjectCommandIdGenerationError>()(
+class ProjectCommandIdGenerationError extends Schema.TaggedError<ProjectCommandIdGenerationError>()(
   "ProjectCommandIdGenerationError",
   {
     operation: Schema.Literal("generateProjectCommandId"),
@@ -56,7 +56,7 @@ export class ProjectCommandIdGenerationError extends Schema.TaggedError<ProjectC
   }
 }
 
-export class ProjectLiveServerDeclaredResponseError extends Schema.TaggedError<ProjectLiveServerDeclaredResponseError>()(
+class ProjectLiveServerDeclaredResponseError extends Schema.TaggedError<ProjectLiveServerDeclaredResponseError>()(
   "ProjectLiveServerDeclaredResponseError",
   {
     operation: Schema.Literal("callLiveServer"),
@@ -70,7 +70,7 @@ export class ProjectLiveServerDeclaredResponseError extends Schema.TaggedError<P
   }
 }
 
-export class ProjectLiveServerUndeclaredStatusError extends Schema.TaggedError<ProjectLiveServerUndeclaredStatusError>()(
+class ProjectLiveServerUndeclaredStatusError extends Schema.TaggedError<ProjectLiveServerUndeclaredStatusError>()(
   "ProjectLiveServerUndeclaredStatusError",
   {
     operation: Schema.Literal("callLiveServer"),
@@ -83,7 +83,7 @@ export class ProjectLiveServerUndeclaredStatusError extends Schema.TaggedError<P
   }
 }
 
-export class ProjectTitleEmptyError extends Schema.TaggedError<ProjectTitleEmptyError>()(
+class ProjectTitleEmptyError extends Schema.TaggedError<ProjectTitleEmptyError>()(
   "ProjectTitleEmptyError",
   {
     operation: Schema.Literal("validateProjectTitle"),
@@ -95,7 +95,7 @@ export class ProjectTitleEmptyError extends Schema.TaggedError<ProjectTitleEmpty
   }
 }
 
-export class ProjectIdentifierEmptyError extends Schema.TaggedError<ProjectIdentifierEmptyError>()(
+class ProjectIdentifierEmptyError extends Schema.TaggedError<ProjectIdentifierEmptyError>()(
   "ProjectIdentifierEmptyError",
   {
     operation: Schema.Literal("resolveProjectTarget"),
@@ -107,7 +107,7 @@ export class ProjectIdentifierEmptyError extends Schema.TaggedError<ProjectIdent
   }
 }
 
-export class ProjectNotFoundError extends Schema.TaggedError<ProjectNotFoundError>()(
+class ProjectNotFoundError extends Schema.TaggedError<ProjectNotFoundError>()(
   "ProjectNotFoundError",
   {
     operation: Schema.Literal("resolveProjectTarget"),
@@ -122,7 +122,7 @@ export class ProjectNotFoundError extends Schema.TaggedError<ProjectNotFoundErro
   }
 }
 
-export class ProjectAmbiguousError extends Schema.TaggedError<ProjectAmbiguousError>()(
+class ProjectAmbiguousError extends Schema.TaggedError<ProjectAmbiguousError>()(
   "ProjectAmbiguousError",
   {
     operation: Schema.Literal("resolveProjectTarget"),
@@ -135,7 +135,7 @@ export class ProjectAmbiguousError extends Schema.TaggedError<ProjectAmbiguousEr
   }
 }
 
-export class ProjectAlreadyExistsError extends Schema.TaggedError<ProjectAlreadyExistsError>()(
+class ProjectAlreadyExistsError extends Schema.TaggedError<ProjectAlreadyExistsError>()(
   "ProjectAlreadyExistsError",
   {
     operation: Schema.Literal("addProject"),
@@ -148,7 +148,7 @@ export class ProjectAlreadyExistsError extends Schema.TaggedError<ProjectAlready
   }
 }
 
-export class ProjectTooManyTrackedFoldersError extends Schema.TaggedError<ProjectTooManyTrackedFoldersError>()(
+class ProjectTooManyTrackedFoldersError extends Schema.TaggedError<ProjectTooManyTrackedFoldersError>()(
   "ProjectTooManyTrackedFoldersError",
   {
     operation: Schema.Literal("addProject"),
@@ -161,7 +161,7 @@ export class ProjectTooManyTrackedFoldersError extends Schema.TaggedError<Projec
   }
 }
 
-export class ProjectTrackedFolderEmptyError extends Schema.TaggedError<ProjectTrackedFolderEmptyError>()(
+class ProjectTrackedFolderEmptyError extends Schema.TaggedError<ProjectTrackedFolderEmptyError>()(
   "ProjectTrackedFolderEmptyError",
   { operation: Schema.Literal("addProject") },
 ) {
@@ -170,7 +170,7 @@ export class ProjectTrackedFolderEmptyError extends Schema.TaggedError<ProjectTr
   }
 }
 
-export class ProjectNotEmptyError extends Schema.TaggedError<ProjectNotEmptyError>()(
+class ProjectNotEmptyError extends Schema.TaggedError<ProjectNotEmptyError>()(
   "ProjectNotEmptyError",
   {
     operation: Schema.Literal("removeProject"),
@@ -184,7 +184,7 @@ export class ProjectNotEmptyError extends Schema.TaggedError<ProjectNotEmptyErro
   }
 }
 
-export class ProjectPathEmptyError extends Schema.TaggedError<ProjectPathEmptyError>()(
+class ProjectPathEmptyError extends Schema.TaggedError<ProjectPathEmptyError>()(
   "ProjectPathEmptyError",
   { operation: Schema.Literal("addProject") },
 ) {
@@ -193,7 +193,7 @@ export class ProjectPathEmptyError extends Schema.TaggedError<ProjectPathEmptyEr
   }
 }
 
-export class ProjectPathTrailingWhitespaceError extends Schema.TaggedError<ProjectPathTrailingWhitespaceError>()(
+class ProjectPathTrailingWhitespaceError extends Schema.TaggedError<ProjectPathTrailingWhitespaceError>()(
   "ProjectPathTrailingWhitespaceError",
   { operation: Schema.Literal("addProject") },
 ) {
@@ -201,23 +201,6 @@ export class ProjectPathTrailingWhitespaceError extends Schema.TaggedError<Proje
     return "Project paths cannot end in whitespace. Rename the folder before adding it.";
   }
 }
-
-export const ProjectCommandError = Schema.Union([
-  ProjectCommandIdGenerationError,
-  ProjectLiveServerDeclaredResponseError,
-  ProjectLiveServerUndeclaredStatusError,
-  ProjectTitleEmptyError,
-  ProjectIdentifierEmptyError,
-  ProjectNotFoundError,
-  ProjectAmbiguousError,
-  ProjectAlreadyExistsError,
-  ProjectTooManyTrackedFoldersError,
-  ProjectTrackedFolderEmptyError,
-  ProjectNotEmptyError,
-  ProjectPathEmptyError,
-  ProjectPathTrailingWhitespaceError,
-]);
-export type ProjectCommandError = typeof ProjectCommandError.Type;
 
 /** Names a server's error answer; unanswered requests pass through for `changeState`. */
 function projectCommandErrorFromServerAnswer<E>(cause: E) {

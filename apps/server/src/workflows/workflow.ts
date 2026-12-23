@@ -238,7 +238,7 @@ export const journaled = <A, I, E>(
 };
 
 /** How an invoked run ended, as its parent's wait receives it. */
-export const ChildEnd = Schema.Struct({
+const ChildEnd = Schema.Struct({
   outcome: Schema.Literals(["completed", "stopped", "skipped", "cancelled"]),
   value: Schema.Json,
   reason: Schema.optional(Schema.String),

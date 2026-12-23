@@ -9,7 +9,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-export class ProviderReplayNdjsonLineParseError extends Schema.TaggedError<ProviderReplayNdjsonLineParseError>()(
+class ProviderReplayNdjsonLineParseError extends Schema.TaggedError<ProviderReplayNdjsonLineParseError>()(
   "ProviderReplayNdjsonLineParseError",
   {
     lineNumber: Schema.Number,
@@ -22,7 +22,7 @@ export class ProviderReplayNdjsonLineParseError extends Schema.TaggedError<Provi
   }
 }
 
-export class ProviderReplayNdjsonMissingHeaderError extends Schema.TaggedError<ProviderReplayNdjsonMissingHeaderError>()(
+class ProviderReplayNdjsonMissingHeaderError extends Schema.TaggedError<ProviderReplayNdjsonMissingHeaderError>()(
   "ProviderReplayNdjsonMissingHeaderError",
   {},
 ) {
@@ -31,7 +31,7 @@ export class ProviderReplayNdjsonMissingHeaderError extends Schema.TaggedError<P
   }
 }
 
-export class ProviderReplayNdjsonEmptyError extends Schema.TaggedError<ProviderReplayNdjsonEmptyError>()(
+class ProviderReplayNdjsonEmptyError extends Schema.TaggedError<ProviderReplayNdjsonEmptyError>()(
   "ProviderReplayNdjsonEmptyError",
   {},
 ) {

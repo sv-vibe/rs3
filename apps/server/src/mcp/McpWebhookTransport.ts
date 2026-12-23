@@ -17,7 +17,7 @@ export const allowedHosts = Config.String(ALLOWED_HOSTS_ENV).pipe(
   Config.map((value) => value.split(",").filter((host) => host.trim() !== "")),
 );
 
-export class WebhookAddressRejected extends Schema.TaggedError<WebhookAddressRejected>()(
+class WebhookAddressRejected extends Schema.TaggedError<WebhookAddressRejected>()(
   "WebhookAddressRejected",
   { message: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {}

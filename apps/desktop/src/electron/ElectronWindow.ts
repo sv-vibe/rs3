@@ -58,7 +58,7 @@ export class ElectronWindowCreateError extends Schema.TaggedError<ElectronWindow
   }
 }
 
-export class ElectronWindowOperationError extends Schema.TaggedError<ElectronWindowOperationError>()(
+class ElectronWindowOperationError extends Schema.TaggedError<ElectronWindowOperationError>()(
   "ElectronWindowOperationError",
   {
     operation: ElectronWindowOperation,

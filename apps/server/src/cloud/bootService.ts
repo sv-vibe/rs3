@@ -701,7 +701,7 @@ export const bootServiceUnitPath = Effect.fn("cloud.boot_service.unit_path")(fun
   return path.join(unitDir, BOOT_SERVICE_UNIT_FILE);
 });
 
-export class BootServiceUnsupportedError extends Schema.TaggedError<BootServiceUnsupportedError>()(
+class BootServiceUnsupportedError extends Schema.TaggedError<BootServiceUnsupportedError>()(
   "BootServiceUnsupportedError",
   { platform: Schema.String },
 ) {
@@ -727,7 +727,7 @@ export class BootServiceCommandError extends Schema.TaggedError<BootServiceComma
   }
 }
 
-export class BootServiceInstallError extends Schema.TaggedError<BootServiceInstallError>()(
+class BootServiceInstallError extends Schema.TaggedError<BootServiceInstallError>()(
   "BootServiceInstallError",
   { cause: Schema.Defect() },
 ) {
@@ -778,7 +778,7 @@ export class BootServicePrerequisiteError extends Schema.TaggedError<BootService
   }
 }
 
-export class BootServiceUpdatePendingError extends Schema.TaggedError<BootServiceUpdatePendingError>()(
+class BootServiceUpdatePendingError extends Schema.TaggedError<BootServiceUpdatePendingError>()(
   "BootServiceUpdatePendingError",
   { recoveryCommand: Schema.optional(Schema.String) },
 ) {
@@ -822,7 +822,7 @@ export class BootServiceOtherBaseDirError extends Schema.TaggedError<BootService
   }
 }
 
-export class BootServiceBaseDirUnsupportedError extends Schema.TaggedError<BootServiceBaseDirUnsupportedError>()(
+class BootServiceBaseDirUnsupportedError extends Schema.TaggedError<BootServiceBaseDirUnsupportedError>()(
   "BootServiceBaseDirUnsupportedError",
   { baseDir: Schema.String },
 ) {

@@ -240,7 +240,7 @@ it("keeps a merge and a review on the head the reader was shown until they load 
   await screen.rerender(panel());
   await expect.element(screen.getByText(/still applies to shown-h/)).toBeVisible();
   await merge();
-  await screen.getByRole("button", { name: "Review pull request" }).click();
+  await screen.getByRole("button", { name: "Review merge request" }).click();
   // The composer popup is portalled outside the rendered tree.
   await page.getByRole("button", { name: "Submit review" }).click();
   await vi.waitFor(() => expect(sent("verdict")).toEqual(["shown-head"]));
@@ -290,14 +290,14 @@ it("stops a detail-panel checkout handoff when its loading toast is dismissed", 
   await using screen = await render(<ToastProvider>{panel()}</ToastProvider>);
   const resolve = screen.getByRole("button", { name: "Resolve conflicts" });
   await userEvent.click(resolve);
-  const toast = page.getByRole("dialog", { name: "Preparing the pull request checkout..." });
+  const toast = page.getByRole("dialog", { name: "Preparing the merge request checkout..." });
   await expect.element(toast).toBeVisible();
   await vi.waitFor(() => {
     expect(prepareThread).toHaveBeenCalledTimes(1);
   });
   const waitingSend = readPendingWorkspaceDefault(checkoutDraftId);
   expect(waitingSend).not.toBeNull();
-  await userEvent.click(toast.getByText("Preparing the pull request checkout..."));
+  await userEvent.click(toast.getByText("Preparing the merge request checkout..."));
   await expect.element(toast).toHaveFocus();
   await userEvent.keyboard("{Escape}");
   await expect.element(toast).not.toBeInTheDocument();
@@ -404,12 +404,12 @@ it("surfaces activity load failure on Fix findings, refreshes expired cached act
 
   await using screen = await render(<ToastProvider>{panel(true)}</ToastProvider>);
   const openActions = () =>
-    screen.getByRole("button", { name: "More pull request actions" }).click();
+    screen.getByRole("button", { name: "More merge request actions" }).click();
 
   // First click: activity fetch fails -> error toast shown, no empty handoff written, action stays retryable.
   await openActions();
   await page.getByRole("menuitem", { name: "Fix findings in this thread" }).click();
-  await expect.element(page.getByText("Could not load pull request activity")).toBeVisible();
+  await expect.element(page.getByText("Could not load merge request activity")).toBeVisible();
   await expect.element(page.getByText("Host rate limited")).toBeVisible();
   expect(useComposerDraftStore.getState().getComposerDraft(draftId)?.prompt ?? "").toBe("");
 

@@ -15,7 +15,7 @@ import { makeComponentLogger } from "./DesktopObservability.ts";
 // AppImage integrators choose the .desktop filename, so setDesktopName cannot identify it for protocol registration.
 const { logInfo, logWarning } = makeComponentLogger("desktop-linux-url-handler");
 
-export class DesktopLinuxUrlHandlerRegistrationError extends Schema.TaggedError<DesktopLinuxUrlHandlerRegistrationError>()(
+class DesktopLinuxUrlHandlerRegistrationError extends Schema.TaggedError<DesktopLinuxUrlHandlerRegistrationError>()(
   "DesktopLinuxUrlHandlerRegistrationError",
   {
     step: Schema.Literals(["write-desktop-entry", "set-default-handler"]),
@@ -33,7 +33,7 @@ export class DesktopLinuxUrlHandlerRegistrationError extends Schema.TaggedError<
 
 const isRegistrationError = Schema.is(DesktopLinuxUrlHandlerRegistrationError);
 
-export class DesktopLinuxUrlHandlerCacheRefreshError extends Schema.TaggedError<DesktopLinuxUrlHandlerCacheRefreshError>()(
+class DesktopLinuxUrlHandlerCacheRefreshError extends Schema.TaggedError<DesktopLinuxUrlHandlerCacheRefreshError>()(
   "DesktopLinuxUrlHandlerCacheRefreshError",
   {
     applicationsDir: Schema.String,

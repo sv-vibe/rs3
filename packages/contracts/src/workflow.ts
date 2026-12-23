@@ -146,14 +146,14 @@ export const WorkflowDefinitionProblem = Schema.Struct({
 export type WorkflowDefinitionProblem = typeof WorkflowDefinitionProblem.Type;
 
 /** Which loading of the definitions file is running, and what is wrong with the file now. */
-export const WorkflowDefinitionState = Schema.Struct({
+const WorkflowDefinitionState = Schema.Struct({
   /** Goes up whenever the file is loaded or found wrong, so a client knows to read it again. */
   revision: Schema.Number,
   /** Why the file on disk is not what runs. The last version that loaded keeps running. */
   problem: Schema.NullOr(Schema.String),
 });
 
-export const WorkflowDefinitionFile = Schema.Struct({
+const WorkflowDefinitionFile = Schema.Struct({
   name: Schema.String,
   /** The file as it is on disk, which is not what runs while it has problems. */
   source: Schema.String,
@@ -161,7 +161,7 @@ export const WorkflowDefinitionFile = Schema.Struct({
   workflows: Schema.Array(Schema.String),
   problems: Schema.Array(WorkflowDefinitionProblem),
 });
-export type WorkflowDefinitionFile = typeof WorkflowDefinitionFile.Type;
+type WorkflowDefinitionFile = typeof WorkflowDefinitionFile.Type;
 
 /** The files that define this server's workflows. */
 export const WorkflowDefinitionFiles = Schema.Struct({
@@ -195,11 +195,11 @@ export type WorkflowDefinitionChangeResult = typeof WorkflowDefinitionChangeResu
  * What waits on a person that the list leaves out: it holds only the newest runs paused or with a
  * question open. `WorkflowCounts` counts them all.
  */
-export const WorkflowRunsUnlisted = Schema.Struct({
+const WorkflowRunsUnlisted = Schema.Struct({
   runs: Schema.Number,
   questions: Schema.Number,
 });
-export type WorkflowRunsUnlisted = typeof WorkflowRunsUnlisted.Type;
+type WorkflowRunsUnlisted = typeof WorkflowRunsUnlisted.Type;
 
 export const WorkflowRunsSnapshot = Schema.Struct({
   workflows: Schema.Array(WorkflowSummary),
@@ -224,7 +224,7 @@ export type WorkflowCounts = typeof WorkflowCounts.Type;
 export type WorkflowRunsSnapshot = typeof WorkflowRunsSnapshot.Type;
 
 /** What changed in the runs list since the last frame a watcher was sent. */
-export const WorkflowRunsChange = Schema.TaggedStruct("changed", {
+const WorkflowRunsChange = Schema.TaggedStruct("changed", {
   /** Runs new to the list or different from what was last sent. */
   runs: Schema.Array(WorkflowRun),
   /** Runs that left the list. */

@@ -32,7 +32,7 @@ import * as Schema from "effect/Schema";
 
 import { randomUuidV4 } from "./randomUuid.ts";
 
-export const IdAllocatorV2Kind = Schema.Literals([
+const IdAllocatorV2Kind = Schema.Literals([
   "command",
   "event",
   "raw_event",
@@ -53,7 +53,7 @@ export const IdAllocatorV2Kind = Schema.Literals([
   "context_transfer",
   "plan",
 ]);
-export type IdAllocatorV2Kind = typeof IdAllocatorV2Kind.Type;
+type IdAllocatorV2Kind = typeof IdAllocatorV2Kind.Type;
 
 export class IdAllocatorV2AllocationError extends Schema.TaggedError<IdAllocatorV2AllocationError>()(
   "IdAllocatorV2AllocationError",

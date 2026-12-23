@@ -183,7 +183,7 @@ import {
 } from "./threadHistoryPaging.ts";
 import { routineSpan } from "@t3tools/shared/observability";
 
-export class ProjectionStoreApplyEventError extends Schema.TaggedError<ProjectionStoreApplyEventError>()(
+class ProjectionStoreApplyEventError extends Schema.TaggedError<ProjectionStoreApplyEventError>()(
   "ProjectionStoreApplyEventError",
   {
     eventType: Schema.String,
@@ -195,7 +195,7 @@ export class ProjectionStoreApplyEventError extends Schema.TaggedError<Projectio
   }
 }
 
-export class ProjectionStoreSetupError extends Schema.TaggedError<ProjectionStoreSetupError>()(
+class ProjectionStoreSetupError extends Schema.TaggedError<ProjectionStoreSetupError>()(
   "ProjectionStoreSetupError",
   {
     cause: Schema.optional(Schema.Defect()),

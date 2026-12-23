@@ -66,7 +66,7 @@ export interface CommandResult {
   readonly code: number;
 }
 
-export class ProviderCommandNotFoundError extends Schema.TaggedError<ProviderCommandNotFoundError>()(
+class ProviderCommandNotFoundError extends Schema.TaggedError<ProviderCommandNotFoundError>()(
   "ProviderCommandNotFoundError",
   {
     binaryPath: Schema.String,
@@ -82,7 +82,7 @@ export class ProviderCommandNotFoundError extends Schema.TaggedError<ProviderCom
 
 const isProviderCommandNotFoundError = Schema.is(ProviderCommandNotFoundError);
 
-export class ProviderProbeOutputLimitError extends Schema.TaggedError<
+class ProviderProbeOutputLimitError extends Schema.TaggedError<
   ProviderProbeOutputLimitError,
   { readonly brand: unique symbol }
 >()("ProviderProbeOutputLimitError", {

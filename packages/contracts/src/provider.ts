@@ -1,31 +1,7 @@
 import * as Schema from "effect/Schema";
 import { IsoDateTime, ProviderThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ProjectId, ThreadId } from "./baseSchemas.ts";
-import {
-  getProviderAttachmentLimitError,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  ChatAttachment,
-} from "./chatAttachment.ts";
-import { ModelSelection } from "./modelSelection.ts";
-import { ProviderInteractionMode } from "./providerPolicy.ts";
 import { SignInUrl } from "./providerSetup.ts";
-
-export const ProviderSendTurnInput = Schema.Struct({
-  threadId: ThreadId,
-  /** Internal recovery: permits empty turns only for adapters supporting promptless continuation. */
-  continuation: Schema.optional(Schema.Boolean),
-  input: Schema.optional(
-    TrimmedNonEmptyString.check(Schema.isMaxLength(PROVIDER_SEND_TURN_MAX_INPUT_CHARS)),
-  ),
-  attachments: Schema.optional(
-    Schema.Array(ChatAttachment).check(
-      Schema.makeFilter((attachments) => getProviderAttachmentLimitError(attachments) ?? true),
-    ),
-  ),
-  modelSelection: Schema.optional(ModelSelection),
-  interactionMode: Schema.optional(ProviderInteractionMode),
-});
-export type ProviderSendTurnInput = typeof ProviderSendTurnInput.Type;
 
 export const ProviderUploadFeedbackInput = Schema.Struct({
   threadId: ThreadId,
@@ -90,13 +66,13 @@ export class ProviderMcpSignInError extends Schema.TaggedError<ProviderMcpSignIn
  * `runs-locally`: a command server, which agents start themselves; `insecure-address`: plain
  * HTTP to another machine, where T3 won't send a credential.
  */
-export const McpGatewayUnavailableReason = Schema.Literals([
+const McpGatewayUnavailableReason = Schema.Literals([
   "turned-off",
   "labs-off",
   "runs-locally",
   "insecure-address",
 ]);
-export type McpGatewayUnavailableReason = typeof McpGatewayUnavailableReason.Type;
+type McpGatewayUnavailableReason = typeof McpGatewayUnavailableReason.Type;
 
 /** One configured server as the gateway sees it. Never carries a secret, token or header. */
 export const McpGatewayServer = Schema.Struct({

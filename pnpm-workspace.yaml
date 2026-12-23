@@ -8,7 +8,6 @@ packages:
 # true = allowed to run build scripts; false mirrors the pnpm 10 behavior
 # where anything outside onlyBuiltDependencies was silently not built.
 allowBuilds:
-  browser-tabs-lock: false
   bufferutil: false
   core-js: false
   # No install script since Electron 44; ensure:electron runs install.js.
@@ -121,7 +120,7 @@ overrides:
   node-abi: 4.33.0
   lightningcss: "catalog:"
   tailwindcss: "catalog:"
-  # Ranges from @effect/platform-node, jsdom, unifont, Expo and libsql otherwise
+  # Ranges from @effect/platform-node, jsdom, unifont and libsql otherwise
   # settle on two patch releases of each major. Older majors stay as they are.
   "@types/ws@^8": "catalog:"
   "undici@^8": "catalog:"
@@ -139,8 +138,6 @@ packageExtensions:
     peerDependencies:
 
 patchedDependencies:
-  # Mobile's GB18030 TextDecoder polyfill imports these typings; their unused Node reference would
-  # give the React Native program Node's globals.
   mdast-util-math@3.0.0: patches/mdast-util-math@3.0.0.patch
   micromark-extension-llm-math@3.1.0: patches/micromark-extension-llm-math@3.1.0.patch
   "@legendapp/list@3.9.0": patches/@legendapp__list@3.9.0.patch
@@ -151,7 +148,7 @@ patchedDependencies:
   mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
   "@effect/vitest@4.2.0": patches/@effect__vitest@4.2.0.patch
   "@ff-labs/fff-node@0.11.0": patches/@ff-labs__fff-node@0.11.0.patch
-  # Exports the dependency-light subpaths mobile and the web diff parser import, re-measures
+  # Exports the dependency-light subpaths the web diff parser imports, re-measures
   # editor carets when the code font changes, stops the find bar reclaiming focus from the file,
   # keeps drag selections intact across virtualized scroll renders, and selects lines by their
   # numbers in a thread pop-out.
@@ -171,7 +168,7 @@ patchedDependencies:
   # reconnect then opens but the tester keeps waiting on the dead attempt and fails after 60s.
   # https://github.com/vitest-dev/vitest/issues/10166
   "@vitest/browser@5.1.2": patches/@vitest__browser@5.1.2.patch
-  # Hermes cannot parse the computed import for optional external codecs. Built-in ZIP codecs still work.
+  # Refuses optional external codecs instead of importing them. Built-in ZIP codecs still work.
   "@zip.js/zip.js@2.25.0": patches/@zip.js__zip.js@2.25.0.patch
   # The v2 SSE reader rescanned its whole buffer on every chunk, so one large OpenCode event
   # (tens of MB) blocked the server's event loop for seconds; it now scans only new text.

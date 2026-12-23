@@ -72,10 +72,7 @@ import { reuseUnchanged } from "./serverConfigProjection.ts";
 import { sameData } from "./sameData.ts";
 import { createEnvironmentSessionAtoms } from "./session.ts";
 
-export {
-  type PullRequestDiffLoadError,
-  PullRequestDiffCredentialRejectedError,
-} from "./pullRequestDiffHttp.ts";
+export { type PullRequestDiffLoadError } from "./pullRequestDiffHttp.ts";
 export * as PullRequestDiffLoader from "./pullRequestDiffHttp.ts";
 export {
   appendPullRequestRefreshLog,

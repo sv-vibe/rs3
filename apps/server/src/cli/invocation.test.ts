@@ -7,10 +7,10 @@ import * as Path from "effect/Path";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
-import { resolveRootCliCommand } from "./invocation.ts";
+import { resolveHostCliCommand } from "./invocation.ts";
 
-it.layer(NodeServices.layer)("root CLI commands", (it) => {
-  const rootCommand = (input: {
+it.layer(NodeServices.layer)("host CLI commands", (it) => {
+  const hostCommand = (input: {
     readonly node: string;
     readonly entry: string;
     readonly path?: string;
@@ -18,7 +18,8 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
     readonly executable?: boolean;
     readonly args?: ReadonlyArray<string>;
   }) =>
-    resolveRootCliCommand("browser setup", input.args).pipe(
+    resolveHostCliCommand("service restart", input.args).pipe(
+      Effect.map(({ command }) => command),
       Effect.provideService(HostProcess.ExecutablePath, input.node),
       Effect.provideService(HostProcess.Arguments, [input.node, input.entry]),
       Effect.provideService(HostProcess.IsExecutable, input.executable ?? false),
@@ -34,25 +35,6 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
     return bin;
   });
 
-  it.effect("keeps a user-installed Node reachable when the command runs under sudo", () =>
-    Effect.gen(function* () {
-      const npx = "/home/theo/.npm/_npx/abc/node_modules/t3/dist/bin.mjs";
-      expect(yield* rootCommand({ node: "/usr/bin/node", entry: npx })).toBe(
-        "sudo npx t3 browser setup",
-      );
-      expect(
-        yield* rootCommand({ node: "/home/theo/.nvm/versions/node/v24/bin/node", entry: npx }),
-      ).toBe('sudo env "PATH=$PATH" npx t3 browser setup');
-      expect(
-        yield* rootCommand({
-          node: "/home/theo/.local/node/bin/node",
-          entry: "/home/theo/.local/lib/node_modules/t3/dist/bin.mjs",
-          path: yield* pathWithT3,
-        }),
-      ).toBe('sudo env "PATH=$PATH" t3 browser setup');
-    }),
-  );
-
   it.effect("names this install's launcher when t3 is not on PATH", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -67,37 +49,35 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
         env: { T3CODE_CLI_PATH: shim },
       };
 
-      expect(yield* rootCommand(desktop)).toBe(`sudo '${shim}' browser setup`);
+      expect(yield* hostCommand(desktop)).toBe(`'${shim}' service restart`);
 
       // An unrelated `t3` on PATH, such as an older npm global, is another install's CLI.
-      expect(yield* rootCommand({ ...desktop, path: yield* pathWithT3 })).toBe(
-        `sudo '${shim}' browser setup`,
+      expect(yield* hostCommand({ ...desktop, path: yield* pathWithT3 })).toBe(
+        `'${shim}' service restart`,
       );
 
       // The link the app installs onto PATH leads to its own launcher, so plain `t3` is right.
       const linked = yield* fs.makeTempDirectoryScoped();
       yield* fs.symlink(shim, path.join(linked, "t3"));
-      expect(yield* rootCommand({ ...desktop, path: linked })).toBe(
-        'sudo env "PATH=$PATH" t3 browser setup',
-      );
+      expect(yield* hostCommand({ ...desktop, path: linked })).toBe("t3 service restart");
 
       expect(
-        yield* rootCommand({
+        yield* hostCommand({
           node: "/opt/t3/t3",
           entry: "/opt/t3/t3",
           executable: true,
         }),
-      ).toBe("sudo /opt/t3/t3 browser setup");
+      ).toBe("/opt/t3/t3 service restart");
 
       // A standalone executable started directly (systemd, no launcher) is still this install.
       expect(
-        yield* rootCommand({
+        yield* hostCommand({
           node: "/opt/t3/t3",
           entry: "/opt/t3/t3",
           executable: true,
           path: yield* pathWithT3,
         }),
-      ).toBe("sudo /opt/t3/t3 browser setup");
+      ).toBe("/opt/t3/t3 service restart");
 
       // The POSIX install script execs the versioned runtime instead of symlinking it.
       const runtime = path.join(home, "data/runtime/versions/1.0.0/t3");
@@ -115,19 +95,17 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
       yield* fs.writeFileString(installLauncher, posixLauncherScript(runtimeAlias), {
         mode: 0o755,
       });
-      expect(yield* rootCommand(installed)).toBe('sudo env "PATH=$PATH" t3 browser setup');
+      expect(yield* hostCommand(installed)).toBe("t3 service restart");
       const launcherAlias = path.join(home, "launcher-alias");
       yield* fs.makeDirectory(launcherAlias, { recursive: true });
       yield* fs.symlink(installLauncher, path.join(launcherAlias, "t3"));
-      expect(yield* rootCommand({ ...installed, path: launcherAlias })).toBe(
-        'sudo env "PATH=$PATH" t3 browser setup',
-      );
+      expect(yield* hostCommand({ ...installed, path: launcherAlias })).toBe("t3 service restart");
       yield* fs.writeFileString(installLauncher, posixLauncherScript(otherRuntime), {
         mode: 0o755,
       });
-      expect(yield* rootCommand(installed)).toBe(`sudo ${runtime} browser setup`);
+      expect(yield* hostCommand(installed)).toBe(`${runtime} service restart`);
       yield* fs.writeFileString(installLauncher, posixLauncherScript("./t3"), { mode: 0o755 });
-      expect(yield* rootCommand(installed)).toBe(`sudo ${runtime} browser setup`);
+      expect(yield* hostCommand(installed)).toBe(`${runtime} service restart`);
 
       // A global npm launcher runs the downloaded executable; PATH's `t3` is that launcher.
       const prefix = path.join(home, "npm");
@@ -141,18 +119,18 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
       );
       yield* fs.symlink(npmLauncher, path.join(prefix, "bin/t3"));
       expect(
-        yield* rootCommand({
+        yield* hostCommand({
           node: "/home/theo/.t3/runtime/versions/1.0.0/t3",
           entry: "/home/theo/.t3/runtime/versions/1.0.0/t3",
           executable: true,
           path: path.join(prefix, "bin"),
           env: { T3CODE_NPM_LAUNCHER_PATH: npmLauncher },
         }),
-      ).toBe('sudo env "PATH=$PATH" t3 browser setup');
+      ).toBe("t3 service restart");
 
       expect(
-        yield* rootCommand({ ...desktop, env: { T3CODE_CLI_PATH: path.join(home, "gone") } }),
-      ).toBe('sudo env "PATH=$PATH" t3 browser setup');
+        yield* hostCommand({ ...desktop, env: { T3CODE_CLI_PATH: path.join(home, "gone") } }),
+      ).toBe("t3 service restart");
     }),
   );
 });

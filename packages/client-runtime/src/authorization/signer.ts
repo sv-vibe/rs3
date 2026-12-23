@@ -36,8 +36,6 @@ export class DpopProofCreationError extends Schema.TaggedError<DpopProofCreation
   }
 }
 
-export const DpopSignerError = Schema.Union([DpopKeyLoadError, DpopProofCreationError]);
-export type DpopSignerError = typeof DpopSignerError.Type;
 export class DpopSigner extends Context.Service<
   DpopSigner,
   {

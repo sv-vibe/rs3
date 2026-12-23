@@ -46,7 +46,7 @@ const gitLabCliDecodeErrorContext = {
   cause: Schema.Defect(),
 };
 
-export class GitLabCliUnavailableError extends Schema.TaggedError<GitLabCliUnavailableError>()(
+class GitLabCliUnavailableError extends Schema.TaggedError<GitLabCliUnavailableError>()(
   "GitLabCliUnavailableError",
   gitLabCliExecutionErrorContext,
 ) {
@@ -85,7 +85,7 @@ export class GitLabCliRateLimitError extends Schema.TaggedError<GitLabCliRateLim
   }
 }
 
-export class GitLabMergeRequestNotFoundError extends Schema.TaggedError<GitLabMergeRequestNotFoundError>()(
+class GitLabMergeRequestNotFoundError extends Schema.TaggedError<GitLabMergeRequestNotFoundError>()(
   "GitLabMergeRequestNotFoundError",
   {
     ...gitLabCliExecutionErrorContext,
@@ -170,7 +170,7 @@ export class GitLabCliCommandError extends Schema.TaggedError<GitLabCliCommandEr
   }
 }
 
-export class GitLabMergeRequestListDecodeError extends Schema.TaggedError<GitLabMergeRequestListDecodeError>()(
+class GitLabMergeRequestListDecodeError extends Schema.TaggedError<GitLabMergeRequestListDecodeError>()(
   "GitLabMergeRequestListDecodeError",
   {
     ...gitLabCliDecodeErrorContext,
@@ -186,7 +186,7 @@ export class GitLabMergeRequestListDecodeError extends Schema.TaggedError<GitLab
   }
 }
 
-export class GitLabMergeRequestDecodeError extends Schema.TaggedError<GitLabMergeRequestDecodeError>()(
+class GitLabMergeRequestDecodeError extends Schema.TaggedError<GitLabMergeRequestDecodeError>()(
   "GitLabMergeRequestDecodeError",
   {
     ...gitLabCliDecodeErrorContext,
@@ -203,7 +203,7 @@ export class GitLabMergeRequestDecodeError extends Schema.TaggedError<GitLabMerg
   }
 }
 
-export class GitLabRepositoryDecodeError extends Schema.TaggedError<GitLabRepositoryDecodeError>()(
+class GitLabRepositoryDecodeError extends Schema.TaggedError<GitLabRepositoryDecodeError>()(
   "GitLabRepositoryDecodeError",
   {
     ...gitLabCliDecodeErrorContext,
@@ -225,7 +225,7 @@ export class GitLabRepositoryDecodeError extends Schema.TaggedError<GitLabReposi
   }
 }
 
-export class GitLabNamespaceDecodeError extends Schema.TaggedError<GitLabNamespaceDecodeError>()(
+class GitLabNamespaceDecodeError extends Schema.TaggedError<GitLabNamespaceDecodeError>()(
   "GitLabNamespaceDecodeError",
   {
     ...gitLabCliDecodeErrorContext,
@@ -242,7 +242,7 @@ export class GitLabNamespaceDecodeError extends Schema.TaggedError<GitLabNamespa
   }
 }
 
-export class GitLabMergeRequestBodyReadError extends Schema.TaggedError<GitLabMergeRequestBodyReadError>()(
+class GitLabMergeRequestBodyReadError extends Schema.TaggedError<GitLabMergeRequestBodyReadError>()(
   "GitLabMergeRequestBodyReadError",
   {
     operation: Schema.Literal("createMergeRequest"),

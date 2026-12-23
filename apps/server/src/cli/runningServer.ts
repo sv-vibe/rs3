@@ -19,7 +19,7 @@ import {
   readLiveServerRuntimeState,
 } from "../serverRuntimeState.ts";
 
-export class RunningServerUnreachableError extends Schema.TaggedError<RunningServerUnreachableError>()(
+class RunningServerUnreachableError extends Schema.TaggedError<RunningServerUnreachableError>()(
   "RunningServerUnreachableError",
   { origin: Schema.String, cause: Schema.Defect() },
 ) {
@@ -28,7 +28,7 @@ export class RunningServerUnreachableError extends Schema.TaggedError<RunningSer
   }
 }
 
-export class RunningServerNoReplyError extends Schema.TaggedError<RunningServerNoReplyError>()(
+class RunningServerNoReplyError extends Schema.TaggedError<RunningServerNoReplyError>()(
   "RunningServerNoReplyError",
   { origin: Schema.String, cause: Schema.Defect() },
 ) {

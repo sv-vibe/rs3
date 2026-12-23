@@ -28,6 +28,7 @@ vi.mock("./DesktopStartupRecovery.ts", () => ({ listen: Effect.void }));
 
 import * as DesktopApp from "./DesktopApp.ts";
 import * as DesktopAppActivation from "./DesktopAppActivation.ts";
+import * as DesktopInstance from "./DesktopInstance.ts";
 import * as DesktopAppIdentity from "./DesktopAppIdentity.ts";
 
 import * as DesktopCustomFrontend from "./DesktopCustomFrontend.ts";
@@ -91,6 +92,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
     const runApp = DesktopApp.program
       .pipe(
         Effect.provide(NodeCrypto.layer),
+        Effect.provideService(DesktopInstance.DesktopInstance, { configure: Effect.void }),
         Effect.provideService(DesktopAppIdentity.DesktopAppIdentity, {
           resolveUserDataPath: Effect.succeed("/isolated/userdata"),
           configure: stub.record("identity"),

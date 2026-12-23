@@ -104,10 +104,10 @@ export const IsExecutable = Context.Reference<boolean>("@t3tools/shared/HostProc
   defaultValue: () => NodeSea.isSea(),
 });
 
-export class HostnameLookupError extends Schema.TaggedError<HostnameLookupError>()(
-  "HostnameLookupError",
-  { hostname: Schema.String, cause: Schema.Defect() },
-) {
+class HostnameLookupError extends Schema.TaggedError<HostnameLookupError>()("HostnameLookupError", {
+  hostname: Schema.String,
+  cause: Schema.Defect(),
+}) {
   override get message(): string {
     return `Could not resolve ${this.hostname}.`;
   }

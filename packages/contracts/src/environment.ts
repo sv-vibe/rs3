@@ -30,8 +30,8 @@ export const ExecutionEnvironmentPlatformOs = Schema.Literals([
 ]);
 export type ExecutionEnvironmentPlatformOs = typeof ExecutionEnvironmentPlatformOs.Type;
 
-export const ExecutionEnvironmentPlatformArch = Schema.Literals(["arm64", "x64", "other"]);
-export type ExecutionEnvironmentPlatformArch = typeof ExecutionEnvironmentPlatformArch.Type;
+const ExecutionEnvironmentPlatformArch = Schema.Literals(["arm64", "x64", "other"]);
+type ExecutionEnvironmentPlatformArch = typeof ExecutionEnvironmentPlatformArch.Type;
 
 export const ENVIRONMENT_MACHINE_KINDS = [
   "server",
@@ -50,7 +50,7 @@ export const ENVIRONMENT_NAME_MAX_LENGTH = 64;
 /** The name a server gives itself in settings; empty means its machine name. */
 export const EnvironmentName = TrimmedString.check(Schema.isMaxLength(ENVIRONMENT_NAME_MAX_LENGTH));
 
-export const ExecutionEnvironmentPlatform = Schema.Struct({
+const ExecutionEnvironmentPlatform = Schema.Struct({
   os: ExecutionEnvironmentPlatformOs,
   arch: ExecutionEnvironmentPlatformArch,
   machine: ForwardCompatibleOptional(EnvironmentMachineKind),
@@ -62,7 +62,7 @@ export type ThreadEnvMode = typeof ThreadEnvMode.Type;
 
 export const WorktreeSubmodules = Schema.Literals(["recursive", "top-level", "none"]);
 export type WorktreeSubmodules = typeof WorktreeSubmodules.Type;
-export type ExecutionEnvironmentPlatform = typeof ExecutionEnvironmentPlatform.Type;
+type ExecutionEnvironmentPlatform = typeof ExecutionEnvironmentPlatform.Type;
 
 export const ExecutionEnvironmentCapabilities = Schema.Struct({
   repositoryIdentity: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -215,19 +215,19 @@ export const ExecutionEnvironmentDescriptor = Schema.Struct({
 });
 export type ExecutionEnvironmentDescriptor = typeof ExecutionEnvironmentDescriptor.Type;
 
-export const RepositoryIdentityLocator = Schema.Struct({
+const RepositoryIdentityLocator = Schema.Struct({
   source: Schema.Literal("git-remote"),
   remoteName: GitRefName,
   remoteUrl: TrimmedNonEmptyString,
 });
-export type RepositoryIdentityLocator = typeof RepositoryIdentityLocator.Type;
+type RepositoryIdentityLocator = typeof RepositoryIdentityLocator.Type;
 
-export const RepositoryOrigin = Schema.Struct({
+const RepositoryOrigin = Schema.Struct({
   canonicalKey: TrimmedNonEmptyString,
   remoteUrl: Schema.optionalKey(TrimmedNonEmptyString),
   displayName: Schema.optionalKey(TrimmedNonEmptyString),
 });
-export type RepositoryOrigin = typeof RepositoryOrigin.Type;
+type RepositoryOrigin = typeof RepositoryOrigin.Type;
 
 export const RepositoryIdentity = Schema.Struct({
   canonicalKey: TrimmedNonEmptyString,

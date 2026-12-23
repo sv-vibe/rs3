@@ -87,7 +87,7 @@ export class HtmlRenderImagesNotFoundError extends Schema.TaggedError<HtmlRender
   }
 }
 
-export class HtmlRenderLocalImagesDeniedError extends Schema.TaggedError<HtmlRenderLocalImagesDeniedError>()(
+class HtmlRenderLocalImagesDeniedError extends Schema.TaggedError<HtmlRenderLocalImagesDeniedError>()(
   "HtmlRenderLocalImagesDeniedError",
   { paths: Schema.Array(Schema.String) },
 ) {
@@ -96,7 +96,7 @@ export class HtmlRenderLocalImagesDeniedError extends Schema.TaggedError<HtmlRen
   }
 }
 
-export class HtmlRenderImageTooLargeError extends Schema.TaggedError<HtmlRenderImageTooLargeError>()(
+class HtmlRenderImageTooLargeError extends Schema.TaggedError<HtmlRenderImageTooLargeError>()(
   "HtmlRenderImageTooLargeError",
   { path: Schema.String, sizeBytes: Schema.Number },
 ) {
@@ -105,7 +105,7 @@ export class HtmlRenderImageTooLargeError extends Schema.TaggedError<HtmlRenderI
   }
 }
 
-export class HtmlRenderPageTooLargeError extends Schema.TaggedError<HtmlRenderPageTooLargeError>()(
+class HtmlRenderPageTooLargeError extends Schema.TaggedError<HtmlRenderPageTooLargeError>()(
   "HtmlRenderPageTooLargeError",
   { sizeBytes: Schema.Number },
 ) {

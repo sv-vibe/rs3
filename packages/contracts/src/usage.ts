@@ -73,8 +73,8 @@ export const UsageSourceFingerprint = Schema.Struct({
 });
 export type UsageSourceFingerprint = typeof UsageSourceFingerprint.Type;
 
-export const UsageSourceStatus = Schema.Literals(["ok", "missing", "partial", "failed"]);
-export type UsageSourceStatus = typeof UsageSourceStatus.Type;
+const UsageSourceStatus = Schema.Literals(["ok", "missing", "partial", "failed"]);
+type UsageSourceStatus = typeof UsageSourceStatus.Type;
 
 export const UsageSource = Schema.Struct({
   fingerprint: UsageSourceFingerprint,

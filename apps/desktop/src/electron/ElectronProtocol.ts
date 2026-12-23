@@ -43,7 +43,7 @@ export class ElectronProtocolRegistrationError extends Schema.TaggedError<Electr
   }
 }
 
-export class ElectronProtocolUnregistrationError extends Schema.TaggedError<ElectronProtocolUnregistrationError>()(
+class ElectronProtocolUnregistrationError extends Schema.TaggedError<ElectronProtocolUnregistrationError>()(
   "ElectronProtocolUnregistrationError",
   {
     scheme: Schema.String,

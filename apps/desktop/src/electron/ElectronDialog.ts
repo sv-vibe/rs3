@@ -53,7 +53,7 @@ export class ElectronDialogShowMessageBoxError extends Schema.TaggedError<Electr
   }
 }
 
-export class ElectronDialogShowErrorBoxError extends Schema.TaggedError<ElectronDialogShowErrorBoxError>()(
+class ElectronDialogShowErrorBoxError extends Schema.TaggedError<ElectronDialogShowErrorBoxError>()(
   "ElectronDialogShowErrorBoxError",
   {
     titleLength: Schema.Number,

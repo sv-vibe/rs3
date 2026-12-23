@@ -104,7 +104,7 @@ export const ChatUnknownAttachment = Schema.Struct({
 });
 export type ChatUnknownAttachment = typeof ChatUnknownAttachment.Type;
 
-export const UploadChatImageAttachment = Schema.Struct({
+const UploadChatImageAttachment = Schema.Struct({
   id: Schema.optional(ChatAttachmentId),
   type: Schema.Literal("image"),
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
@@ -114,7 +114,7 @@ export const UploadChatImageAttachment = Schema.Struct({
     Schema.isMaxLength(PROVIDER_SEND_TURN_MAX_IMAGE_DATA_URL_CHARS),
   ),
 });
-export type UploadChatImageAttachment = typeof UploadChatImageAttachment.Type;
+type UploadChatImageAttachment = typeof UploadChatImageAttachment.Type;
 
 export const ChatAttachment = Schema.Union([
   ChatImageAttachment,

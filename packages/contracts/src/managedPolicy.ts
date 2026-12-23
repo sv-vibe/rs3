@@ -75,7 +75,7 @@ export const ManagedPolicyLimits = Schema.Struct({
 export type ManagedPolicyLimits = typeof ManagedPolicyLimits.Type;
 
 /** The limits clients see: what the server enforces, which can be broader than the file says. */
-export const ManagedPolicySummaryLimits = Schema.Struct({
+const ManagedPolicySummaryLimits = Schema.Struct({
   maxRuntimeMode: Schema.optionalKey(RuntimeMode),
   clients: Schema.optionalKey(Schema.NonEmptyArray(ManagedPolicyClient)),
 
@@ -99,7 +99,7 @@ export const ManagedPolicySummaryLimits = Schema.Struct({
   ),
   /** No `feedUrl`: it can carry a token, and only the desktop app, which reads the file, uses it. */
 });
-export type ManagedPolicySummaryLimits = typeof ManagedPolicySummaryLimits.Type;
+type ManagedPolicySummaryLimits = typeof ManagedPolicySummaryLimits.Type;
 
 /**
  * Where the policy itself lives, for administrators who deploy only a pointer. `url` serves a JWT

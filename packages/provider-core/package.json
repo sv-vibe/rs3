@@ -32,7 +32,6 @@
     "./server/pathExpansion": "./src/server/pathExpansion.ts",
     "./server/processGroup": "./src/server/processGroup.ts",
     "./server/ProviderAdapter": "./src/server/ProviderAdapter.ts",
-    "./server/providerAuthFlow": "./src/server/providerAuthFlow.ts",
     "./server/ProviderContinuationRequests": "./src/server/ProviderContinuationRequests.ts",
     "./server/ProviderEventLoggers": "./src/server/ProviderEventLoggers.ts",
     "./server/ProviderHost": "./src/server/ProviderHost.ts",

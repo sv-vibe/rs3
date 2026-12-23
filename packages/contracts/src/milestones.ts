@@ -128,7 +128,7 @@ export const MilestoneEvent = Schema.Union([
 ]);
 export type MilestoneEvent = typeof MilestoneEvent.Type;
 
-export const MilestoneEventType = Schema.Literals([
+const MilestoneEventType = Schema.Literals([
   "thread.run_settled",
   "thread.needs_input",
   "thread.input_resolved",
@@ -140,7 +140,7 @@ export const MilestoneEventType = Schema.Literals([
   "workflow.run_resumed",
   "workflow.run_ended",
 ]);
-export type MilestoneEventType = typeof MilestoneEventType.Type;
+type MilestoneEventType = typeof MilestoneEventType.Type;
 
 export const MilestoneFilter = Schema.Struct({
   types: Schema.optional(Schema.Array(MilestoneEventType)),

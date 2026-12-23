@@ -63,7 +63,7 @@ export const ProjectTrackedFolder = Schema.Struct({
 export type ProjectTrackedFolder = typeof ProjectTrackedFolder.Type;
 
 /** The folders a caller adds to a project. Which repositories sit inside it is the server's to say. */
-export const ProjectAddedFolders = Schema.Array(
+const ProjectAddedFolders = Schema.Array(
   ProjectTrackedFolder.mapFields(Struct.omit(["discovered"])),
 ).check(Schema.isMaxLength(PROJECT_TRACKED_FOLDERS_MAX));
 
@@ -315,11 +315,11 @@ export const ProjectSearchContentsInput = Schema.Struct({
 });
 export type ProjectSearchContentsInput = typeof ProjectSearchContentsInput.Type;
 
-export const ProjectContentMatchRange = Schema.Struct({
+const ProjectContentMatchRange = Schema.Struct({
   start: NonNegativeInt,
   end: NonNegativeInt,
 });
-export type ProjectContentMatchRange = typeof ProjectContentMatchRange.Type;
+type ProjectContentMatchRange = typeof ProjectContentMatchRange.Type;
 
 export const ProjectContentMatch = Schema.Struct({
   path: Schema.NonEmptyString,

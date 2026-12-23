@@ -172,12 +172,6 @@ export const KeybindingShortcut = Schema.Struct({
 });
 export type KeybindingShortcut = typeof KeybindingShortcut.Type;
 
-export const PreviewForwardedShortcut = Schema.Struct({
-  command: KeybindingCommand,
-  shortcut: KeybindingShortcut,
-});
-export type PreviewForwardedShortcut = typeof PreviewForwardedShortcut.Type;
-
 const KeybindingWhenNodeRef = Schema.suspend(
   (): Schema.Codec<KeybindingWhenNode> => KeybindingWhenNode,
 );

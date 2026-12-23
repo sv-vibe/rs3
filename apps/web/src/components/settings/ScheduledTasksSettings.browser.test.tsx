@@ -34,7 +34,7 @@ const task: ScheduledTask = {
   threadId: ThreadId.make("older-thread"),
   sendMode: "queue",
   workspaceStrategy: { type: "root" },
-  modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+  modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.4" },
   runtimeMode: "full-access",
   interactionMode: "default",
   createdBy: "user",
@@ -55,7 +55,7 @@ const threadFamilyRead = {
     {
       id: task.threadId,
       title: "Fix login bug",
-      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" },
+      modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.5" },
     },
   ],
 };
@@ -210,7 +210,7 @@ function setupEffortTask() {
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([
     {
       instanceId: selection.instanceId,
-      driver: ProviderDriverKind.make("codex"),
+      driver: ProviderDriverKind.make("opencode"),
       enabled: true,
       installed: true,
       version: null,

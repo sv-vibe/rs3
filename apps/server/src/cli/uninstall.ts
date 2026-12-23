@@ -28,10 +28,10 @@ import * as CliService from "./service.ts";
 import { awaitDetachedSpawn } from "../process/windowsVerbatimSpawn.ts";
 import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
 
-export class CliUninstallError extends Schema.TaggedError<CliUninstallError>()(
-  "CliUninstallError",
-  { reason: Schema.String, cause: Schema.optional(Schema.Defect()) },
-) {
+class CliUninstallError extends Schema.TaggedError<CliUninstallError>()("CliUninstallError", {
+  reason: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {
   override get message(): string {
     return this.reason;
   }

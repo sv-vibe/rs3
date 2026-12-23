@@ -99,11 +99,11 @@ const OrchestratorMcpTargetOptionsFromRecord = Schema.Record(
   ),
 );
 
-export const OrchestratorMcpTargetOptions = Schema.Union([
+const OrchestratorMcpTargetOptions = Schema.Union([
   Schema.Array(ProviderOptionSelection),
   OrchestratorMcpTargetOptionsFromRecord,
 ]);
-export type OrchestratorMcpTargetOptions = typeof OrchestratorMcpTargetOptions.Type;
+type OrchestratorMcpTargetOptions = typeof OrchestratorMcpTargetOptions.Type;
 
 const OrchestratorMcpModelSelectionJsonSchema = Schema.toJsonSchemaDocument(
   Schema.Struct({
@@ -153,7 +153,7 @@ export const OrchestratorMcpInteractionMode = Schema.Union([
 ]);
 export type OrchestratorMcpInteractionMode = typeof OrchestratorMcpInteractionMode.Type;
 
-export const OrchestratorMcpTaskRole = Schema.Literals([
+const OrchestratorMcpTaskRole = Schema.Literals([
   "implementation",
   "research",
   "review",
@@ -161,9 +161,9 @@ export const OrchestratorMcpTaskRole = Schema.Literals([
   "test",
   "general",
 ]);
-export type OrchestratorMcpTaskRole = typeof OrchestratorMcpTaskRole.Type;
+type OrchestratorMcpTaskRole = typeof OrchestratorMcpTaskRole.Type;
 
-export const OrchestratorMcpDelegatedTaskStatus = Schema.Literals([
+const OrchestratorMcpDelegatedTaskStatus = Schema.Literals([
   "queued",
   "starting",
   "running",
@@ -173,15 +173,15 @@ export const OrchestratorMcpDelegatedTaskStatus = Schema.Literals([
   "cancelled",
   "interrupted",
 ]);
-export type OrchestratorMcpDelegatedTaskStatus = typeof OrchestratorMcpDelegatedTaskStatus.Type;
+type OrchestratorMcpDelegatedTaskStatus = typeof OrchestratorMcpDelegatedTaskStatus.Type;
 
-export const OrchestratorMcpTerminalDelegatedTaskStatus = Schema.Literals([
+const OrchestratorMcpTerminalDelegatedTaskStatus = Schema.Literals([
   "completed",
   "failed",
   "cancelled",
   "interrupted",
 ]);
-export type OrchestratorMcpTerminalDelegatedTaskStatus =
+type OrchestratorMcpTerminalDelegatedTaskStatus =
   typeof OrchestratorMcpTerminalDelegatedTaskStatus.Type;
 
 export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
@@ -346,14 +346,14 @@ export const OrchestratorMcpTaskCancelResult = Schema.Struct({
 });
 export type OrchestratorMcpTaskCancelResult = typeof OrchestratorMcpTaskCancelResult.Type;
 
-export const OrchestratorMcpCreateThreadRequest = Schema.Struct({
+const OrchestratorMcpCreateThreadRequest = Schema.Struct({
   prompt: Schema.optional(OrchestratorMcpPrompt),
   title: Schema.optional(OrchestratorMcpTitle),
   target: Schema.optional(OrchestratorMcpTarget),
   runtimeMode: Schema.optional(OrchestratorMcpRuntimeMode),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
 });
-export type OrchestratorMcpCreateThreadRequest = typeof OrchestratorMcpCreateThreadRequest.Type;
+type OrchestratorMcpCreateThreadRequest = typeof OrchestratorMcpCreateThreadRequest.Type;
 
 export const OrchestratorMcpCreateThreadsInput = Schema.Struct({
   threads: Schema.Array(OrchestratorMcpCreateThreadRequest).check(
@@ -364,13 +364,13 @@ export const OrchestratorMcpCreateThreadsInput = Schema.Struct({
 });
 export type OrchestratorMcpCreateThreadsInput = typeof OrchestratorMcpCreateThreadsInput.Type;
 
-export const OrchestratorMcpCreatedThreadStatus = Schema.Union([
+const OrchestratorMcpCreatedThreadStatus = Schema.Union([
   Schema.Literal("idle"),
   Schema.Literal("preparing"),
   OrchestratorMcpDelegatedTaskStatus,
   Schema.Literal("rolled_back"),
 ]);
-export type OrchestratorMcpCreatedThreadStatus = typeof OrchestratorMcpCreatedThreadStatus.Type;
+type OrchestratorMcpCreatedThreadStatus = typeof OrchestratorMcpCreatedThreadStatus.Type;
 
 export const OrchestratorMcpCreatedThread = Schema.Struct({
   threadId: ThreadId,
@@ -445,7 +445,7 @@ export const OrchestratorMcpThreadPullRequest = Schema.Struct({
 export type OrchestratorMcpThreadPullRequest = typeof OrchestratorMcpThreadPullRequest.Type;
 
 /** Background work still open on the thread, as its provider reported it. */
-export const OrchestratorMcpThreadBackgroundTask = Schema.Struct({
+const OrchestratorMcpThreadBackgroundTask = Schema.Struct({
   taskId: TrimmedNonEmptyString,
   /** The run that started this task, when known. It can precede the latest run. */
   runId: Schema.optional(RunId),
@@ -455,7 +455,7 @@ export const OrchestratorMcpThreadBackgroundTask = Schema.Struct({
   awaited: Schema.optional(Schema.Literal(true)),
   childThreadId: Schema.optional(ThreadId),
 });
-export type OrchestratorMcpThreadBackgroundTask = typeof OrchestratorMcpThreadBackgroundTask.Type;
+type OrchestratorMcpThreadBackgroundTask = typeof OrchestratorMcpThreadBackgroundTask.Type;
 
 export const OrchestratorMcpThreadListItem = Schema.Struct({
   threadId: ThreadId,
@@ -756,7 +756,7 @@ export const OrchestratorMcpModelOption = Schema.Struct({
 });
 export type OrchestratorMcpModelOption = typeof OrchestratorMcpModelOption.Type;
 
-export const OrchestratorMcpProviderCapability = Schema.Struct({
+const OrchestratorMcpProviderCapability = Schema.Struct({
   providerInstanceId: ProviderInstanceId,
   driverKind: ProviderDriverKind,
   displayName: Schema.NullOr(Schema.String),
@@ -777,15 +777,15 @@ export const OrchestratorMcpProviderCapability = Schema.Struct({
   canRunCrossProviderChildTask: Schema.Boolean,
   constraints: Schema.Array(Schema.String),
 });
-export type OrchestratorMcpProviderCapability = typeof OrchestratorMcpProviderCapability.Type;
+type OrchestratorMcpProviderCapability = typeof OrchestratorMcpProviderCapability.Type;
 
 /** One message of a conversation moved here from another environment. */
-export const OrchestratorMcpImportedMessage = Schema.Struct({
+const OrchestratorMcpImportedMessage = Schema.Struct({
   role: Schema.Literals(["user", "assistant"]),
   text: Schema.String.check(Schema.isMaxLength(200_000)),
   createdAt: IsoDateTime,
 });
-export type OrchestratorMcpImportedMessage = typeof OrchestratorMcpImportedMessage.Type;
+type OrchestratorMcpImportedMessage = typeof OrchestratorMcpImportedMessage.Type;
 
 const MAX_HANDOFF_SUBAGENT_BRANCHES = 500;
 
