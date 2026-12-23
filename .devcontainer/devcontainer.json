@@ -1,4 +1,4 @@
-// Dev container for T3 Code. Mirrors CI (ubuntu-24.04, Node 26, Rust stable)
+// Dev container for T3 Code. Ubuntu 24.04, Node 26, Rust stable
 // and the canonical setup in docs/operations/00_development.md: global `vp`, `vp i`.
 // Contributor doc: docs/operations/01_devcontainer.md
 {
@@ -11,7 +11,7 @@
       "version": "26"
     },
     // native/resource-monitor (edition 2024, needs stable >= 1.85). The server
-    // degrades gracefully without the binary, but CI checks cargo fmt + test.
+    // degrades gracefully without the binary, but `cargo fmt` and `cargo test` need it.
     "ghcr.io/devcontainers/features/rust:1": {}
   },
   "hostRequirements": {
@@ -32,8 +32,6 @@
     // Root node_modules holds the whole pnpm virtual store (.pnpm), so one
     // volume keeps the heavy tree off the slow macOS/Windows bind mount.
     // Scoped by devcontainerId so parallel checkouts do not share it.
-    // Codespaces note: prebuild snapshots exclude volumes; drop these mounts
-    // if prebuilt codespaces become the primary workflow.
     "source=t3code-node-modules-${devcontainerId},target=${containerWorkspaceFolder}/node_modules,type=volume"
   ],
   "onCreateCommand": "bash .devcontainer/on-create.sh",
@@ -50,9 +48,6 @@
     }
   },
   "customizations": {
-    "codespaces": {
-      "openFiles": ["docs/operations/01_devcontainer.md"]
-    },
     "vscode": {
       "extensions": ["oxc.oxc-vscode", "rust-lang.rust-analyzer"],
       "settings": {

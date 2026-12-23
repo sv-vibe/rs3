@@ -17,7 +17,7 @@ machine, which alternates them (A B, then B A) so drift lands on both sides.
 
 [`scripts/metrics/core`](../../scripts/metrics/core) is what the benchmarks share: the alternating
 rounds, the machine watcher that warns when other processes competed with a run, the bootstrap
-comparison and A/A noise floors, the fake GitLab, and the 40-file branch the web and mobile runs
+comparison and A/A noise floors, the fake GitLab, and the 40-file branch the web runs
 seed. A benchmark imports shared code from `core`, never from another benchmark.
 
 ## Wire and payload budgets
@@ -46,7 +46,7 @@ Core wire invariants:
   ([`threadHistoryMerge.ts`](../../packages/client-runtime/src/state/threadHistoryMerge.ts)). A
   cold open whose newest turn is longer than the window does the same for a client that accepts
   `historyGapCursor`: it gets the turn's prompt, a gap, and the turn's latest rows. Only a timeline
-  that draws gaps may ask: the web chat view and the mobile thread feed do (`TimelineHistoryGaps`).
+  that draws gaps may ask, as the web chat view does (`TimelineHistoryGaps`).
   Pages beside a gap are placed by turn-item ordinal, so the server never detaches a thread that
   shows a fork's ancestry. Rows below a jump's gap can start mid-run, with their prompt unloaded.
 - **No raw tool bodies on thread snapshots.** Raw command output, dynamic-tool result bodies, and
