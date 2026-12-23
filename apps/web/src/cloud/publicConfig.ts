@@ -78,36 +78,20 @@ export function resolveCloudPublicConfig(): CloudPublicConfig {
 let desktopRelayTelemetry: boolean | null = null;
 let serverRelayTelemetry: boolean | null = null;
 
-// This device's telemetry choice. Unknown until it loads, and nothing is sent until then.
-let clientTelemetryTier: TelemetryTier | null = null;
+// rs3 collects no analytics, so this device always reports off.
+const clientTelemetryTier: TelemetryTier = "off";
 
-/** Relay traces need this device's choice and the permission of its server or desktop shell. */
-export const relayTracingConsent = makeConsent(
-  () =>
-    clientTelemetryTier !== null &&
-    clientTelemetryTier !== "off" &&
-    relayTelemetryEnabled() === true,
-);
+/** Relay traces went to T3's own collector; nothing may send them. */
+export const relayTracingConsent = makeConsent(() => false);
 
 export function setServerRelayTelemetry(allowed: boolean | null): void {
   serverRelayTelemetry = allowed;
   relayTracingConsent.update();
 }
 
-export function setClientTelemetryTier(tier: TelemetryTier | null): void {
-  clientTelemetryTier = tier;
-  relayTracingConsent.update();
-}
+export const getClientTelemetryTier = (): TelemetryTier => clientTelemetryTier;
 
-export const getClientTelemetryTier = () => clientTelemetryTier;
-
-// The settings store imports the connection modules, so it registers its reader here instead.
-let readClientLabs: () => ReadonlyArray<string> = () => [];
-export function setClientLabsReader(read: () => ReadonlyArray<string>): void {
-  readClientLabs = read;
-}
-/** Names of the Labs toggles that are on in this browser, sent to hosts at Full only. */
-export const getClientLabs = () => (clientTelemetryTier === "full" ? readClientLabs() : []);
+export const getClientLabs = (): ReadonlyArray<string> => [];
 
 export function relayTelemetryEnabled(): boolean | null {
   if (typeof window === "undefined") return true;
