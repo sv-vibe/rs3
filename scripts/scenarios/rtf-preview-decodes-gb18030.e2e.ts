@@ -1,5 +1,6 @@
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 // A Simplified Chinese RTF saved with the GB18030 code page (\ansicpg54936).
@@ -15,8 +16,7 @@ test(
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("notes.rtf");
-    await screen.getByRole("option", "notes.rtf", { exact: false }).tap();
+    await pickFile(browser, screen, "notes.rtf");
 
     const document = browser.frameLocator('iframe[title^="notes.rtf"]');
     try {

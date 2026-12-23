@@ -2,6 +2,7 @@
 import { expect } from "e2e";
 import JSZip from "jszip";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 async function workbook() {
@@ -37,8 +38,7 @@ test(
     await t3.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("budget.xlsx");
-    await screen.getByRole("option", "budget.xlsx", { exact: false }).tap();
+    await pickFile(browser, screen, "budget.xlsx");
     const grid = screen.getByRole("grid", "Budget");
     // Cold dev servers can reload while optimizing the Office workers.
     await grid.waitFor({ timeout: 120_000 });

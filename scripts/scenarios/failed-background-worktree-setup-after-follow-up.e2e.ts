@@ -62,6 +62,16 @@ test(
         );
       }).pipe(Effect.scoped, Effect.timeout("30 seconds")),
     );
+    // Default scripts are server-wide, so later scenarios would get this one too.
+    await using _scripts = {
+      [Symbol.asyncDispose]: () =>
+        runPromise(
+          Effect.gen(function* () {
+            const client = yield* rpcClient(T3_HOME, app.baseUrl);
+            yield* client["server.updateSettings"]({ patch: { defaultProjectScripts: [] } });
+          }).pipe(Effect.scoped),
+        ),
+    };
     const { cli } = makeState(T3_HOME);
     const { stdout } = await runPromise(
       cli([

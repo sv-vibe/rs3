@@ -1,5 +1,6 @@
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 const notebook = JSON.stringify({
@@ -33,8 +34,7 @@ test(
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("analysis.ipynb");
-    await screen.getByRole("option", "analysis.ipynb", { exact: false }).tap();
+    await pickFile(browser, screen, "analysis.ipynb");
     const result = browser
       .locator("pre")
       .filter({ hasText: "Finished", hasNotText: "display(" })

@@ -1,5 +1,6 @@
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 test(
@@ -14,11 +15,7 @@ test(
     await t3.open();
     await screen.getByTestId("composer-editor").waitFor();
     await browser.keyboard.press("Control+p");
-    const readme = screen.getByRole("option", /^README\.md/);
-    await readme.waitFor();
-    await screen.getByPlaceholder("Search files…").fill("release.md");
-    await readme.waitFor({ state: "detached" });
-    await screen.getByRole("option", "release.md", { exact: false }).tap();
+    await pickFile(browser, screen, "release.md");
     await screen.getByRole("button", "Show rendered markdown").tap();
     await screen.getByText("Background for this release.", { exact: false }).waitFor();
     await app.screenshot("list-fence-reference");

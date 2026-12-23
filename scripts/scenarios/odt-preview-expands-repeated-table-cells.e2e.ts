@@ -1,6 +1,7 @@
 import { expect } from "e2e";
 import JSZip from "jszip";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 // A 2 by 2 table stored the compact way ODF allows: one row repeated twice, one cell repeated twice.
@@ -26,8 +27,7 @@ test(
     await expect(screen.getByText("fixture turn complete", { exact: false })).toBeVisible();
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("decisions.odt");
-    await screen.getByRole("option", "decisions.odt", { exact: false }).tap();
+    await pickFile(browser, screen, "decisions.odt");
 
     // The first document preview loads its worker, which a cold Vite cache optimizes on demand.
     await expect(screen.getByText("1 page", { exact: false })).toBeVisible({ timeout: 120_000 });

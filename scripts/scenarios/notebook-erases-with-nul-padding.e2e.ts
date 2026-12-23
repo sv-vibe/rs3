@@ -1,5 +1,6 @@
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 test(
@@ -31,11 +32,7 @@ test(
     await t3.open();
     await screen.getByTestId("composer-editor").waitFor();
     await browser.keyboard.press("Control+p");
-    const readme = screen.getByRole("option", /^README\.md/);
-    await readme.waitFor();
-    await screen.getByPlaceholder("Search files…").fill("results.ipynb");
-    await readme.waitFor({ state: "detached" });
-    await screen.getByRole("option", "results.ipynb", { exact: false }).tap();
+    await pickFile(browser, screen, "results.ipynb");
 
     const output = screen.getByText(/Done/);
     await output.waitFor();

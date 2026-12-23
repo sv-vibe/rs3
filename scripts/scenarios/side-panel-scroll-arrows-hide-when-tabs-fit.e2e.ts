@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 test(
@@ -23,8 +24,7 @@ test(
     await screen.getByRole("button", "Files F", { exact: true }).tap();
     for (const name of names) {
       await browser.keyboard.press("Control+p");
-      await screen.getByPlaceholder("Search files…").fill(name);
-      await screen.getByRole("option", name, { exact: false }).tap();
+      await pickFile(browser, screen, name);
       await screen
         .getByRole("button", `Close ${name}`, { exact: true })
         .waitFor({ state: "attached" });

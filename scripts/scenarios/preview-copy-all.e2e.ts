@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 const rows = Array.from({ length: 6500 }, (_, index) => `Event ${index + 1} ${"x".repeat(180)}`);
@@ -39,8 +40,7 @@ test(
       ["events.log", log, 0],
     ] as const) {
       await browser.keyboard.press("Control+p");
-      await screen.getByPlaceholder("Search files…").fill(name);
-      await screen.getByRole("option", name, { exact: false }).tap();
+      await pickFile(browser, screen, name);
       const selector = `[data-preview-row="${row}"]`;
       await browser.locator(selector).filter({ hasText: "Event 1" }).waitFor();
       await browser.evaluate((selector) => {

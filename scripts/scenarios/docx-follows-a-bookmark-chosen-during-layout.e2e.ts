@@ -2,6 +2,7 @@
 import { expect } from "e2e";
 import JSZip from "jszip";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 async function documentWithContents() {
@@ -60,8 +61,7 @@ test(
     await t3.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("guide.docx");
-    await screen.getByRole("option", "guide.docx", { exact: false }).tap();
+    await pickFile(browser, screen, "guide.docx");
     await browser.locator('html[data-docx-layout-held="true"]').waitFor({
       state: "attached",
       timeout: 40_000,
@@ -90,8 +90,7 @@ test(
     await t3.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("guide.docx");
-    await screen.getByRole("option", "guide.docx", { exact: false }).tap();
+    await pickFile(browser, screen, "guide.docx");
     await browser.locator('html[data-docx-layout-held="true"]').waitFor();
     await screen.getByRole("link", "Appendix", { exact: true }).tap();
 

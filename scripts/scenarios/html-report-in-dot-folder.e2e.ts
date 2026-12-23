@@ -1,5 +1,6 @@
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 test(
@@ -14,8 +15,7 @@ test(
     await expect(screen.getByText("fixture turn complete", { exact: false })).toBeVisible();
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("report.html");
-    await screen.getByRole("option", "report.html", { exact: false }).tap();
+    await pickFile(browser, screen, "report.html");
 
     const document = browser.frameLocator('iframe[title=".reports/report.html"]');
     try {

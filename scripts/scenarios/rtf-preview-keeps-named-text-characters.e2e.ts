@@ -1,5 +1,6 @@
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 // Java's RTFEditorKit writing "Account<em space>Name<en space>Jean<nonbreaking hyphen>Luc".
@@ -20,8 +21,7 @@ test(
     await expect(screen.getByText("fixture turn complete", { exact: false })).toBeVisible();
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("contacts.rtf");
-    await screen.getByRole("option", "contacts.rtf", { exact: false }).tap();
+    await pickFile(browser, screen, "contacts.rtf");
 
     // The first document preview loads its worker, which a cold Vite cache optimizes on demand.
     await expect(screen.getByText("1 page", { exact: false })).toBeVisible({ timeout: 120_000 });

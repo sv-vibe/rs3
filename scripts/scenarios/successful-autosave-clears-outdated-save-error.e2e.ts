@@ -2,6 +2,7 @@
 import { expect } from "e2e";
 import * as FileSystem from "effect/FileSystem";
 
+import { pickFile } from "./pickFile.ts";
 import { runPromise, test, WEB } from "./t3.ts";
 
 test(
@@ -46,8 +47,7 @@ test(
       .getByRole("button", "Fork from this response", { exact: true })
       .waitFor({ state: "attached" });
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("notes.txt");
-    await screen.getByRole("option", "notes.txt", { exact: false }).tap();
+    await pickFile(browser, screen, "notes.txt");
     const editor = screen.getByRole("textbox", "notes.txt", { exact: true });
     await editor.waitFor({ state: "visible", timeout: 30_000 });
     await editor.tap();

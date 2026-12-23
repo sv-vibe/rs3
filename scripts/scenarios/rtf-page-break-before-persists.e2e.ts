@@ -1,5 +1,6 @@
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 const CHAPTERS = String.raw`{\rtf1\ansi\pard\pagebb Chapter one\par
@@ -17,11 +18,7 @@ test(
     await expect(screen.getByText("fixture turn complete", { exact: false })).toBeVisible();
 
     await browser.keyboard.press("Control+p");
-    const readme = screen.getByRole("option", "README.md", { exact: false });
-    await readme.waitFor();
-    await screen.getByPlaceholder("Search files…").fill("chapters.rtf");
-    await readme.waitFor({ state: "hidden" });
-    await screen.getByRole("option", "chapters.rtf", { exact: false }).tap();
+    await pickFile(browser, screen, "chapters.rtf");
 
     // The first document preview loads its worker, which a cold Vite cache optimizes on demand.
     const document = browser.frameLocator('iframe[title^="chapters.rtf"]');

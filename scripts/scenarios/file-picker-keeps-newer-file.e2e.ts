@@ -3,6 +3,7 @@ import type { EnvironmentId, ProjectSearchEntriesInput } from "@t3tools/contract
 import { expect } from "e2e";
 import type { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 const CITED = "cited-note.txt";
@@ -79,8 +80,7 @@ test(
     });
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill(PICKED);
-    await screen.getByRole("option", PICKED, { exact: false }).tap();
+    await pickFile(browser, screen, PICKED);
     await activeTab.getByText(PICKED, { exact: true }).waitFor();
 
     await browser.evaluate(async () => {

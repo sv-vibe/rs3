@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 const savedResults = Array.from({ length: 17 }, (_, index) => `Saved result ${index + 1}`);
@@ -39,8 +40,7 @@ test(
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("results.ipynb");
-    await screen.getByRole("option", "results.ipynb", { exact: false }).tap();
+    await pickFile(browser, screen, "results.ipynb");
     await browser.locator(lastOutput).waitFor({ state: "attached", timeout: 120_000 });
 
     // The stream puts the final result below the fold until the user scrolls.

@@ -2,6 +2,7 @@
 import { expect } from "e2e";
 import JSZip from "jszip";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 test(
@@ -20,8 +21,7 @@ test(
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill(filename);
-    await screen.getByRole("option", filename, { exact: false }).tap();
+    await pickFile(browser, screen, filename);
     await screen.getByRole("button", "Save file", { exact: true }).waitFor();
     await screen.getByRole("table", "Archive entries").waitFor();
 

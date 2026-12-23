@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 const csv = [
@@ -24,8 +25,7 @@ test(
 
     const openFile = async (name: string) => {
       await browser.keyboard.press("Control+p");
-      await screen.getByPlaceholder("Search files…").fill(name);
-      await screen.getByRole("option", name, { exact: false }).tap();
+      await pickFile(browser, screen, name);
     };
     await openFile("events.csv");
     await screen.getByText(/6,500 rows · 2 columns ·/).waitFor({ timeout: 120_000 });

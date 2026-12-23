@@ -1,5 +1,6 @@
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 test(
@@ -26,8 +27,7 @@ test(
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
     await screen.getByTestId("composer-editor").waitFor();
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("calculations.ipynb");
-    await screen.getByRole("option", "calculations.ipynb", { exact: false }).tap();
+    await pickFile(browser, screen, "calculations.ipynb");
     const cell = screen.getByRole("region", "Cell 1");
     const languageLabel = cell.getByText(/^.+ · 1$/);
     await languageLabel.waitFor({ timeout: 120_000 });

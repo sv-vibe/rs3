@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 // Logs above 64 MiB use the streamed preview. Keep the lines under review near the front.
@@ -49,8 +50,7 @@ test(
     const readingLine = await firstVisibleLine();
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("notes.txt");
-    await screen.getByRole("option", "notes.txt", { exact: false }).tap();
+    await pickFile(browser, screen, "notes.txt");
     await screen.getByRole("button", "app.log", { exact: true }).tap();
     await screen.getByText(/66,000 lines ·/).waitFor({ timeout: 120_000 });
     try {

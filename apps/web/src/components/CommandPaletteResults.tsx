@@ -43,10 +43,7 @@ interface CommandPaletteResultsProps {
   highlightedItemValue?: string | null;
   isActionsOnly: boolean;
   keybindings: ResolvedKeybindingsConfig;
-  onExecuteItem: (
-    item: CommandPaletteActionItem | CommandPaletteSubmenuItem,
-    fromPointer: boolean,
-  ) => void;
+  onExecuteItem: (item: CommandPaletteActionItem | CommandPaletteSubmenuItem) => void;
   pendingItemValue?: string | null;
 }
 
@@ -331,10 +328,7 @@ const CommandPaletteResultRow = memo(function CommandPaletteResultRow(props: {
   isActive: boolean;
   isPending?: boolean;
   keybindings: ResolvedKeybindingsConfig;
-  onExecuteItem: (
-    item: CommandPaletteActionItem | CommandPaletteSubmenuItem,
-    fromPointer: boolean,
-  ) => void;
+  onExecuteItem: (item: CommandPaletteActionItem | CommandPaletteSubmenuItem) => void;
   onHoverItem?: (value: string) => void;
 }) {
   const shortcutLabel = props.item.shortcutCommand
@@ -371,9 +365,8 @@ const CommandPaletteResultRow = memo(function CommandPaletteResultRow(props: {
       onMouseDown={(event) => {
         event.preventDefault();
       }}
-      onClick={(event) => {
-        // Enter on the highlighted row arrives as a click with no detail.
-        props.onExecuteItem(props.item, event.detail > 0);
+      onClick={() => {
+        props.onExecuteItem(props.item);
       }}
     >
       <CommandPaletteResultContent item={props.item} />

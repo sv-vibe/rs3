@@ -1,6 +1,7 @@
 import { expect } from "e2e";
 import JSZip from "jszip";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 test(
@@ -26,8 +27,7 @@ test(
     await screen.getByText("fixture turn complete", { exact: false }).waitFor({ state: "visible" });
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("steps.odt");
-    await screen.getByRole("option", "steps.odt", { exact: false }).tap();
+    await pickFile(browser, screen, "steps.odt");
 
     const preview = browser.frameLocator('iframe[title^="steps.odt"]');
     const firstItem = preview.getByRole("listitem").first();

@@ -1,5 +1,6 @@
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 test(
@@ -13,8 +14,7 @@ test(
     await t3.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("inventory.csv");
-    await screen.getByRole("option", "inventory.csv", { exact: false }).tap();
+    await pickFile(browser, screen, "inventory.csv");
 
     const bolt = screen.getByText(/^Bolt(?:;3)?$/);
     await bolt.waitFor();

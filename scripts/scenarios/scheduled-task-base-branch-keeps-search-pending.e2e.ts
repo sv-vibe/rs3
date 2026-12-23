@@ -1,11 +1,8 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
-import * as Effect from "effect/Effect";
-
-import { T3_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { rpcClient, runPromise, test, WEB } from "./t3.ts";
+import { runPromise, test, WEB } from "./t3.ts";
 
 test(
   "The scheduled-task base picker waits for search results before reporting no refs",
@@ -28,13 +25,6 @@ test(
         ],
         { cwd: project },
       ),
-    );
-    // The server may have cached the refs before these branches existed.
-    await runPromise(
-      Effect.gen(function* () {
-        const client = yield* rpcClient(T3_HOME, app.baseUrl ?? "");
-        yield* client["vcs.listRefs"]({ cwd: project, refresh: true });
-      }).pipe(Effect.scoped),
     );
 
     await browser.addInitScript(() => {

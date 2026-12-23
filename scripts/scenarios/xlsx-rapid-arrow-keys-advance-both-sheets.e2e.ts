@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import JSZip from "jszip";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 const SHEETS = ["Overview", "Actuals", "Forecast"];
@@ -56,8 +57,7 @@ test(
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("budget.xlsx");
-    await screen.getByRole("option", "budget.xlsx", { exact: false }).tap();
+    await pickFile(browser, screen, "budget.xlsx");
     await browser
       .locator('[data-active-tab="true"]')
       .getByText("budget.xlsx", { exact: true })
@@ -92,8 +92,7 @@ test(
       .toBe("Forecast");
 
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("wraparound.xlsx");
-    await screen.getByRole("option", "wraparound.xlsx", { exact: false }).tap();
+    await pickFile(browser, screen, "wraparound.xlsx");
     await browser
       .locator('[data-active-tab="true"]')
       .getByText("wraparound.xlsx", { exact: true })

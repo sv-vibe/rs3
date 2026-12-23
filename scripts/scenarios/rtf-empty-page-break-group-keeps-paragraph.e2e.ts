@@ -1,5 +1,6 @@
 import { expect } from "e2e";
 
+import { pickFile } from "./pickFile.ts";
 import { test, WEB } from "./t3.ts";
 
 const CHAPTERS = String.raw`{\rtf1\ansi\pard Introduction\par
@@ -14,8 +15,7 @@ test(
     await t3.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("chapters.rtf");
-    await screen.getByRole("option", "chapters.rtf", { exact: false }).tap();
+    await pickFile(browser, screen, "chapters.rtf");
 
     const document = browser.frameLocator('iframe[title^="chapters.rtf"]');
     const body = document.locator("body");

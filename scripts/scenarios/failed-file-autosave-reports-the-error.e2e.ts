@@ -3,6 +3,7 @@ import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
+import { pickFile } from "./pickFile.ts";
 import { runPromise, test, WEB } from "./t3.ts";
 
 test(
@@ -38,8 +39,7 @@ test(
     await t3.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
     await browser.keyboard.press("Control+p");
-    await screen.getByPlaceholder("Search files…").fill("notes.txt");
-    await screen.getByRole("option", "notes.txt", { exact: false }).tap();
+    await pickFile(browser, screen, "notes.txt");
     await browser.locator("diffs-container").waitFor({ state: "attached" });
     await expect
       .poll(() =>
