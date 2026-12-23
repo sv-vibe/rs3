@@ -20,10 +20,10 @@ works as written. Never put a key or token in this file. Name an environment var
 ```json
 {
   "mcpServers": {
-    "playwright": { "command": "npx", "args": ["@playwright/mcp@latest"] },
-    "github": {
-      "url": "https://api.githubcopilot.com/mcp/",
-      "headers": { "Authorization": "Bearer ${GITHUB_TOKEN}" }
+    "files": { "command": "files-mcp", "args": ["--read-only"] },
+    "wiki": {
+      "url": "https://wiki.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${WIKI_TOKEN}" }
     }
   }
 }
@@ -41,7 +41,7 @@ file reaches the server as written. Header values and OAuth client secrets show 
 and the next settings save moves them to the secret store.
 
 Most servers that sign in with OAuth need nothing more: the first agent session that uses one shows
-a notice with a **Sign in** button. Some, such as Google's, only accept a client you registered with
+a notice with a **Sign in** button. Some only accept a client you registered with
 them yourself. In Settings → Tools, edit the server and fill in **OAuth client**, or give that
 client's ID and secret under `oauth` in the file, the secret as a `${NAME}` variable or saved by an
 agent like any other key:
@@ -49,11 +49,11 @@ agent like any other key:
 ```json
 {
   "mcpServers": {
-    "gmail": {
-      "url": "https://gmailmcp.googleapis.com/mcp/v1",
+    "calendar": {
+      "url": "https://calendar.example.com/mcp",
       "oauth": {
-        "clientId": "1234-abc.apps.googleusercontent.com",
-        "clientSecret": "${GMAIL_CLIENT_SECRET}"
+        "clientId": "t3-code",
+        "clientSecret": "${CALENDAR_CLIENT_SECRET}"
       }
     }
   }
@@ -86,7 +86,7 @@ file, `projectSettingsOverrides`, keyed by project id, changes these for one pro
   "projectSettingsOverrides": {
     "<project id>": {
       "mcpServers": {
-        "linear": { "enabled": false },
+        "wiki": { "enabled": false },
         "tracker": { "command": "tracker-mcp" }
       },
       "disabledSkills": { "grill-me": false, "prepare-pr": true }

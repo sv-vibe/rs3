@@ -1,6 +1,6 @@
 # Remote access
 
-Drive T3 Code from your phone, browser, or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
+Drive T3 Code from a browser or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
 
 ## Pair over a LAN or private network
 
@@ -10,21 +10,22 @@ Drive T3 Code from your phone, browser, or another desktop app while your agents
 
 ### Reach one machine several ways
 
-A host can have multiple routes (LAN, VPN, public URL, SSH). T3 Code learns LAN routes from any host that has network access on. It reconnects over the route that worked last, then moves to a higher-priority route once that one is connected, so switching never interrupts your session. Reorder or add routes in **Settings → Environments** (**Add route**).
+A host can have multiple routes (LAN, VPN, another URL, SSH). T3 Code learns LAN routes from any host that has network access on. It reconnects over the route that worked last, then moves to a higher-priority route once that one is connected, so switching never interrupts your session. Reorder or add routes in **Settings → Environments** (**Add route**).
 
 ### Balance new threads across machines
 
-On web and desktop with 2+ connected machines, enable **Settings → Environments → Load balancing** (per client) to auto-select a host for new threads in shared projects. Set each machine to **Prefer**, **Normal**, **Less often**, or **Manual only**.
+With 2+ connected machines, enable **Settings → Environments → Load balancing** (per client) to auto-select a host for new threads in shared projects. Set each machine to **Prefer**, **Normal**, **Less often**, or **Manual only**.
 
 ### Machines that are often offline
 
-T3 Code learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, mobile loads without waiting for it and does not report it as failing to connect. Load balancing picks it only when no other machine can take the thread, also while it is online. There is no setting.
+T3 Code learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, T3 Code loads without waiting for it and does not report it as failing to connect. Load balancing picks it only when no other machine can take the thread, also while it is online. There is no setting.
 
 ## Desktop-managed SSH
 
-In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). T3 Code downloads its runtime to `~/.t3/runtime` on the Linux or Apple Silicon macOS host, starts or reuses a server, and manages port forwarding automatically.
+In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). The Linux or Apple Silicon macOS host downloads the T3 Code runtime to `~/.t3/runtime`, starts or reuses a server, and manages port forwarding automatically.
 
-- Provider CLIs must be on a non-interactive login shell's `PATH` (check with `ssh user@example.com 'sh -lc "command -v opencode"'`).
+- The runtime comes from GitHub by default. On a private network, set `T3CODE_RELEASE_BASE_URL` to [your release mirror](./install.md#command-line) in the environment of the desktop app, or install the same `t3` version on the host first.
+- OpenCode must be on a non-interactive login shell's `PATH` (check with `ssh user@example.com 'sh -lc "command -v opencode"'`).
 - For 2FA/Duo hosts on macOS/Linux, enable SSH `ControlMaster` in `~/.ssh/config` and open a terminal SSH session first.
 - Revoke unused SSH sessions in **Settings → Sharing & access** or `t3 auth session revoke <id>`.
 - If you open the T3 Code app on the host itself while a server started over SSH uses the host's default T3 home, the app stops that server and uses the home, and the SSH environment reconnects to the app's server. This interrupts work running on that server. A server from a newer T3 Code version is left running, and the app explains how to stop it.

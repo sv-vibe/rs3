@@ -15,6 +15,8 @@ The archive bundles Node, the server and the web app, so the host needs none of 
 ```sh
 vp run --filter t3 build
 vp run build:resource-monitor
+mkdir -p apps/server/dist/resource-monitor
+cp native/resource-monitor/target/release/t3-resource-monitor apps/server/dist/resource-monitor/
 node apps/server/scripts/cli.ts build-exe
 node scripts/build-cli-archive.ts --platform linux --arch x64 --version <version>
 ```

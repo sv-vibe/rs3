@@ -6,7 +6,7 @@ This is rs3, an unofficial fork of T3 Code for private networks: a minimal GUI f
 
 ### 1. Works without the internet
 
-The app must work with no internet access, so nothing may contact a public host on its own. That covers the server, the clients and everything they load, such as fonts, icons, schemas and update checks. A request to a public host needs a setting or an action the user chose, and must fail quietly without one.
+The app must work with no internet access, so nothing may contact a public host on its own. That covers the server, the clients and everything they load, such as fonts, icons, schemas and update checks. A request to a public host needs a setting or an action the user chose, and the rest of the app must keep working when it fails.
 
 ### 2. Performance without compromise
 
@@ -110,20 +110,20 @@ Most code changes do not need an internal documentation change. Agents can read 
 
 Read the matching doc before changing code in that area; code review enforces them.
 
-| Area                                       | Read first                                                                                                                                                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Architecture & orchestration               | [00_glossary.md](docs/internals/00_glossary.md), [01_architecture.md](docs/internals/01_architecture.md)                                                                                          |
-| Server Effect services & errors            | [02_effect-services.md](docs/internals/02_effect-services.md)                                                                                                                                     |
-| Providers                            | [03_providers.md](docs/internals/03_providers.md)                                                                                                                                                 |
-| Auth, MCP, assets, security   | [04_environment-auth.md](docs/internals/04_environment-auth.md), [SECURITY.md](SECURITY.md)                                                                                                       |
-| Remote routes, port forwarding        | [05_remote.md](docs/internals/05_remote.md)                                                                                                                                                       |
-| Background service & crash recovery        | [07_background-service.md](docs/internals/07_background-service.md)                                                                                                                               |
-| Client connection & sync runtime           | [09_connection-runtime.md](docs/internals/09_connection-runtime.md)                                                                                                                               |
-| Web UI primitives, styles & React Compiler | [10_web-ui.md](docs/internals/10_web-ui.md)                                                                                                                                                       |
-| UI copy                                    | [14_i18n.md](docs/internals/14_i18n.md)                                                                                                                                                           |
-| Writing & reviewing tests                  | [15_testing.md](docs/internals/15_testing.md)                                                                                                                                                     |
-| Wire budgets, server metrics & perf        | [16_performance-regressions.md](docs/internals/16_performance-regressions.md)                                                                                                                     |
-| Repo & package scripts                     | [17_scripts.md](docs/internals/17_scripts.md)                                                                                                                                                     |
+| Area                                       | Read first                                                                                               |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Architecture & orchestration               | [00_glossary.md](docs/internals/00_glossary.md), [01_architecture.md](docs/internals/01_architecture.md) |
+| Server Effect services & errors            | [02_effect-services.md](docs/internals/02_effect-services.md)                                            |
+| Providers                                  | [03_providers.md](docs/internals/03_providers.md)                                                        |
+| Auth, MCP, assets, security                | [04_environment-auth.md](docs/internals/04_environment-auth.md), [SECURITY.md](SECURITY.md)              |
+| Remote routes, port forwarding             | [05_remote.md](docs/internals/05_remote.md)                                                              |
+| Background service & crash recovery        | [07_background-service.md](docs/internals/07_background-service.md)                                      |
+| Client connection & sync runtime           | [09_connection-runtime.md](docs/internals/09_connection-runtime.md)                                      |
+| Web UI primitives, styles & React Compiler | [10_web-ui.md](docs/internals/10_web-ui.md)                                                              |
+| UI copy                                    | [14_i18n.md](docs/internals/14_i18n.md)                                                                  |
+| Writing & reviewing tests                  | [15_testing.md](docs/internals/15_testing.md)                                                            |
+| Wire budgets, server metrics & perf        | [16_performance-regressions.md](docs/internals/16_performance-regressions.md)                            |
+| Repo & package scripts                     | [17_scripts.md](docs/internals/17_scripts.md)                                                            |
 
 ## Taste
 

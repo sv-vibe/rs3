@@ -1,5 +1,4 @@
 ---
-# Publishes this page at t3.codes/docs.
 slug: index
 ---
 
@@ -9,13 +8,13 @@ Welcome to T3 Code. This guide explains how T3 Code works, what you need before 
 
 ## How T3 Code works
 
-T3 Code is an open-source control plane for coding agents. It gives the coding agents already installed on your computer (or server) one fast, unified interface across **desktop**, **web**, and **mobile** (iOS and Android).
+T3 Code is an open-source control plane for the OpenCode coding agent. It gives the OpenCode installed on your computer (or server) one fast interface across **desktop** and **web**.
 
-![Desktop, web, and phone clients connect to the T3 Code server on your host, which drives the coding agents installed there; agents talk directly to your provider](./images/how-it-works.svg)
+![Desktop and web clients connect to the T3 Code server on your host, which drives OpenCode there; OpenCode talks directly to your model provider](./images/how-it-works.svg)
 
 ### Core concepts
 
-- **Host (Environment) vs. Clients**: A T3 Code **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app, browser, and phone are **clients** connected to one or more environments.
+- **Host (Environment) vs. Clients**: A T3 Code **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app and browser are **clients** connected to one or more environments.
 - **OpenCode** runs on the host. You can switch models and delegate tasks between [OpenCode instances](./providers-opencode.md).
 - **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
 - **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
@@ -24,10 +23,10 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 ## Prerequisites and expectations
 
 - **Model access** comes from your OpenCode configuration on the host.
-- **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen provider—never through T3 Code servers.
+- **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen model provider.
 - **Your host must stay awake**: Your other devices are remote controls. If the host machine sleeps or shuts down, agents pause until it wakes. Use the [background service](./background-service.md) for always-on hosts.
-- **Git is optional but unlocks the best features**: Branching, isolated worktrees, turn diffs, and one-click PRs require a Git repository (and a signed-in host CLI or token for PRs/issues).
-- **No local-model focus**: T3 Code is designed for frontier coding agents (though OpenAI-compatible local endpoints like Ollama can be used for lightweight [text generation](./text-generation.md) like thread titles).
+- **Git is optional but unlocks the best features**: Branching, isolated worktrees, turn diffs, and one-click merge requests require a Git repository (and a signed-in `glab` for merge requests and issues).
+- **Works without internet access**: T3 Code itself only needs to reach your host, your GitLab, and the model endpoint that OpenCode uses.
 - **Device vs. server settings**: Appearance, keybinding preferences, and saved PR views live per device; provider configs, thread rules, worktree cleanup, and scheduled tasks live on each server environment (with per-project overrides).
 
 ## Quickstart
@@ -35,7 +34,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 1. **Install T3 Code** on the machine where your agents will run ([Install T3 Code](./install.md)).
 2. Run `opencode auth login` on the host, then check the [Welcome page](./welcome-page.md) or **Settings → Providers**.
 3. **Open or clone a project** and start a thread ([Working with threads](./thread-sidebar.md)).
-4. **Optional — connect your phone or another computer**: Run `t3 up` on the host or enable **Network access** in **Settings → Sharing & access** ([Remote access](./remote-access.md)).
+4. **Optional — connect another device**: Run `t3 up` on the host or enable **Network access** in **Settings → Sharing & access** ([Remote access](./remote-access.md)).
 
 ---
 
@@ -43,16 +42,16 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 
 ### Getting started
 
-- [Install T3 Code](./install.md) — Desktop app, `t3` CLI, WSL, and provider setup.
+- [Install T3 Code](./install.md) — Desktop app, `t3` CLI, WSL, and OpenCode setup.
 - [Welcome page](./welcome-page.md) — First-run setup.
-- [FAQ](./faq.md) — Common questions on pricing, subscriptions, privacy, limits, and troubleshooting.
+- [FAQ](./faq.md) — Common questions on accounts, models, privacy, and troubleshooting.
 - [Threads from older T3 Code versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
 
 ### Everyday workflow
 
 - [Working with threads](./thread-sidebar.md) — Starting threads, scratch threads, pinning, settling, snoozing, archiving, and side chats.
 - [Messages and context](./composer.md) — Composer formatting, attachments, queueing/steering, `@` threads/models, `#` PRs, `/goal`, stash, and rewind.
-- [Permission modes](./permission-modes.md) — Supervised, Auto-accept edits, Auto, Full access, push-hook prompts, and provider differences.
+- [Permission modes](./permission-modes.md) — Supervised, Auto-accept edits, Auto, Full access, and push-hook prompts.
 - [Diffs and workspace files](./diffs.md) — Turn diffs, branch comparisons, commits view, file editor, and inline review comments.
 - [Source control](./source-control.md) — GitLab accounts and issues, merge request review guides, stacks, and watching.
 - [Activity log](./activity-log.md) — Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.
@@ -72,18 +71,18 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 - [Project configuration (`t3.json`) and actions](./t3-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
 - [Projects with several repositories](./multi-repo-projects.md) — Multi-repo folders, external folders, submodules, and custom worktree layouts.
 - [Workflows](./workflows.md) — Durable multi-stage TypeScript workflows (Labs) with schedules, webhooks, and approvals.
-- [Text generation models](./text-generation.md) — Fast/cheap API models for titles, commits, and PR descriptions.
+- [Text generation models](./text-generation.md) — Fast API models for titles, commits, and PR descriptions.
 - [MCP servers and skills](./tools.md) — Adding MCP servers to agent sessions and hiding skills, in `settings.json`.
 - [Appearance and themes](./appearance.md) — Built-in themes, custom palettes/CSS, background images, LaTeX math, and environment themes.
 - [Custom frontends on desktop](./custom-frontends.md) — Hot reload a worktree or use your own build with your existing environments.
-- [Keybindings](./keybindings.md) — Shortcuts, `keybindings.json` syntax, `when` conditions, and hardware keyboards.
+- [Keybindings](./keybindings.md) — Shortcuts, `keybindings.json` syntax, `when` conditions, and platform shortcuts.
 - [Keyboard focus](./keyboard-focus.md) — Full keyboard workspace navigation (`F6`, sidebar, and settings).
 
 ### Providers
 
 - [OpenCode](./providers-opencode.md) — OpenCode 1.x/2.x, local vs. external servers, compaction, and approvals.
 
-### Remote, mobile & integrations
+### Remote & integrations
 
 - [Remote access](./remote-access.md) — LAN pairing, desktop SSH, multi-route failover, and load balancing.
 - [Outside agents](./outside-agents.md) — Connecting external MCP clients to T3 Code over MCP, plus `t3 thread` host scripting.
@@ -92,7 +91,7 @@ T3 Code is an open-source control plane for coding agents. It gives the coding a
 ### Operations, monitoring & admin
 
 - [Running T3 Code in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `t3 doctor`.
-- [Usage and limits](./usage.md) — Token tracking, pooled subscription quotas, CLIProxyAPI hubs, and HTTP quota sources.
+- [Usage and limits](./usage.md) — Token tracking, pooled subscription quotas, and HTTP quota sources.
 - [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `t3 trace`.
 - [CLI reference (`t3`)](./cli.md) — Complete overview of `t3` subcommands.
 - [Diagnostics export](./telemetry.md) — OTLP export to your own collector.

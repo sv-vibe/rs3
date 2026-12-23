@@ -2,7 +2,7 @@
 
 T3 Code uses an LLM for lightweight background text tasks: thread titles, branch names, commit messages, and PR titles/descriptions. Configure the default in **Settings → Threads → Text generation model** (overridable in **Settings → Source control & issues**).
 
-By default, a coding agent handles these tasks by starting a session per request. Adding a dedicated **text generator** API is usually much faster and cheaper.
+By default, OpenCode handles these tasks by starting a session per request. Adding a dedicated **text generator** API is usually much faster.
 
 ## Add a text generator
 
@@ -16,5 +16,5 @@ Click **Test** beside a model picker to verify the key works, or **Show models**
 
 ## Limitations
 
-- **Review guides** always require a coding agent with checkout access—choose one under **Settings → Source control & issues → Review guide model**.
+- **Review guides** always use OpenCode with checkout access—choose one under **Settings → Source control & issues → Review guide model**.
 - A [managed policy](./managed-policy.md) that restricts providers also disables text generators.

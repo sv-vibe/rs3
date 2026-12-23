@@ -12,11 +12,12 @@ Install the `t3` CLI first ([Command line](./install.md#command-line)), then run
 | Check how other devices reach it        | `t3 status`                                               |
 | Install and start (or repair)           | `t3 service install`                                      |
 | Check status and log path               | `t3 service status`                                       |
-| Install a different release             | Reinstall its CLI package, then run `t3 service install`. |
+| Install a different release             | Install that `t3` version, then run `t3 service install`. |
 | Restart                                 | `t3 service restart`                                      |
 | Stop and remove from startup            | `t3 service uninstall`                                    |
 | Remove service, launcher, and downloads | `t3 uninstall` (keeps `~/.t3/userdata` and `service.env`) |
 
+- If the `t3` you run is not an installed release, such as a source build, `t3 service install` downloads that version. Set `T3CODE_RELEASE_BASE_URL` to [your own release mirror](./install.md#command-line) first.
 - Pairing codes are never written to logs; run `t3 pair` or `t3 up` on the host to connect a device.
 
 ## Local network access
@@ -51,8 +52,7 @@ t3 service protect
 
 It previews system changes, asks for confirmation and `sudo`, and optionally protects SSH too. Run `t3 service restart` for OOM-killer protection to take effect, or `t3 service protect --undo` to remove it.
 
-When the host is in trouble, the sidebar (or a pill at the bottom of the thread
-list on mobile) says so: **Low on memory** (this can happen before
+When the host is in trouble, the sidebar says so: **Low on memory** (this can happen before
 memory runs out), **Almost out of disk space** (where T3 Code keeps its data and
 worktrees), **Machine overloaded** (work waiting for a CPU), or **Disk I/O waits**
 (some tasks are waiting for disk reads or writes).
@@ -61,14 +61,13 @@ one notice covers them all. On Linux the warning names the agents using the most
 memory or CPU, and you can force stop one there to free the machine for the
 rest. Their threads also show a warning icon in the thread list.
 
-You can hide the notice until the problem clears, for an hour, or until tomorrow
-(on mobile, swipe the pill away to hide it until the problem clears). Hiding
+You can hide the notice until the problem clears, for an hour, or until tomorrow. Hiding
 lasts only on that device, and a different problem always shows. A notice hidden
 until the problem clears also shows again if the problem comes back later, or if
 no device was connected to that machine for a while. The thread warning icons
 stay. A machine running an older T3
 Code can't tell when a problem clears, so there only the timed choices are
-offered and a swipe hides the pill for an hour.
+offered.
 
 ## Troubleshooting
 

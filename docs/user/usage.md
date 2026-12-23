@@ -2,8 +2,8 @@
 
 Track token usage, cache hit rates, and pooled subscription quotas across all connected environments.
 
-- **Open Usage**: Click **Usage** in the sidebar, press `mod+u` (web/desktop outside terminals), or pick **Usage** on mobile.
-- **Quick shortcuts** (web/desktop on Usage): `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4` (24h / 7d / 30d / 90d), `Esc` (back).
+- **Open Usage**: Click **Usage** in the sidebar or press `mod+u` outside terminals.
+- **Quick shortcuts** (on Usage): `T` (Tokens), `L` (Limits), `mod+Shift+1/2/3/4` (24h / 7d / 30d / 90d; on macOS the last two are `Cmd+Option+3/4`), `Esc` (back).
 
 ## Understand your usage
 
@@ -45,7 +45,7 @@ Both settings live in `<t3-home>/userdata/settings.json`.
 
 **Usage → Limits** pools subscription quotas per provider across connected environments (deduplicating the same account signed in on multiple machines).
 
-- **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or enable **Settings → Appearance → Thread details → Usage limits** (web/desktop). Drag the grip at an item's left edge to move it on the thread details card.
+- **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or enable **Settings → Appearance → Thread details → Usage limits**. Drag the grip at an item's left edge to move it on the thread details card.
 - **OpenCode**: OpenCode 2 servers with usage reporting show Go allowances and Console budgets for the connected workspace. Local servers can also report Go usage from a Go API key (`OPENCODE_API_KEY`).
 
 ## Connect an HTTP quota source

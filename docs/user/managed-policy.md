@@ -1,6 +1,6 @@
 # Managed policy
 
-A managed policy lets an administrator set defaults, lock settings, and restrict capabilities (such as maximum permission mode, allowed providers, or remote access) for every user on a machine. The T3 Code server enforces the policy for all connected clients (desktop, web, and mobile).
+A managed policy lets an administrator set defaults, lock settings, and restrict capabilities (such as maximum permission mode, allowed providers, or remote access) for every user on a machine. The T3 Code server enforces the policy for all connected clients (desktop and web).
 
 ## Roll out a policy
 
@@ -112,8 +112,7 @@ Key constraints:
           "environment": [{ "name": "OPENCODE_CONFIG_DIR", "value": "/etc/opencode" }]
         }
       }
-    },
-    "updates": { "mode": "auto", "feedUrl": "https://updates.example.com/t3code/" }
+    }
   }
 }
 ```
@@ -140,12 +139,6 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 
 - `providers.allowedDrivers` lists the permitted drivers. Use `["opencode"]` to allow OpenCode.
 - `providers.instances` sets or locks fields across OpenCode instances. Locking `binaryPath` also prevents an external `serverUrl` from bypassing the selected executable.
-
-### Updates
-
-- `mode`: `"auto"` or `"off"` (when updates are managed externally).
-- `feedUrl`: Custom update mirror matching GitHub Release layout (`latest*.yml` and installers at root; `t3-*` archives and `SHA256SUMS` under `v<version>/`).
-- `allowNightly: false`: Disables the nightly channel.
 
 ## What a policy does not cover
 
