@@ -39,7 +39,6 @@ import {
 } from "../../rightPanelStore";
 import { useQuietThreadProjection, useQuietThreadShell } from "../../state/entities";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
-import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentScope } from "../../state/session";
 import { useEnvironmentShellStatus } from "../../state/shell";
 import { threadEnvironment, useEnvironmentThread } from "../../state/threads";
@@ -197,14 +196,8 @@ export default function SideThreadPane(props: {
   const kind = sideThreadKindOf(threadMeta) ?? "subagent";
   const isSideChat = kind === "side-chat";
   const canOperate = useEnvironmentScope(parentRef.environmentId, AuthOrchestrationOperateScope);
-  const canOperateWorkflow = useAtomValue(
-    orchestrationEnvironment.stopWorkflow.permissionAtom(parentRef.environmentId),
-  );
   const deleteThread = useAtomCommand(threadEnvironment.delete, { reportFailure: false });
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, { reportFailure: false });
-  const stopWorkflowCommand = useAtomCommand(orchestrationEnvironment.stopWorkflow, {
-    reportFailure: false,
-  });
   const confirmThreadDelete = useClientSettings((settings) => settings.confirmThreadDelete);
   const [deleting, setDeleting] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -289,27 +282,20 @@ export default function SideThreadPane(props: {
         childThread: threadMeta,
         active: subagentRunning,
         canOperate,
-        canOperateWorkflow,
       });
 
   const stopSubagent = async () => {
     if (stopTarget === null || stopping) return;
     setStopping(true);
-    const result =
-      stopTarget.kind === "workflow"
-        ? await stopWorkflowCommand({
-            environmentId: parentRef.environmentId,
-            input: stopTarget.input,
-          })
-        : await interruptTurn({ environmentId: parentRef.environmentId, input: stopTarget.input });
+    const result = await interruptTurn({
+      environmentId: parentRef.environmentId,
+      input: stopTarget.input,
+    });
     setStopping(false);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       toastManager.add({
         type: "error",
-        title:
-          stopTarget.kind === "workflow"
-            ? gt`Could not stop workflow`
-            : gt`Could not stop subagent`,
+        title: gt`Could not stop subagent`,
       });
     }
   };
@@ -430,11 +416,7 @@ export default function SideThreadPane(props: {
                     <Button
                       variant="ghost-muted"
                       size="icon-xs"
-                      aria-label={
-                        stopTarget.kind === "workflow"
-                          ? gt`Stop entire workflow`
-                          : gt`Stop subagent`
-                      }
+                      aria-label={gt`Stop subagent`}
                       disabled={stopping}
                       onClick={() => void stopSubagent()}
                     >
@@ -445,13 +427,7 @@ export default function SideThreadPane(props: {
                       )}
                     </Button>
                   }
-                  label={
-                    stopTarget.kind === "workflow" ? (
-                      <T>Stop entire workflow</T>
-                    ) : (
-                      <T>Stop subagent</T>
-                    )
-                  }
+                  label={<T>Stop subagent</T>}
                   side="bottom"
                 />
               ) : null}

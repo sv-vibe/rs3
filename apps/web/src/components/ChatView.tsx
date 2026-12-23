@@ -8,10 +8,7 @@ import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
 import { resolveThreadOrigin } from "@t3tools/client-runtime/thread-origin";
 import { useThreadTitle } from "../state/threadTitles";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
-import {
-  draftRuntimeModeLimitsInstance,
-  draftSupportedRuntimeModes,
-} from "./chat/runtimeModeConfig";
+import { draftSupportedRuntimeModes } from "./chat/runtimeModeConfig";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
@@ -105,14 +102,12 @@ import {
   type EnvironmentId,
   type MessageId,
   type ModelSelection,
-  ProviderInstanceId,
   type ServerProvider,
   type OrchestrationV2ProjectedTurnItem,
   type ScopedThreadRef,
   type ThreadContextRecord,
   type ThreadId,
   ProviderInteractionMode,
-  resolveIdleCompaction,
   RuntimeMode,
 } from "@t3tools/contracts";
 import {
@@ -329,7 +324,6 @@ import {
   useSubagentChildShellsComplete,
   useQuietThreadShell,
   useQuietThreadShellSelector,
-  useReopenedRemoteTasks,
   useThreadCheckpointSummaries,
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
@@ -402,7 +396,6 @@ import { ComposerSurface } from "./chat/ComposerSurface";
 import { hasAvailableCompactionProvider } from "./chat/compaction.logic";
 import {
   deriveLatestContextWindowSnapshot,
-  hasDismissedResumeCompaction,
   keptProviderTurns,
   latestProviderTurnTokenUsage,
   resumeCompactionAvailableAtMs,
@@ -479,7 +472,6 @@ import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplat
 
 const EMPTY_PROVIDER_SKILLS: ServerProvider["skills"] = [];
 const EMPTY_TURN_ITEMS: ThreadStructure["turnItems"] = [];
-const EMPTY_RUNS: ThreadStructure["runs"] = [];
 const EMPTY_COMPOSER_BANNER_ITEMS: ReadonlyArray<ComposerBannerStackItem> = [];
 const EMPTY_THREAD_CONTEXTS: ReadonlyArray<ThreadContextRecord> = [];
 const EMPTY_DEADLINES: ReadonlyArray<number> = [];
@@ -1994,30 +1986,6 @@ export default function ChatView(props: ChatViewProps) {
       ? (activeRuntime?.providerInstanceId ?? activeThread?.modelSelection.instanceId ?? null)
       : null,
   });
-  const [resumeCompactionPermanentlyDismissed, setResumeCompactionPermanentlyDismissed] =
-    useLocalStorage(
-      `t3code:resume-compaction-dismissed:${environmentId}:${activeProviderInstanceId ?? "opencode"}`,
-      false,
-      Schema.Boolean,
-    );
-  const nativeResumeCompactionDismissed = hasDismissedResumeCompaction(
-    (serverProjection?.runtimeRequests ?? [])
-      .filter((request) => request.kind === "user_input" && request.status === "resolved")
-      .map((request) => ({
-        kind: "user-input.resolved",
-        payload: { answers: request.answers },
-      })),
-  );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persists the server-reported resume compaction dismissal to localStorage
-  useEffect(() => {
-    if (nativeResumeCompactionDismissed && !resumeCompactionPermanentlyDismissed) {
-      setResumeCompactionPermanentlyDismissed(true);
-    }
-  }, [
-    nativeResumeCompactionDismissed,
-    resumeCompactionPermanentlyDismissed,
-    setResumeCompactionPermanentlyDismissed,
-  ]);
   const [dismissedFallbackWindow, setDismissedFallbackWindow] = useLocalStorage(
     `t3code:fallback-notice-dismissed:${environmentId}`,
     null,
@@ -2300,13 +2268,11 @@ export default function ChatView(props: ChatViewProps) {
     rawChildSubagentShells,
     rolledBackOnlyChildThreadIds,
   );
-  const reopenedRemoteTasks = useReopenedRemoteTasks(subagentsOwnerRef);
   const hasActiveSubagents = hasActiveFamilySubagents({
     projectedSubagents,
     pendingSubagentTasks,
     runningSubagentCount: activeThreadShell?.runningSubagentCount ?? 0,
     childSubagentShells,
-    reopenedRemoteTaskIds: reopenedRemoteTasks,
   });
   const subagentsSurfaceAvailable =
     isServerThread &&
@@ -2347,7 +2313,6 @@ export default function ChatView(props: ChatViewProps) {
       ? deriveProactiveSubagentsKey({
           subagents: projectedSubagents,
           childSubagentShells,
-          reopenedRemoteTaskIds: reopenedRemoteTasks,
         })
       : { key: null, activeKey: null };
   // The thread's own change request, placed against the project it belongs to. Without a
@@ -2887,9 +2852,7 @@ export default function ChatView(props: ChatViewProps) {
           : origin.kind === "launched"
             ? gt`Started by ${{ title }}`
             : gt`Open parent thread: ${{ title }}`,
-      ...(originEnvironmentId !== null
-        ? { environmentLabel: originEnvironmentLabel ?? activeThread?.linkOrigin?.label ?? "" }
-        : {}),
+      ...(originEnvironmentId !== null ? { environmentLabel: originEnvironmentLabel ?? "" } : {}),
       ...(showsOrigin
         ? {}
         : {
@@ -2964,12 +2927,7 @@ export default function ChatView(props: ChatViewProps) {
     activeContextWindow &&
     pendingHandoff === null &&
     !freshSessionPending &&
-    resolveIdleCompaction(
-      settings,
-      activeProviderInstanceId ?? ProviderInstanceId.make("opencode"),
-    ) !== "off" &&
-    !resumeCompactionPermanentlyDismissed &&
-    !nativeResumeCompactionDismissed &&
+    settings.idleCompaction !== "off" &&
     !compactDisabled &&
     !hasHeldQueuedRuns &&
     multipleModelSelections === null
@@ -2977,7 +2935,6 @@ export default function ChatView(props: ChatViewProps) {
           provider: selectedProvider,
           usedTokens: activeContextWindow.usedTokens,
           updatedAt: activeContextWindow.updatedAt,
-          promptCacheTtlMs: activeThreadLiveTokenUsage?.promptCacheTtlMs,
         })
       : null;
   const resumeCompactionAvailable = useDeadlinePassed(resumeCompactionDeadlineMs);
@@ -3965,11 +3922,6 @@ export default function ChatView(props: ChatViewProps) {
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
               activeThreadTitle={activeThread.title}
-              activeThreadLinkOrigin={
-                activeThreadShell?.linkOrigin == null
-                  ? null
-                  : (originEnvironmentLabel ?? activeThreadShell.linkOrigin.label)
-              }
               activeProject={activeProject ?? null}
               originTitle={originLink?.title ?? null}
               originDescription={originLink?.description ?? null}
@@ -4263,7 +4215,6 @@ export default function ChatView(props: ChatViewProps) {
                                 draftId={draftId}
                                 activeThreadId={activeThreadId}
                                 activeThread={activeThread}
-                                activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
                                 readPromptHistory={readPromptHistoryStable}
                                 forceExpandedOnMobile={
                                   forceExpandedMobileComposer && isDraftHeroState
@@ -4470,11 +4421,6 @@ export default function ChatView(props: ChatViewProps) {
                                               multipleModelSelections,
                                               providerStatuses,
                                             )}
-                                            instanceId={draftRuntimeModeLimitsInstance(
-                                              activeProviderStatus?.instanceId,
-                                              multipleModelSelections,
-                                            )}
-                                            cwd={gitCwd}
                                             onRuntimeModeChange={handleRuntimeModeChangeStable}
                                           />
                                         ),

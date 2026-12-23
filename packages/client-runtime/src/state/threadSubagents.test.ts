@@ -355,24 +355,6 @@ describe("resolveSubagentStopTarget", () => {
       resolveSubagentStopTarget({ ...native, driver: ProviderDriverKind.make("opencode") }),
     ).toBeNull();
   });
-
-  it("stops the whole workflow through its own command", () => {
-    const workflow = { name: "Review", phases: [], agents: [] };
-    expect(resolveSubagentStopTarget({ ...native, workflow })).toEqual({
-      kind: "workflow",
-      input: { threadId: native.threadId, subagentId: native.id },
-    });
-    expect(resolveSubagentStopTarget({ ...native, workflow, status: "waiting" })).toBeNull();
-    expect(resolveSubagentStopTarget({ ...stopAgent, workflow })).toBeNull();
-    expect(resolveSubagentStopTarget({ ...native, workflow, nativeTaskRef: null })).toBeNull();
-    expect(
-      resolveSubagentStopTarget({
-        ...native,
-        workflow,
-        nativeTaskRef: { ...native.nativeTaskRef, nativeId: "" },
-      }),
-    ).toBeNull();
-  });
 });
 
 describe("deriveThreadSubagentsOverview", () => {

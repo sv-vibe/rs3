@@ -127,7 +127,6 @@ describe("latestProviderTurnTokenUsage", () => {
   const sourceUsage = {
     usedTokens: 513_000,
     maxTokens: 1_000_000,
-    promptCacheTtlMs: 5 * 60_000,
     updatedAt: "2026-10-19T12:00:00.000Z",
   };
   function forkProjection() {
@@ -163,7 +162,7 @@ describe("latestProviderTurnTokenUsage", () => {
     };
   }
 
-  it("keeps fork-point context and its cache expiry before the fork reports usage", () => {
+  it("keeps fork-point context before the fork reports usage", () => {
     const usage = latestProviderTurnTokenUsage([], forkProjection());
     expect(usage).toEqual(sourceUsage);
     const snapshot = deriveLatestContextWindowSnapshot([], usage);
@@ -173,8 +172,7 @@ describe("latestProviderTurnTokenUsage", () => {
         provider: "opencode",
         usedTokens: snapshot?.usedTokens,
         updatedAt: snapshot?.updatedAt,
-        promptCacheTtlMs: usage?.promptCacheTtlMs,
-        now: "2026-10-19T12:06:00.000Z",
+        now: "2026-10-19T13:11:00.000Z",
       }),
     ).toBe(true);
   });

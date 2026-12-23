@@ -223,7 +223,6 @@ import {
 import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationGetWorkflowScriptError,
-  OrchestrationV2StopWorkflowError,
   OrchestrationV2ForceStopThreadError,
   OrchestrationV2DispatchCommandError,
   OrchestrationV2GetShellSnapshotError,
@@ -287,8 +286,6 @@ import {
   ServerRemoveKeybindingInput,
   ServerRemoveKeybindingResult,
   ServerProviderUpdatedPayload,
-  ProviderRuntimeModeLimitsInput,
-  ProviderRuntimeModeLimitsResult,
   ServerTraceDiagnosticsResult,
   ServerProcessDiagnosticsResult,
   ServerProcessResourceHistoryInput,
@@ -466,7 +463,6 @@ export const WS_METHODS = {
   serverGetConfig: "server.getConfig",
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
-  serverGetProviderRuntimeModeLimits: "server.getProviderRuntimeModeLimits",
   serverUpdateProvider: "server.updateProvider",
   serverUpsertKeybinding: "server.upsertKeybinding",
   serverRemoveKeybinding: "server.removeKeybinding",
@@ -654,15 +650,6 @@ export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProv
   success: ServerProviderUpdatedPayload,
   error: Schema.Union([EnvironmentAuthorizationError, ProviderSetupError]),
 });
-
-const WsServerGetProviderRuntimeModeLimitsRpc = Rpc.make(
-  WS_METHODS.serverGetProviderRuntimeModeLimits,
-  {
-    payload: ProviderRuntimeModeLimitsInput,
-    success: ProviderRuntimeModeLimitsResult,
-    error: EnvironmentAuthorizationError,
-  },
-);
 
 const WsServerUpdateProviderRpc = Rpc.make(WS_METHODS.serverUpdateProvider, {
   payload: ServerProviderUpdateInput,
@@ -1720,12 +1707,6 @@ const WsOrchestrationV2GetThreadProjectionRpc = Rpc.make(
   },
 );
 
-const WsOrchestrationV2StopWorkflowRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.stopWorkflow, {
-  payload: OrchestrationV2RpcSchemas.stopWorkflow.input,
-  success: OrchestrationV2RpcSchemas.stopWorkflow.output,
-  error: Schema.Union([OrchestrationV2StopWorkflowError, EnvironmentAuthorizationError]),
-});
-
 const WsOrchestrationV2ForceStopThreadRpc = Rpc.make(ORCHESTRATION_V2_WS_METHODS.forceStopThread, {
   payload: OrchestrationV2RpcSchemas.forceStopThread.input,
   success: OrchestrationV2RpcSchemas.forceStopThread.output,
@@ -1776,16 +1757,6 @@ const WsOrchestrationV2SubscribeCommandOutputRpc = Rpc.make(
     payload: OrchestrationV2RpcSchemas.subscribeCommandOutput.input,
     success: OrchestrationV2RpcSchemas.subscribeCommandOutput.output,
     error: Schema.Union([OrchestrationV2CommandOutputError, EnvironmentAuthorizationError]),
-    stream: true,
-  },
-);
-
-const WsOrchestrationV2SubscribePromptSuggestionRpc = Rpc.make(
-  ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion,
-  {
-    payload: OrchestrationV2RpcSchemas.subscribePromptSuggestion.input,
-    success: OrchestrationV2RpcSchemas.subscribePromptSuggestion.output,
-    error: EnvironmentAuthorizationError,
     stream: true,
   },
 );
@@ -2036,7 +2007,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerReclaimDatabaseSpaceRpc,
   WsServerUpdateSettingsRpc,
   WsServerDiscoverSourceControlRpc,
-  WsServerGetProviderRuntimeModeLimitsRpc,
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetHostResourcesRpc,
@@ -2185,7 +2155,6 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeResourceTelemetryRpc,
   WsOrchestrationV2DispatchCommandRpc,
   WsOrchestrationV2GetWorkflowScriptRpc,
-  WsOrchestrationV2StopWorkflowRpc,
   WsOrchestrationV2ForceStopThreadRpc,
   WsOrchestrationV2GetTurnItemRpc,
   WsOrchestrationV2GetTurnDiffRpc,
@@ -2204,5 +2173,4 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribeShellRpc,
   WsOrchestrationV2SubscribeThreadRpc,
   WsOrchestrationV2SubscribeCommandOutputRpc,
-  WsOrchestrationV2SubscribePromptSuggestionRpc,
 ).middleware(RpcScopeAuthorization);

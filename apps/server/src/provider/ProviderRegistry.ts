@@ -4,7 +4,6 @@ import {
   isProviderWorkspaceSnapshotPending,
   ProviderDriverKind,
   type ProviderInstanceId,
-  type ProviderRuntimeModeLimit,
   type ServerProvider,
   type ServerProviderUpdateState,
 } from "@t3tools/contracts";
@@ -107,15 +106,6 @@ export class ProviderRegistry extends Context.Service<
      * changed its skills (a worktree setup script). Clients refetch when the result differs.
      */
     readonly rescanWorkspace: (cwd: string) => Effect.Effect<void>;
-
-    /**
-     * Modes the instance offers that cannot run in `scanCwd`. Empty for an unknown instance and
-     * for a provider that reports none.
-     */
-    readonly runtimeModeLimits: (input: {
-      readonly instanceId: ProviderInstanceId;
-      readonly scanCwd: string;
-    }) => Effect.Effect<ReadonlyArray<ProviderRuntimeModeLimit>>;
 
     /**
      * Drop T3-owned model caches before an explicit model refresh. Pass the
@@ -1429,17 +1419,6 @@ export const layer = Layer.effect(
       return instance;
     });
 
-    const runtimeModeLimits = Effect.fn("ProviderRegistry.runtimeModeLimits")(function* (input: {
-      readonly instanceId: ProviderInstanceId;
-      readonly scanCwd: string;
-    }) {
-      // Draft threads have no subscription yet. The composer asks for limits on provider selection.
-      const instance = yield* preloadAdapter(input.instanceId);
-      return instance?.runtimeModeLimitsForCwd === undefined
-        ? []
-        : yield* instance.runtimeModeLimitsForCwd(input.scanCwd);
-    });
-
     const invalidateModelCaches = Effect.fn("ProviderRegistry.invalidateModelCaches")(function* (
       input: Parameters<ProviderRegistry["Service"]["invalidateModelCaches"]>[0],
     ) {
@@ -1603,7 +1582,6 @@ export const layer = Layer.effect(
       prepareUpdate,
       refreshAfterUpdate,
       preloadAdapter: (instanceId) => preloadAdapter(instanceId).pipe(Effect.asVoid),
-      runtimeModeLimits,
       invalidateModelCaches,
       refreshUsageLimits: (instanceId, options) =>
         refreshUsageLimits(instanceId, options).pipe(
@@ -1633,7 +1611,6 @@ export const layerEmpty: Layer.Layer<ProviderRegistry> = Layer.succeed(
       Effect.succeed([]),
     ),
     rescanWorkspace: Effect.fn("ProviderRegistry.rescanWorkspace")(() => Effect.void),
-    runtimeModeLimits: Effect.fn("ProviderRegistry.runtimeModeLimits")(() => Effect.succeed([])),
     invalidateModelCaches: Effect.fn("ProviderRegistry.invalidateModelCaches")(() => Effect.void),
     refreshUsageLimits: Effect.fn("ProviderRegistry.refreshUsageLimits")(() => Effect.void),
     getProviderMaintenanceCapabilitiesForInstance: Effect.fn(

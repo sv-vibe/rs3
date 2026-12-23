@@ -8,7 +8,6 @@ import {
   type ManagedPolicySummary,
   type ProjectCloneSnapshot,
   type ProjectCloneStage,
-  type ProviderRuntimeModeLimit,
   RUN_STOPPED_BY_PROVIDER_REASON,
   RUN_STOPPED_BY_USER_REASON,
   type RuntimeMode,
@@ -102,27 +101,6 @@ export function managedRuntimeModeDenial(
     : undefined;
 }
 
-/** Why a provider cannot run `mode` in the current folder, or undefined when it can. */
-export function providerRuntimeModeLimitMessage(
-  limits: ReadonlyArray<ProviderRuntimeModeLimit> | undefined,
-  mode: RuntimeMode,
-  resolve: M = mSource,
-): string | undefined {
-  const limit = limits?.find((candidate) => candidate.mode === mode);
-  if (limit === undefined) return undefined;
-  // Only Claude's auto mode reports limits today.
-  switch (limit.reason) {
-    case "managed-settings":
-      return resolve(msg("Your organization's Claude settings turn auto mode off."));
-    case "user-settings":
-      return resolve(msg("Your Claude settings turn auto mode off."));
-    case "project-settings":
-      return resolve(msg("This project's Claude settings turn auto mode off."));
-    case "settings":
-      return resolve(msg("Claude's settings turn auto mode off."));
-  }
-}
-
 export type ManagedCapability =
   | "remoteClients"
   | "webhookTasks"
@@ -165,12 +143,14 @@ export function managedCapabilityDenial(
     : undefined;
 }
 
-export const backgroundCompactionDescription = msg`Prepare context while the agent works with ${{ providers: "Codex, Claude, Pi, OpenCode 1.x" }}. For ${{ openCode: "OpenCode 2.3.1+" }}, changes apply the next time T3 Code starts the server. In Codex tests, pauses fell from 7–8 seconds to about 20 ms. Codex requires remote compaction v2 and applies changes on the next turn.`;
+export const backgroundCompactionDescription = msg(
+  "Prepare context while OpenCode works. For OpenCode 2.3.1 and later, changes apply the next time T3 Code starts the server.",
+);
 
 const IDLE_COMPACTION_MODE_LABELS: Record<IdleCompactionMode | "default", string | Msg> = {
   default: msg("Use default"),
   onReturn: msg("When you return"),
-  beforeCacheExpires: msg("Before the cache expires (beta)"),
+
   off: msg({ context: "idle compaction mode" })`Never`,
 };
 

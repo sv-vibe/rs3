@@ -21,7 +21,6 @@ import * as Stream from "effect/Stream";
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
-import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
@@ -40,7 +39,6 @@ const environmentId = EnvironmentId.make("environment");
 const clientLaunchHarness = (input: {
   readonly runtimeModeCeiling: RuntimeMode;
   readonly pullRequests?: boolean;
-  readonly linked?: boolean;
   readonly defaultRuntimeMode?: RuntimeMode;
   readonly defaultThreadEnvMode?: "local" | "worktree";
   readonly fallbackModel?: ModelSelection;
@@ -58,7 +56,6 @@ const clientLaunchHarness = (input: {
   readonly callerThread?: OrchestrationV2ThreadShell;
   readonly isScratchProject?: (projectId: ProjectId) => boolean;
   readonly onDeleteProject?: (projectId: ProjectId) => void;
-  readonly importThread?: ThreadImportService.ThreadImportService["Service"]["importThread"];
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
@@ -232,19 +229,6 @@ const clientLaunchHarness = (input: {
     ),
   ).pipe(Layer.provide(layerSupport));
 
-  const layerWrappedImport =
-    input.importThread === undefined
-      ? Layer.empty
-      : Layer.effect(
-          ThreadImportService.ThreadImportService,
-          Effect.map(ThreadImportService.ThreadImportService, (real) =>
-            ThreadImportService.ThreadImportService.of({
-              ...real,
-              importThread: input.importThread!,
-            }),
-          ),
-        ).pipe(Layer.provide(layerSupport));
-
   const layerDependencies = Layer.mergeAll(
     layerSupport,
     ProviderRegistryMock.layer(input.providers ?? []),
@@ -252,7 +236,6 @@ const clientLaunchHarness = (input: {
     layerWrappedLaunch,
     layerWrappedProjects,
     layerWrappedManagedFolders,
-    layerWrappedImport,
     Layer.succeed(McpInvocationContext.McpInvocationContext, {
       environmentId,
       requestNamespace: "client:session-1",
@@ -270,7 +253,6 @@ const clientLaunchHarness = (input: {
               sessionId: "session-1",
               label: "Claude Code",
               access: input.runtimeModeCeiling,
-              ...(input.linked ? { linked: true } : {}),
               hostedAppUrl: input.hostedAppUrl,
             }
           : undefined,

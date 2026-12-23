@@ -215,7 +215,7 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
     readonly text: string;
     readonly attachments: ReadonlyArray<ChatAttachment | UploadChatAttachment>;
     readonly context?: import("@t3tools/contracts").OrchestrationMessageContext;
-    readonly idleCompaction?: import("@t3tools/contracts").OrchestrationV2IdleCompaction;
+    readonly idleCompaction?: "onReturn";
   };
   readonly modelSelection?: ModelSelection;
   readonly titleSeed?: string;

@@ -14,7 +14,6 @@ import {
   type OrchestrationV2RunAttempt,
   type OrchestrationV2ThreadHistoryPage,
   ProjectId,
-  ProviderDriverKind,
   ProviderInstanceId,
   ThreadId,
   type OrchestrationV2DomainEvent,
@@ -563,37 +562,6 @@ describe("V2 thread find", () => {
           total,
           query,
         );
-    }).pipe(Effect.provide(layerTest)),
-  );
-
-  it.effect("skips an answered Claude resume prompt its run's compaction replaced", () =>
-    Effect.gen(function* () {
-      const projection = yield* setup;
-      const question =
-        "This session is 2h 5m old and uses 250,000 tokens. Compact it before continuing?";
-      const prompt: OrchestrationV2TurnItem = {
-        ...item("resume", 1, ""),
-        type: "user_input_request",
-        requestId: RuntimeRequestId.make("resume"),
-        questions: [{ id: "q", header: "Compact", question, options: [] }],
-        questionAnswer: {
-          requestId: "resume",
-          answers: { q: "Compact and continue" },
-          attachmentsByQuestionId: {},
-          questionTextById: { q: question },
-        },
-      };
-      const compaction: OrchestrationV2TurnItem = {
-        ...item("compaction", 2, ""),
-        type: "compaction",
-        driver: ProviderDriverKind.make("opencode"),
-      };
-      yield* putItems([prompt, compaction, item("reply", 3, "Done.")]);
-      assert.equal(
-        (yield* projection.searchThread({ threadId, query: "Compact it before continuing" }))
-          .totalMatches,
-        0,
-      );
     }).pipe(Effect.provide(layerTest)),
   );
 

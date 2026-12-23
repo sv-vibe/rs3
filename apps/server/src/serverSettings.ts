@@ -19,10 +19,8 @@ import {
   ServerSettingsError,
   type ServerSettingsPatch,
   type ManagedPolicySummary,
-  globalIdleCompaction,
   isSecretReference,
   type SecretReference,
-  withIdleCompaction,
 } from "@t3tools/contracts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
@@ -137,7 +135,6 @@ const normalizeServerSettings = (
   encodeServerSettings(settings).pipe(
     Effect.flatMap(decodeServerSettings),
     Effect.map(normalizeProviderInstances),
-    Effect.map((next) => withIdleCompaction(next, globalIdleCompaction(next))),
     Effect.map((next) => ({ ...next, ...deriveLegacyProjectOverrides(next) })),
     Effect.mapError(
       (cause) =>
@@ -611,8 +608,17 @@ const unreadableSettings = (
   defaultRuntimeMode: "approval-required",
   sidebarAutoSettleAfterDays: null,
   sidebarAutoSettleOnMerge: false,
-  promptSuggestionsEnabled: false,
 });
+
+// Preserve older files' opt-out. Cache-expiry mode also offered compaction on return.
+function readIdleCompaction(file: unknown) {
+  if (!Predicate.isObject(file)) return file;
+  if (file.idleCompaction === "beforeCacheExpires") return { ...file, idleCompaction: "onReturn" };
+  if (file.idleCompaction === undefined && file.compactIdleThreads !== undefined) {
+    return { ...file, idleCompaction: file.compactIdleThreads === "off" ? "off" : "onReturn" };
+  }
+  return file;
+}
 
 /**
  * A settings file as the server reads it: its settings, or the defaults when the file or its
@@ -626,7 +632,9 @@ function decodeSettingsFile(
   const decoded = Exit.isFailure(parsed)
     ? parsed
     : decodePersistedServerSettingsExit(
-        managed.withDefaults(readInstanceBinaryPaths(readMcpServerSnippets(parsed.value))),
+        managed.withDefaults(
+          readInstanceBinaryPaths(readMcpServerSnippets(readIdleCompaction(parsed.value))),
+        ),
       );
   const legacy = decodeLegacyProviderSettingsJsonExit(raw);
   const failure = Exit.isFailure(decoded)
@@ -1034,10 +1042,6 @@ const make = Effect.gen(function* () {
         });
       }
     }
-    // Settings saved by a server that kept the mode in `compactIdleThreads` move
-    // it to `idleCompaction`, so that switch goes to clients as a boolean. The
-    // defaults gain the field too, which tells clients this server reads modes.
-    settings = withIdleCompaction(settings, globalIdleCompaction(settings));
 
     // A file that failed to decode must stay on disk for the user to repair.
     const settingsFileTrusted = Option.isNone(parseFailure);

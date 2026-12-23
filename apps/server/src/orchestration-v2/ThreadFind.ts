@@ -11,7 +11,6 @@ import {
   countThreadSearchOccurrences,
   findThreadSearchOccurrences,
 } from "@t3tools/shared/threadSearch";
-import { resumeCompactionAge } from "@t3tools/shared/resumeCompaction";
 import { questionAnswerEntries } from "@t3tools/shared/questionAnswers";
 import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Cache from "effect/Cache";
@@ -523,16 +522,10 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
               emptyReplyRunIds.has(row.item.runId),
           ),
       );
-      const compactedRunIds = new Set(
-        index.flatMap((row) =>
-          row.item.type === "compaction" && row.item.runId !== null ? [row.item.runId] : [],
-        ),
-      );
       return {
         payloads,
         toolPayloads,
         visuals,
-        compactedRunIds,
         cwd,
         sequence,
         cacheKey,
@@ -576,13 +569,6 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           const { item } = decoded;
           if (item.type !== "user_input_request" || !item.questionAnswer) continue;
           foldedAnswerRunIds.set(`async-answer:${item.questionAnswer.requestId}`, item.runId);
-          // The timeline replaces an answered Claude resume prompt with its run's compaction.
-          if (
-            item.runId !== null &&
-            data.compactedRunIds?.has(item.runId) &&
-            resumeCompactionAge(item.questionAnswer) !== null
-          )
-            continue;
           // The web card shows only the stored question text, and its translated label for an
           // empty optional choice, which older clients do not send.
           const questionTextById = item.questionAnswer.questionTextById;

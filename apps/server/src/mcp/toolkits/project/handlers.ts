@@ -229,7 +229,7 @@ const NOTICE_WAIT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * For `notifyOnCompletion`: sends one message to the caller once the launch's first run and the
- * work it delegated end. Best effort and detached from the tool call: a restart, a lost link or
+ * work it delegated end. Best effort and detached from the tool call: a restart or
  * any error drops it. Stable ids make a launch retry's second notice a replay.
  */
 const notifyWhenLaunchEnds = Effect.fn("mcp.notifyWhenLaunchEnds")(
@@ -291,7 +291,7 @@ const notifyWhenLaunchEnds = Effect.fn("mcp.notifyWhenLaunchEnds")(
 
 const launchesThread = McpToolAccess.startsThreads(
   (input: Tool.Parameters<typeof ProjectToolkit.tools.t3_thread_launch>) => input,
-  (input, { runtimeMode, interactionMode, linkOrigin }) =>
+  (input, { runtimeMode, interactionMode }) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const context = yield* readCaller();
@@ -618,10 +618,6 @@ const launchesThread = McpToolAccess.startsThreads(
               initialMessage: {
                 messageId,
                 ...(caller === undefined ? {} : { senderThreadId: caller.id }),
-                // A linked environment's agent has no thread here; the link names it.
-                ...(caller === undefined && scope.client?.senderThread !== undefined
-                  ? { linkedSender: scope.client.senderThread }
-                  : {}),
                 text: input.message ?? "",
                 attachments,
                 ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
@@ -629,7 +625,6 @@ const launchesThread = McpToolAccess.startsThreads(
             }),
         createdBy: "agent",
         creationSource: "mcp",
-        ...(linkOrigin === undefined ? {} : { linkOrigin }),
         ...(launchedFrom === undefined ? {} : { launchedFrom }),
       }).pipe(
         Effect.mapError((error) => {
@@ -681,8 +676,6 @@ const launchesThread = McpToolAccess.startsThreads(
         status: run?.status ?? null,
       };
     }),
-  // The launched thread carries the caller's link, if it has one.
-  "stamped",
 );
 
 export const layer = McpToolAccess.toLayer(ProjectToolkit, {
@@ -709,66 +702,62 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       return (yield* withSavedProjectSettings)(result.value);
     }),
   ),
-  t3_project_create: McpToolAccess.writesEnvironment(
-    ({ workspaceRoot, ...input }) =>
-      Effect.gen(function* () {
-        const projects = yield* Project.ProjectService;
-        if (workspaceRoot === undefined) {
-          // Only updates record model defaults; reject defaults that creation would silently drop.
-          if (
-            (input.scripts?.length ?? 0) > 0 ||
-            (input.trackedFolders?.length ?? 0) > 0 ||
-            input.createWorkspaceRootIfMissing !== undefined ||
-            (input.defaultModelSelection !== undefined && input.defaultModelSelection !== null)
-          )
-            return yield* new OrchestratorMcpFailure({
-              code: "invalid_request",
-              message:
-                "A project started from its title takes only a title; set scripts or defaultModelSelection afterwards with t3_project_update.",
-            });
-          const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
-          const created = yield* folders
-            .createNamedProject({
-              name: input.title,
-              ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
-            })
-            .pipe(
-              Effect.mapError(
-                (error) =>
-                  new OrchestratorMcpFailure({
-                    code: "orchestration_error",
-                    message: error.message,
-                  }),
-              ),
-            );
-          const project = yield* projects
-            .getById(created.projectId)
-            .pipe(
-              Effect.mapError(unavailable),
-              Effect.flatMap(
-                Option.match({ onNone: () => Effect.fail(unavailable()), onSome: Effect.succeed }),
-              ),
-            );
-          return {
-            ...(yield* withSavedProjectSettingsAfterCreate)(project),
-            ...(created.commitError === undefined ? {} : { commitError: created.commitError }),
-          };
-        }
-        if (input.defaultModelSelection !== undefined && input.defaultModelSelection !== null)
+  t3_project_create: McpToolAccess.writesEnvironment(({ workspaceRoot, ...input }) =>
+    Effect.gen(function* () {
+      const projects = yield* Project.ProjectService;
+      if (workspaceRoot === undefined) {
+        // Only updates record model defaults; reject defaults that creation would silently drop.
+        if (
+          (input.scripts?.length ?? 0) > 0 ||
+          (input.trackedFolders?.length ?? 0) > 0 ||
+          input.createWorkspaceRootIfMissing !== undefined ||
+          (input.defaultModelSelection !== undefined && input.defaultModelSelection !== null)
+        )
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
             message:
-              "Creating a project does not set its default model; set defaultModelSelection afterwards with t3_project_update.",
+              "A project started from its title takes only a title; set scripts or defaultModelSelection afterwards with t3_project_update.",
           });
-        const commandId = yield* newCommandId();
-        const created = yield* projects
-          .create({ ...input, workspaceRoot, commandId, projectId: ProjectId.make(commandId) })
-          .pipe(Effect.mapError(projectFailure));
-        return (yield* withSavedProjectSettingsAfterCreate)(created);
-      }),
-    // Linked work may bring the repository it works in; an existing
-    // registered workspace is still refused.
-    { linkedCallers: "allowed" },
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const created = yield* folders
+          .createNamedProject({
+            name: input.title,
+            ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
+          })
+          .pipe(
+            Effect.mapError(
+              (error) =>
+                new OrchestratorMcpFailure({
+                  code: "orchestration_error",
+                  message: error.message,
+                }),
+            ),
+          );
+        const project = yield* projects
+          .getById(created.projectId)
+          .pipe(
+            Effect.mapError(unavailable),
+            Effect.flatMap(
+              Option.match({ onNone: () => Effect.fail(unavailable()), onSome: Effect.succeed }),
+            ),
+          );
+        return {
+          ...(yield* withSavedProjectSettingsAfterCreate)(project),
+          ...(created.commitError === undefined ? {} : { commitError: created.commitError }),
+        };
+      }
+      if (input.defaultModelSelection !== undefined && input.defaultModelSelection !== null)
+        return yield* new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message:
+            "Creating a project does not set its default model; set defaultModelSelection afterwards with t3_project_update.",
+        });
+      const commandId = yield* newCommandId();
+      const created = yield* projects
+        .create({ ...input, workspaceRoot, commandId, projectId: ProjectId.make(commandId) })
+        .pipe(Effect.mapError(projectFailure));
+      return (yield* withSavedProjectSettingsAfterCreate)(created);
+    }),
   ),
   t3_project_update: McpToolAccess.writesEnvironment((input) =>
     Effect.gen(function* () {
@@ -813,6 +802,5 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         );
       }),
     // An existing destination is never adopted.
-    { linkedCallers: "allowed" },
   ),
 });

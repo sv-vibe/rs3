@@ -33,7 +33,6 @@ import {
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import {
   ServerSettings,
-  ServerSettingsFullWire,
   ServerSettingsWirePatch,
   SparseServerSettings,
   decodeSparseServerSettings,
@@ -171,34 +170,6 @@ export function isProviderWorkspaceSnapshotPending(
 ): boolean {
   return snapshot.slashCommandsPending === true || snapshot.modelsPending === true;
 }
-
-/** Whose settings keep a provider from running a mode; "settings" when the source is not known. */
-const ProviderRuntimeModeLimitReason = Schema.Literals([
-  "managed-settings",
-  "user-settings",
-  "project-settings",
-  "settings",
-]);
-type ProviderRuntimeModeLimitReason = typeof ProviderRuntimeModeLimitReason.Type;
-
-/**
- * A mode a provider offers that cannot run in one folder. The mode stays selectable by every
- * caller; clients show it as unavailable with the reason.
- */
-export const ProviderRuntimeModeLimit = Schema.Struct({
-  mode: RuntimeMode,
-  reason: ProviderRuntimeModeLimitReason,
-});
-export type ProviderRuntimeModeLimit = typeof ProviderRuntimeModeLimit.Type;
-
-export const ProviderRuntimeModeLimitsInput = Schema.Struct({
-  instanceId: ProviderInstanceId,
-  cwd: TrimmedNonEmptyString,
-});
-export const ProviderRuntimeModeLimitsResult = Schema.Struct({
-  limits: ForwardCompatibleArray(ProviderRuntimeModeLimit),
-});
-export type ProviderRuntimeModeLimitsResult = typeof ProviderRuntimeModeLimitsResult.Type;
 
 /** Unavailable snapshots must set installed and enabled false. */
 const ServerProviderAvailability = Schema.Literals(["available", "unavailable"]);
@@ -1087,7 +1058,7 @@ export const ServerConfig = Schema.Struct({
   /** Hints only; verify each address answers as this environment. */
   directEndpoints: Schema.optionalKey(ForwardCompatibleArray(ServerDirectEndpoint)),
   observability: ServerObservability,
-  settings: ServerSettingsFullWire,
+  settings: ServerSettings,
   /** Present when an administrator's policy file manages this environment. */
   managedPolicy: Schema.optionalKey(ManagedPolicySummary),
   shellResumeCompletionMarker: Schema.optionalKey(Schema.Boolean),
@@ -1241,7 +1212,7 @@ export type ServerConfigProviderStatusDeltasPayload =
   typeof ServerConfigProviderStatusDeltasPayload.Type;
 
 const ServerConfigSettingsUpdatedPayload = Schema.Struct({
-  settings: ServerSettingsFullWire,
+  settings: ServerSettings,
 });
 type ServerConfigSettingsUpdatedPayload = typeof ServerConfigSettingsUpdatedPayload.Type;
 

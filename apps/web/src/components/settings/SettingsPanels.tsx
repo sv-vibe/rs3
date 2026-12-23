@@ -14,7 +14,6 @@ import { useRef, useState } from "react";
 import {
   IDLE_COMPACTION_MODES,
   type IdleCompactionMode,
-  globalIdleCompaction,
   ProviderDriverKind,
   type ProviderInstanceId,
   type SidebarProjectGroupingMode,
@@ -54,7 +53,6 @@ import {
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
-import { scopedIdleCompaction } from "./scopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
@@ -1124,8 +1122,8 @@ export function ChatSettingsPanel() {
           {...setting("side-thread-open-target")}
           description={
             settings.sideThreadOpenTarget === "panel"
-              ? gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the main view instead.`
-              : gt`Where a click opens a subagent, a side chat, or a thread on a linked environment. ${{ modifier: modifierLabel }}-click or middle-click opens it in the side panel instead.`
+              ? gt`Where a click opens a subagent or a side chat. ${{ modifier: modifierLabel }}-click or middle-click opens it in the main view instead.`
+              : gt`Where a click opens a subagent or a side chat. ${{ modifier: modifierLabel }}-click or middle-click opens it in the side panel instead.`
           }
           resetAction={
             settings.sideThreadOpenTarget !== DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget ? (
@@ -1614,45 +1612,6 @@ export function DiffsSettingsPanel() {
   );
 }
 
-function PromptSuggestionsRow() {
-  const setting = useSearchableSetting();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  const mixed = useScopedSettingsMixed(["promptSuggestionsEnabled"]);
-  const gt = useGT();
-  return (
-    <SettingsRow
-      serverScoped
-      {...setting("prompt-suggestions")}
-      settingKeys={["promptSuggestionsEnabled"]}
-      description={gt`Show a predicted next message in the empty composer after a turn, for providers that support it. Tab uses it on web and desktop, Space on mobile. Each is an extra cached request on your plan. Open threads may need a restart to pick up a change.`}
-      resetAction={
-        mixed ||
-        settings.promptSuggestionsEnabled !== DEFAULT_UNIFIED_SETTINGS.promptSuggestionsEnabled ? (
-          <SettingResetButton
-            ariaLabel={gt`Reset suggest next prompt to default`}
-            onClick={() =>
-              updateSettings({
-                promptSuggestionsEnabled: DEFAULT_UNIFIED_SETTINGS.promptSuggestionsEnabled,
-              })
-            }
-          />
-        ) : null
-      }
-      control={
-        <ScopedSwitch
-          settingKeys={["promptSuggestionsEnabled"]}
-          checked={settings.promptSuggestionsEnabled}
-          onCheckedChange={(checked) =>
-            updateSettings({ promptSuggestionsEnabled: Boolean(checked) })
-          }
-          aria-label={gt`Suggest next prompt`}
-        />
-      }
-    />
-  );
-}
-
 /** The Providers panel can render without a settings scope, as its tests do; this row needs one. */
 export function CompactIdleThreadsRow() {
   return useOptionalSettingsScope() === null ? null : <ScopedCompactIdleThreadsRow />;
@@ -1660,7 +1619,6 @@ export function CompactIdleThreadsRow() {
 
 const IDLE_COMPACTION_MODE_LABELS: Record<IdleCompactionMode, string | Msg> = {
   onReturn: msg("When you return"),
-  beforeCacheExpires: msg("Before the cache expires (beta)"),
   off: msg({ context: "idle thread compaction mode" })`Never`,
 };
 
@@ -1670,29 +1628,28 @@ function ScopedCompactIdleThreadsRow() {
   const messages = useMessages();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
-  const { targets } = useSettingsScope();
-  const idleCompaction = scopedIdleCompaction(targets.length > 0 ? targets : [{ settings }]);
+  const mixed = useScopedSettingsMixed(["idleCompaction"]);
 
   return (
     <SettingsRow
       serverScoped
-      settingKeys={["idleCompaction", "compactIdleThreads"]}
-      mixed={idleCompaction.mixed}
+      settingKeys={["idleCompaction"]}
+      mixed={mixed}
       {...setting("compact-idle-threads")}
-      description={gt`Choose when to compact an idle OpenCode thread over 200,000 tokens.`}
+      description={gt`Offer to compact an OpenCode thread after 70 minutes of inactivity when it has at least 200,000 tokens.`}
       resetAction={
-        globalIdleCompaction(settings) !== globalIdleCompaction(DEFAULT_UNIFIED_SETTINGS) ? (
+        settings.idleCompaction !== DEFAULT_UNIFIED_SETTINGS.idleCompaction ? (
           <SettingResetButton
             ariaLabel={gt`Reset compact idle threads to default`}
             onClick={() =>
-              updateSettings({ idleCompaction: globalIdleCompaction(DEFAULT_UNIFIED_SETTINGS) })
+              updateSettings({ idleCompaction: DEFAULT_UNIFIED_SETTINGS.idleCompaction })
             }
           />
         ) : null
       }
       control={
         <Select
-          value={idleCompaction.mixed ? null : globalIdleCompaction(settings)}
+          value={mixed ? null : settings.idleCompaction}
           onValueChange={(value) => {
             const mode = IDLE_COMPACTION_MODES.find((candidate) => candidate.value === value);
             if (mode) updateSettings({ idleCompaction: mode.value });
@@ -1711,13 +1668,7 @@ function ScopedCompactIdleThreadsRow() {
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>
             {IDLE_COMPACTION_MODES.map((mode) => (
-              <SelectItem
-                hideIndicator
-                key={mode.value}
-                value={mode.value}
-                // A server from before modes has only the on/off switch, so it cannot store "Never".
-                disabled={mode.value === "off" && !idleCompaction.neverAvailable}
-              >
+              <SelectItem hideIndicator key={mode.value} value={mode.value}>
                 {messages(IDLE_COMPACTION_MODE_LABELS[mode.value])}
               </SelectItem>
             ))}
@@ -2108,7 +2059,6 @@ export function ThreadsSettingsPanel() {
             )
           }
         />
-        <PromptSuggestionsRow />
         <AdvancedSettings
           targetIds={[setting("thread-title-instructions").id, setting("response-streaming").id]}
         >

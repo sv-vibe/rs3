@@ -613,7 +613,6 @@ export const layerMcpClientAuthenticator = Layer.effect(
                   sessionId: client.sessionId,
                   label: client.label,
                   access: client.access,
-                  linked: false,
                   hostedAppUrl: threadLinkOrigin(request),
                 },
                 capabilities: new Set<McpInvocationContext.McpCapability>([

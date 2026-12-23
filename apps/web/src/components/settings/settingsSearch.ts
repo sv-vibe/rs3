@@ -659,7 +659,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Compact idle threads"),
     to: "/settings/providers",
     scope: "environment-defaults",
-    searchTerms: [msg("opencode context compaction idle cache tokens usage summary resume")],
+    searchTerms: [msg("opencode context compaction idle tokens usage summary resume")],
   },
   {
     id: "auto-settle-merged-threads",
@@ -793,9 +793,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Open subagents and side chats in"),
     to: "/settings/chat",
     searchTerms: [
-      msg(
-        "subagent side chat linked thread click right panel side panel main view command ctrl middle click",
-      ),
+      msg("subagent side chat click right panel side panel main view command ctrl middle click"),
     ],
   },
   {
@@ -924,15 +922,6 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/threads",
     scope: "project-defaults",
     searchTerms: [msg("generated thread titles source control content default provider")],
-  },
-  {
-    id: "prompt-suggestions",
-    title: msg("Suggest next prompt"),
-    to: "/settings/threads",
-    scope: "environment-defaults",
-    searchTerms: [
-      msg("tab complete autocomplete completion predict next prompt message opencode ghost text"),
-    ],
   },
   {
     id: "thread-title-instructions",
@@ -1265,9 +1254,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Preview tunnel"),
     to: "/settings/access",
     targetId: "connections-environment",
-    searchTerms: [
-      msg("localhost loopback port forwarding open on this device browser tabs stream security"),
-    ],
+    searchTerms: [msg("localhost loopback port forwarding local servers security")],
   },
   {
     id: "connections-environment",

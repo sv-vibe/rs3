@@ -7,7 +7,6 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
-import * as DateTime from "effect/DateTime";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -18,8 +17,6 @@ const state = vi.hoisted(() => ({
   projection: null as unknown,
   commandSucceeds: false,
   relatedShells: [] as unknown[],
-  remoteShells: new Map<string, { title: string }>(),
-  connectedEnvironment: null as EnvironmentId | null,
   family: null as OrchestrationV2ThreadFamily | null,
   familyQuery: {},
   providers: new Map<EnvironmentId, ReadonlyArray<ServerProvider>>(),
@@ -65,16 +62,6 @@ vi.mock(import("@effect/atom-react"), async (original) => ({
 }));
 
 vi.mock(import("../../state/entities"), () => ({
-  useReopenedRemoteTasks: () => new Set(),
-  useQuietThreadShell: ((ref: { environmentId: EnvironmentId; threadId: ThreadId } | null) =>
-    ref ? (state.remoteShells.get(`${ref.environmentId}/${ref.threadId}`) ?? null) : null) as never,
-  useQuietThreadShellSelector: ((
-    ref: { environmentId: EnvironmentId; threadId: ThreadId } | null,
-    select: (shell: { title: string } | null) => unknown,
-  ) =>
-    select(
-      ref ? (state.remoteShells.get(`${ref.environmentId}/${ref.threadId}`) ?? null) : null,
-    )) as never,
   useQuietThreadProjection: ((ref: unknown) =>
     ref === null ? null : { projection: state.projection }) as never,
   useThreadRelationshipShells: (() =>
@@ -90,10 +77,6 @@ vi.mock(import("../../state/environments"), () => ({
   // The click rule reads the client setting, whose module asks for these.
   useEnvironments: (() => []) as never,
   usePrimaryEnvironment: (() => null) as never,
-  useEnvironmentLabel: ((id: EnvironmentId | null) =>
-    id !== null && id === state.connectedEnvironment ? "Linked machine" : null) as never,
-  useEnvironmentConnected: ((id: EnvironmentId | null) =>
-    id !== null && id === state.connectedEnvironment) as never,
   useEnvironmentProvidersIgnoringCheckedAt: () => state.providers,
 }));
 vi.mock(import("../../lib/archivedThreadsState"), () => ({
@@ -124,8 +107,6 @@ function setup() {
   useRightPanelStore.setState(useRightPanelStore.getInitialState());
   state.commandSucceeds = false;
   state.relatedShells = [];
-  state.remoteShells.clear();
-  state.connectedEnvironment = null;
   state.family = null;
   state.providers = new Map();
   state.threadTitles = { source: "Source" };
@@ -323,58 +304,6 @@ it("lays a right-to-left title out right to left in the Lineage row tooltip", as
   await expect.element(tooltipTitle).toBeVisible();
   expect(tooltipTitle.element().closest("button")).toBeNull();
   expect(tooltipTitle.element().getAttribute("dir")).toBe("rtl");
-});
-
-it("shows a queued follow-up to a linked-environment thread in that thread's one row", async () => {
-  setup();
-  const projection = makeThreadProjectionFixture();
-  const remoteChild = {
-    environmentId: EnvironmentId.make("linked"),
-    threadId: ThreadId.make("remote-thread"),
-    label: "Linked machine",
-  };
-  const task = (id: string, status: string, startedAt: string, completedAt: string | null) => ({
-    id: NodeId.make(id),
-    threadId: projection.thread.id,
-    runId: null,
-    parentNodeId: NodeId.make("parent"),
-    origin: "app_owned",
-    createdBy: "agent",
-    driver: "claudeAgent",
-    providerInstanceId: projection.thread.providerInstanceId,
-    providerThreadId: null,
-    childThreadId: null,
-    remoteChild,
-    nativeTaskRef: null,
-    prompt: id,
-    title: "Remote work",
-    model: null,
-    status,
-    result: null,
-    startedAt: DateTime.makeUnsafe(startedAt),
-    completedAt: completedAt === null ? null : DateTime.makeUnsafe(completedAt),
-    updatedAt: DateTime.makeUnsafe(startedAt),
-  });
-  state.remoteShells.set("linked/remote-thread", { title: "Remote work" });
-  state.projection = {
-    ...projection,
-    subagents: [
-      task("delegate", "completed", "2026-12-17T12:45:00.000Z", "2026-12-17T13:10:59.000Z"),
-      task("follow-up-1", "running", "2026-12-17T13:11:37.000Z", null),
-      task("follow-up-2", "pending", "2026-12-17T13:15:09.000Z", null),
-    ],
-  };
-  await using screen = await render(
-    <ThreadRelationshipsPanel
-      environmentId={environmentId}
-      threadId={projection.thread.id}
-      showLineage
-      showSideChats
-    />,
-  );
-  await expect.element(screen.getByText("Lineage · 1 running")).toBeVisible();
-  // Previous agents stays collapsed, so every visible row is in the active group.
-  expect(screen.getByRole("button", { name: /Remote work/ }).all()).toHaveLength(1);
 });
 
 it("formats subagent tooltip previews as plain text and hides completion placeholders", async () => {

@@ -127,7 +127,7 @@ const make = Effect.gen(function* () {
 
     const threadId = input.threadId ?? scope.thread?.threadId;
     if (threadId === undefined) {
-      return yield* targetRequired(scope, "threadId");
+      return yield* targetRequired("threadId");
     }
     const shell = yield* threadManagement
       .getThreadShell(threadId)

@@ -10,10 +10,10 @@ Install OpenCode and sign in on the server before starting a thread. You can lau
 
 There is no download page. [Build the installer](../operations/00_development.md#desktop-artifacts) for your platform, or get it from whoever builds it for your network:
 
-| Platform | Installer                                                     |
-| -------- | ------------------------------------------------------------- |
-| macOS    | `.dmg`                                                        |
-| Windows  | `.exe`                                                        |
+| Platform | Installer                                                      |
+| -------- | -------------------------------------------------------------- |
+| macOS    | `.dmg`                                                         |
+| Windows  | `.exe`                                                         |
 | Linux    | `.AppImage` (make it executable and run it directly) or `.deb` |
 
 The app does not update itself. To update, install a newer build over the old one.

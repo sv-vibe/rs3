@@ -904,10 +904,7 @@ const layerThemeToolkit = servedToolkitRegistration(ThemeToolkit, ThemeHandlers.
   Layer.provide(ThreadCommandExecutor.layer),
 );
 
-export const layerProjectRegistration = servedToolkitRegistration(
-  ProjectToolkit,
-  ProjectHandlers.layer,
-);
+const layerProjectRegistration = servedToolkitRegistration(ProjectToolkit, ProjectHandlers.layer);
 
 export const layerAttachmentToolkit = servedToolkitRegistration(
   AttachmentToolkit,

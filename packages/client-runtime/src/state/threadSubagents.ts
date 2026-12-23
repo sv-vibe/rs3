@@ -48,21 +48,12 @@ function orderKey(subagent: Subagent): number {
 
 function deduplicateSubagentsByThread(subagents: ReadonlyArray<Subagent>): ReadonlyArray<Subagent> {
   const latestByChildThread = selectLatestSubagentsByChildThread(subagents);
-  const latestByRemoteKey = new Map<string, Subagent>();
   const threadless: Subagent[] = [];
   for (const subagent of subagents) {
     if (subagent.childThreadId !== null) continue;
-    if (subagent.remoteChild !== undefined) {
-      const key = `${subagent.remoteChild.environmentId}:${subagent.remoteChild.threadId}`;
-      const existing = latestByRemoteKey.get(key);
-      if (existing === undefined || isPreferredRemoteSubagent(subagent, existing)) {
-        latestByRemoteKey.set(key, subagent);
-      }
-      continue;
-    }
     threadless.push(subagent);
   }
-  return [...latestByChildThread.values(), ...latestByRemoteKey.values(), ...threadless];
+  return [...latestByChildThread.values(), ...threadless];
 }
 
 /** A settled child missing from a settled family read was archived or deleted. */
@@ -89,6 +80,7 @@ export function deriveThreadTurnSubagents(
     family?.childShellsComplete === true ? new Set(family.shells.map((shell) => shell.id)) : null;
   const eligible = projection.subagents.filter(
     (subagent) =>
+      subagent.remoteChild === undefined &&
       (subagent.runId === null || !rolledBackRunIds.has(subagent.runId)) &&
       (shellIds === null || !isGoneChildSubagent(subagent, shellIds)),
   );
@@ -206,17 +198,7 @@ export function resolveSubagentStopTarget(
   >,
 ) {
   if (!isActiveSubagentStatus(subagent.status)) return null;
-  if (subagent.workflow !== undefined) {
-    return subagent.status === "running" &&
-      subagent.origin === "provider_native" &&
-      subagent.driver === "claudeAgent" &&
-      Boolean(subagent.nativeTaskRef?.nativeId)
-      ? {
-          kind: "workflow" as const,
-          input: { threadId: subagent.threadId, subagentId: subagent.id },
-        }
-      : null;
-  }
+  if (subagent.workflow !== undefined) return null;
   if (subagent.origin === "app_owned" && subagent.childThreadId !== null) {
     return {
       kind: "subagent" as const,
@@ -334,28 +316,14 @@ export function reconcileProjectedSubagentWithShell(
   };
 }
 
-function remoteSubagentRank(status: OrchestrationV2TurnItemStatus): number {
+function subagentStatusRank(status: OrchestrationV2TurnItemStatus): number {
   if (!isOrchestrationV2WorkActive(status)) return 0;
   return status === "pending" ? 1 : 2;
 }
 
-/** Which of two tasks sent to the same linked-environment thread shows that thread's live state. */
-export function isPreferredRemoteSubagent(candidate: Subagent, current: Subagent): boolean {
-  const currentRank = remoteSubagentRank(normalizeSubagentStatus(current.status));
-  const candidateRank = remoteSubagentRank(normalizeSubagentStatus(candidate.status));
-  if (currentRank !== candidateRank) return candidateRank > currentRank;
-  const candidateMs = dateTimeMillis(candidate.startedAt ?? candidate.updatedAt);
-  const currentMs = dateTimeMillis(current.startedAt ?? current.updatedAt);
-  if (candidateMs !== currentMs) return candidateMs > currentMs;
-  const candidateUpdated = dateTimeMillis(candidate.updatedAt);
-  const currentUpdated = dateTimeMillis(current.updatedAt);
-  if (candidateUpdated !== currentUpdated) return candidateUpdated > currentUpdated;
-  return candidate.id >= current.id;
-}
-
 export type OverviewSubagentStopTarget =
   | {
-      readonly kind: "workflow" | "subagent";
+      readonly kind: "subagent";
       readonly input: { readonly threadId: ThreadId; readonly subagentId: NodeId };
     }
   | { readonly kind: "thread"; readonly input: { readonly threadId: ThreadId } };
@@ -478,6 +446,7 @@ export function partitionProjectionSubagents(
   const kept = new Set<ThreadId>();
   const rolledBackOnly = new Set<ThreadId>();
   for (const subagent of projection.subagents) {
+    if (subagent.remoteChild !== undefined) continue;
     if (subagent.runId !== null && rolledBackRunIds.has(subagent.runId)) {
       collectSubagentThreadIds(subagent, rolledBackOnly);
       continue;
@@ -608,7 +577,6 @@ export function deriveThreadSubagentsOverview(input: {
   readonly currentThreadId: ThreadId;
   readonly projection: Pick<Projection, "runs" | "subagents"> | null | undefined;
   readonly shells: ReadonlyArray<OrchestrationV2ThreadShell>;
-  readonly reopenedRemoteTaskIds?: ReadonlySet<NodeId> | undefined;
   readonly isThreadHidden?: ((threadId: ThreadId) => boolean) | undefined;
   /** True once a settled family read backs `shells`, so a missing child shell means it is gone. */
   readonly childShellsComplete?: boolean | undefined;
@@ -683,29 +651,9 @@ export function deriveThreadSubagentsOverview(input: {
     }
   }
 
-  const latestByRemoteKey = new Map<string, Subagent>();
   const threadlessNative: Subagent[] = [];
   for (const subagent of eligible) {
     if (subagent.childThreadId !== null) continue;
-    if (subagent.remoteChild !== undefined) {
-      let candidate: Subagent = subagent;
-      if (input.reopenedRemoteTaskIds?.has(subagent.id) === true) {
-        const { progress: _progress, ...rest } = subagent;
-        candidate = {
-          ...rest,
-          status: "running",
-          startedAt: null,
-          completedAt: null,
-          result: null,
-        };
-      }
-      const key = `${subagent.remoteChild.environmentId}:${subagent.remoteChild.threadId}`;
-      const existing = latestByRemoteKey.get(key);
-      if (existing === undefined || isPreferredRemoteSubagent(candidate, existing)) {
-        latestByRemoteKey.set(key, candidate);
-      }
-      continue;
-    }
     threadlessNative.push(subagent);
   }
 
@@ -715,9 +663,6 @@ export function deriveThreadSubagentsOverview(input: {
   // Only workflow-bearing subagents produce workflow groups; skip converting ordinary rows.
   const workflowCandidates: Subagent[] = [];
   for (const [, subagent] of visibleByChildThread) {
-    if (subagent.workflow !== undefined) workflowCandidates.push(subagent);
-  }
-  for (const subagent of latestByRemoteKey.values()) {
     if (subagent.workflow !== undefined) workflowCandidates.push(subagent);
   }
   for (const subagent of threadlessNative) {
@@ -923,7 +868,7 @@ export function deriveThreadSubagentsOverview(input: {
       const shell = shellsById.get(member.childThreadId as ThreadId);
       if (shell === undefined || !isSubagentShellActive(shell)) continue;
       const status = shellSubagentStatus(shell);
-      if (best === null || remoteSubagentRank(status) > remoteSubagentRank(best)) {
+      if (best === null || subagentStatusRank(status) > subagentStatusRank(best)) {
         best = status;
       }
     }
@@ -991,23 +936,13 @@ export function deriveThreadSubagentsOverview(input: {
       dateTimeMillis(childShell?.createdAt),
     );
 
-  type RootCandidate =
-    | {
-        readonly kind: "local";
-        readonly key: string;
-        readonly entry: LocalEntry;
-        readonly active: boolean;
-        readonly inFocusTurn: boolean;
-        readonly sortTimeMs: number;
-      }
-    | {
-        readonly kind: "remote";
-        readonly key: string;
-        readonly subagent: Subagent;
-        readonly active: boolean;
-        readonly inFocusTurn: boolean;
-        readonly sortTimeMs: number;
-      };
+  type RootCandidate = {
+    readonly key: string;
+    readonly entry: LocalEntry;
+    readonly active: boolean;
+    readonly inFocusTurn: boolean;
+    readonly sortTimeMs: number;
+  };
 
   const rootCandidates: RootCandidate[] = [];
   const rootEntries = localEntries.filter((entry) => nativeParentIdOf(entry) === null);
@@ -1042,23 +977,11 @@ export function deriveThreadSubagentsOverview(input: {
             (entry.projected.workflow !== undefined && entry.projected.runId === null)
           : false;
     rootCandidates.push({
-      kind: "local",
       key: entry.key,
       entry,
       active,
       inFocusTurn,
       sortTimeMs: quickSortTimeMs(entry.projected, childShell),
-    });
-  }
-  for (const [remoteKey, remoteSubagent] of latestByRemoteKey.entries()) {
-    const active = isOrchestrationV2WorkActive(normalizeSubagentStatus(remoteSubagent.status));
-    rootCandidates.push({
-      kind: "remote",
-      key: `remote:${remoteKey}`,
-      subagent: remoteSubagent,
-      active,
-      inFocusTurn: focusRunId === null || remoteSubagent.runId === focusRunId,
-      sortTimeMs: quickSortTimeMs(remoteSubagent, null),
     });
   }
 
@@ -1086,16 +1009,7 @@ export function deriveThreadSubagentsOverview(input: {
   }
 
   const buildCandidateNode = (candidate: RootCandidate): OverviewTreeNode | null =>
-    candidate.kind === "local"
-      ? buildLocalNode(candidate.entry, 0)
-      : buildNode({
-          key: candidate.key,
-          depth: 0,
-          parentThreadId: input.currentThreadId,
-          childThreadId: null,
-          projected: candidate.subagent,
-          workflowGroup: null,
-        });
+    buildLocalNode(candidate.entry, 0);
 
   let primaryRootNodes: OverviewTreeNode[] = [];
   for (const candidate of primaryCandidates) {
@@ -1267,12 +1181,7 @@ export function deriveThreadSubagentsOverview(input: {
     const seenEntries = new Set<LocalEntry>(placedEntries);
     const seenThreads = new Set<ThreadId>(visited);
     for (const candidate of skippedEarlierSlice) {
-      if (candidate.kind === "remote") {
-        unmaterializedEarlierCount += 1;
-        countStatus(normalizeSubagentStatus(candidate.subagent.status));
-      } else {
-        countUnmaterializedLocal(candidate.entry, seenEntries, seenThreads);
-      }
+      countUnmaterializedLocal(candidate.entry, seenEntries, seenThreads);
     }
   }
 

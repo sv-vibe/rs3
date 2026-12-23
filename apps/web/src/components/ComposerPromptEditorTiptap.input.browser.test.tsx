@@ -77,7 +77,6 @@ function Composer({
   disabled = false,
   editorRef = createRef<ComposerPromptEditorHandle>(),
   placeholder = "",
-  placeholderSuffix,
 }: {
   value: string;
   richTextEnabled: boolean;
@@ -89,7 +88,6 @@ function Composer({
   disabled?: boolean;
   editorRef?: ComposerPromptEditorProps["editorRef"];
   placeholder?: string;
-  placeholderSuffix?: ComposerPromptEditorProps["placeholderSuffix"];
 }) {
   const [prompt, setPrompt] = useState({ value, cursor: value.length });
   return (
@@ -102,7 +100,6 @@ function Composer({
       skills={skills}
       disabled={disabled}
       placeholder={placeholder}
-      placeholderSuffix={placeholderSuffix}
       onChange={(...args) => {
         setPrompt({ value: args[0], cursor: args[1] });
         onChange?.(...args);

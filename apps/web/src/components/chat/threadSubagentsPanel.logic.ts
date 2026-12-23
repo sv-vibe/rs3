@@ -10,7 +10,6 @@ import {
 import { resolveActiveThreadRun } from "@t3tools/client-runtime/state/thread-workflows";
 import {
   isOrchestrationV2WorkActive,
-  type NodeId,
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
@@ -92,7 +91,6 @@ export function resolvePanelSubagentStopTarget(input: {
   readonly childThread: Pick<OrchestrationV2ThreadShell, "lineage" | "creationSource"> | null;
   readonly active: boolean;
   readonly canOperate: boolean;
-  readonly canOperateWorkflow: boolean;
 }): PanelSubagentStopTarget | null {
   const target = resolveOverviewSubagentStopTarget({
     subagent: input.subagent ?? null,
@@ -101,24 +99,26 @@ export function resolvePanelSubagentStopTarget(input: {
     active: input.active,
   });
   if (target === null) return null;
-  return (target.kind === "workflow" ? input.canOperateWorkflow : input.canOperate) ? target : null;
+  return input.canOperate ? target : null;
 }
 
-/** Whether any direct, nested, remote, or directly prompted child subagent is actively running. */
+/** Whether any direct, nested, or directly prompted child subagent is actively running. */
 export function hasActiveFamilySubagents(input: {
-  readonly projectedSubagents: ReadonlyArray<Pick<OrchestrationV2Subagent, "status">>;
+  readonly projectedSubagents: ReadonlyArray<
+    Pick<OrchestrationV2Subagent, "status" | "remoteChild">
+  >;
   readonly pendingSubagentTasks: ReadonlyArray<unknown>;
   readonly runningSubagentCount: number;
   readonly childSubagentShells: ReadonlyArray<
     Pick<OrchestrationV2ThreadShell, "activityRunStatus" | "status">
   >;
-  readonly reopenedRemoteTaskIds: ReadonlySet<NodeId>;
 }): boolean {
   return (
     input.pendingSubagentTasks.length > 0 ||
     input.runningSubagentCount > 0 ||
-    input.reopenedRemoteTaskIds.size > 0 ||
-    input.projectedSubagents.some((agent) => isOrchestrationV2WorkActive(agent.status)) ||
+    input.projectedSubagents.some(
+      (agent) => agent.remoteChild === undefined && isOrchestrationV2WorkActive(agent.status),
+    ) ||
     input.childSubagentShells.some(isSubagentShellActive)
   );
 }
@@ -136,7 +136,6 @@ export function deriveProactiveSubagentsKey(input: {
   readonly childSubagentShells: ReadonlyArray<
     Pick<OrchestrationV2ThreadShell, "id" | "activityRunStatus" | "status">
   >;
-  readonly reopenedRemoteTaskIds?: ReadonlySet<NodeId> | undefined;
 }): {
   readonly key: string | null;
   readonly activeKey: string | null;
@@ -149,6 +148,7 @@ export function deriveProactiveSubagentsKey(input: {
     input.childSubagentShells.filter(isSubagentShellActive).map((shell) => shell.id),
   );
   for (const subagent of input.subagents) {
+    if (subagent.remoteChild !== undefined) continue;
     if (subagent.childThreadId !== null) projectedChildThreadIds.add(subagent.childThreadId);
     const workflowAgents = subagent.workflow?.agents ?? [];
     for (const agent of workflowAgents) {
@@ -160,10 +160,7 @@ export function deriveProactiveSubagentsKey(input: {
         (agent) =>
           agent.childThreadId != null && activeShellIds.has(agent.childThreadId as ThreadId),
       );
-    const active =
-      isOrchestrationV2WorkActive(subagent.status) ||
-      shellActive ||
-      input.reopenedRemoteTaskIds?.has(subagent.id) === true;
+    const active = isOrchestrationV2WorkActive(subagent.status) || shellActive;
     const childKey = subagentChildKey(subagent);
     const groupKey = childKey ?? subagent.id;
     const records = childRecords.get(groupKey);
@@ -195,10 +192,7 @@ export function deriveProactiveSubagentsKey(input: {
   };
 }
 
-function subagentChildKey(
-  subagent: Pick<OrchestrationV2Subagent, "childThreadId" | "remoteChild">,
-): string | null {
+function subagentChildKey(subagent: Pick<OrchestrationV2Subagent, "childThreadId">): string | null {
   if (subagent.childThreadId !== null) return `thread:${subagent.childThreadId}`;
-  const remote = subagent.remoteChild;
-  return remote === undefined ? null : `remote:${remote.environmentId}:${remote.threadId}`;
+  return null;
 }

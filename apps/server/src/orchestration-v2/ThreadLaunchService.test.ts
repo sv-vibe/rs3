@@ -510,28 +510,7 @@ it.live(
             const launches = yield* ThreadLaunch.ThreadLaunchService;
             const threads = yield* ThreadManagement.ThreadManagementService;
 
-            // Link below full access is refused before running the layout command.
-            const limitedLink = yield* launches.launch({
-              ...launchInput({
-                command: "launch:limited-link",
-                thread: "thread:limited-link",
-                message: "Start",
-                workspace: { type: "worktree", baseRef: "main", branch: "feature/limited-link" },
-              }),
-              createdBy: "agent",
-              creationSource: "mcp",
-              linkOrigin: {
-                sessionId: "mcp-session:linked",
-                label: "Linked laptop",
-                access: "auto-accept-edits",
-              },
-            });
-            const limitedResult = yield* preparationSettled(limitedLink.threadId);
-            assert.equal(limitedResult.runs[0]?.status, "failed");
-            assert.isNull(limitedResult.thread.worktreePath);
-            assert.equal(yield* readRan, "");
-
-            // Agent asker below full access is also refused even when requesting full-access child.
+            // Agent asker below full access is refused even when requesting full-access child.
             const askerId = ThreadId.make("thread:asker-auto");
             yield* threads.dispatch({
               type: "thread.create",
@@ -562,7 +541,7 @@ it.live(
             assert.equal((yield* preparationSettled(below.threadId)).runs[0]?.status, "failed");
             assert.equal(yield* readRan, "");
 
-            // Full-access link runs both the approved layout command and setup script.
+            // A full-access agent runs both the approved layout command and setup script.
             const full = yield* launches.launch({
               ...launchInput({
                 command: "launch:full",
@@ -572,11 +551,6 @@ it.live(
               }),
               createdBy: "agent",
               creationSource: "mcp",
-              linkOrigin: {
-                sessionId: "mcp-session:linked",
-                label: "Linked laptop",
-                access: "full-access",
-              },
             });
             const fullSettled = yield* preparationSettled(full.threadId);
             assert.equal(fullSettled.runs[0]?.status, "starting");
@@ -586,50 +560,6 @@ it.live(
         }).pipe(Effect.provide(layerTaskFolders));
       }),
     ),
-);
-
-it.live("a plain worktree checkout skips project setup scripts for links below full access", () =>
-  withGitRepo("launch-plain-setup-auth-", ({ repo }) => {
-    const fixture = makeLaunchFixture({ workspaceRoot: repo });
-    return Effect.gen(function* () {
-      const launches = yield* ThreadLaunch.ThreadLaunchService;
-      const limited = yield* launches.launch({
-        ...launchInput({
-          command: "launch:plain-limited",
-          thread: "thread:plain-limited",
-          message: "Start",
-          workspace: { type: "worktree", baseRef: "main", branch: "feature/plain-limited" },
-        }),
-        createdBy: "agent",
-        creationSource: "mcp",
-        linkOrigin: {
-          sessionId: "mcp-session:linked",
-          label: "Linked laptop",
-          access: "auto-accept-edits",
-        },
-      });
-      assert.equal((yield* preparationSettled(limited.threadId)).runs[0]?.status, "starting");
-      assert.equal(fixture.setupCalls.length, 0);
-
-      const full = yield* launches.launch({
-        ...launchInput({
-          command: "launch:plain-full",
-          thread: "thread:plain-full",
-          message: "Start",
-          workspace: { type: "worktree", baseRef: "main", branch: "feature/plain-full" },
-        }),
-        createdBy: "agent",
-        creationSource: "mcp",
-        linkOrigin: {
-          sessionId: "mcp-session:linked",
-          label: "Linked laptop",
-          access: "full-access",
-        },
-      });
-      assert.equal((yield* preparationSettled(full.threadId)).runs[0]?.status, "starting");
-      assert.equal(fixture.setupCalls.length, 1);
-    }).pipe(Effect.provide(fixture.layer));
-  }),
 );
 
 it.live(

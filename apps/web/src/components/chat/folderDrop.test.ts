@@ -99,7 +99,6 @@ describe("canFallbackLocalFileToPath", () => {
   const allowed = {
     runtimeMode: "full-access" as const,
     runtimeModeCeilingDenial: undefined,
-    runtimeModeLimits: [],
     canInsertComposerText: true,
     target: "local" as const,
   };
@@ -114,14 +113,6 @@ describe("canFallbackLocalFileToPath", () => {
     [
       "managed ceiling denial",
       { ...allowed, runtimeModeCeilingDenial: "Org limits threads to Auto." },
-      false,
-    ],
-    [
-      "provider folder limit on full-access",
-      {
-        ...allowed,
-        runtimeModeLimits: [{ mode: "full-access" as const, reason: "project-settings" as const }],
-      },
       false,
     ],
     ["composer cannot accept text", { ...allowed, canInsertComposerText: false }, false],

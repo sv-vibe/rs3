@@ -17,7 +17,6 @@ import { WorkflowForge, unavailable as unavailableForge } from "../workflows/Wor
 import * as ThreadIssueService from "./ThreadIssueService.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import { canSuggestPrompt } from "@t3tools/provider-core/server/promptSuggestion";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -2556,7 +2555,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         (message) => message.id === `async-answer:${requestId}`,
       );
       assert.isDefined(answer);
-      assert.isTrue(canSuggestPrompt({ appThread: answered.thread, message: answer }));
       const answerRun = answered.runs.find((run) => run.userMessageId === answer.id);
       assert.equal(answerRun?.status, "queued");
       assert.isNotTrue(answerRun?.queueHeld);

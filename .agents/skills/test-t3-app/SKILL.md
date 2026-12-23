@@ -19,18 +19,10 @@ Test with meaningful project and thread data. Read
 [references/sqlite-fixtures.md](references/sqlite-fixtures.md) only when
 inspecting or seeding SQLite. Stop the test server before direct fixture writes.
 
-## Drive agent turns for free
+## Drive agent turns
 
-Do not spend a paid model to see a turn render. `vp run dev` registers the
-`Replay (dev)` provider, which replays recorded turns with simulated streaming
-through the real adapter and orchestration. Its models are scenarios:
-`showcase` covers thinking, a plan, tool calls, an approval, and markdown.
-Press `Ctrl+Alt+Shift+R` for a picker (GNOME takes that key for screen
-recording), call `window.t3dev.replay("showcase")`
-in the page, or run
-`node apps/server/src/bin.ts thread start --base-dir .t3 --provider devReplay --model showcase <project> "go"`.
-When the test needs real provider behavior, use that provider's cheapest
-model, such as Haiku for Claude or Luna for Codex.
+Use OpenCode on PATH with a local OpenAI-compatible model server. See
+[Scenarios](../../../docs/internals/15_testing.md#scenarios) for the real-app test setup.
 
 ## Open the app
 

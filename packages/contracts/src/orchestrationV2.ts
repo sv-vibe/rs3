@@ -113,27 +113,6 @@ const OrchestrationV2CreationFields = {
   creationSource: OrchestrationV2CreationSource,
 } as const;
 
-/**
- * The linked environment whose agent started this work here: its MCP session, label and paired
- * access. Set at creation and carried by derived work. Only `adopted` changes, once, when a user
- * here takes over a thread that was moved here.
- */
-export const OrchestrationV2LinkOrigin = Schema.Struct({
-  sessionId: TrimmedNonEmptyString,
-  label: Schema.String,
-  access: Schema.optional(AuthMcpClientAccess),
-  adopted: Schema.optional(Schema.Literal(true)),
-});
-export type OrchestrationV2LinkOrigin = typeof OrchestrationV2LinkOrigin.Type;
-
-/**
- * Work from a link paired below full access may change only work from the same link; a
- * full-access link's agents already run as this environment's user. An origin without a
- * recorded access stays fenced, and a moved thread its user here adopted is not.
- */
-export const linkOriginIsFenced = (origin: OrchestrationV2LinkOrigin) =>
-  origin.access !== "full-access" && origin.adopted !== true;
-
 /** Whether a thread arrived here through a move from a linked environment. */
 export const isMovedThreadId = (threadId: string) => threadId.startsWith("thread:import:");
 
@@ -328,9 +307,7 @@ export const OrchestrationV2ProviderTurnTokenUsage = Schema.Struct({
   cachedInputTokens: Schema.optional(NonNegativeInt),
   outputTokens: Schema.optional(NonNegativeInt),
   reasoningOutputTokens: Schema.optional(NonNegativeInt),
-  promptCacheTtlMs: Schema.optional(PositiveInt),
   autoCompactThreshold: Schema.optional(PositiveInt),
-  promptCacheExpiresAt: Schema.optional(Schema.String),
   updatedAt: Schema.String,
 });
 export type OrchestrationV2ProviderTurnTokenUsage =
@@ -619,7 +596,6 @@ export const OrchestrationV2AppThread = Schema.Struct({
   issues: Schema.optional(Schema.Array(ThreadIssueLink)),
   activeProviderThreadId: Schema.NullOr(ProviderThreadId),
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
-  linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
   /** The thread whose agent launched this one as a thread of its own. Not on shells. */
   launchedFrom: Schema.optional(OrchestrationV2ThreadReference),
@@ -780,7 +756,7 @@ export function withMessageSenderNote(
   const agent = message.createdBy === "agent";
   const note =
     agent && message.linkedSender !== undefined
-      ? `[T3 Code: the agent in T3 thread ${JSON.stringify(message.linkedSender.threadId)} on linked environment ${JSON.stringify(message.linkedSender.environmentId)} sent this message, not the user.]`
+      ? `[T3 Code: the agent in T3 thread ${JSON.stringify(message.linkedSender.threadId)} in environment ${JSON.stringify(message.linkedSender.environmentId)} sent this message, not the user.]`
       : agent && message.senderThreadId !== undefined
         ? `[T3 Code: the agent in T3 thread ${JSON.stringify(message.senderThreadId)} sent this message, not the user.]`
         : message.scheduledTaskId !== undefined
@@ -1743,7 +1719,7 @@ export const OrchestrationV2Notification = Schema.Struct({
 });
 export type OrchestrationV2Notification = typeof OrchestrationV2Notification.Type;
 
-/** Why T3 Code compacted a thread on its own, on the `/compact` it sent. */
+// Older events and projections include the retired cache-expiry mode.
 export const OrchestrationV2IdleCompaction = Schema.Literals(["beforeCacheExpires", "onReturn"]);
 export type OrchestrationV2IdleCompaction = typeof OrchestrationV2IdleCompaction.Type;
 
@@ -2784,7 +2760,6 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   forkedFrom: Schema.NullOr(OrchestrationV2AppThread.fields.forkedFrom),
   activeProviderThreadId: Schema.NullOr(ProviderThreadId),
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
-  linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
   delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
   workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   handoff: Schema.optional(OrchestrationV2ThreadHandoff),
@@ -2882,7 +2857,6 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
     OrchestrationV2ThreadShell.fields.activeProviderThreadId,
   ),
   historyOrigin: OrchestrationV2ThreadShell.fields.historyOrigin,
-  linkOrigin: OrchestrationV2ThreadShell.fields.linkOrigin,
   delegatedFrom: OrchestrationV2ThreadShell.fields.delegatedFrom,
   workflowRun: OrchestrationV2ThreadShell.fields.workflowRun,
   handoff: OrchestrationV2ThreadShell.fields.handoff,
@@ -3628,10 +3602,6 @@ export const OrchestrationV2Command = Schema.Union([
     ),
     /** The group the new thread starts in. Ignored while Thread groups is off. */
     group: Schema.optional(ThreadGroup),
-    /** Only the server sets this; a client's thread.create never carries one. */
-    linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
-    /** Only the server sets this, with `linkOrigin`, for a linked environment's delegated task. */
-    delegatedFrom: Schema.optional(OrchestrationV2DelegatedFrom),
     /** Only the server sets this, for a thread another thread's agent launched. */
     launchedFrom: Schema.optional(OrchestrationV2ThreadReference),
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
@@ -3927,7 +3897,7 @@ export const OrchestrationV2Command = Schema.Union([
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
     linkedSender: Schema.optional(OrchestrationV2LinkedSender),
-    idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
+    idleCompaction: Schema.optional(Schema.Literal("onReturn")),
     /** Start a new provider session without the thread's earlier context. Never steers. */
     freshContext: Schema.optional(Schema.Boolean),
     /** Asks the run for a result as data matching this JSON Schema. Never steers. */
@@ -4245,15 +4215,6 @@ const OrchestrationV2InternalCommand = Schema.Union([
     ),
   }),
   /**
-   * Lifts the fence from a thread that was moved here over a link below full access. Internal:
-   * only a user of this environment may, and no MCP caller can send it.
-   */
-  Schema.Struct({
-    type: Schema.Literal("thread.link-origin.adopt"),
-    commandId: CommandId,
-    threadId: ThreadId,
-  }),
-  /**
    * Sets where a thread is in a move to a linked environment, or clears it
    * (`handoff: null`). Moving to `pending` or `departing` requires none in
    * progress, and `departing` requires no live or queued run, so a turn and
@@ -4266,70 +4227,6 @@ const OrchestrationV2InternalCommand = Schema.Union([
     expected: Schema.NullOr(Schema.Literals(["pending", "departing", "departed", "failed"])),
     handoff: Schema.NullOr(OrchestrationV2ThreadHandoff),
     acceptRequestId: Schema.optional(TurnItemId),
-  }),
-  /**
-   * Records a delegated task that runs in a linked environment: the task, its
-   * node and its turn item on the parent, as `delegated_task.request` does,
-   * without a child thread here. `remoteChild` is the thread already launched
-   * there. The ids derive from `commandId`, so a retry records nothing new.
-   */
-  Schema.Struct({
-    type: Schema.Literal("delegated_task.remote.request"),
-    commandId: CommandId,
-    parentThreadId: ThreadId,
-    parentRunId: RunId,
-    parentNodeId: NodeId,
-    task: TrimmedNonEmptyString,
-    title: Schema.optional(TrimmedNonEmptyString),
-    driver: ProviderDriverKind,
-    modelSelection: ModelSelection,
-    remoteChild: OrchestrationV2RemoteTaskChild,
-    completionWake: Schema.optional(Schema.Literals(["always", "settled_only"])),
-    /** Its run there is queued: the task is pending until `delegated_task.remote.start`. */
-    queued: Schema.optional(Schema.Boolean),
-  }),
-  /** The queued run there of a pending remote task started: the task runs. */
-  Schema.Struct({
-    type: Schema.Literal("delegated_task.remote.start"),
-    commandId: CommandId,
-    parentThreadId: ThreadId,
-    taskId: NodeId,
-  }),
-  /**
-   * Completes a delegated task that ran in a linked environment, with what its
-   * thread there ended as. The parent wakes exactly as for a child here. A
-   * task that already has a result keeps it; `stoppedThere` is still recorded,
-   * and without it (a Stop or cancel here) the task owes a stop there instead.
-   */
-  Schema.Struct({
-    type: Schema.Literal("delegated_task.remote.complete"),
-    commandId: CommandId,
-    parentThreadId: ThreadId,
-    taskId: NodeId,
-    status: Schema.Literals(["completed", "failed", "cancelled", "interrupted"]),
-    result: Schema.String,
-    executedModel: Schema.optional(Schema.String),
-    remoteResultRunId: Schema.optional(RunId),
-    /**
-     * `ran-out`: the run there ended by itself; `stopped`: a stop from here reached it. Either
-     * sets `remoteChild.stoppedThere` on a task this report completes. On a task already
-     * cancelled or stopped here only `stopped` does, since a run that ended by itself leaves
-     * the stop owed for whatever follows it.
-     */
-    stoppedThere: Schema.optional(Schema.Literals(["ran-out", "stopped"])),
-    /** The stop generation this report acknowledges; absent for the original unnumbered stop. */
-    stopCount: Schema.optional(NonNegativeInt),
-  }),
-  /**
-   * Owes a stop to the thread there of a remote task that already has its result, as Stop on
-   * a parent stops a finished child here. The task keeps its status, result and completion
-   * delivery; its follower sends the stop and reports it with `delegated_task.remote.complete`.
-   */
-  Schema.Struct({
-    type: Schema.Literal("delegated_task.remote.stop"),
-    commandId: CommandId,
-    parentThreadId: ThreadId,
-    taskId: NodeId,
   }),
   Schema.Struct({
     type: Schema.Literal("checkpoint.rollback.fail"),
@@ -4413,14 +4310,12 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   getOlderSettledThreads: "orchestration.getOlderSettledThreads",
   getThreadProjection: "orchestration.getThreadProjection",
   getWorkflowScript: "orchestration.getWorkflowScript",
-  stopWorkflow: "orchestration.stopWorkflow",
   forceStopThread: "orchestration.forceStopThread",
   getTurnItem: "orchestration.getTurnItem",
   launchThread: "orchestration.launchThread",
   subscribeShell: "orchestration.subscribeShell",
   subscribeThread: "orchestration.subscribeThread",
   subscribeCommandOutput: "orchestration.subscribeCommandOutput",
-  subscribePromptSuggestion: "orchestration.subscribePromptSuggestion",
 } as const;
 
 export const OrchestrationV2SubscribeCommandOutputInput = Schema.Struct({
@@ -4451,16 +4346,6 @@ export class OrchestrationV2CommandOutputError extends Schema.TaggedError<Orches
     cause: Schema.optional(Schema.Defect()),
   },
 ) {}
-
-const OrchestrationV2SubscribePromptSuggestionInput = Schema.Struct({
-  threadId: ThreadId,
-});
-
-/** Unpersisted predicted next prompt for the run that produced it; null when there is none. */
-export const OrchestrationV2PromptSuggestion = Schema.NullOr(
-  Schema.Struct({ runId: RunId, text: Schema.String }),
-);
-export type OrchestrationV2PromptSuggestion = typeof OrchestrationV2PromptSuggestion.Type;
 
 export const OrchestrationV2GetArchivedShellSnapshotInput = Schema.Struct({
   compactShell: Schema.optionalKey(Schema.Boolean),
@@ -4957,35 +4842,6 @@ export class OrchestrationV2ThreadLaunchError extends Schema.TaggedError<Orchest
   },
 ) {}
 
-export const OrchestrationV2StopWorkflowInput = Schema.Struct({
-  threadId: ThreadId,
-  subagentId: NodeId,
-});
-export type OrchestrationV2StopWorkflowInput = typeof OrchestrationV2StopWorkflowInput.Type;
-
-export class OrchestrationV2StopWorkflowError extends Schema.TaggedError<OrchestrationV2StopWorkflowError>()(
-  "OrchestrationV2StopWorkflowError",
-  {
-    threadId: ThreadId,
-    subagentId: NodeId,
-    reason: Schema.Literals(["not-running", "unsupported", "unavailable", "stop-failed"]),
-    cause: Schema.optional(Schema.Defect()),
-  },
-) {
-  override get message(): string {
-    switch (this.reason) {
-      case "not-running":
-        return "This workflow is no longer running.";
-      case "unsupported":
-        return "This provider cannot stop a workflow.";
-      case "unavailable":
-        return "This workflow has no live provider task.";
-      case "stop-failed":
-        return "Failed to stop the workflow.";
-    }
-  }
-}
-
 export const OrchestrationV2ForceStopThreadInput = Schema.Struct({
   threadId: ThreadId,
   /** The run the user saw ignore Stop; Force stop refuses once a newer run has started. */
@@ -5228,10 +5084,6 @@ export const OrchestrationV2RpcSchemas = {
     input: OrchestrationV2GetThreadProjectionInput,
     output: OrchestrationV2ThreadProjection,
   },
-  stopWorkflow: {
-    input: OrchestrationV2StopWorkflowInput,
-    output: Schema.Void,
-  },
   forceStopThread: {
     input: OrchestrationV2ForceStopThreadInput,
     output: OrchestrationV2ForceStopThreadResult,
@@ -5259,10 +5111,6 @@ export const OrchestrationV2RpcSchemas = {
   subscribeCommandOutput: {
     input: OrchestrationV2SubscribeCommandOutputInput,
     output: OrchestrationV2CommandOutputFrame,
-  },
-  subscribePromptSuggestion: {
-    input: OrchestrationV2SubscribePromptSuggestionInput,
-    output: OrchestrationV2PromptSuggestion,
   },
 } as const;
 

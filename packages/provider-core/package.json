@@ -7,7 +7,6 @@
     "./modelShortName": "./src/modelShortName.ts",
     "./server/adapterDriver": "./src/server/adapterDriver.ts",
     "./server/attachmentPrompt": "./src/server/attachmentPrompt.ts",
-    "./server/promptSuggestion": "./src/server/promptSuggestion.ts",
     "./server/compatibility": "./src/server/compatibility.ts",
     "./server/auth": "./src/server/auth.ts",
     "./server/collectStreamText": "./src/server/collectStreamText.ts",

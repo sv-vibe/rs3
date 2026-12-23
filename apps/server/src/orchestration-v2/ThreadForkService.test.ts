@@ -134,9 +134,8 @@ const planFork = (
     });
   }).pipe(Effect.provide(ThreadForkService.layer));
 
-it.effect("resets a fork's pin, snooze, settle and delegation state but keeps its origin", () =>
+it.effect("resets a fork's pin, snooze, settle and delegation state", () =>
   Effect.gen(function* () {
-    const linkOrigin = { sessionId: "mcp-session:fork-source", label: "Linked laptop" };
     const watch = {
       startedAt: "2026-06-10T12:00:00.000Z",
       headSha: "abc123",
@@ -184,7 +183,6 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
         },
       ],
       historyOrigin: "v1_import",
-      linkOrigin,
       tags: ["private"],
     };
     const sourceRun = makeSourceRun("completed");
@@ -208,7 +206,6 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
     assert.isUndefined(result.targetThread.launchedFrom);
     assert.isUndefined(result.targetThread.handoff);
     assert.equal(result.targetThread.historyOrigin, "v1_import");
-    assert.deepEqual(result.targetThread.linkOrigin, linkOrigin);
     assert.deepEqual(result.targetThread.tags, ["private"]);
     assert.equal(result.targetThread.projectId, sourceThread.projectId);
     assert.equal(result.targetThread.providerInstanceId, sourceThread.providerInstanceId);

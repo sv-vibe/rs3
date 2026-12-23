@@ -1,5 +1,4 @@
 import {
-  resolveIdleCompaction,
   type ModelSelection,
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2ProviderTurnTokenUsage,
@@ -8,18 +7,12 @@ import {
   type ServerSettings,
   type ThreadTokenUsageSnapshot,
 } from "@t3tools/contracts";
-import {
-  RESUME_COMPACTION_NEVER_ANSWER,
-  COMPACTION_SUGGESTION_MIN_TOKENS,
-  isResumeCompactionQuestion,
-} from "@t3tools/shared/resumeCompaction";
 import * as DateTime from "effect/DateTime";
 
 import { resolvePendingHandoff } from "../handoff.ts";
 import type { ThreadStructure, ThreadStructureTurnItem } from "./models.ts";
 
-// Allow for a one-hour cache when a turn reports no TTL.
-const RESUME_COMPACTION_FALLBACK_MS = 70 * 60_000;
+const RESUME_COMPACTION_DELAY_MS = 70 * 60_000;
 
 // A typed `/compact`, with or without instructions, is already the compaction. Queueing a
 // bare one ahead of it would run an uninstructed compaction first and charge for two.
@@ -256,43 +249,24 @@ export function deriveLatestContextWindowSnapshot(
   return null;
 }
 
-export function hasDismissedResumeCompaction(
-  activities: ReadonlyArray<{ readonly kind: string; readonly payload: unknown }>,
-): boolean {
-  return activities.some((activity) => {
-    if (activity.kind !== "user-input.resolved") return false;
-    const payload = activity.payload;
-    if (!payload || typeof payload !== "object") return false;
-    const answers = (payload as { readonly answers?: unknown }).answers;
-    if (!answers || typeof answers !== "object" || Array.isArray(answers)) return false;
-
-    return Object.entries(answers).some(
-      ([question, answer]) =>
-        isResumeCompactionQuestion(question) && answer === RESUME_COMPACTION_NEVER_ANSWER,
-    );
-  });
-}
-
 export function resumeCompactionAvailableAtMs(input: {
   readonly provider: string | null | undefined;
   readonly usedTokens: number | null | undefined;
   readonly updatedAt: string | null | undefined;
-  readonly promptCacheTtlMs?: number | undefined;
 }): number | null {
-  if (input.provider !== "opencode" || (input.usedTokens ?? 0) < COMPACTION_SUGGESTION_MIN_TOKENS) {
+  if (input.provider !== "opencode" || (input.usedTokens ?? 0) < 200_000) {
     return null;
   }
 
   const updatedAt = Date.parse(input.updatedAt ?? "");
   if (!Number.isFinite(updatedAt)) return null;
-  return updatedAt + (input.promptCacheTtlMs ?? RESUME_COMPACTION_FALLBACK_MS);
+  return updatedAt + RESUME_COMPACTION_DELAY_MS;
 }
 
 export function shouldOfferResumeCompaction(input: {
   readonly provider: string | null | undefined;
   readonly usedTokens: number | null | undefined;
   readonly updatedAt: string | null | undefined;
-  readonly promptCacheTtlMs?: number | undefined;
   readonly now: string;
 }): boolean {
   const availableAt = resumeCompactionAvailableAtMs(input);
@@ -321,10 +295,7 @@ export function compactBeforeSendTokens(input: {
   readonly visibleTurnItems: ReadonlyArray<{ readonly item: ThreadStructureTurnItem }>;
   readonly selection: ModelSelection;
   readonly providers: ReadonlyArray<ServerProvider>;
-  readonly settings: Pick<
-    ServerSettings,
-    "providerInstances" | "compactIdleThreads" | "idleCompaction"
-  >;
+  readonly settings: Pick<ServerSettings, "idleCompaction">;
   readonly text: string;
   readonly threadIdle: boolean;
   readonly now: string;
@@ -335,7 +306,7 @@ export function compactBeforeSendTokens(input: {
     provider === undefined ||
     !input.threadIdle ||
     COMPACT_COMMAND_PATTERN.test(input.text) ||
-    resolveIdleCompaction(input.settings, provider.instanceId) === "off" ||
+    input.settings.idleCompaction === "off" ||
     !provider.slashCommands.some((command) => command.name === "compact") ||
     resolvePendingHandoff(projection, input.selection, input.providers) !== null ||
     projection.runtimeRequests.some((request) => request.status === "pending") ||
@@ -352,12 +323,7 @@ export function compactBeforeSendTokens(input: {
           !input.visibleTurnItems.some(
             ({ item }) => item.type === "user_message" && item.runId === run.id,
           ),
-      )) ||
-    hasDismissedResumeCompaction(
-      projection.runtimeRequests
-        .filter((request) => request.kind === "user_input" && request.status === "resolved")
-        .map((request) => ({ kind: "user-input.resolved", payload: { answers: request.answers } })),
-    )
+      ))
   ) {
     return null;
   }
@@ -382,7 +348,6 @@ export function compactBeforeSendTokens(input: {
       provider: provider.driver,
       usedTokens: contextWindow.usedTokens,
       updatedAt: contextWindow.updatedAt,
-      promptCacheTtlMs: liveUsage?.promptCacheTtlMs,
       now: input.now,
     })
     ? contextWindow.usedTokens

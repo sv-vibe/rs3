@@ -8,8 +8,6 @@ import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
 import * as ThreadMetadataMcpService from "../../ThreadMetadataMcpService.ts";
 
-// A linked machine with Thread groups on answers with groups; this machine's setting still decides.
-
 const handlers = {
   orchestrator_capabilities: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
@@ -38,26 +36,6 @@ const handlers = {
       const service = yield* OrchestratorMcpService.OrchestratorMcpService;
       return yield* service.cancelTask(scope, input);
     }),
-  ),
-  t3_workflow_stop: McpToolAccess.writesThreads(
-    (input) => [input.threadId],
-    (input) =>
-      Effect.gen(function* () {
-        const { threads } = yield* readCaller();
-        return yield* threads.stopWorkflow(input).pipe(
-          Effect.as({}),
-          Effect.mapError(
-            (cause) =>
-              new OrchestratorMcpFailure({
-                code:
-                  cause.reason === "unavailable" || cause.reason === "stop-failed"
-                    ? "orchestration_error"
-                    : "invalid_request",
-                message: cause.message,
-              }),
-          ),
-        );
-      }),
   ),
   // Claude can start a turn by itself before T3 starts its run, so a live-run check would refuse the mark.
   t3_background_wait: McpToolAccess.readsAsCaller((input) =>
@@ -103,8 +81,6 @@ const handlers = {
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
           return yield* service.scheduleTask(scope, { ...input, prompt, schedule });
         }),
-      // A scheduled run starts long after its caller, with nothing to carry the link.
-      { refused: "schedule tasks in this environment" },
     ),
     McpToolAccess.writes(
       ({

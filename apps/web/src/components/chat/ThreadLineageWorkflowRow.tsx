@@ -7,7 +7,7 @@ import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import type { ProviderDriverKind, ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
-import { ChevronDownIcon, SquareIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { AgentElapsed, WorkflowMemberElapsed } from "./AgentElapsed";
@@ -20,8 +20,6 @@ import { textDirection } from "~/textDirection";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { CollapsibleSectionHeader, SectionHeaderStatus } from "../ui/collapsible-section-header";
 import { Tooltip, TooltipTrigger } from "../ui/tooltip";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { Spinner } from "../ui/spinner";
 import {
   THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
@@ -143,9 +141,6 @@ export function ThreadLineageWorkflowRow({
   providerEntries,
   driver,
   onOpenThread,
-  onStop,
-  stopping,
-  stopDisabled,
 }: {
   readonly group: SubagentWorkflowGroup;
   readonly header: ReactNode;
@@ -155,9 +150,6 @@ export function ThreadLineageWorkflowRow({
   readonly providerEntries: ReadonlyArray<ProviderInstanceEntry>;
   readonly driver: ProviderDriverKind | undefined;
   readonly onOpenThread: (threadId: string, intent: SideThreadOpenIntent) => void;
-  readonly onStop?: (() => void) | undefined;
-  readonly stopping: boolean;
-  readonly stopDisabled: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -169,35 +161,6 @@ export function ThreadLineageWorkflowRow({
     <li className="group" data-workflow-expanded={expanded ? "" : undefined}>
       <div className={cn("relative", THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS)}>
         {header}
-        {onStop ? (
-          <div className="pointer-events-none absolute right-9 top-1/2 -translate-y-1/2 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
-            <SharedTooltipTrigger
-              render={
-                <ThreadDetailsControl
-                  size="icon-xs"
-                  variant="ghost"
-                  part="icon"
-                  tone="destructive"
-                  aria-label={gt`Stop workflow ${{ label }}`}
-                  disabled={stopDisabled}
-                  onClick={onStop}
-                />
-              }
-              label={
-                <>
-                  <T>Stop entire workflow</T>
-                </>
-              }
-              side="left"
-            >
-              {stopping ? (
-                <Spinner aria-hidden size="xs" />
-              ) : (
-                <SquareIcon aria-hidden className="size-3 fill-current" />
-              )}
-            </SharedTooltipTrigger>
-          </div>
-        ) : null}
         <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
         <ThreadDetailsControl
           size="sm"

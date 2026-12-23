@@ -232,12 +232,6 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
             Stream.filter((view) => view !== EMPTY_COMMAND_OUTPUT),
           ),
       }),
-      // The open thread's predicted next prompt, while its composer is mounted.
-      promptSuggestion: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
-        label: "environment-data:orchestration-v2:prompt-suggestion",
-        tag: ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion,
-        idleTtlMs: 0,
-      }),
     },
     turnDiff: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:orchestration:turn-diff",
@@ -249,10 +243,6 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       tag: ORCHESTRATION_V2_WS_METHODS.getWorkflowScript,
       staleTimeMs: 300_000,
       idleTtlMs: 300_000,
-    }),
-    stopWorkflow: createEnvironmentRpcCommand(runtime, {
-      label: "environment-data:orchestration:stop-workflow",
-      tag: ORCHESTRATION_V2_WS_METHODS.stopWorkflow,
     }),
     forceStopThread: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:orchestration:force-stop-thread",

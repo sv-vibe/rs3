@@ -52,7 +52,7 @@ export interface PreviewThread {
 }
 
 const TITLES = [
-  msg("Add dynamic workflows to mobile"),
+  msg("Add workflow run filters"),
   msg("Quick question about the sidebar"),
   msg({ context: "sample thread title" })`Fix the flaky deploy check`,
   msg({ context: "sample thread title" })`Rename the settings sections`,

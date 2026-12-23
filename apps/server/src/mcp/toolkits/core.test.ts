@@ -6,17 +6,13 @@ import {
   EnvironmentId,
   GitRefName,
   MessageId,
-  NodeId,
-  OrchestratorMcpThreadReadResult,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   RunId,
   ScheduledTaskId,
   ThreadId,
-  TurnItemId,
   type OrchestrationV2DomainEvent,
-  type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadShell,
   type ScheduledTask,
 } from "@t3tools/contracts";
@@ -33,12 +29,7 @@ import * as TestClock from "effect/testing/TestClock";
 import { McpSchema, McpServer } from "effect/ai";
 
 import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
-import {
-  makeRun,
-  makeTurnItem,
-  runEvent,
-  threadCreatedEvent,
-} from "../../../testkit/PersistenceFixtures.ts";
+import { makeRun, runEvent, threadCreatedEvent } from "../../../testkit/PersistenceFixtures.ts";
 import * as AssetSigner from "../../assets/AssetSigner.ts";
 import * as ServerConfig from "../../config.ts";
 import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
@@ -75,7 +66,6 @@ const declaredFailure = (result: McpSchema.CallToolResult) => {
 };
 
 const decodeMcpAttachmentInput = Schema.decodeUnknownEffect(McpAttachmentInput);
-const decodeThreadReadResult = Schema.decodeUnknownEffect(OrchestratorMcpThreadReadResult);
 
 const scope: McpInvocationContext.McpInvocationScope = {
   environmentId,
@@ -880,7 +870,6 @@ it.effect("a caller cannot rewrite a scheduled task that runs above its own mode
 it.effect.each([
   { toolName: "t3_thread_interrupt", args: {} },
   { toolName: "t3_thread_force_stop", args: { runId: "run:active" } },
-  { toolName: "t3_workflow_stop", args: { subagentId: "workflow-coordinator" } },
 ])(
   "a caller cannot use $toolName on a thread that runs above its own modes",
   ({ toolName, args }) => {
@@ -914,7 +903,6 @@ it.effect.each([
             },
           ],
           wrapThreads: () => ({
-            stopWorkflow: () => Effect.die("workflow stop must not dispatch above the ceiling"),
             interruptThread: () => Effect.die("interrupt must not dispatch above the ceiling"),
             forceStopThread: () => Effect.die("force stop must not dispatch above the ceiling"),
           }),
@@ -963,83 +951,6 @@ it.effect(
       ),
     ),
 );
-
-it.effect("discovers workflow stop targets and requires orchestration capability", () => {
-  const workflowThreadId = ThreadId.make("workflow-parent");
-  const shell = McpToolAccessTestkit.liveThreadShell(workflowThreadId);
-  const subagentId = NodeId.make("workflow-coordinator");
-  const itemId = TurnItemId.make("workflow-coordinator-activity");
-  const row: OrchestrationV2ProjectedTurnItem = {
-    position: 0,
-    visibility: "local",
-    sourceThreadId: workflowThreadId,
-    sourceItemId: itemId,
-    item: makeTurnItem(workflowThreadId, itemId, shell.updatedAt, {
-      type: "subagent",
-      runId: shell.activeRunId,
-      nodeId: subagentId,
-      ordinal: 0,
-      status: "running",
-      title: "Workflow: checkout review",
-      startedAt: shell.createdAt,
-      subagentId,
-      origin: "provider_native",
-      driver: ProviderDriverKind.make("claudeAgent"),
-      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
-      childThreadId: ThreadId.make("workflow-child"),
-      prompt: "Review checkout",
-      result: null,
-    }),
-  };
-  const stopped: Array<{ readonly threadId: ThreadId; readonly subagentId: string }> = [];
-  return Effect.gen(function* () {
-    const server = yield* McpServer.McpServer;
-    const callerScope = clientScope("full-access");
-    const read = yield* server
-      .callTool({
-        name: "t3_thread_read",
-        arguments: { threadId: workflowThreadId, view: "activity" },
-      })
-      .pipe(
-        Effect.provideService(McpInvocationContext.McpInvocationContext, callerScope),
-        Effect.provideService(McpSchema.McpServerClient, client),
-      );
-    expect(read.isError).toBe(false);
-    const result = yield* decodeThreadReadResult(read.structuredContent);
-    expect(result.items[0]?.subagentId).toBe(subagentId);
-    const call = (invocation: McpInvocationContext.McpInvocationScope) =>
-      server
-        .callTool({
-          name: "t3_workflow_stop",
-          arguments: { threadId: workflowThreadId, subagentId: result.items[0]?.subagentId },
-        })
-        .pipe(
-          Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
-          Effect.provideService(McpSchema.McpServerClient, client),
-        );
-    const denied = yield* call({ ...callerScope, capabilities: new Set(["worktree"]) });
-    expect(declaredFailure(denied)).toMatchObject({ code: "capability_denied" });
-    expect(stopped).toEqual([]);
-    const allowed = yield* call(callerScope);
-    expect(allowed.isError).toBe(false);
-    expect(stopped).toEqual([{ threadId: "workflow-parent", subagentId: "workflow-coordinator" }]);
-  }).pipe(
-    Effect.provide(
-      layerOrchestratorServer({
-        seedThreads: [shell],
-        wrapThreads: () => ({
-          getRunCount: () => Effect.succeed(1),
-          getTimelinePage: () =>
-            Effect.succeed({ items: [row], totalItems: 1, hasMore: false, hasEarlier: false }),
-          stopWorkflow: (input) =>
-            Effect.sync(() => {
-              stopped.push(input);
-            }),
-        }),
-      }),
-    ),
-  );
-});
 
 it.effect("only the caller that prepared a pending upload can discard it", () => {
   const otherThreadId = ThreadId.make("other-thread");

@@ -1645,7 +1645,7 @@ const make = Effect.gen(function* () {
     scope: McpInvocationScope,
     parent: Pick<OrchestrationV2ThreadProjection, "thread"> | undefined,
     projectId: ProjectId | undefined,
-    missing = targetRequired(scope, "projectId"),
+    missing = targetRequired("projectId"),
   ) =>
     projectId !== undefined
       ? Effect.succeed(projectId)
@@ -3525,13 +3525,12 @@ const make = Effect.gen(function* () {
             parentThreadId: scope.thread.threadId,
             taskId: input.taskId,
             command,
-            stopDescendants: (remoteDispatch) =>
+            stopDescendants: () =>
               threadManagement.stopDelegatedTasks({
                 threadId: childThreadId,
                 commandId,
                 reason,
                 stoppedBy: command.stoppedBy,
-                remoteDispatch,
               }),
           })
           .pipe(
@@ -3761,9 +3760,6 @@ const make = Effect.gen(function* () {
                   ...(parent.thread.toolOverrides === undefined
                     ? {}
                     : { toolOverrides: parent.thread.toolOverrides }),
-                  ...(parent.thread.linkOrigin === undefined
-                    ? {}
-                    : { linkOrigin: parent.thread.linkOrigin }),
                   launchedFrom: { threadId: scope.thread.threadId },
                   ...(initialMessage === undefined ? {} : { initialMessage }),
                 })
@@ -3896,9 +3892,7 @@ const make = Effect.gen(function* () {
             input.projectId,
             failure(
               "target_required",
-              scope.client?.linked === true
-                ? "Pass projectId, or allProjects: true for every project, explicitly for calls to a linked environment."
-                : "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a T3 thread.",
+              "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a T3 thread.",
             ),
           );
       if (!input.allProjects && input.projectId !== undefined) {
@@ -4172,7 +4166,7 @@ const make = Effect.gen(function* () {
     sendToThread: Effect.fn("OrchestratorMcpService.sendToThread")(function* (scope, input) {
       const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
       yield* assertLiveCallerForOtherThread(scope, parent, target);
-      yield* assertTargetWithinLimits(limits, target.thread, scope.client);
+      yield* assertTargetWithinLimits(limits, target.thread);
       yield* assertSendableThread(target.thread, parent?.thread.id);
 
       const mode = input.mode ?? "auto";
@@ -4192,10 +4186,6 @@ const make = Effect.gen(function* () {
           }),
           threadId: input.threadId,
           ...(parent === undefined ? {} : { senderThreadId: parent.thread.id }),
-          // A linked environment's agent has no thread here; the link names it.
-          ...(parent === undefined && scope.client?.senderThread !== undefined
-            ? { linkedSender: scope.client.senderThread }
-            : {}),
           messageId,
           text: input.message,
           attachments: [],
@@ -4247,11 +4237,7 @@ const make = Effect.gen(function* () {
     }),
     waitForThread: Effect.fn("OrchestratorMcpService.waitForThread")(function* (scope, input) {
       const { parent, target } = yield* loadScopedThread(scope, input.threadId, []);
-      // Older linked peers send 50 s wait slices and treat invalid_request as terminal.
-      const timeoutMs =
-        scope.client?.linked === true
-          ? Math.min(MAX_WAIT_TIMEOUT_MS, Math.max(1, input.timeoutMs ?? DEFAULT_WAIT_TIMEOUT_MS))
-          : yield* validateThreadWaitTimeoutMs(input.timeoutMs);
+      const timeoutMs = yield* validateThreadWaitTimeoutMs(input.timeoutMs);
       const result = yield* threadManagement
         .waitForThread({
           projectId: target.thread.projectId,
@@ -4314,7 +4300,7 @@ const make = Effect.gen(function* () {
     interruptThread: Effect.fn("OrchestratorMcpService.interruptThread")(function* (scope, input) {
       const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
       yield* assertLiveCallerForOtherThread(scope, parent, target);
-      yield* assertTargetWithinLimits(limits, target.thread, scope.client);
+      yield* assertTargetWithinLimits(limits, target.thread);
       const key = yield* requestKey(input.clientRequestId);
       const stoppedBy = callerThread(scope);
       // A peer from before `stop` drops it when decoding, so it interrupts
@@ -4428,7 +4414,7 @@ const make = Effect.gen(function* () {
         return yield* failure("capability_denied", "Force stop requires an external MCP client.");
       }
       const { limits, target } = yield* loadScopedThread(scope, input.threadId, []);
-      yield* assertTargetWithinLimits(limits, target.thread, scope.client);
+      yield* assertTargetWithinLimits(limits, target.thread);
       const refused = yield* Ref.make<DispatchModeRefusal | undefined>(undefined);
       return yield* threadManagement
         .forceStopThread({ threadId: input.threadId, runId: input.runId })
@@ -4438,11 +4424,7 @@ const make = Effect.gen(function* () {
             Effect.gen(function* () {
               const refusal = yield* Ref.get(refused);
               if (refusal !== undefined) {
-                yield* assertTargetWithinLimits(
-                  limits,
-                  { ...refusal, id: refusal.threadId },
-                  scope.client,
-                );
+                yield* assertTargetWithinLimits(limits, { ...refusal, id: refusal.threadId });
               }
               return yield* failure(
                 error.reason === "superseded" ? "thread_not_interruptible" : "orchestration_error",

@@ -517,7 +517,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
           });
           expect(laterPage.thread.pullRequests).toBeUndefined();
           expect(laterPage.thread.pullRequestCount).toBe(8);
-          // A read from past the tail is the newest page, which a linked environment asks for.
+          // A read from past the tail is the newest page.
           const newestPage = yield* service.readThread(makeScope(), {
             threadId: parentThreadId,
             beforePosition: Number.MAX_SAFE_INTEGER,
@@ -880,7 +880,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
           read,
         );
         const fromStart = yield* service.readThread(makeScope(), { ...read, afterPosition: -1 });
-        const linked = yield* service.readThread(
+        const clientRead = yield* service.readThread(
           {
             ...makeScope(),
             thread: undefined,
@@ -888,7 +888,6 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
               sessionId: "laptop",
               label: "T3 Code · laptop",
               access: "auto",
-              linked: true,
             },
           },
           read,
@@ -913,9 +912,9 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
         expect(fromStart.items[0]?.position).toBe(0);
         expect(fromStart.hasMore).toBe(true);
         expect(fromStart.nextPosition).toBe(fromStart.items.at(-1)?.position);
-        expect(linked.items.at(-1)?.position).toBe(99);
-        expect(linked.earlierPosition).toBe(linked.items[0]?.position);
-        expect(linked.hasMore).toBe(false);
+        expect(clientRead.items.at(-1)?.position).toBe(99);
+        expect(clientRead.earlierPosition).toBe(clientRead.items[0]?.position);
+        expect(clientRead.hasMore).toBe(false);
       }).pipe(Effect.provide(layer));
     }),
   );

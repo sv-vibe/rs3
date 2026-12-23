@@ -1283,7 +1283,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                   ),
                 stopDelegatedTasks: () => Effect.void,
                 cancelDelegatedTask: ({ command, stopDescendants }) =>
-                  stopDescendants(() => Effect.die("No remote descendants in this test")).pipe(
+                  stopDescendants().pipe(
                     Effect.andThen(Ref.update(dispatched, (commands) => [...commands, command])),
                   ),
               }),
@@ -1356,7 +1356,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                   ),
                 stopDelegatedTasks: () => Effect.void,
                 cancelDelegatedTask: ({ command, stopDescendants }) =>
-                  stopDescendants(() => Effect.die("No remote descendants in this test")).pipe(
+                  stopDescendants().pipe(
                     Effect.andThen(Ref.update(dispatched, (commands) => [...commands, command])),
                   ),
               }),
@@ -1511,7 +1511,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                     Effect.as(emptyDispatchResult),
                   ),
                 cancelDelegatedTask: ({ command, stopDescendants }) =>
-                  stopDescendants(() => Effect.die("No remote descendants in this test")).pipe(
+                  stopDescendants().pipe(
                     Effect.andThen(Ref.update(dispatched, (commands) => [...commands, command])),
                   ),
                 stopDelegatedTasks: () =>
@@ -1883,19 +1883,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             threadId: parentThreadId,
             timeoutMs: scenario.budgetMs,
           });
-          // Older linked peers still send 50 s slices and stay compatible.
-          yield* service.waitForThread(
-            {
-              ...scope,
-              thread: undefined,
-              client: { sessionId: "peer", label: "peer", access: "auto", linked: true },
-            },
-            { threadId: parentThreadId, timeoutMs: 50_000 },
-          );
-          assert.deepEqual(yield* Ref.get(threadWaitBudgets), [
-            scenario.budgetMs,
-            scenario.budgetMs,
-          ]);
+          assert.deepEqual(yield* Ref.get(threadWaitBudgets), [scenario.budgetMs]);
         }
       }).pipe(
         Effect.provide(
@@ -3382,7 +3370,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
         const task = parent.subagents.find((subagent) => subagent.origin === "app_owned");
         assert.equal(task?.status, "running");
         assert.equal(task?.title, "Review change");
-        // Local and linked tasks both report the options they were launched with.
+        // Report the options used for the launch.
         assert.deepEqual((yield* service.taskStatus(scope, task!.id)).options, options);
         assert.equal(
           task?.completionWake,
@@ -5036,13 +5024,7 @@ describe("OrchestratorMcpService thread stop", () => {
           const childThreadId = (yield* orchestrator.getThreadProjection(threadId)).subagents[0]!
             .childThreadId!;
 
-          const stopper = {
-            environmentId: EnvironmentId.make("environment:laptop"),
-            threadId: ThreadId.make("thread:laptop-stopper"),
-            title: "Laptop stopper",
-          };
-          const stopping = { ...client, client: { ...client.client!, senderThread: stopper } };
-          const stopped = yield* service.interruptThread(stopping, {
+          const stopped = yield* service.interruptThread(client, {
             threadId,
             stop: true,
             clientRequestId: "stop",
@@ -5064,7 +5046,7 @@ describe("OrchestratorMcpService thread stop", () => {
                   ),
                 ),
               );
-          const expected = ["Stopped by an agent: Make room", stopper];
+          const expected = ["Stopped by an agent: Make room", undefined];
           assert.deepEqual(yield* interrupts(threadId), [expected]);
           assert.deepEqual(yield* interrupts(childThreadId), [expected]);
         }).pipe(Effect.provide(layerTest));

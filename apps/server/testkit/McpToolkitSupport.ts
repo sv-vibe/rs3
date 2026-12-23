@@ -32,7 +32,6 @@ import * as LegacyV1ThreadImporter from "../src/orchestration-v2/legacy/LegacyV1
 import * as ProjectionStore from "../src/orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../src/orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../src/orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ThreadImportService from "../src/orchestration-v2/ThreadImportService.ts";
 import * as ThreadLaunch from "../src/orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../src/orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../src/orchestration-v2/ThreadSearch.ts";
@@ -99,7 +98,6 @@ const layerFoundation = Layer.mergeAll(
   ProviderAdapterRegistry.layerFromAdapters([]),
   PendingUploadOwners.layer,
   ThreadSearch.layer,
-  ThreadImportService.layer,
   Scheduler.layer,
 );
 
@@ -144,7 +142,7 @@ const layerLaunch = ThreadLaunch.layer.pipe(Layer.provideMerge(layerProjectOrche
 
 /**
  * Real supporting service graph for MCP orchestrator / project / thread toolkits over an
- * environment's own SQLite database, settings, secrets, orchestration, and peer-link layers.
+ * environment's own SQLite database, settings, secrets, and orchestration layers.
  * Tests that customize a service can provide their override before providing this layer.
  */
 export const layerMcpToolkitSupport = ScheduledTaskService.layer.pipe(

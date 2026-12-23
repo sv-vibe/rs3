@@ -1,7 +1,6 @@
 import { idleCompactionModeLabel } from "@t3tools/client-runtime/contract-labels";
 import {
   DEFAULT_SERVER_SETTINGS,
-  globalIdleCompaction,
   IdleCompactionMode,
   PROJECT_FILE_BACKED_SETTINGS,
   type ProjectFileBackedSettingKey,
@@ -104,7 +103,7 @@ function formatValue(
         PULL_REQUEST_MERGE_METHOD_LABELS[value as keyof typeof PULL_REQUEST_MERGE_METHOD_LABELS],
       );
     }
-    if (key === "idleCompaction" || key === "compactIdleThreads") {
+    if (key === "idleCompaction") {
       const mode = IdleCompactionMode.literals.find((candidate) => candidate === value);
       if (mode) return idleCompactionModeLabel(mode, resolve);
     }
@@ -145,9 +144,7 @@ function formatValue(
 }
 
 function settingValueForLayer(settings: ServerSettings, key: keyof ServerSettings): unknown {
-  return key === "idleCompaction" || key === "compactIdleThreads"
-    ? globalIdleCompaction(settings)
-    : settings[key];
+  return settings[key];
 }
 
 export function isEnvironmentSettingCustomized(

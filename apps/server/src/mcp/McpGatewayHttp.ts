@@ -123,7 +123,7 @@ const makeHandler = Effect.gen(function* () {
       return HttpServerResponse.empty({ status: 405, headers: { allow: "GET, POST, DELETE" } });
     }
 
-    // Only a provider session's own credential: outside MCP clients and linked environments
+    // Only a provider session's own credential: outside MCP clients
     // authenticate to /mcp, never to a user's upstreams.
     const bearer = parseBearerToken(request) ?? "";
     const scope = yield* registry.resolve(bearer);

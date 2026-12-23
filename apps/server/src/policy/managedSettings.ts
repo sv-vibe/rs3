@@ -5,7 +5,6 @@ import {
   ProjectSettingsOverrides,
   type RuntimeMode,
   ServerSettings,
-  withIdleCompaction,
 } from "@t3tools/contracts";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
@@ -35,11 +34,6 @@ const UNMANAGEABLE_KEYS: ReadonlySet<string> = new Set([
  */
 const ENVIRONMENT_OVERRIDDEN_KEYS: ReadonlySet<string> = new Set(["observability"]);
 
-/** Legacy settings the server derives from another on every write; manage that one instead. */
-const DERIVED_FROM: ReadonlyMap<string, string> = new Map([
-  ["compactIdleThreads", "idleCompaction"],
-]);
-
 /**
  * Settings another one overrides when it is set: `worktreeCleanup`, also per project, wins over
  * the worktree rules in `storageCleanup`. A lock on the first alone would look enforced without
@@ -50,15 +44,6 @@ const OVERRIDDEN_BY: ReadonlyArray<readonly [overridden: string, by: string]> = 
 ];
 
 type Segments = ReadonlyArray<string>;
-
-/**
- * The server derives the legacy switch from `idleCompaction` on every write, and shipped clients
- * still read it, so values the policy sets carry the matching switch.
- */
-const syncIdleCompaction = (settings: ServerSettings): ServerSettings =>
-  settings.idleCompaction === undefined
-    ? settings
-    : withIdleCompaction(settings, settings.idleCompaction);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -285,12 +270,7 @@ export function listManageableSettings() {
       : [[path, value]];
   };
   return Object.entries(ServerSettings.fields)
-    .filter(
-      ([key]) =>
-        !UNMANAGEABLE_KEYS.has(key) &&
-        !ENVIRONMENT_OVERRIDDEN_KEYS.has(key) &&
-        !DERIVED_FROM.has(key),
-    )
+    .filter(([key]) => !UNMANAGEABLE_KEYS.has(key) && !ENVIRONMENT_OVERRIDDEN_KEYS.has(key))
     .flatMap(([key, field]) => leaves(key, getPath(builtIn, [key]), field.ast))
     .toSorted(([left], [right]) => left.localeCompare(right));
 }
@@ -317,13 +297,6 @@ export function makeManagedSettings(
       return {
         _tag: "Invalid",
         reason: `"${path}" is resolved at startup from each user's environment, settings file and desktop bootstrap input, which a policy cannot override`,
-      };
-    }
-    const source = DERIVED_FROM.get(head);
-    if (source !== undefined) {
-      return {
-        _tag: "Invalid",
-        reason: `"${head}" follows "${source}"; manage "${source}" instead`,
       };
     }
     (setting.locked ? locks : defaults).push({ path, segments, value: setting.value });
@@ -440,7 +413,6 @@ export function makeManagedSettings(
     decodedValue: getPath(decoded.value, entry.segments),
   }));
   const lockedPaths = locks.map((entry) => entry.path);
-  const idleCompactionLocked = lockedPaths.includes("idleCompaction");
   const lockCache = new WeakMap<ServerSettings, ServerSettings>();
 
   const applyLocks = (current: ServerSettings): ServerSettings => {
@@ -461,9 +433,8 @@ export function makeManagedSettings(
               encodeSettings(current),
             ),
           );
-    const derived = idleCompactionLocked ? syncIdleCompaction(locked) : locked;
     const result =
-      maxRuntimeMode === undefined ? derived : clampDefaultRuntimeModes(derived, maxRuntimeMode);
+      maxRuntimeMode === undefined ? locked : clampDefaultRuntimeModes(locked, maxRuntimeMode);
     lockCache.set(current, result);
     return result;
   };
@@ -506,28 +477,11 @@ export function makeManagedSettings(
     return { _tag: "Allowed", settings: decodeSettings(kept) };
   };
 
-  // A file from before a setting replaced its legacy key holds the user's choice in that key, which
-  // a default for the new setting would otherwise override.
-  const withoutLegacyChoices = (persisted: unknown): unknown => {
-    if (!isRecord(persisted) || !isRecord(defaultsTree)) return defaultsTree;
-    const kept = { ...defaultsTree };
-    for (const [legacy, source] of DERIVED_FROM) {
-      if (persisted[legacy] !== undefined && persisted[source] === undefined) delete kept[source];
-    }
-    return kept;
-  };
-
-  // The paths keepStored puts back: each default, cut at an atomic setting, and the legacy key a
-  // defaulted setting replaced, which an older file holds the user's choice in.
-  const restoredPaths = (isAtomic: (key: string) => boolean): ReadonlyArray<Segments> => [
-    ...defaults.map((entry) => {
+  const restoredPaths = (isAtomic: (key: string) => boolean): ReadonlyArray<Segments> =>
+    defaults.map((entry) => {
       const atomicAt = entry.segments.findIndex(isAtomic);
       return atomicAt === -1 ? entry.segments : entry.segments.slice(0, atomicAt + 1);
-    }),
-    ...[...DERIVED_FROM]
-      .filter(([, source]) => defaults.some((entry) => entry.path === source))
-      .map(([legacy]) => [legacy]),
-  ];
+    });
 
   const keepStored: ManagedSettings["keepStored"] =
     defaults.length === 0
@@ -556,13 +510,11 @@ export function makeManagedSettings(
     _tag: "Valid",
     settings: {
       keepStored,
-      withDefaults: (persisted) => fillMissing(persisted, withoutLegacyChoices(persisted)),
-      defaults: syncIdleCompaction(
-        decodeSettings(
-          defaults.reduce<unknown>(
-            (tree, entry) => setPath(tree, entry.segments, entry.value),
-            builtIn,
-          ),
+      withDefaults: (persisted) => fillMissing(persisted, defaultsTree),
+      defaults: decodeSettings(
+        defaults.reduce<unknown>(
+          (tree, entry) => setPath(tree, entry.segments, entry.value),
+          builtIn,
         ),
       ),
       applyLocks,

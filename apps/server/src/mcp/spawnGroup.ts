@@ -94,20 +94,17 @@ const leaveBatch = (threads: Threads, parentId: ThreadId, batch: Batch) =>
 /**
  * Groups a thread that `parentId` just launched, while Thread groups is on. An ungrouped parent
  * joins a new group first, so racing launches share it, and leaves it if no thread joins.
- * Never call it for a retry. A linked launch cannot tell, so it passes `once`, a key that lets
- * the parent's command run one time per launched thread.
  */
 export const groupSpawnedThread = Effect.fn("SpawnGroup.groupSpawnedThread")(function* <E, R>(
   scope: McpInvocationScope,
   threads: Threads,
   parentId: ThreadId,
   joinChild: (group: ThreadGroup) => Effect.Effect<unknown, E, R>,
-  once?: string,
 ) {
   if (scope.threadGroups !== true) return;
   yield* Effect.acquireUseRelease(
     enterBatch(parentId),
-    (batch) => groupInBatch(batch, threads, parentId, joinChild, once),
+    (batch) => groupInBatch(batch, threads, parentId, joinChild),
     (batch) => leaveBatch(threads, parentId, batch),
   );
 });
@@ -117,7 +114,6 @@ const groupInBatch = Effect.fnUntraced(function* <E, R>(
   threads: Threads,
   parentId: ThreadId,
   joinChild: (group: ThreadGroup) => Effect.Effect<unknown, E, R>,
-  once: string | undefined,
 ) {
   if (batch.undoing !== undefined) yield* Deferred.await(batch.undoing);
   const groupOfParent = threads.getThreadShell(parentId).pipe(
@@ -130,12 +126,12 @@ const groupInBatch = Effect.fnUntraced(function* <E, R>(
   const made = parent.group ? undefined : newGroupFor(parent);
   let group = parent.group ?? made;
   if (group === undefined) return;
-  if (made !== undefined || once !== undefined) {
+  if (made !== undefined) {
     // Not interruptible, so a cancelled launch still records the group that it made.
     const claim = yield* threads
       .dispatch({
         type: "thread.group.set",
-        commandId: CommandId.make(`spawn-group:launch:${once ?? NodeCrypto.randomUUID()}`),
+        commandId: CommandId.make(`spawn-group:launch:${NodeCrypto.randomUUID()}`),
         threadId: parentId,
         group,
         expectedGroup: parent.group ?? null,
@@ -148,7 +144,7 @@ const groupInBatch = Effect.fnUntraced(function* <E, R>(
         }),
         Effect.tap((claim) =>
           Effect.sync(() => {
-            if (claim === "claimed" && made !== undefined) batch.made.push(made);
+            if (claim === "claimed") batch.made.push(made);
           }),
         ),
         Effect.uninterruptible,

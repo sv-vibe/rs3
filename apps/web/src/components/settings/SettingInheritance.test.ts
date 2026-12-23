@@ -18,23 +18,9 @@ describe("settingInheritanceLayers", () => {
         ],
       ],
       [
-        { ...DEFAULT_SERVER_SETTINGS, idleCompaction: "beforeCacheExpires" as const },
-        [
-          ["environment", "Before the cache expires (beta)", true],
-          ["built-in", "When you return", false],
-        ],
-      ],
-      [
         { ...DEFAULT_SERVER_SETTINGS, idleCompaction: "off" as const },
         [
           ["environment", "Never", true],
-          ["built-in", "When you return", false],
-        ],
-      ],
-      [
-        { ...DEFAULT_SERVER_SETTINGS, compactIdleThreads: true },
-        [
-          ["environment", "Before the cache expires (beta)", true],
           ["built-in", "When you return", false],
         ],
       ],
@@ -53,7 +39,6 @@ describe("settingInheritanceLayers", () => {
       );
       expect(layers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual(expected);
       expect(isEnvironmentSettingCustomized(settings, "idleCompaction")).toBe(expected[0][2]);
-      expect(isEnvironmentSettingCustomized(settings, "compactIdleThreads")).toBe(expected[0][2]);
     }
   });
 

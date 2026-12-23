@@ -245,10 +245,6 @@
       "value": false,
       "locked": true
     },
-    "promptSuggestionsEnabled": {
-      "value": true,
-      "locked": true
-    },
     "providerDisplayNamesMigrated": {
       "value": false,
       "locked": true

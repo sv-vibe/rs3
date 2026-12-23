@@ -7,10 +7,6 @@ import {
   type ServerProvider,
   type ServerSettings,
 } from "@t3tools/contracts";
-import {
-  RESUME_COMPACTION_NEVER_ANSWER,
-  formatResumeCompactionQuestion,
-} from "@t3tools/shared/resumeCompaction";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -28,7 +24,6 @@ const returnedAt = "2026-10-30T23:03:21.000Z";
 function sendInput(
   overrides: {
     readonly usedTokens?: number;
-    readonly promptCacheTtlMs?: number;
     readonly now?: string;
     readonly settings?: Partial<ServerSettings>;
     readonly source?: ProviderInstanceId;
@@ -36,7 +31,6 @@ function sendInput(
     readonly onlyEarlierConversationUsage?: boolean;
     readonly unstartedFork?: boolean;
     readonly slashCommands?: ReadonlyArray<string>;
-    readonly dismissed?: boolean;
     readonly heldQueue?: boolean;
     readonly pendingRequest?: boolean;
     readonly onlyCompactMessages?: boolean;
@@ -105,9 +99,6 @@ function sendInput(
         tokenUsage: {
           usedTokens: overrides.usedTokens ?? 293_611,
           updatedAt: lastTurnAt,
-          ...(overrides.promptCacheTtlMs === undefined
-            ? {}
-            : { promptCacheTtlMs: overrides.promptCacheTtlMs }),
         },
       },
     ],
@@ -126,23 +117,8 @@ function sendInput(
         : []),
     ],
     attempts: [{ id: "attempt-1", runId: RunId.make("run-1") }],
-    runtimeRequests: [
-      ...(overrides.dismissed === true
-        ? [
-            {
-              kind: "user_input",
-              status: "resolved",
-              answers: {
-                [formatResumeCompactionQuestion({
-                  ageMinutes: 90,
-                  estimatedTokens: 250_000,
-                })]: RESUME_COMPACTION_NEVER_ANSWER,
-              },
-            },
-          ]
-        : []),
-      ...(overrides.pendingRequest === true ? [{ kind: "approval", status: "pending" }] : []),
-    ],
+    runtimeRequests:
+      overrides.pendingRequest === true ? [{ kind: "approval", status: "pending" }] : [],
     visibleTurnItems,
   } as unknown as ThreadStructure;
   if (overrides.unstartedFork === true) {
@@ -187,18 +163,13 @@ function sendInput(
 describe("compactBeforeSendTokens", () => {
   it.each([
     { name: "a stale Claude thread over 200K", expected: true },
-    { name: "within the fallback TTL", now: "2026-10-30T15:23:02.000Z", expected: false },
+    { name: "before the idle threshold", now: "2026-10-30T15:23:02.000Z", expected: false },
     { name: "under 200K", usedTokens: 150_000, expected: false },
     { name: "with idle compaction off", settings: { idleCompaction: "off" }, expected: false },
     {
       name: "on a different driver thread",
       source: otherDriver,
       selected: otherDriver,
-      expected: false,
-    },
-    {
-      name: "after Claude's resume dialog was answered Don't ask again",
-      dismissed: true,
       expected: false,
     },
     { name: "while the thread is working", threadIdle: false, expected: false },

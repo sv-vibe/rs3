@@ -6,7 +6,6 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
-  type OrchestrationV2ThreadProjection,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -79,7 +78,6 @@ const scope: McpInvocationContext.McpInvocationScope = {
 };
 
 interface ThreadFixture {
-  readonly linkOrigin?: OrchestrationV2ThreadProjection["thread"]["linkOrigin"];
   readonly branch?: string | null;
   readonly worktreePath?: string | null;
 }
@@ -258,7 +256,6 @@ const makeHarness = (options: HarnessOptions = {}) => {
         interactionMode: "default",
         branch: thread.branch ?? null,
         worktreePath: thread.worktreePath ?? null,
-        ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
         createdBy: "user",
         creationSource: "web",
       });
@@ -528,23 +525,6 @@ describe("t3_worktree_handoff", () => {
         code: "operation_failed",
         message: `Unable to re-point the thread at the worktree: ${reason}`,
       });
-    });
-  });
-
-  it.effect("skips the setup script when the handoff lacks project command permission", () => {
-    const harness = makeHarness({
-      thread: {
-        linkOrigin: {
-          sessionId: "mcp-session:linked",
-          label: "Linked laptop",
-          access: "auto-accept-edits",
-        },
-      },
-    });
-    return Effect.gen(function* () {
-      const result = yield* runHandoff(harness, { branch: "feature/linked" });
-      expect(result.setupScript).toEqual({ status: "skipped" });
-      expect(harness.runForThread).not.toHaveBeenCalled();
     });
   });
 

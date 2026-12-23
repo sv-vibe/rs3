@@ -5,7 +5,6 @@ import {
   OrchestratorMcpFailure,
   type ProviderInstanceId,
   type ProviderInteractionMode,
-  type OrchestrationV2LinkedSender,
   type OrchestrationV2ThreadReference,
   type RuntimeMode,
   type ThreadId,
@@ -37,26 +36,15 @@ export interface McpClientCaller {
   readonly sessionId: string;
   readonly label: string;
   readonly access: AuthMcpClientAccess;
-  /**
-   * Another T3 Code environment's peer link. What it starts here carries its
-   * session as `linkOrigin`, and it changes only that work (`linkOrigin.ts`).
-   */
-  readonly linked?: boolean | undefined;
-  /**
-   * Narrower modes the client asked for on this request (`T3-Mode-Limit`):
-   * another environment passing on the limits of the agent it calls for.
-   */
+  /** Narrower modes requested through `T3-Mode-Limit`. */
   readonly narrowedTo?: ClientModes | undefined;
-  /** A linked environment's thread this request is made for (`T3-Sender-Thread`). */
-  readonly senderThread?: OrchestrationV2LinkedSender | undefined;
   /** An outside client's thread links go through this hosted app, as Copy thread's do. */
   readonly hostedAppUrl?: string | undefined;
 }
 
 /**
  * `T3-Mode-Limit: <runtimeMode>/<interactionMode>` lets an OAuth client cap
- * a request below what it was approved with: another environment passes on
- * the limits of the agent it calls for. It can only narrow (see
+ * a request below its approved access. It can only narrow (see
  * `clientModeCeiling`), so a client gains nothing by sending a broad one.
  */
 export const MODE_LIMIT_HEADER = "t3-mode-limit";
@@ -153,11 +141,10 @@ export interface McpInvocationScope {
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
-/** The thread whose agent is calling: one here, or a linked environment's calling through its link. */
 export const callerThread = (
-  scope: Pick<McpInvocationScope, "thread" | "client">,
+  scope: Pick<McpInvocationScope, "thread">,
 ): OrchestrationV2ThreadReference | undefined =>
-  scope.thread === undefined ? scope.client?.senderThread : { threadId: scope.thread.threadId };
+  scope.thread === undefined ? undefined : { threadId: scope.thread.threadId };
 
 /**
  * T3 Code renders `t3-thread://` links as thread chips. Other MCP clients cannot open them, so

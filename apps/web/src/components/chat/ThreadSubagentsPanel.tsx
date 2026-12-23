@@ -27,7 +27,6 @@ import {
 import { subagentRequest, threadFamilyRead } from "@t3tools/client-runtime/state/threads";
 import {
   AuthOrchestrationOperateScope,
-  type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
   type ScopedThreadRef,
   type ServerProvider,
@@ -37,7 +36,7 @@ import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { LegendList } from "@legendapp/list/react";
 import { useNavigate } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
-import { part, plural, T, useGT, useMessages, Var } from "gt-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
 import {
   ArrowUpRightIcon,
   BotIcon,
@@ -62,16 +61,9 @@ import {
   useProjects,
   useQuietThreadProjection,
   useQuietThreadShell,
-  useReopenedRemoteTasks,
   useServerConfigs,
 } from "~/state/entities";
-import {
-  useEnvironmentConnected,
-  useEnvironmentProvidersIgnoringCheckedAt,
-} from "~/state/environments";
-import { useRelatedThreadOpener } from "~/state/relatedThread";
-import { orchestrationEnvironment } from "~/state/orchestration";
-import { useEnvironmentQuery } from "~/state/query";
+import { useEnvironmentProvidersIgnoringCheckedAt } from "~/state/environments";
 import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment, threadFamilies } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -126,7 +118,6 @@ interface PanelCtxValue {
   readonly setWorkflowExpanded: (rowKey: string, expanded: boolean) => void;
   readonly setPhaseOpen: (rowKey: string, phaseIndex: number, open: boolean) => void;
   readonly canOperate: boolean;
-  readonly canOperateWorkflow: boolean;
   readonly openSideThread: (threadId: ThreadId, intent: SideThreadOpenIntent) => void;
   readonly openInMain: (threadId: ThreadId) => void;
   readonly stopTarget: (stopKey: string, target: PanelSubagentStopTarget) => void;
@@ -353,97 +344,6 @@ function SubagentRowLayout(props: {
   );
 }
 
-function RemoteSubagentRow(props: {
-  readonly row: ThreadSubagentOverviewRow;
-  readonly subagent: OrchestrationV2Subagent & {
-    readonly remoteChild: NonNullable<OrchestrationV2Subagent["remoteChild"]>;
-  };
-}) {
-  const ctx = use(PanelCtx)!;
-  const gt = useGT();
-  const trigger = useSideThreadTrigger();
-  const { row, subagent } = props;
-  const { remoteChild } = subagent;
-  const childRef = scopeThreadRef(remoteChild.environmentId, remoteChild.threadId);
-  const childShell = useQuietThreadShell(childRef);
-  const connected = useEnvironmentConnected(remoteChild.environmentId);
-  const titles = useEnvironmentQuery(
-    connected && childShell === null
-      ? orchestrationEnvironment.threadTitles({
-          environmentId: childRef.environmentId,
-          input: { threadIds: [childRef.threadId] },
-        })
-      : null,
-  );
-  const title = formatSubagentDisplayTitle(
-    nonEmptyTitle(childShell?.title) ??
-      nonEmptyTitle(titles.data?.[childRef.threadId]) ??
-      nonEmptyTitle(subagent.title) ??
-      gt`Subagent`,
-  );
-  const opener = useRelatedThreadOpener(ctx.threadRef, remoteChild);
-  const provider = ctx.providersByEnvironment
-    .get(remoteChild.environmentId)
-    ?.find((entry) => entry.instanceId === subagent.providerInstanceId);
-  const preview = formatCompactPreview(subagentDetailPreview(subagent));
-
-  return (
-    <div role="listitem">
-      <SubagentRowLayout
-        rowId={row.key}
-        depth={row.depth}
-        avatar={
-          <EnvironmentSubagentAvatar
-            environmentId={ctx.threadRef.environmentId}
-            providerInstanceId={subagent.providerInstanceId}
-            driver={provider?.driver}
-            remote={remoteChild}
-            status={row.status}
-          />
-        }
-        title={title}
-        titleBadge={
-          <span className="shrink-0 text-2xs text-muted-foreground">
-            <T>
-              on <Var>{remoteChild.label}</Var>
-            </T>
-          </span>
-        }
-        trailing={
-          <SubagentRowTrailing
-            status={row.status}
-            active={row.active}
-            timing={toSubagentElapsedInput(row)}
-          />
-        }
-        meta={
-          preview ? (
-            <span
-              dir="auto"
-              className={cn(
-                "min-w-0 flex-1 truncate",
-                row.status === "failed" ? "text-destructive/90" : "text-muted-foreground/85",
-              )}
-            >
-              {preview}
-            </span>
-          ) : null
-        }
-        updatedAt={!row.active && row.updatedAt ? DateTime.formatIso(row.updatedAt) : null}
-        triggerProps={opener ? trigger(opener.open, { panel: false }) : null}
-        tooltip={
-          <TooltipPopup side="left">
-            <span className="block font-medium">{title}</span>
-            <span className="block text-muted-foreground">
-              {gt`Open on ${{ label: remoteChild.label }}`}
-            </span>
-          </TooltipPopup>
-        }
-      />
-    </div>
-  );
-}
-
 function SubagentRowItem(props: {
   readonly row: ThreadSubagentOverviewRow;
   readonly depthOverride?: number;
@@ -458,12 +358,6 @@ function SubagentRowItem(props: {
   const workflowExpanded =
     ctx.expandedWorkflows.get(row.key) ?? (workflowGroup !== null && row.subtreeActive);
   const phaseOpen = ctx.openPhases.get(row.key);
-
-  if (subagent?.remoteChild !== undefined) {
-    return (
-      <RemoteSubagentRow row={row} subagent={{ ...subagent, remoteChild: subagent.remoteChild }} />
-    );
-  }
 
   const title = formatSubagentDisplayTitle(
     nonEmptyTitle(workflowGroup?.workflow.workflowName) ??
@@ -524,12 +418,8 @@ function SubagentRowItem(props: {
     childThread: childShell,
     active,
     canOperate: ctx.canOperate,
-    canOperateWorkflow: ctx.canOperateWorkflow,
   });
-  const stopKey =
-    stopTarget?.kind === "workflow"
-      ? stopTarget.input.subagentId
-      : (childThreadId ?? subagent?.id ?? row.key);
+  const stopKey = childThreadId ?? subagent?.id ?? row.key;
   const openTrigger = (id: ThreadId | null) =>
     id !== null ? trigger((intent) => ctx.openSideThread(id, intent)) : null;
   const openDot = (id: ThreadId | null) =>
@@ -758,18 +648,8 @@ function SubagentRowItem(props: {
             <>
               {stopTarget !== null ? (
                 <RowActionButton
-                  label={
-                    stopTarget.kind === "workflow"
-                      ? gt`Stop entire workflow`
-                      : gt`Stop subagent ${{ threadTitle: title }}`
-                  }
-                  tooltip={
-                    stopTarget.kind === "workflow" ? (
-                      <T>Stop entire workflow</T>
-                    ) : (
-                      <T>Stop subagent</T>
-                    )
-                  }
+                  label={gt`Stop subagent ${{ threadTitle: title }}`}
+                  tooltip={<T>Stop subagent</T>}
                   disabled={ctx.stoppingId !== null}
                   onClick={() => ctx.stopTarget(stopKey, stopTarget)}
                 >
@@ -861,16 +741,11 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   const providersByEnvironment = useEnvironmentProvidersIgnoringCheckedAt();
   const hiddenKeys = useHiddenThreadKeys();
   const allProjects = useProjects();
-  const reopenedRemoteTasks = useReopenedRemoteTasks(threadRef);
   const openSurfaces = useRightPanelStore(
     (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).surfaces,
   );
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn);
-  const stopWorkflowCommand = useAtomCommand(orchestrationEnvironment.stopWorkflow);
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const canOperateWorkflow = useAtomValue(
-    orchestrationEnvironment.stopWorkflow.permissionAtom(environmentId),
-  );
   const [stoppingId, setStoppingId] = useState<string | null>(null);
   // Rows unmount as they scroll out of view, so what the user opened and closed is kept here.
   const [expandedWorkflows, setExpandedWorkflows] = useState<ReadonlyMap<string, boolean>>(
@@ -886,7 +761,6 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
     currentThreadId: threadId,
     projection,
     shells: descendantShells,
-    reopenedRemoteTaskIds: reopenedRemoteTasks,
     isThreadHidden: (targetId) => hiddenKeys.has(threadKey({ environmentId, threadId: targetId })),
     childShellsComplete: familyReadState === "settled",
     resolve: m,
@@ -922,16 +796,12 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
   const stopTarget = async (stopKey: string, target: PanelSubagentStopTarget) => {
     if (stoppingId !== null) return;
     setStoppingId(stopKey);
-    const result =
-      target.kind === "workflow"
-        ? await stopWorkflowCommand({ environmentId, input: target.input })
-        : await interruptTurn({ environmentId, input: target.input });
+    const result = await interruptTurn({ environmentId, input: target.input });
     setStoppingId(null);
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title:
-          target.kind === "workflow" ? gt`Could not stop workflow` : gt`Could not stop subagent`,
+        title: gt`Could not stop subagent`,
       });
     }
   };
@@ -1003,7 +873,6 @@ function EnabledThreadSubagentsPanel({ threadRef }: { readonly threadRef: Scoped
               new Map(current).set(rowKey, new Map(current.get(rowKey)).set(phaseIndex, open)),
             ),
           canOperate,
-          canOperateWorkflow,
           openSideThread: (targetThreadId, intent) => {
             const target = openSideThread({
               threadRef: scopeThreadRef(environmentId, targetThreadId),

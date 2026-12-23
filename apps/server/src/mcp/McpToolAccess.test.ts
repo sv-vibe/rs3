@@ -295,7 +295,7 @@ const probeHandlers: McpToolAccess.Handlers<typeof ProbeToolkit.tools> = {
   reads: McpToolAccess.reads(() => ran),
   reads_as_caller: McpToolAccess.readsAsCaller(() => ran),
   acts_as_caller: McpToolAccess.actsAsCaller(() => ran),
-  writes: McpToolAccess.writes(() => ran, { linkedCallers: { refused: "drive the probe" } }),
+  writes: McpToolAccess.writes(() => ran),
   writes_with_capability: McpToolAccess.writesWithCapability(() => ran),
   writes_threads: McpToolAccess.writesThreads(
     (input) => [input.threadId],
@@ -304,7 +304,6 @@ const probeHandlers: McpToolAccess.Handlers<typeof ProbeToolkit.tools> = {
   starts_threads: McpToolAccess.startsThreads(
     (input) => input,
     (_, modes) => Effect.succeed({ ran: `${modes.runtimeMode}/${modes.interactionMode}` }),
-    "stamped",
   ),
   writes_environment: McpToolAccess.writesEnvironment(() => ran),
   writes_owner_work: McpToolAccess.writesOwnerWork("drive owner work", () => ran),
@@ -394,15 +393,6 @@ const mismatchedProvider = {
 const supervisedClient = clientCaller("approval-required");
 const fullAccessClient = clientCaller("full-access");
 const readOnlyClient = clientCaller("read-only");
-const linkedClient: McpInvocationContext.McpInvocationScope = {
-  ...supervisedClient,
-  client: { ...supervisedClient.client!, linked: true },
-};
-// A full-access link's agents can do anything this environment's user can.
-const fullAccessLinkedClient: McpInvocationContext.McpInvocationScope = {
-  ...fullAccessClient,
-  client: { ...fullAccessClient.client!, linked: true },
-};
 // An administrator's ceiling narrows every client to it.
 const atCeilingClient: McpInvocationContext.McpInvocationScope = {
   ...fullAccessClient,
@@ -441,9 +431,6 @@ it.layer(probeServer())("local tool access", (it) => {
     ["writes_with_capability", issuesOnly, {}, "ran"],
     ["writes_with_capability", readOnlyClient, {}, "capability_denied"],
     ["writes_with_capability", ended, {}, "parent_not_active"],
-    ["writes", linkedClient, {}, "capability_denied"],
-    ["writes_with_capability", linkedClient, {}, "capability_denied"],
-    ["writes", fullAccessLinkedClient, {}, "ran"],
 
     ["writes_threads", supervised, {}, "ran"],
     ["writes_threads", supervised, { threadId: planThreadId }, "ran"],
@@ -489,56 +476,10 @@ it.layer(probeServer())("local tool access", (it) => {
     ["writes_owner_work", supervised, {}, "capability_denied"],
     ["writes_owner_work", ended, {}, "parent_not_active"],
     ["writes_owner_work", readOnlyClient, {}, "capability_denied"],
-    ["writes_owner_work", linkedClient, {}, "capability_denied"],
     ["writes_owner_work", atCeilingClient, {}, "ran"],
     ["writes_environment", atCeilingClient, {}, "capability_denied"],
   ] as const)("%s from %o with %o: %s", ([tool, scope, args, expected]) =>
     call(tool, scope, args).pipe(Effect.map((outcome) => expect(outcome).toBe(expected))),
-  );
-
-  // A full-access caller elsewhere, sending through a link approved for auto.
-  it.effect(
-    "a refused thread write names the link's access when it, not the caller, set the limit",
-    () =>
-      Effect.gen(function* () {
-        const autoLink = clientCaller("auto");
-        const scope: McpInvocationContext.McpInvocationScope = {
-          ...autoLink,
-          client: {
-            ...autoLink.client!,
-            linked: true,
-            narrowedTo: { runtimeMode: "full-access", interactionMode: "default" },
-          },
-        };
-        const { content } = yield* McpServer.McpServer.pipe(
-          Effect.flatMap((server) =>
-            server.callTool({
-              name: "writes_threads",
-              arguments: { threadId: fullAccessThreadId },
-            }),
-          ),
-          Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
-          Effect.provideService(McpSchema.McpServerClient, mcpClient),
-        );
-        const text = content.map((part) => (part.type === "text" ? part.text : "")).join("");
-
-        expect(text).toContain("runtime_mode_escalation_denied");
-        expect(text).not.toContain("this caller's auto/default limit");
-        expect(text).toMatch(/link[^.]*\bauto\b/i);
-      }),
-  );
-
-  it.effect("a linked write refusal names the action its tool declared", () =>
-    McpServer.McpServer.pipe(
-      Effect.flatMap((server) => server.callTool({ name: "writes", arguments: {} })),
-      Effect.map(({ content }) =>
-        expect(content.map((part) => (part.type === "text" ? part.text : "")).join("")).toContain(
-          "it cannot drive the probe.",
-        ),
-      ),
-      Effect.provideService(McpInvocationContext.McpInvocationContext, linkedClient),
-      Effect.provideService(McpSchema.McpServerClient, mcpClient),
-    ),
   );
 
   it.effect("runs two history reads at a time, so a burst leaves SQLite readers for the UI", () =>
