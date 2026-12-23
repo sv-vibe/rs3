@@ -7,7 +7,7 @@ const DOC_RULES = [
   {
     files: "docs/internals/01_architecture.md",
     applyTo:
-      "{apps/server/src/orchestration-v2,apps/server/src/checkpointing,packages/contracts/src,apps/desktop/src/snapShot}/**/*.ts",
+      "{apps/server/src/orchestration-v2,apps/server/src/checkpointing,packages/contracts/src}/**/*.ts",
     instructions:
       "Hold changed code to the architectural boundaries in docs/internals/01_architecture.md.",
   },

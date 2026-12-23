@@ -621,7 +621,6 @@ export function attachmentContextRecord(
     ? {
         ...base,
         kind: "image",
-        ...(attachment.source !== undefined ? { source: attachment.source } : {}),
       }
     : { ...base, kind: "file" };
 }

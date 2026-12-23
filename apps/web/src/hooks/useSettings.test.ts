@@ -127,11 +127,19 @@ describe("persistClientSettingsPatch", () => {
       });
     });
 
-    const firstSettings = { ...DEFAULT_CLIENT_SETTINGS, snapShotFlash: false };
-    const secondSettings = { ...firstSettings, snapShotPlaySound: false };
-    const first = persistClientSettingsPatch({ snapShotFlash: false });
+    const firstSettings = {
+      ...DEFAULT_CLIENT_SETTINGS,
+      wordWrap: !DEFAULT_CLIENT_SETTINGS.wordWrap,
+    };
+    const secondSettings = {
+      ...firstSettings,
+      diffIgnoreWhitespace: !DEFAULT_CLIENT_SETTINGS.diffIgnoreWhitespace,
+    };
+    const first = persistClientSettingsPatch({ wordWrap: firstSettings.wordWrap });
     await firstStarted;
-    const second = persistClientSettingsPatch({ snapShotPlaySound: false });
+    const second = persistClientSettingsPatch({
+      diffIgnoreWhitespace: secondSettings.diffIgnoreWhitespace,
+    });
 
     expect(persistenceMocks.setClientSettings).toHaveBeenCalledTimes(1);
     expect(getClientSettings()).toEqual(secondSettings);

@@ -15,8 +15,7 @@ const TEST_EXCLUDE = [
   "**/.{idea,git,cache,output,temp}/**",
 ];
 
-// Directories whose tests belong to a package's own test config. desktop also
-// owns the kde-snap-shot tests through its `include`.
+// Directories whose tests belong to a package's own test config.
 const TEST_CONFIG_PACKAGES = ["apps/desktop", "apps/server", "apps/web", "packages/client-runtime"];
 
 // `vp test run <file>` from the repo root hands each file to its package's
@@ -30,7 +29,6 @@ const ownedTestProjects = await (async () => {
   const files = isRepoRootTestRun ? await cliTestFiles() : undefined;
   if (!files) return undefined;
   const owner = (file: string) => {
-    if (file.startsWith("native/kde-snap-shot/")) return "apps/desktop";
     return TEST_CONFIG_PACKAGES.find((dir) => file.startsWith(`${dir}/`)) ?? "root";
   };
   return new Set(files.map(owner));
@@ -337,11 +335,7 @@ export default defineConfig({
                     extends: true,
                     test: {
                       name: "root",
-                      exclude: [
-                        ...TEST_EXCLUDE,
-                        ...TEST_CONFIG_PACKAGES.map((dir) => `${dir}/**`),
-                        "native/kde-snap-shot/**",
-                      ],
+                      exclude: [...TEST_EXCLUDE, ...TEST_CONFIG_PACKAGES.map((dir) => `${dir}/**`)],
                     },
                   },
                 ]

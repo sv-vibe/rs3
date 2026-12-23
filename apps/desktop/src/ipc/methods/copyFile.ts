@@ -13,7 +13,7 @@ import * as Electron from "electron";
 
 import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
-import { isWaylandSession } from "../../snapShot/snapShot.ts";
+import { isWaylandSession } from "../../app/waylandSession.ts";
 import * as IpcChannels from "../channels.ts";
 import { makeIpcMethod } from "../DesktopIpc.ts";
 import { copiedFileName, hostFileOutsideState } from "./copyFilePaths.ts";

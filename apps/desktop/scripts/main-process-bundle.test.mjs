@@ -12,18 +12,8 @@ import desktopConfig from "../vite.config.ts";
 it("keeps lazy Linux imports and worker bundles from executing desktop startup twice", async () => {
   const directory = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-desktop-bundle-"));
   try {
-    const workerEntries = [
-      "src/backend/DesktopBackendRecoveryWorker.ts",
-      "src/electron/WindowsForegroundFocusWorker.ts",
-      "src/snapShot/GlobalShiftShortcutWorker.ts",
-      "src/snapShot/RegionSnapShotWorker.ts",
-      "src/snapShot/SnapShotAccessibilityWorker.ts",
-    ];
-    await Promise.all([
-      NodeFSP.mkdir(NodePath.join(directory, "src/backend"), { recursive: true }),
-      NodeFSP.mkdir(NodePath.join(directory, "src/electron"), { recursive: true }),
-      NodeFSP.mkdir(NodePath.join(directory, "src/snapShot"), { recursive: true }),
-    ]);
+    const workerEntries = ["src/backend/DesktopBackendRecoveryWorker.ts"];
+    await NodeFSP.mkdir(NodePath.join(directory, "src/backend"), { recursive: true });
     await Promise.all([
       NodeFSP.writeFile(
         NodePath.join(directory, "src/main.ts"),
@@ -49,8 +39,7 @@ void import("./linux.ts").then(({ result }) => process.emit("ready", result));`,
     assert.ok(Array.isArray(desktopConfig.pack));
     const fixtureEntries = new Set(["src/main.ts", ...workerEntries]);
     for (const packConfig of desktopConfig.pack) {
-      if (!Array.isArray(packConfig.entry)) continue;
-      if (!packConfig.entry.some((entry) => fixtureEntries.has(entry))) continue;
+      if (!Object.values(packConfig.entry).some((entry) => fixtureEntries.has(entry))) continue;
       await build({
         ...packConfig,
         config: false,
@@ -122,8 +111,7 @@ it("loads the emitted packaged boot entry and backend cache preload", async () =
     const entries = ["src/boot.ts", "src/compileCache.ts"];
     assert.ok(Array.isArray(desktopConfig.pack));
     for (const packConfig of desktopConfig.pack) {
-      if (!Array.isArray(packConfig.entry)) continue;
-      if (!packConfig.entry.some((entry) => entries.includes(entry))) continue;
+      if (!Object.values(packConfig.entry).some((entry) => entries.includes(entry))) continue;
       await build({
         ...packConfig,
         entry: packConfig.entry.map((entry) =>

@@ -1,5 +1,4 @@
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
-import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
@@ -66,10 +65,6 @@ import {
   buildAttachmentVideoPreview,
   buildExpandedImagePreview,
 } from "./ExpandedImagePreview";
-import {
-  SNAP_SHOT_ATTACHMENT_FRAME_CLASS,
-  SnapShotAttachmentDetails,
-} from "./SnapShotAttachmentDetails";
 import { GuestMessageName, guestBubbleClassName } from "./guestMessageStyle";
 import { MessageCopyButton } from "./MessageCopyButton";
 import { promptLinkFor } from "../promptLinks/copyPromptLink";
@@ -775,11 +770,7 @@ function UserTimelineRow({
   // A lone image keeps its own shape; a 4:3 crop hides most of a wide screenshot.
   const loneImage = standaloneMedia && userVideos.length === 0 && regularImages.length === 1;
   // Several images share one rounded shape, split by hairlines.
-  const collage =
-    standaloneMedia &&
-    userVideos.length === 0 &&
-    regularImages.length > 1 &&
-    regularImages.every((image) => image.source?.kind !== "snap-shot");
+  const collage = standaloneMedia && userVideos.length === 0 && regularImages.length > 1;
   // Corners that touch the bubble or a neighbouring message tighten, like the bubble's.
   const mediaCornerClassName = cn(
     row.groupedWithPrevious && "rounded-tr-md",
@@ -862,25 +853,6 @@ function UserTimelineRow({
         });
   const copyText =
     resolvedContext.text || mediaCopyRecords.map(formatComposerContextReference).join("\n");
-  const copySnapshot = async (id: string) => {
-    const image = userImages.find((candidate) => candidate.id === id);
-    const record = resolvedContext.records
-      .map(asKnownContextRecord)
-      .find((candidate) => candidate?.kind === "image" && candidate.attachmentId === id);
-    if (!image?.previewUrl || record?.kind !== "image")
-      throw new Error(gt`Snapshot is no longer available.`);
-    const fragment = encodeComposerContextFragment({
-      version: 1,
-      source: { environmentId: ctx.activeThreadEnvironmentId, messageId: row.message.id },
-      records: [{ ...record, ...(image.source ? { source: image.source } : {}) }],
-    });
-    if (!fragment) throw new Error(gt`The snapshot is too large to copy.`);
-    await copySnapshotToClipboard(
-      image.previewUrl,
-      formatComposerContextReference(record),
-      fragment,
-    );
-  };
   const onBodyCopyCapture = (event: React.ClipboardEvent<HTMLDivElement>) => {
     if (resolvedContext.records.length === 0 || !event.clipboardData) return;
     const ownerDocument = event.currentTarget.ownerDocument;
@@ -944,7 +916,7 @@ function UserTimelineRow({
           annotationImage={annotationImage}
           attachment={attachment}
           onExpandImage={(image) => {
-            const preview = buildExpandedImagePreview(userImages, image.id, copySnapshot);
+            const preview = buildExpandedImagePreview(userImages, image.id);
             if (preview) onImageExpand(preview);
           }}
           onOpenFile={onFileOpen}
@@ -987,31 +959,20 @@ function UserTimelineRow({
             key={image.id}
             className={cn(
               "bg-background/70",
-              image.source?.kind === "snap-shot" && image.previewUrl
-                ? cn(
-                    "col-span-2",
-                    standaloneMedia
-                      ? cn(
-                          MEDIA_EDGE_CLASS_NAME,
-                          "min-h-16 justify-self-end overflow-hidden rounded-2xl",
-                          loneImage && mediaCornerClassName,
-                        )
-                      : SNAP_SHOT_ATTACHMENT_FRAME_CLASS,
-                  )
-                : loneImage
-                  ? cn(MEDIA_EDGE_CLASS_NAME, "overflow-hidden rounded-2xl", mediaCornerClassName)
-                  : collage
-                    ? cn(
-                        "overflow-hidden bg-background",
-                        regularImages.length === 3 && index === 0 && "row-span-2",
-                        regularImages.length > 3 &&
-                          regularImages.length % 2 === 1 &&
-                          index === regularImages.length - 1 &&
-                          "col-span-2",
-                      )
-                    : standaloneMedia
-                      ? cn(MEDIA_EDGE_CLASS_NAME, "aspect-[4/3] overflow-hidden rounded-2xl")
-                      : "aspect-[4/3] overflow-hidden rounded-lg border border-border/80",
+              loneImage
+                ? cn(MEDIA_EDGE_CLASS_NAME, "overflow-hidden rounded-2xl", mediaCornerClassName)
+                : collage
+                  ? cn(
+                      "overflow-hidden bg-background",
+                      regularImages.length === 3 && index === 0 && "row-span-2",
+                      regularImages.length > 3 &&
+                        regularImages.length % 2 === 1 &&
+                        index === regularImages.length - 1 &&
+                        "col-span-2",
+                    )
+                  : standaloneMedia
+                    ? cn(MEDIA_EDGE_CLASS_NAME, "aspect-[4/3] overflow-hidden rounded-2xl")
+                    : "aspect-[4/3] overflow-hidden rounded-lg border border-border/80",
             )}
           >
             {image.previewUrl ? (
@@ -1020,13 +981,13 @@ function UserTimelineRow({
                 className="block h-full w-full cursor-zoom-in"
                 aria-label={gt`Preview ${{ label: image.name }}`}
                 onClick={() => {
-                  const preview = buildExpandedImagePreview(regularImages, image.id, copySnapshot);
+                  const preview = buildExpandedImagePreview(regularImages, image.id);
                   if (!preview) return;
                   ctx.onImageExpand(preview);
                 }}
               >
                 {/* Isolate the thumbnail raster from nearby activity repaints in Chromium. */}
-                {loneImage && image.source?.kind !== "snap-shot" ? (
+                {loneImage ? (
                   <LoneMessageImage
                     name={image.name}
                     mimeType={image.mimeType}
@@ -1040,12 +1001,7 @@ function UserTimelineRow({
                     alt={image.name}
                     decoding="async"
                     loading="lazy"
-                    className={cn(
-                      "block transform-gpu",
-                      standaloneMedia && image.source?.kind === "snap-shot"
-                        ? "h-auto max-h-48 w-auto min-w-24 max-w-full object-contain"
-                        : "size-full object-cover",
-                    )}
+                    className="block transform-gpu size-full object-cover"
                   />
                 )}
               </button>
@@ -1060,12 +1016,6 @@ function UserTimelineRow({
                 {image.name}
               </div>
             )}
-            {image.previewUrl && image.source?.kind === "snap-shot" ? (
-              <SnapShotAttachmentDetails
-                source={image.source}
-                onCopySnapshot={() => copySnapshot(image.id)}
-              />
-            ) : null}
           </div>
         ))}
         {userVideos.map((file) => (
