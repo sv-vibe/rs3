@@ -6,7 +6,7 @@ import {
   ProviderInstanceId,
   type ProviderOptionDescriptor,
   type ProviderOptionSelection,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { copySorted } from "./Array.ts";
@@ -108,7 +108,7 @@ export function draftModelPickMatchesThread(pick: ModelSelection, thread: ModelS
   return modelSelectionsEqual(withoutFastModeOff(pick), withoutFastModeOff(thread));
 }
 
-/** A provider can default Fast to true; T3 requires a user selection. */
+/** A provider can default Fast to true; rs3 requires a user selection. */
 export function withImplicitFastModeDefault(
   caps: ModelCapabilities,
   modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined,
@@ -263,7 +263,7 @@ export function getProviderOptionStatedValue(
 }
 
 /** The variant choice that sends no variant; distinct from any variant name a provider defines. */
-export const DEFAULT_VARIANT_CHOICE_ID = "t3:default";
+export const DEFAULT_VARIANT_CHOICE_ID = "rs3:default";
 
 export function getProviderOptionCurrentValue(
   descriptor: ProviderOptionDescriptor | null | undefined,

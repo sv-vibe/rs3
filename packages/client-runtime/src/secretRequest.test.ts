@@ -1,4 +1,4 @@
-import { SecretRequestError } from "@t3tools/contracts";
+import { SecretRequestError } from "@rs3/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -196,7 +196,7 @@ describe("detectPastedSecret", () => {
     });
     expect(detectPastedSecret(`ghp_${base62(36)}`)?.name).toBe("GITHUB_TOKEN");
     expect(detectPastedSecret(`sk-ant-api03-${base62(93)}AA`)?.name).toBe("ANTHROPIC_API_KEY");
-    expect(detectPastedSecret(`sk-proj-${base62(74)}T3BlbkFJ${base62(74)}`)?.name).toBe(
+    expect(detectPastedSecret(`sk-proj-${base62(74)}Rs3BlbkFJ${base62(74)}`)?.name).toBe(
       "OPENAI_API_KEY",
     );
     expect(detectPastedSecret(`hf_${"aBCdefGH".repeat(5).slice(0, 34)}`)?.name).toBe("HF_TOKEN");

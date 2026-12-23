@@ -12,13 +12,13 @@ import {
   TurnItemId,
   type OrchestrationV2AppThread,
   type OrchestrationV2Run,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
-import { limitCommandOutput } from "@t3tools/provider-core/server/handoffBudget";
+import { limitCommandOutput } from "@rs3/provider-core/server/handoffBudget";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
@@ -492,7 +492,7 @@ it.effect.each(["sqlite"] as const)(
           ...item,
           id: TurnItemId.make("attachment:tool"),
           type: "dynamic_tool",
-          toolName: "mcp__t3-code__t3_thread_list",
+          toolName: "mcp__rs3-code__rs3_thread_list",
           input: {},
           output: [{ type: "text", text: JSON.stringify({ threads: [] }) }],
         },
@@ -525,7 +525,7 @@ it.effect.each(["sqlite"] as const)(
       assert.isBelow(largeInput.input.length, 10_000);
       const tool = switchItems.find((entry) => entry.id === "attachment:tool");
       assert.ok(tool && "type" in tool && tool.type === "dynamic_tool");
-      assert.equal(tool.toolName, "mcp__t3-code__t3_thread_list");
+      assert.equal(tool.toolName, "mcp__rs3-code__rs3_thread_list");
       assert.isUndefined(tool.output);
       const fetch = switchItems.find((entry) => entry.id === "attachment:fetch");
       assert.ok(fetch && "type" in fetch && fetch.type === "web_search");

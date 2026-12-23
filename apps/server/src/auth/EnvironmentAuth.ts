@@ -25,9 +25,9 @@ import {
   EnvironmentAuthCredentialFailureReason,
   type EnvironmentAuthCredentialFailureReason as EnvironmentAuthCredentialFailureReasonType,
   mcpClientScopes,
-} from "@t3tools/contracts";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
-import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
+} from "@rs3/contracts";
+import { isLocalLoopbackHost } from "@rs3/shared/hostClassification";
+import { encodeOAuthScope } from "@rs3/shared/oauthScope";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -98,8 +98,7 @@ export interface McpClientSession {
 /** What Connections calls a client session: its label, or its browser and system. */
 export const clientSessionLabel = (client: AuthClientMetadata | undefined): string =>
   client?.label ??
-  ([client?.browser, client?.os].filter((part) => part !== undefined).join(" on ") ||
-    "T3 Code client");
+  ([client?.browser, client?.os].filter((part) => part !== undefined).join(" on ") || "rs3 client");
 
 export interface AuthenticatedSession {
   readonly sessionId: AuthSessionId;
@@ -548,7 +547,7 @@ export class EnvironmentAuth extends Context.Service<
       ServerAuthMcpApprovalCodeError | ServerAuthInternalError
     >;
   }
->()("t3/auth/EnvironmentAuth") {}
+>()("rs3/auth/EnvironmentAuth") {}
 
 type BootstrapExchangeResult = {
   readonly response: AuthBrowserSessionResult;

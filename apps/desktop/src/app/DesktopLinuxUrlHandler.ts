@@ -104,13 +104,13 @@ export const appImageUrlHandlerPath = (
   join: (...segments: ReadonlyArray<string>) => string,
 ): string => join(applicationsDir, "..", desktopEntryName.replace(/\.desktop$/u, ""), "open-url");
 
-// The .deb installs into "/opt/T3 Code (Beta)", so its entry names this symlink to the executable.
+// The .deb installs into "/opt/rs3 (Beta)", so its entry names this symlink to the executable.
 // A script here would not run from a home directory mounted noexec.
 export const executableLinkPath = (
   applicationsDir: string,
   desktopEntryName: string,
   join: (...segments: ReadonlyArray<string>) => string,
-): string => join(applicationsDir, "..", desktopEntryName.replace(/\.desktop$/u, ""), "t3code");
+): string => join(applicationsDir, "..", desktopEntryName.replace(/\.desktop$/u, ""), "rs3");
 
 const shellWord = (value: string) => `'${value.replaceAll("'", `'"'"'`)}'`;
 
@@ -122,16 +122,16 @@ export function renderAppImageUrlHandler(input: {
   readonly appImagePath: string;
   readonly executablePath: string;
   readonly pid: number;
-  readonly t3Home: Option.Option<string>;
+  readonly rs3Home: Option.Option<string>;
 }): string {
   return [
     "#!/bin/sh",
-    "# Written by T3 Code: opens links in the AppImage without mounting it again.",
+    "# Written by rs3: opens links in the AppImage without mounting it again.",
     `app=${shellWord(input.appImagePath)}`,
     `exe=${shellWord(input.executablePath)}`,
     `pid=${input.pid}`,
-    ...(Option.isSome(input.t3Home)
-      ? [`[ -n "$T3CODE_HOME" ] || export T3CODE_HOME=${shellWord(input.t3Home.value)}`]
+    ...(Option.isSome(input.rs3Home)
+      ? [`[ -n "$RS3_HOME" ] || export RS3_HOME=${shellWord(input.rs3Home.value)}`]
       : []),
     'if [ -O "/proc/$pid" ] && [ "$(readlink "/proc/$pid/exe")" = "$exe" ]; then',
     '  mount="/proc/$pid/root${exe%/*}"',
@@ -168,7 +168,7 @@ export class DesktopLinuxUrlHandler extends Context.Service<
   {
     readonly register: Effect.Effect<void>;
   }
->()("@t3tools/desktop/app/DesktopLinuxUrlHandler") {}
+>()("@rs3/desktop/app/DesktopLinuxUrlHandler") {}
 
 /** @public */
 export const make = Effect.gen(function* () {
@@ -177,7 +177,10 @@ export const make = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const assets = yield* DesktopAssets.DesktopAssets;
 
-  const scheme = ElectronProtocol.getDesktopScheme(environment.isDevelopment);
+  const scheme = ElectronProtocol.getDesktopScheme(
+    environment.isDevelopment,
+    environment.isNightly,
+  );
   const desktopEntryPath = environment.path.join(
     environment.linuxApplicationsDir,
     environment.linuxDesktopEntryName,
@@ -215,7 +218,7 @@ export const make = Effect.gen(function* () {
 
   const writeDesktopEntry = Effect.gen(function* () {
     // Distribution packages that run on a shared Electron set
-    // T3CODE_DESKTOP_LAUNCHER_PATH, because process.execPath is that Electron.
+    // RS3_DESKTOP_LAUNCHER_PATH, because process.execPath is that Electron.
     // Inside the mounted AppImage, process.execPath points at a transient
     // /tmp/.mount_* path — the handler must reach the AppImage itself.
     const launcherPath = Option.getOrUndefined(environment.desktopLauncherPath);
@@ -226,7 +229,7 @@ export const make = Effect.gen(function* () {
         appImagePath,
         executablePath: process.execPath,
         pid: process.pid,
-        t3Home: Option.map(environment.configuredT3Home, environment.path.resolve),
+        rs3Home: Option.map(environment.configuredRs3Home, environment.path.resolve),
       });
       const currentScript = yield* fileSystem
         .readFileString(appImageHandlerPath)

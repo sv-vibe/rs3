@@ -5,7 +5,7 @@ import {
   type SessionGrantInput,
   type UsageAccessRequest,
   type UsageSummary,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import { mSource, msg } from "gt-i18n";
@@ -72,7 +72,7 @@ export function unansweredUsageAccessRequests(input: {
   );
 }
 
-/** What usage access lets T3 Code read for an agent, as the short note beside its switch. */
+/** What usage access lets rs3 read for an agent, as the short note beside its switch. */
 export function usageAccessReadsLabel(driver: string, resolve: M = mSource): string {
   switch (driver) {
     case "opencode":

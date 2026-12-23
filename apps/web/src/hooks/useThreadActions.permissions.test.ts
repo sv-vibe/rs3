@@ -5,12 +5,12 @@ import {
   ProjectId,
   ThreadId,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey, scopeThreadRef } from "@rs3/client-runtime/environment";
 import { useDiffPanelStore } from "../diffPanelStore";
 import { useRightPanelStore } from "../rightPanelStore";
 import {

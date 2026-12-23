@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@rs3/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 
@@ -66,8 +66,8 @@ describe("connection presentation", () => {
         ),
       };
     };
-    const lan = route("lan", "http://192.168.4.53:3773/");
-    const vpn = route("vpn", "http://100.115.1.44:3773/");
+    const lan = route("lan", "http://192.168.4.53:4773/");
+    const vpn = route("vpn", "http://100.115.1.44:4773/");
     const serve = route("serve", "https://machine.vpn.example.com/");
     const entry: ConnectionCatalogEntry = {
       ...ENTRY,
@@ -77,9 +77,9 @@ describe("connection presentation", () => {
     };
 
     expect(environmentMcpUrl({ entry, connectedTarget: vpn.target })).toBe(
-      "http://100.115.1.44:3773/mcp",
+      "http://100.115.1.44:4773/mcp",
     );
-    expect(environmentMcpUrl({ entry })).toBe("http://192.168.4.53:3773/mcp");
+    expect(environmentMcpUrl({ entry })).toBe("http://192.168.4.53:4773/mcp");
   });
 
   it("distinguishes initial connection, reconnect, and retry errors", () => {

@@ -13,13 +13,13 @@ import {
   TurnItemId,
   type OrchestrationV2AppThread,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as ContextHandoffService from "./ContextHandoffService.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@rs3/provider-core/server/IdAllocator";
 import { ProjectionStoreThreadNotFoundError } from "./ProjectionStore.ts";
 
 const layerTest = ContextHandoffService.layer.pipe(
@@ -145,7 +145,7 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
       const reply = importedItem({
         role: "user",
         id: "reply",
-        text: "[Plan](t3-context://v1/response/plan) Use that.",
+        text: "[Plan](rs3-context://v1/response/plan) Use that.",
         ordinal: 3,
       });
       if (reply.type !== "user_message") return assert.fail("Expected a user message");
@@ -203,7 +203,7 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
         "Write a plan",
         replyText,
         reply.text +
-          '\n[Reply plan: t3_thread_read({"threadId":"thread:legacy-context","environmentId":"local","itemId":"turn-item:long-reply"})]',
+          '\n[Reply plan: rs3_thread_read({"threadId":"thread:legacy-context","environmentId":"local","itemId":"turn-item:long-reply"})]',
       ];
       assert.deepEqual(
         handoff.history?.messages.map((message) => message.text),
@@ -231,7 +231,7 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
         const followUp = importedItem({
           role: "user",
           id: "attached-thread",
-          text: `Coordinate with [Example attached thread](t3-context://v1/thread/${contextId}).`,
+          text: `Coordinate with [Example attached thread](rs3-context://v1/thread/${contextId}).`,
           ordinal: 1,
         });
         if (followUp.type !== "user_message") return assert.fail("Expected a user message");
@@ -283,7 +283,7 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
         });
         const expected = [
           followUp.text +
-            `\n[Thread ${contextId}: t3_thread_read({"threadId":"${attachedThreadId}","environmentId":"env-remote"})]`,
+            `\n[Thread ${contextId}: rs3_thread_read({"threadId":"${attachedThreadId}","environmentId":"env-remote"})]`,
         ];
         assert.deepEqual(
           handoff.history?.messages.map((message) => message.text),
@@ -337,7 +337,7 @@ it.effect("caps the side chat context block without summarizing discarded parent
     assert.isTrue(context.isWellFormed());
     assert.isTrue(
       context.endsWith(
-        `Use t3_thread_read on thread ${parentThreadId} to see the main thread's live state.`,
+        `Use rs3_thread_read on thread ${parentThreadId} to see the main thread's live state.`,
       ),
     );
 

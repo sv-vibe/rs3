@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@rs3/contracts";
 export const TestProviderCapabilities = {
   sessions: {
     supportsMultipleProviderThreadsPerSession: true,

@@ -1,5 +1,5 @@
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@rs3/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -14,7 +14,7 @@ const settingsHooks = vi.hoisted(() => ({
   mutate: vi.fn(),
   useMutation: vi.fn(),
 }));
-vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
+vi.mock(import("@rs3/client-runtime/state/runtime"), async (original) => ({
   ...(await original()),
   squashAtomCommandFailure: () => new Error("The settings update failed."),
 }));

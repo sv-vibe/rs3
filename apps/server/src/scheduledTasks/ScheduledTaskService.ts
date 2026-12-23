@@ -31,7 +31,7 @@ import {
   scheduledTaskEffectiveSendMode,
   scheduledTaskThreadMode,
   managedRuntimeModeDenial,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -40,10 +40,10 @@ import * as Mac from "effect/crypto/Mac";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import { isSlashCommand } from "@t3tools/shared/composerTrigger";
-import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isSlashCommand } from "@rs3/shared/composerTrigger";
+import { splitsSurrogatePair } from "@rs3/shared/assistantCitations";
+import * as NodeSqliteClient from "@rs3/shared/nodeSqliteClient";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import * as Exit from "effect/Exit";
 import * as FiberMap from "effect/FiberMap";
 
@@ -71,13 +71,13 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DueHint from "../scheduling/DueHint.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import { backgroundWorkHoldsCompletion } from "@rs3/shared/orchestrationV2PendingBackgroundWork";
 import {
   latestExecutedRun,
   latestRootProviderFailure,
   usageLimitContinuationChain,
   usageLimitRecoveryResetAt,
-} from "@t3tools/shared/orchestrationV2ThreadError";
+} from "@rs3/shared/orchestrationV2ThreadError";
 import { MAX_OVERDUE_ARM_MS } from "../orchestration-v2/usageLimitRecovery.ts";
 import {
   currentFixedTimeSlot,
@@ -103,7 +103,7 @@ import {
 } from "./webhookDedupe.ts";
 import { describeFailedWebhookFilter, findFailedWebhookFilter } from "./webhookFilter.ts";
 import { constantTimeEquals, verifyWebhookSignature } from "./webhookVerification.ts";
-import { routineSpan } from "@t3tools/shared/observability";
+import { routineSpan } from "@rs3/shared/observability";
 
 export const WEBHOOK_ROUTE_PREFIX = "/api/hooks";
 
@@ -324,7 +324,7 @@ export class ScheduledTaskService extends Context.Service<
       request: WebhookTriggerRequest,
     ) => Effect.Effect<WebhookTriggerResult, ScheduledTaskError>;
   }
->()("t3/scheduledTasks/ScheduledTaskService") {}
+>()("rs3/scheduledTasks/ScheduledTaskService") {}
 
 function taskError(message: string, input?: { taskId?: ScheduledTaskId; cause?: unknown }) {
   return new ScheduledTaskError({

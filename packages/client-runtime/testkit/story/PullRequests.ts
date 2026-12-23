@@ -27,7 +27,7 @@ import {
   type PullRequestRef,
   type PullRequestRefreshSignal as PullRequestRefreshSignalType,
   type PullRequestUpdateInput,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { expect } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 import * as PullRequestRefreshes from "../../src/state/pullRequestRefreshes.ts";
@@ -56,7 +56,7 @@ import {
 } from "../../src/connection/pullRequestRoutingPermissions.ts";
 import type * as EnvironmentRegistry from "../../src/connection/registry.ts";
 import type * as EnvironmentSupervisor from "../../src/connection/supervisor.ts";
-// oxlint-disable-next-line t3code/no-rpc-permission-bypass -- testkit wires real command permission guard for direct router stories
+// oxlint-disable-next-line rs3/no-rpc-permission-bypass -- testkit wires real command permission guard for direct router stories
 import { RpcPermissionGuard } from "../../src/rpc/client.ts";
 import { createCommandPermissions } from "../../src/state/commandPermissions.ts";
 import { createIssueEnvironmentAtoms } from "../../src/state/issues.ts";
@@ -120,7 +120,7 @@ const ORIGIN_HOST = Host.define("environment-1", {
 });
 const LOCAL_HOST = Host.define("local-environment", {
   label: "Local",
-  httpBaseUrl: "http://localhost:3773",
+  httpBaseUrl: "http://localhost:4773",
 });
 const LOCAL_ORIGIN_HOST = Host.define("local-origin", {
   label: "Local origin",

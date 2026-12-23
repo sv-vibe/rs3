@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@rs3/contracts";
 import { T, useGT } from "gt-react";
 import { FolderOpenIcon, FolderPlusIcon, LayersIcon } from "lucide-react";
 

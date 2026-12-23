@@ -1,4 +1,4 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@rs3/shared/graphemes";
 import type {
   OrchestrationV2ConversationMessage,
   OrchestrationV2Notification,
@@ -7,7 +7,7 @@ import type {
   OrchestrationV2ThreadReference,
   OrchestrationV2TurnItem,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 
 type NotificationOutcome = OrchestrationV2Notification["outcome"];
 

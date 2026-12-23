@@ -1,38 +1,38 @@
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
-import { workEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
+import { workEntryIconName } from "@rs3/client-runtime/work-log/entry-icon";
 import { WorkLogDetails, WorkLogRow } from "./WorkLog";
 import {
   getQuestionAnswerHistory,
   getQuestionTextPreview,
   userInputRequestQuestions,
-} from "@t3tools/client-runtime/work-log/user-input";
+} from "@rs3/client-runtime/work-log/user-input";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type EnvironmentId,
   type OrchestrationV2ThreadReference,
   type OrchestrationV2TurnItem,
   type ThreadId,
-} from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { splitThreadNames } from "@t3tools/client-runtime/thread-origin";
+} from "@rs3/contracts";
+import { scopeThreadRef } from "@rs3/client-runtime/environment";
+import { splitThreadNames } from "@rs3/client-runtime/thread-origin";
 import { useSyncLayout } from "@legendapp/list/react";
 import { Link } from "@tanstack/react-router";
-import { notificationChildThreadId } from "@t3tools/client-runtime/state/thread-execution";
+import { notificationChildThreadId } from "@rs3/client-runtime/state/thread-execution";
 import {
   resolveViewedImageAsset,
   resolveWorkEntryToolPresentation,
   toolGroupAction,
   workEntryViewedImageDimensions,
   workEntryViewedImagePath,
-} from "@t3tools/client-runtime/work-log/presentation";
-import { t3ToolResultIndicatesFailure } from "@t3tools/client-runtime/t3ToolSummary";
+} from "@rs3/client-runtime/work-log/presentation";
+import { rs3ToolResultIndicatesFailure } from "@rs3/client-runtime/rs3ToolSummary";
 import {
   threadActionReference,
   threadReadTarget,
   turnItemDetailRevision,
   turnItemNeedsDetailFetch,
-} from "@t3tools/client-runtime/work-log/item-detail";
-import { claudeSkillInvocation, commandNotificationLabel } from "@t3tools/shared/toolActivity";
+} from "@rs3/client-runtime/work-log/item-detail";
+import { claudeSkillInvocation, commandNotificationLabel } from "@rs3/shared/toolActivity";
 import { msg, T, useGT, useMessages, Var, select, part } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -56,7 +56,7 @@ import {
   XIcon,
   RotateCcwIcon,
 } from "lucide-react";
-import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
+import type { SideThreadOpenIntent } from "@rs3/client-runtime/side-thread";
 import { Button, InlineButton } from "../ui/button";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useAssetUrls } from "../../assets/assetUrls";
@@ -140,7 +140,7 @@ function threadReadStatus(
 ): ThreadReadStatus | null {
   const payload = entry.structuredPayload;
   if (payload?.type !== "dynamic_tool") return null;
-  if (t3ToolResultIndicatesFailure(payload.output)) return "failed";
+  if (rs3ToolResultIndicatesFailure(payload.output)) return "failed";
   for (const resolver of [resolve, undefined]) {
     for (const status of THREAD_READ_STATUSES) {
       const presentation = resolveWorkEntryToolPresentation(
@@ -451,7 +451,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
   const labelOnly = item !== undefined && inspectorRepeatsLabel(item, previewText);
   // An opened edit row wraps a cut-off file name, since its panel no longer repeats the path.
   const opensFileName = expanded && item?.type === "file_change";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- only layout knows whether the label fits on one line
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- only layout knows whether the label fits on one line
   useLayoutEffect(() => {
     const label = labelRef.current;
     const measures = labelOnly ? !expanded : opensFileName && !labelCutOff;
@@ -975,7 +975,7 @@ function QuestionAnswerHistory({
   hidden,
   revealRef,
 }: {
-  answer: import("@t3tools/contracts").UserInputAttachmentAnswerPayload;
+  answer: import("@rs3/contracts").UserInputAttachmentAnswerPayload;
   questions: ReturnType<typeof userInputRequestQuestions>;
   hidden: boolean;
   revealRef: ReturnType<typeof findRevealRef>;

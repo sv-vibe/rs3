@@ -1,13 +1,10 @@
-import * as NetService from "@t3tools/shared/Net";
-import { isWildcardHost, normalizeHostname } from "@t3tools/shared/hostClassification";
-import {
-  OtlpHeadersFromString,
-  OtlpProtocol,
-  type SignalExport,
-} from "@t3tools/shared/observability";
-import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
-import { parsePersistedServerObservabilitySettings } from "@t3tools/shared/serverSettings";
-import { DesktopBackendBootstrap } from "@t3tools/contracts";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import * as NetService from "@rs3/shared/Net";
+import { isWildcardHost, normalizeHostname } from "@rs3/shared/hostClassification";
+import { OtlpHeadersFromString, OtlpProtocol, type SignalExport } from "@rs3/shared/observability";
+import * as OtelEnvironment from "@rs3/shared/otelEnvironment";
+import { parsePersistedServerObservabilitySettings } from "@rs3/shared/serverSettings";
+import { DesktopBackendBootstrap } from "@rs3/contracts";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -33,13 +30,11 @@ import { resolveHostCliCommand } from "./invocation.ts";
 import { baseDirFlag, devUrlFlag } from "./serverFlags.ts";
 export { baseDirFlag, sharedServerCommandFlags } from "./serverFlags.ts";
 
-export const traceFileConfig = Config.String("T3CODE_TRACE_FILE").pipe(
+export const traceFileConfig = Config.String("RS3_TRACE_FILE").pipe(
   Config.option,
   Config.map(Option.getOrUndefined),
 );
-export const traceMaxFilesConfig = Config.Int("T3CODE_TRACE_MAX_FILES").pipe(
-  Config.withDefault(10),
-);
+export const traceMaxFilesConfig = Config.Int("RS3_TRACE_MAX_FILES").pipe(Config.withDefault(10));
 
 // `--log-level` takes lowercase names and `warning`; the env vars accept the same spellings.
 const logLevelsByName = new Map<string, LogLevel.LogLevel>([
@@ -66,46 +61,44 @@ const LogLevelFromString = Schema.String.pipe(
 );
 
 const EnvServerConfig = Config.all({
-  logLevel: Config.schema(LogLevelFromString, "T3CODE_LOG_LEVEL").pipe(Config.withDefault("Info")),
-  traceMinLevel: Config.schema(LogLevelFromString, "T3CODE_TRACE_MIN_LEVEL").pipe(
+  logLevel: Config.schema(LogLevelFromString, "RS3_LOG_LEVEL").pipe(Config.withDefault("Info")),
+  traceMinLevel: Config.schema(LogLevelFromString, "RS3_TRACE_MIN_LEVEL").pipe(
     Config.withDefault("Info"),
   ),
-  traceTimingEnabled: Config.Boolean("T3CODE_TRACE_TIMING_ENABLED").pipe(Config.withDefault(true)),
+  traceTimingEnabled: Config.Boolean("RS3_TRACE_TIMING_ENABLED").pipe(Config.withDefault(true)),
   traceFile: traceFileConfig,
-  traceMaxBytes: Config.Int("T3CODE_TRACE_MAX_BYTES").pipe(Config.withDefault(10 * 1024 * 1024)),
+  traceMaxBytes: Config.Int("RS3_TRACE_MAX_BYTES").pipe(Config.withDefault(10 * 1024 * 1024)),
   traceMaxFiles: traceMaxFilesConfig,
-  traceBatchWindowMs: Config.Int("T3CODE_TRACE_BATCH_WINDOW_MS").pipe(Config.withDefault(1_000)),
-  otlpTracesUrl: Config.String("T3CODE_OTLP_TRACES_URL").pipe(
+  traceBatchWindowMs: Config.Int("RS3_TRACE_BATCH_WINDOW_MS").pipe(Config.withDefault(1_000)),
+  otlpTracesUrl: Config.String("RS3_OTLP_TRACES_URL").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
-  otlpMetricsUrl: Config.String("T3CODE_OTLP_METRICS_URL").pipe(
+  otlpMetricsUrl: Config.String("RS3_OTLP_METRICS_URL").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
-  otlpLogsUrl: Config.String("T3CODE_OTLP_LOGS_URL").pipe(
+  otlpLogsUrl: Config.String("RS3_OTLP_LOGS_URL").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
-  otlpExportIntervalMs: Config.Int("T3CODE_OTLP_EXPORT_INTERVAL_MS").pipe(
-    Config.withDefault(10_000),
-  ),
-  otlpHeaders: Config.schema(OtlpHeadersFromString, "T3CODE_OTLP_HEADERS").pipe(
+  otlpExportIntervalMs: Config.Int("RS3_OTLP_EXPORT_INTERVAL_MS").pipe(Config.withDefault(10_000)),
+  otlpHeaders: Config.schema(OtlpHeadersFromString, "RS3_OTLP_HEADERS").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
-  otlpProtocol: Config.schema(OtlpProtocol, "T3CODE_OTLP_PROTOCOL").pipe(
+  otlpProtocol: Config.schema(OtlpProtocol, "RS3_OTLP_PROTOCOL").pipe(
     Config.withDefault("http/json"),
   ),
-  mode: Config.schema(ServerConfig.RuntimeMode, "T3CODE_MODE").pipe(
+  mode: Config.schema(ServerConfig.RuntimeMode, "RS3_MODE").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
-  port: Config.Port("T3CODE_PORT").pipe(Config.option, Config.map(Option.getOrUndefined)),
-  host: Config.String("T3CODE_HOST").pipe(Config.option, Config.map(Option.getOrUndefined)),
-  t3Home: Config.String("T3CODE_HOME").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  port: Config.Port("RS3_PORT").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  host: Config.String("RS3_HOST").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  rs3Home: Config.String("RS3_HOME").pipe(Config.option, Config.map(Option.getOrUndefined)),
   devUrl: Config.URL("VITE_DEV_SERVER_URL").pipe(Config.option, Config.map(Option.getOrUndefined)),
-  devAllowedOrigins: Config.String("T3CODE_DEV_ALLOWED_ORIGINS").pipe(
+  devAllowedOrigins: Config.String("RS3_DEV_ALLOWED_ORIGINS").pipe(
     Config.withDefault(""),
     Config.map((value) =>
       value
@@ -114,26 +107,26 @@ const EnvServerConfig = Config.all({
         .filter((entry) => entry.length > 0),
     ),
   ),
-  noBrowser: Config.Boolean("T3CODE_NO_BROWSER").pipe(
+  noBrowser: Config.Boolean("RS3_NO_BROWSER").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
-  bootstrapFd: Config.Int("T3CODE_BOOTSTRAP_FD").pipe(
+  bootstrapFd: Config.Int("RS3_BOOTSTRAP_FD").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
-  autoBootstrapProjectFromCwd: Config.Boolean("T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD").pipe(
+  autoBootstrapProjectFromCwd: Config.Boolean("RS3_AUTO_BOOTSTRAP_PROJECT_FROM_CWD").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
-  logWebSocketEvents: Config.Boolean("T3CODE_LOG_WS_EVENTS").pipe(
+  logWebSocketEvents: Config.Boolean("RS3_LOG_WS_EVENTS").pipe(
     Config.option,
     Config.map(Option.getOrUndefined),
   ),
-  lan: Config.Boolean("T3CODE_LAN").pipe(Config.option, Config.map(Option.getOrUndefined)),
+  lan: Config.Boolean("RS3_LAN").pipe(Config.option, Config.map(Option.getOrUndefined)),
 });
 
-const DevAuthTokenConfig = Config.Redacted("T3CODE_DEV_AUTH_TOKEN").pipe(
+const DevAuthTokenConfig = Config.Redacted("RS3_DEV_AUTH_TOKEN").pipe(
   Config.map((token) => Redacted.make(Redacted.value(token).trim())),
   Config.mapEffect((token) =>
     Redacted.value(token).length === 0 || Redacted.value(token).length >= 32
@@ -142,7 +135,7 @@ const DevAuthTokenConfig = Config.Redacted("T3CODE_DEV_AUTH_TOKEN").pipe(
           new Config.ConfigError(
             new Schema.SchemaError(
               new SchemaIssue.InvalidValue({
-                message: "T3CODE_DEV_AUTH_TOKEN must contain at least 32 characters.",
+                message: "RS3_DEV_AUTH_TOKEN must contain at least 32 characters.",
               }),
             ),
           ),
@@ -262,13 +255,25 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     mode === "web" && devUrl !== undefined ? yield* DevAuthTokenConfig : undefined;
   const explicitBaseDir = resolveOptionPrecedence(
     normalizedFlags.baseDir,
-    Option.fromUndefinedOr(env.t3Home),
+    Option.fromUndefinedOr(env.rs3Home),
   ).pipe(Option.filter((value) => value.trim().length > 0));
   const baseDir = yield* resolveBaseDir(
     Option.getOrUndefined(
-      resolveOptionPrecedence(explicitBaseDir, Option.fromUndefinedOr(bootstrap?.t3Home)),
+      resolveOptionPrecedence(explicitBaseDir, Option.fromUndefinedOr(bootstrap?.rs3Home)),
     ),
   );
+  const upstreamHome = path.join(yield* HostProcess.HomeDirectory, ".t3");
+  const canonical = (dir: string) => fs.realPath(dir).pipe(Effect.orElseSucceed(() => dir));
+  const upstream = yield* canonical(upstreamHome);
+  for (const dir of [baseDir, path.join(baseDir, "userdata")]) {
+    const actual = yield* canonical(dir);
+    if (actual === upstream || actual.startsWith(upstream + path.sep)) {
+      return yield* new CliError.UserError({
+        cause:
+          "This directory belongs to T3 Code. Choose a separate rs3 home with --base-dir or RS3_HOME.",
+      });
+    }
+  }
   const rawCwd = Option.isSome(normalizedFlags.cwd)
     ? yield* normalizeServerCwdArgument(normalizedFlags.cwd.value)
     : process.cwd();
@@ -290,13 +295,13 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
       (runtime.value.ownerId === undefined ||
         isServerOwnershipHeld(derivedPaths.serverRuntimeStatePath))
     ) {
-      // Bare `t3 pair` prefers a linked worktree's `.t3`, so always name this home.
+      // Bare `rs3 pair` prefers a linked worktree's `.rs3`, so always name this home.
       const { command: pairCommand } = yield* resolveHostCliCommand("pair", [
         "--base-dir",
         baseDir,
       ]);
       return yield* new CliError.UserError({
-        cause: `A T3 Code server is already running for ${baseDir} (pid ${runtime.value.pid}, ${runtime.value.origin}). To open it, run \`${pairCommand}\` and open the pairing URL it prints. To start another server, stop this one first or use a different --base-dir.`,
+        cause: `A rs3 server is already running for ${baseDir} (pid ${runtime.value.pid}, ${runtime.value.origin}). To open it, run \`${pairCommand}\` and open the pairing URL it prints. To start another server, stop this one first or use a different --base-dir.`,
       });
     }
   }
@@ -359,8 +364,8 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
       return normalizeHostname(host) === "localhost" ? "127.0.0.1" : host;
     }),
   );
-  // `t3 service install` writes T3CODE_LAN=false for a new
-  // service; one installed before T3CODE_LAN existed keeps listening.
+  // `rs3 service install` writes RS3_LAN=false for a new
+  // service; one installed before RS3_LAN existed keeps listening.
   const lan = resolveOptionPrecedence(normalizedFlags.lan, Option.fromUndefinedOr(env.lan));
   const privateNetworkOnly =
     Option.isNone(explicitHost) &&

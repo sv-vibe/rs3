@@ -2,13 +2,13 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { WebSocket } from "@effect/platform-node/NodeWS";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Bind an isolated WebSocket negotiation fixture.
 import * as NodeHttp from "node:http";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as McpProviderSessions from "@rs3/provider-core/server/McpProviderSessions";
 import {
   defaultProviderContinuationIdentity,
   type ProviderInstance,
-} from "@t3tools/provider-core/server/driver";
-import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-import { fromRunner } from "@t3tools/provider-core/server/textGenerationOperations";
+} from "@rs3/provider-core/server/driver";
+import { makeManualOnlyProviderMaintenanceCapabilities } from "@rs3/provider-core/server/maintenanceResolver";
+import { fromRunner } from "@rs3/provider-core/server/textGenerationOperations";
 import { assert, it } from "@effect/vitest";
 import {
   AuthAccessReadScope,
@@ -65,12 +65,12 @@ import {
   type ServerProvider,
   UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
   KEYBINDINGS_DEFAULTS_DIGEST,
   mergeWithDefaultKeybindings,
-} from "@t3tools/shared/keybindings";
+} from "@rs3/shared/keybindings";
 import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -117,10 +117,10 @@ import * as Keybindings from "./keybindings.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as RpcInstrumentation from "./observability/RpcInstrumentation.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
-import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
+import { USAGE_LIMITS_COMMAND } from "@rs3/shared/usageLimits";
 import * as ServerSettings from "./serverSettings.ts";
 
-import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
+import { TestProviderCapabilities } from "@rs3/provider-testing/capabilities";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
@@ -400,7 +400,7 @@ const makeServerConfigRpcLayer = (id: string, scopes: ReadonlyArray<AuthEnvironm
 
 const makeLayerConfigSources = () => {
   const base = ServerEnvironment.layerIdentity.pipe(
-    Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "t3-ws-config-" })),
+    Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "rs3-ws-config-" })),
   );
   const platform = Layer.mergeAll(
     McpProviderSessions.layer,
@@ -498,7 +498,7 @@ const ReplayTestLayer = Layer.mergeAll(
   OrchestrationEventStore.layer,
   ThreadViewers.layer,
   CommandOutputHub.layer,
-).pipe(Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "t3-ws-replay-" })));
+).pipe(Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "rs3-ws-replay-" })));
 
 const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
   Effect.gen(function* () {
@@ -1640,7 +1640,7 @@ it.live.each([
           new WebSocket(
             `${origin}/ws?${ORCHESTRATION_PROTOCOL_QUERY_PARAM}=${ORCHESTRATION_PROTOCOL_VERSION}`,
             {
-              origin: "t3code://app",
+              origin: "rs3://app",
             },
           ),
       ),
@@ -1691,10 +1691,10 @@ it.effect.each([
       const targets = [{ kind: "mdns" as const, host: "test.local" }];
       const omitKeybindings = discovery === "omit-keybindings";
       const direct = discovery.startsWith("direct-");
-      const bound = [{ kind: "lan" as const, httpBaseUrl: "http://192.168.1.10:3773/" }];
+      const bound = [{ kind: "lan" as const, httpBaseUrl: "http://192.168.1.10:4773/" }];
       const fresherBound = [
         ...bound,
-        { kind: "lan" as const, httpBaseUrl: "http://192.168.1.20:3773/" },
+        { kind: "lan" as const, httpBaseUrl: "http://192.168.1.20:4773/" },
       ];
       const httpsEndpoint = { kind: "lan" as const, httpBaseUrl: "https://test.example.com/" };
       const endpoints = [...bound, httpsEndpoint];
@@ -1945,7 +1945,7 @@ it.effect(
       const finishDirect = yield* Deferred.make<void>();
       const finishScratch = yield* Deferred.make<void>();
       const targets = [{ kind: "mdns" as const, host: "test.local" }];
-      const bound = [{ kind: "lan" as const, httpBaseUrl: "http://192.168.1.10:3773/" }];
+      const bound = [{ kind: "lan" as const, httpBaseUrl: "http://192.168.1.10:4773/" }];
       const endpoints = [
         ...bound,
         { kind: "lan" as const, httpBaseUrl: "https://test.example.com/" },
@@ -1978,7 +1978,7 @@ it.effect(
         overrideService(ManagedProjectFolders.ManagedProjectFolders, {
           scratchRoot: Effect.succeedNone,
           settledScratchRoot: Deferred.await(finishScratch).pipe(
-            Effect.as(Option.some("/t3/scratch")),
+            Effect.as(Option.some("/rs3/scratch")),
           ),
           namedProjectsRoot: process.cwd(),
         }),
@@ -2053,7 +2053,7 @@ it.effect(
       yield* Deferred.succeed(finishScratch, undefined);
       const recovered = yield* Queue.take(responses);
       if (recovered.type !== "snapshot") return yield* Effect.die("Expected a config snapshot");
-      assert.equal(recovered.config.scratchWorkspaceRoot, "/t3/scratch");
+      assert.equal(recovered.config.scratchWorkspaceRoot, "/rs3/scratch");
       yield* acknowledge;
 
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
@@ -3184,7 +3184,7 @@ it.effect(
       const t0 = DateTime.makeUnsafe("2026-10-13T00:00:00.000Z");
       const t1 = DateTime.makeUnsafe("2026-10-13T00:00:01.000Z");
       const t2 = DateTime.makeUnsafe("2026-10-13T00:00:02.000Z");
-      const t3 = DateTime.makeUnsafe("2026-10-13T00:00:03.000Z");
+      const rs3 = DateTime.makeUnsafe("2026-10-13T00:00:03.000Z");
       const t4 = DateTime.makeUnsafe("2026-10-13T00:00:04.000Z");
       const threadId = ThreadId.make("thread:text-deltas-resume");
       const projectId = ProjectId.make("project:text-deltas-resume");
@@ -3327,18 +3327,18 @@ it.effect(
       });
       yield* persistEvent({
         type: "message.updated",
-        occurredAt: t3,
-        payload: makeReply("Hello, world", true, t3),
+        occurredAt: rs3,
+        payload: makeReply("Hello, world", true, rs3),
       });
       yield* persistEvent({
         type: "turn-item.updated",
-        occurredAt: t3,
-        payload: makeReplyItem("Hello, world", true, t3),
+        occurredAt: rs3,
+        payload: makeReplyItem("Hello, world", true, rs3),
       });
       const replayEndSequence = yield* persistEvent({
         type: "turn-item.updated",
-        occurredAt: t3,
-        payload: makeToolItem("item:resume-tool-3", 4, t3),
+        occurredAt: rs3,
+        payload: makeToolItem("item:resume-tool-3", 4, rs3),
       });
 
       // Live tail events arriving after resume completes the turn.
@@ -3564,11 +3564,11 @@ it.effect.each([
       `;
       const identity = isRepository
         ? ({
-            canonicalKey: "github.com/t3/idle",
+            canonicalKey: "github.com/rs3/idle",
             locator: {
               source: "git-remote",
               remoteName: "origin",
-              remoteUrl: "git@github.com:t3/idle",
+              remoteUrl: "git@github.com:rs3/idle",
             },
           } as const)
         : null;
@@ -4676,7 +4676,7 @@ it.effect(
         parentCheckpointId: null,
         ordinalWithinScope: 1,
         appRunOrdinal: 1,
-        ref: CheckpointRef.make("refs/t3/1"),
+        ref: CheckpointRef.make("refs/rs3/1"),
         status: "ready",
         files: [{ path: "src/index.ts", kind: "modified", additions: 10, deletions: 2 }],
         capturedAt: now,

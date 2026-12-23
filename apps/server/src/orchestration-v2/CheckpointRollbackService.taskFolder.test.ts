@@ -15,7 +15,7 @@ import {
   RunAttemptId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -42,7 +42,7 @@ import * as CheckpointCaptureService from "./CheckpointCaptureService.ts";
 import * as CheckpointRollbackService from "./CheckpointRollbackService.ts";
 import * as CheckpointService from "./CheckpointService.ts";
 import * as EventSink from "./EventSink.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@rs3/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
@@ -77,14 +77,14 @@ const layerFor = (state: State) => {
       const path = yield* Path.Path;
       const config = yield* ServerConfig.ServerConfig;
       const base = yield* fileSystem.realPath(
-        yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-rewind-worktrees-" }),
+        yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-rewind-worktrees-" }),
       );
       const real = path.join(base, "real");
       yield* fileSystem.makeDirectory(real);
       return { ...config, worktreesDir: real };
     }),
   ).pipe(
-    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-rewind-" })),
+    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "rs3-rewind-" })),
     Layer.provide(layerNode),
   );
   const layerGit = GitVcsDriver.layer.pipe(
@@ -213,7 +213,7 @@ const taskFolderThread = Effect.fn(function* (state: State, options: Options) {
   const { committed } = state;
   const now = yield* DateTime.now;
   const tmp = yield* fileSystem.realPath(
-    yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-rewind-" }),
+    yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-rewind-" }),
   );
   const run = (cwd: string, ...args: ReadonlyArray<string>) =>
     git.execute({ operation: "rewind-test", cwd, args }).pipe(

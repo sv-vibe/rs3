@@ -1,15 +1,11 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@rs3/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
-import {
-  scopeProjectRef,
-  scopedThreadKey,
-  scopeThreadRef,
-} from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopedThreadKey, scopeThreadRef } from "@rs3/client-runtime/environment";
 import {
   EnvironmentId,
   type OrchestrationV2ThreadFamily,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { linkOptions, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
 import { AtomRegistry } from "effect/reactivity";
@@ -345,7 +341,7 @@ export function ReopenClosedViewShortcut() {
       });
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown and the desktop menu action for the reopen closed view shortcut
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- subscribes to window keydown and the desktop menu action for the reopen closed view shortcut
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (

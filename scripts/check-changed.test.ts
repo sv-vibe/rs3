@@ -112,7 +112,7 @@ describe("check:changed", () => {
 // ~/.config/git/ignore can ignore or sign fixture files.
 // Git for Windows rejects the null device as a config path, so use an empty file.
 const emptyConfigDir = NodeFS.mkdtempSync(
-  NodePath.join(NodeOS.tmpdir(), "t3-check-changed-config-"),
+  NodePath.join(NodeOS.tmpdir(), "rs3-check-changed-config-"),
 );
 const emptyConfig = NodePath.join(emptyConfigDir, "empty.gitconfig");
 NodeFS.writeFileSync(emptyConfig, "");
@@ -137,7 +137,7 @@ const env = {
 
 function launcherFixture() {
   const root = NodeFS.realpathSync(
-    NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3 checks & (fixture) ")),
+    NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "rs3 checks & (fixture) ")),
   );
   const write = (file: string, content: string) => {
     const path = NodePath.join(root, file);
@@ -155,7 +155,7 @@ function launcherFixture() {
   write("pnpm-workspace.yaml", "packages:\n  - packages/*\n");
   write("package.json", JSON.stringify({ type: "module" }));
   write("packages/example/package.json", JSON.stringify({ name: "example" }));
-  write("packages/web/package.json", JSON.stringify({ name: "@t3tools/web" }));
+  write("packages/web/package.json", JSON.stringify({ name: "@rs3/web" }));
   const source = "packages/example/space & (draft) %PATH% ! 研究.ts";
   write(source, "export const value = 1;\n");
   write(
@@ -202,7 +202,7 @@ function launcherFixture() {
       'vitePlusCommand(args, "win32")',
     ),
   );
-  for (const name of ["effect", "@effect/platform-node", "@t3tools/shared"]) {
+  for (const name of ["effect", "@effect/platform-node", "@rs3/shared"]) {
     const dest = NodePath.join(root, "node_modules", name);
     NodeFS.mkdirSync(NodePath.dirname(dest), { recursive: true });
     NodeFS.symlinkSync(

@@ -1,5 +1,5 @@
-import type { DesktopDiscoveredSshHost } from "@t3tools/contracts";
-import { resolveEntryType } from "@t3tools/shared/directoryEntries";
+import type { DesktopDiscoveredSshHost } from "@rs3/contracts";
+import { resolveEntryType } from "@rs3/shared/directoryEntries";
 
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";

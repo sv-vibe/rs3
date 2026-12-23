@@ -1,20 +1,20 @@
 /// <reference lib="dom" />
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@rs3/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
-import { T3_HOME } from "../e2e.config.ts";
-import { rpcClient, runPromise, test, WEB } from "./t3.ts";
+import { RS3_HOME } from "../e2e.config.ts";
+import { rpcClient, runPromise, test, WEB } from "./rs3.ts";
 
 type Observed = { attached: string[]; closedEvents: number };
 
 test(
   "A panel terminal closed by another client while it loads leaves the panel",
   WEB,
-  async ({ t3, app, browser, screen }) => {
+  async ({ rs3, app, browser, screen }) => {
     await browser.emulateMedia({ colorScheme: "dark" });
-    const cwd = await t3.project("demo");
-    const thread = await t3.thread({
+    const cwd = await rs3.project("demo");
+    const thread = await rs3.thread({
       project: cwd,
       title: "Loading terminal",
       messages: ["first"],
@@ -59,7 +59,7 @@ test(
       await route.continue();
     });
 
-    await t3.open(thread);
+    await rs3.open(thread);
     const togglePanel = screen.getByRole("button", "Toggle right panel");
     await togglePanel.waitFor();
     holdRenderer = true;
@@ -75,7 +75,7 @@ test(
 
     await runPromise(
       Effect.gen(function* () {
-        const client = yield* rpcClient(T3_HOME, app.baseUrl ?? "");
+        const client = yield* rpcClient(RS3_HOME, app.baseUrl ?? "");
         yield* client["terminal.close"]({ threadId, terminalId, deleteHistory: true });
       }).pipe(Effect.scoped),
     );

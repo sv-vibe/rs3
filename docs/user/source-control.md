@@ -1,10 +1,10 @@
 # Source control
 
-T3 Code works with GitLab 18 and newer, including self-managed installations. You can clone, fetch, and push Git remotes on other hosts. Merge requests, issues, and CI integration require GitLab.
+rs3 works with GitLab 18 and newer, including self-managed installations. You can clone, fetch, and push Git remotes on other hosts. Merge requests, issues, and CI integration require GitLab.
 
 ## Connect an account
 
-Install Git and authenticate on the machine running your T3 Code server (for remote environments, do this on the remote machine), then click **Rescan** in **Settings → Source control & issues**.
+Install Git and authenticate on the machine running your rs3 server (for remote environments, do this on the remote machine), then click **Rescan** in **Settings → Source control & issues**.
 
 Install [GitLab CLI](https://gitlab.com/gitlab-org/cli) and run `glab auth login` on the server. Select your GitLab hostname and sign in. Git uses its own SSH or HTTPS credentials for cloning, fetching, and pushing.
 
@@ -25,7 +25,7 @@ Select **Cancel** during **Push** or **Commit & push** to stop the action. This 
 A turn's diff shows only that turn's own edits, commits, and conflict fixes—excluding unrelated files brought in by a pull, merge, or rebase. Use the branch comparison to view everything changed against your base branch.
 
 - **Commits view**: Switch the Diff pane source picker to **Commits** to inspect the latest 100 local commits one by one.
-- **Commit links**: Links to local commits open in the Diff pane (follows **Settings → Diffs & pull requests → Open pull requests in T3 Code**; `Cmd/Ctrl+Click` opens in browser).
+- **Commit links**: Links to local commits open in the Diff pane (follows **Settings → Diffs & pull requests → Open pull requests in rs3**; `Cmd/Ctrl+Click` opens in browser).
 - **Multi-repo projects**: Use the repository picker in the Diff pane and expand per-repo rows in thread details. See [Projects with several repositories](./multi-repo-projects.md).
 
 ## Create, review, and merge pull requests
@@ -33,7 +33,7 @@ A turn's diff shows only that turn's own edits, commits, and conflict fixes—ex
 - **Create**: Commit, push, and open PRs from a thread's [Git actions](#show-git-actions). Configure AI-generated commit/PR writing style in **Settings → Source control & issues → Commits & pull requests** (**Repository conventions** or **Custom instructions**).
 - **Review**: Open **Pull requests** to inspect diffs, comments, checks, commits, and request reviewers. Draft line comments stay local until submitted. If new commits are pushed while you review, click **Load new commits** before merging or submitting.
 - **Saved views**: Save and update filter/sort setups under **Views → Save current view** (stored per device).
-- **Mark files viewed**: Check off files in the **Code** tab to collapse them (reopens as **Changed** on new pushes). T3 Code stores viewed files on your server.
+- **Mark files viewed**: Check off files in the **Code** tab to collapse them (reopens as **Changed** on new pushes). rs3 stores viewed files on your server.
 - GitLab supports auto-merge.
 
 ### Review guides (beta)
@@ -70,5 +70,5 @@ Open **Issues** from the sidebar utility row or **Open issues** in the command p
 
 - **Not authenticated**: Run `glab auth login` on the server and click **Rescan**.
 - **Push fails**: Check Git SSH/HTTPS credentials separately from API auth.
-- **Background fetch or start from origin cannot authenticate, but `git fetch` works**: These fetches never prompt, so T3 Code clears `GIT_ASKPASS` for them. If a helper that never opens a dialog or waits for input supplies your credentials, set `T3CODE_GIT_PRESERVE_ASKPASS=1` in the server's environment (for the background service, in [`service.env`](./background-service.md#configure-the-service-environment)).
+- **Background fetch or start from origin cannot authenticate, but `git fetch` works**: These fetches never prompt, so rs3 clears `GIT_ASKPASS` for them. If a helper that never opens a dialog or waits for input supplies your credentials, set `RS3_GIT_PRESERVE_ASKPASS=1` in the server's environment (for the background service, in [`service.env`](./background-service.md#configure-the-service-environment)).
 - **Fork PR badge missing**: Set upstream with `git branch --set-upstream-to=<remote>/<branch>`.

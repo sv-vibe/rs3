@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { clientHostEnvironmentAtom } from "~/state/clientHostEnvironment";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { filePreviewDelimiter } from "@t3tools/shared/delimitedPreview";
-import type { AssetResource, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import { downloadWithRetry, readFilePreviewResponse } from "@t3tools/client-runtime/file-preview";
-import { settlePromise } from "@t3tools/client-runtime/state/runtime";
+import { thrownErrorMessage } from "@rs3/client-runtime/errors";
+import { filePreviewDelimiter } from "@rs3/shared/delimitedPreview";
+import type { AssetResource, EnvironmentId, ScopedThreadRef } from "@rs3/contracts";
+import { formatAttachmentSize } from "@rs3/client-runtime/state/attachments";
+import { downloadWithRetry, readFilePreviewResponse } from "@rs3/client-runtime/file-preview";
+import { settlePromise } from "@rs3/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import {
@@ -14,7 +14,7 @@ import {
   filePreviewKind,
   officePreviewKind,
   FILE_TEXT_PREVIEW_MAX_BYTES,
-} from "@t3tools/shared/filePreview";
+} from "@rs3/shared/filePreview";
 import {
   ChevronRightIcon,
   DownloadIcon,
@@ -38,7 +38,7 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useAssetUrlRefresh } from "~/assets/assetUrls";
 import { textDirection } from "~/textDirection";
 import ChatMarkdown from "~/components/ChatMarkdown";
-import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
+import { maskMarkdownFrontmatter } from "@rs3/shared/markdownFrontmatter";
 import { Button } from "~/components/ui/button";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { toastManager } from "~/components/ui/toast";
@@ -243,7 +243,7 @@ export function AttachmentFilePreview(props: {
   /** A large text's download is tried once more by itself, as `downloadWithRetry` does for others. */
   const retriedDownload = useRef(false);
   const reauthorize = useEffectEvent(() => refresh());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- creates a URL for the local file and revokes it on cleanup
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- creates a URL for the local file and revokes it on cleanup
   useEffect(() => {
     const file = props.file;
     if (!file) return;
@@ -275,7 +275,7 @@ export function AttachmentFilePreview(props: {
       (props.sizeBytes === 0 && (!resource || resource._tag === "attachment")));
   const needsText =
     kind === "text" || kind === "markdown" || kind === "mermaid" || (kind === "html" && !rendered);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the file's text from its URL or Blob stream and aborts the request on cleanup
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- fetches the file's text from its URL or Blob stream and aborts the request on cleanup
   useEffect(() => {
     if (!needsText || streamsText || !url) return;
     const controller = new AbortController();
@@ -334,7 +334,7 @@ export function AttachmentFilePreview(props: {
         : loadedViewerUrl.current === url || ["image", "audio", "video"].includes(kind)),
   );
   const request = JSON.stringify([props.asset?.environmentId, resource, revision]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- authorizes a remote attachment URL from the server and ignores the result after cleanup
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- authorizes a remote attachment URL from the server and ignores the result after cleanup
   useEffect(() => {
     if (props.file) return;
     // Losing or regaining the connection changes `refresh`, not the file: what is open stays, and

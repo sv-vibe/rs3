@@ -1,4 +1,4 @@
-import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
+import { EnvironmentId, ProviderInstanceId } from "@rs3/contracts";
 import { expect, it } from "vite-plus/test";
 
 import { previewThreads, seededPreviewRandom } from "./threadRowPreviewThreads.ts";

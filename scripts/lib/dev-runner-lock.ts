@@ -10,7 +10,7 @@ class DevRunnerStateDirInUseError extends Schema.TaggedError<DevRunnerStateDirIn
   { stateDir: Schema.String, owner: Schema.String },
 ) {
   override get message(): string {
-    return `Another dev runner already uses ${this.stateDir} (${this.owner}). Stop it, or pass --home-dir to use a separate T3 home.`;
+    return `Another dev runner already uses ${this.stateDir} (${this.owner}). Stop it, or pass --home-dir to use a separate rs3 home.`;
   }
 }
 

@@ -1,7 +1,7 @@
 import * as NodeModule from "node:module";
 import { it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import * as NetService from "@rs3/shared/Net";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Sink from "effect/Sink";
@@ -135,10 +135,10 @@ describe("RemoteOpenTargets", () => {
           sshd: { ipv4, ipv6: false, lan },
           platform: "darwin",
           hostname: "buildbox",
-          username: "t3-user",
+          username: "rs3-user",
         });
         expect(targets).toEqual(
-          lan ? [{ kind: "mdns", host: "studio.local", username: "t3-user" }] : [],
+          lan ? [{ kind: "mdns", host: "studio.local", username: "rs3-user" }] : [],
         );
       }),
   );
@@ -148,7 +148,7 @@ describe("RemoteOpenTargets", () => {
       const targets = yield* resolveTargets({
         sshd: { ipv4: false, ipv6: false },
         hostname: "bb-1",
-        username: "t3-user",
+        username: "rs3-user",
       });
       expect(targets).toEqual([]);
     }),
@@ -159,10 +159,10 @@ describe("RemoteOpenTargets", () => {
       const targets = yield* resolveTargets({
         sshd: { ipv4: false, ipv6: false, lan: true },
         hostname: "bb-1",
-        username: "t3-user",
+        username: "rs3-user",
         tunnelAddresses: [VPN_TUNNEL_ADDRESS],
       });
-      expect(targets).toEqual([{ kind: "mdns", host: "bb-1.local", username: "t3-user" }]);
+      expect(targets).toEqual([{ kind: "mdns", host: "bb-1.local", username: "rs3-user" }]);
     }),
   );
 
@@ -190,10 +190,10 @@ describe("RemoteOpenTargets", () => {
               }),
           },
           hostname: "bb-1",
-          username: "t3-user",
+          username: "rs3-user",
           extraAddresses: bridgeGateways,
         });
-        expect(targets).toEqual([{ kind: "mdns", host: "bb-1.local", username: "t3-user" }]);
+        expect(targets).toEqual([{ kind: "mdns", host: "bb-1.local", username: "rs3-user" }]);
         expect(peakInFlight).toBeLessThanOrEqual(4);
         expect(dials).toBeLessThanOrEqual(4);
       }),

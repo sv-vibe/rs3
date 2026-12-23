@@ -1,4 +1,4 @@
-import { graphemePrefixByCodePoints } from "@t3tools/shared/graphemes";
+import { graphemePrefixByCodePoints } from "@rs3/shared/graphemes";
 
 import {
   type McpServerConfig,
@@ -8,7 +8,7 @@ import {
   type ProjectId,
   type SecretRef,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Environment from "../../../environment/ServerEnvironment.ts";
@@ -53,7 +53,7 @@ export function preferences(settings: ServerSettings) {
 }
 type McpServerEntry = McpServerConfig | McpServerProjectOverride;
 
-/** MCP servers as `t3_mcp_servers_read` shows them: a secret only as `{ stored }`. */
+/** MCP servers as `rs3_mcp_servers_read` shows them: a secret only as `{ stored }`. */
 function mcpServersView(servers: { readonly [name: string]: McpServerEntry }) {
   const values = (variables: ReadonlyArray<McpServerVariable>) =>
     Object.fromEntries(
@@ -291,7 +291,7 @@ const access = Effect.gen(function* () {
   return { ...context, descriptor, settings: yield* Settings.ServerSettingsService };
 });
 export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
-  t3_environment_read: McpToolAccess.reads(() =>
+  rs3_environment_read: McpToolAccess.reads(() =>
     Effect.gen(function* () {
       const { descriptor, settings } = yield* access;
       const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
@@ -305,7 +305,7 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
       };
     }),
   ),
-  t3_environment_preferences_update: McpToolAccess.writesEnvironment((patch, check) =>
+  rs3_environment_preferences_update: McpToolAccess.writesEnvironment((patch, check) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
@@ -322,7 +322,7 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
         : executor.withLock(scope.thread.threadId, update);
     }),
   ),
-  t3_mcp_servers_read: McpToolAccess.reads(({ projectId }) =>
+  rs3_mcp_servers_read: McpToolAccess.reads(({ projectId }) =>
     Effect.gen(function* () {
       const { settings } = yield* access;
       const current = yield* settings.getSettings.pipe(Effect.mapError(unavailable));
@@ -331,7 +331,7 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
       return mcpServersView(current.projectSettingsOverrides[projectId]?.mcpServers ?? {});
     }),
   ),
-  t3_mcp_server_update: McpToolAccess.writesEnvironment(({ projectId, name, server }, check) =>
+  rs3_mcp_server_update: McpToolAccess.writesEnvironment(({ projectId, name, server }, check) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;

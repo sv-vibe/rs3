@@ -5,17 +5,17 @@ import {
   ProviderSessionId,
   ThreadId,
   ProviderSetupError,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import type { ProviderAuthController } from "../provider/ProviderAuthService.ts";
-import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+import type { ProviderInstance } from "@rs3/provider-core/server/driver";
 import * as ModelManifest from "../provider/ModelManifest.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 
 const driver = ProviderDriverKind.make("opencode");
 const personalId = ProviderInstanceId.make("opencode_personal");
@@ -91,7 +91,7 @@ it.effect("refuses a session only when a fresh probe still rates the version bro
   Effect.gen(function* () {
     const opened = { ...personalAdapter, openSession: () => Effect.succeed({} as never) };
     const refused = yield* openOn(makeInstance(personalId, opened, "0.100.0"));
-    assert.include(JSON.stringify(refused), "0.100.0 does not work with this T3 Code release");
+    assert.include(JSON.stringify(refused), "0.100.0 does not work with this rs3 release");
     // Updated since the last probe.
     assert.isTrue(
       Exit.isSuccess(yield* openOn(makeInstance(personalId, opened, "0.100.0", "2.0.18"))),

@@ -5,9 +5,9 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
   withMessageSenderNote,
-} from "@t3tools/contracts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@rs3/contracts";
+import * as IdAllocator from "@rs3/provider-core/server/IdAllocator";
+import type { ProviderAdapterSessionRuntime } from "@rs3/provider-core/server/ProviderAdapter";
 
 export function delegatedCompletionText(taskIds: ReadonlyArray<string>): string {
   return taskIds.length === 1
@@ -28,7 +28,7 @@ function threadMessageReference(message: PromptMessage): string {
         : IdAllocator.derive.userTurnItem({ messageId: message.id }),
     maxCharsPerItem: 20_000,
   };
-  return `Read the message with t3_thread_read ${JSON.stringify(read)}`;
+  return `Read the message with rs3_thread_read ${JSON.stringify(read)}`;
 }
 
 /**
@@ -38,7 +38,7 @@ function threadMessageReference(message: PromptMessage): string {
 function isThreadMessage(message: PromptMessage, opensThread: boolean) {
   return (
     !opensThread &&
-    // t3_thread_read returns the stored text without attached composer records.
+    // rs3_thread_read returns the stored text without attached composer records.
     !message.context?.records.length &&
     message.createdBy === "agent" &&
     (message.senderThreadId !== undefined || message.linkedSender !== undefined) &&

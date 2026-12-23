@@ -6,7 +6,7 @@ import {
   ProviderInstanceId,
   ScheduledTaskId,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import type { ProviderEventBuilder } from "../testkit/story/ProviderEvents.ts";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 import * as Effect from "effect/Effect";

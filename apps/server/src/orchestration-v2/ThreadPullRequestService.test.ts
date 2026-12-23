@@ -14,7 +14,7 @@ import {
   type OrchestrationV2CheckpointScope,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ServerCommand,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -114,7 +114,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
       parentCheckpointId: null,
       ordinalWithinScope: 1,
       appRunOrdinal: 1,
-      ref: CheckpointRef.make("refs/t3/checkpoints/1"),
+      ref: CheckpointRef.make("refs/rs3/checkpoints/1"),
       status: "ready",
       files: [],
       capturedAt: NOW,

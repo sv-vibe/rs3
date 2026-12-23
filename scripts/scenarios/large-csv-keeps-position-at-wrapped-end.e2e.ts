@@ -2,7 +2,7 @@
 import { expect } from "e2e";
 
 import { pickFile } from "./pickFile.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 const csv = [
   "Event,Details",
@@ -17,10 +17,10 @@ const lastRow = '[data-preview-row="6500"]';
 test(
   "A large CSV preview stays at the end of its wrapped rows when switching file tabs",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo", { "events.csv": csv, "notes.txt": "Review notes" });
-    const thread = await t3.thread({ project, title: "Review events", messages: ["Start"] });
-    await t3.open(thread);
+  async ({ rs3, app, browser, screen }) => {
+    const project = await rs3.project("demo", { "events.csv": csv, "notes.txt": "Review notes" });
+    const thread = await rs3.thread({ project, title: "Review events", messages: ["Start"] });
+    await rs3.open(thread);
     await screen.getByRole("textbox", "Message Review events").waitFor();
 
     const openFile = async (name: string) => {

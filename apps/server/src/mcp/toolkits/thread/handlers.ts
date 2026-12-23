@@ -1,4 +1,4 @@
-import { graphemePrefixByCodePoints } from "@t3tools/shared/graphemes";
+import { graphemePrefixByCodePoints } from "@rs3/shared/graphemes";
 
 import {
   type CommandId,
@@ -9,13 +9,13 @@ import {
   type RunId,
   OrchestratorMcpFailure,
   type OrchestrationV2Command,
-} from "@t3tools/contracts";
-import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/contracts/settings";
+} from "@rs3/contracts";
+import { INDEFINITE_SNOOZE_UNTIL } from "@rs3/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { modelSelectionCommandType } from "@t3tools/shared/model";
-import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
+import { modelSelectionCommandType } from "@rs3/shared/model";
+import { topOfPinnedRunOrderKey } from "@rs3/shared/pinOrderKey";
 
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -219,7 +219,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       };
     }),
   ),
-  t3_thread_search: McpToolAccess.readsHistory((input) =>
+  rs3_thread_search: McpToolAccess.readsHistory((input) =>
     Effect.gen(function* () {
       const { caller } = yield* readCaller();
       const scope = yield* McpInvocationContext.McpInvocationContext;
@@ -236,7 +236,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       };
     }),
   ),
-  t3_thread_transfer: McpToolAccess.either(
+  rs3_thread_transfer: McpToolAccess.either(
     (input) => input.action === "status",
     McpToolAccess.reads((input) =>
       Effect.gen(function* () {
@@ -294,7 +294,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         }),
     ),
   ),
-  t3_thread_configure: McpToolAccess.either(
+  rs3_thread_configure: McpToolAccess.either(
     (input) => input.modelSelection === undefined,
     McpToolAccess.reads((input) =>
       Effect.gen(function* () {
@@ -336,7 +336,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       }),
     ),
   ),
-  t3_pending_request: McpToolAccess.either(
+  rs3_pending_request: McpToolAccess.either(
     (input) => input.action !== "respond",
     McpToolAccess.reads((input) =>
       Effect.gen(function* () {
@@ -381,7 +381,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       }),
     ),
   ),
-  t3_submit_output: McpToolAccess.actsAsCaller((input) =>
+  rs3_submit_output: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const { scope, threads } = yield* readCaller();
       if (scope.thread === undefined) return yield* unavailable();
@@ -404,7 +404,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         );
     }),
   ),
-  t3_queue: McpToolAccess.either(
+  rs3_queue: McpToolAccess.either(
     (input) => input.action === "list" || input.action === "read",
     McpToolAccess.reads((input) =>
       Effect.gen(function* () {
@@ -495,7 +495,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       }),
     ),
   ),
-  t3_thread_organize: writesThread((input) =>
+  rs3_thread_organize: writesThread((input) =>
     Effect.gen(function* () {
       const { threads, projection, caller } = yield* readThread(input.threadId);
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
@@ -536,7 +536,7 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       return { sequence: result.sequence };
     }),
   ),
-  t3_thread_group: writesThread((input) =>
+  rs3_thread_group: writesThread((input) =>
     Effect.gen(function* () {
       yield* threadGroupsOn;
       const { threads, projection } = yield* readThread(input.threadId);

@@ -5,7 +5,7 @@ import {
   ScheduledTaskId,
   ThreadId,
   type ScheduledTask,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type {
@@ -31,7 +31,7 @@ function member(id: string, environmentId: EnvironmentId): SidebarProjectGroupMe
   return {
     id: ProjectId.make(id),
     environmentId,
-    title: "T3 Code",
+    title: "rs3",
     workspaceRoot: `/repos/${id}`,
     physicalProjectKey: `${environmentId}:/repos/${id}`,
     environmentLabel:
@@ -73,7 +73,7 @@ function group(
 }
 
 const sameIdElsewhere = member("first", serverId);
-const groups = [group("t3code", [first, second, third]), group("other", [other, sameIdElsewhere])];
+const groups = [group("rs3", [first, second, third]), group("other", [other, sameIdElsewhere])];
 const tasks = [first, second, third, other, sameIdElsewhere].map((project, index) => ({
   id: `task-${index}`,
   environmentId: project.environmentId,
@@ -84,7 +84,7 @@ describe("scheduled task settings scope", () => {
   it.each<{ search: SettingsScopeSearch; expected: string[] }>([
     { search: {}, expected: ["task-0", "task-1", "task-2", "task-3", "task-4"] },
     { search: { machine: laptopId }, expected: ["task-0", "task-1"] },
-    { search: { project: "t3code" }, expected: ["task-0", "task-1", "task-2"] },
+    { search: { project: "rs3" }, expected: ["task-0", "task-1", "task-2"] },
     { search: { project: "missing" }, expected: [] },
   ])("lists only matching tasks for $search", ({ search, expected }) => {
     const scope = resolveSettingsScope(search, groups, environments);

@@ -1,5 +1,5 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { scopedThreadKey } from "@rs3/client-runtime/environment";
+import type { ScopedThreadRef } from "@rs3/contracts";
 import * as Equal from "effect/Equal";
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
@@ -322,7 +322,7 @@ export function useSubmitAfterPreparingImages(
     readonly attachmentIds: ReadonlySet<string>;
     readonly submit: () => void;
   } | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends only after the render where the compressed images joined the draft
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- sends only after the render where the compressed images joined the draft
   useEffect(() => {
     const pending = pendingRef.current;
     if (!pending) return;

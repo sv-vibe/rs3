@@ -1,13 +1,13 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@rs3/client-runtime/environment";
 import {
   resolveSideThreadOpenTarget,
   type SideThreadOpenIntent,
-} from "@t3tools/client-runtime/side-thread";
+} from "@rs3/client-runtime/side-thread";
 import type {
   OrchestrationV2ThreadShell,
   ScopedThreadRef,
   SideThreadOpenTarget,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 
 import type { ToolCallDiffTarget } from "../diffPanelStore";
 

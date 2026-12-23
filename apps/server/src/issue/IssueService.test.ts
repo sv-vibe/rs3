@@ -11,23 +11,23 @@ import {
   SourceControlProviderKind,
   type OrchestrationProjectShell,
   type ProjectId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   IssueTrackerError,
   type IssueTrackerApi,
   type TrackerIssueDetail,
-} from "@t3tools/source-control-core/server/IssueTracker";
+} from "@rs3/source-control-core/server/IssueTracker";
 
 import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { normalizeGitRemoteUrl } from "@t3tools/shared/git";
+import { normalizeGitRemoteUrl } from "@rs3/shared/git";
 
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
+import * as Rs3ProjectFileLoader from "../project/Rs3ProjectFileLoader.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as IssueService from "./IssueService.ts";
@@ -141,7 +141,7 @@ function projectServiceLayer(projects: ReadonlyArray<OrchestrationProjectShell>)
           Layer.provide(
             Layer.mergeAll(
               workspacePaths,
-              T3ProjectFileLoader.layer.pipe(Layer.provide(NodeServices.layer)),
+              Rs3ProjectFileLoader.layer.pipe(Layer.provide(NodeServices.layer)),
               NodeServices.layer,
             ),
           ),
@@ -152,7 +152,7 @@ function projectServiceLayer(projects: ReadonlyArray<OrchestrationProjectShell>)
   const projectDeps = Layer.mergeAll(
     ProjectStore.layer,
     enrichmentLayer,
-    ServerConfig.layerTest("/w", { prefix: "t3-issue-service-" }),
+    ServerConfig.layerTest("/w", { prefix: "rs3-issue-service-" }),
     ServerSettings.layerTest(),
     workspacePaths,
   ).pipe(Layer.provideMerge(database), Layer.provideMerge(node));

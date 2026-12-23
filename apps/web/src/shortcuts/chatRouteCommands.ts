@@ -1,4 +1,4 @@
-import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
+import { type EnvironmentId, type ScopedProjectRef } from "@rs3/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { mSource, type M } from "gt-react";
 
@@ -22,7 +22,7 @@ import { readNewThreadProjectRef } from "../lib/newThreadProject";
 import {
   pickableProjectGroups,
   selectProjectGroupingSettings,
-} from "@t3tools/client-runtime/state/project-grouping";
+} from "@rs3/client-runtime/state/project-grouping";
 import { isRightPanelOpen } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {

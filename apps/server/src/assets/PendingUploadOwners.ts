@@ -1,4 +1,4 @@
-import { ATTACHMENT_UPLOAD_URL_TTL_MS } from "@t3tools/contracts";
+import { ATTACHMENT_UPLOAD_URL_TTL_MS } from "@rs3/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -25,6 +25,6 @@ const make = Effect.sync(() => {
 export class PendingUploadOwners extends Context.Service<
   PendingUploadOwners,
   Effect.Success<typeof make>
->()("t3/assets/PendingUploadOwners") {}
+>()("rs3/assets/PendingUploadOwners") {}
 
 export const layer = Layer.effect(PendingUploadOwners, make);

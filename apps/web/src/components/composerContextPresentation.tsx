@@ -5,7 +5,7 @@ import {
   isFileReviewSectionId,
   isUserAuthoredReviewComment,
   resolveReviewCommentSectionTitle,
-} from "@t3tools/shared/reviewCommentFormat";
+} from "@rs3/shared/reviewCommentFormat";
 import { ReadOnlySourcePreview } from "./files/AttachmentFilePreview";
 import type {
   ChatAttachment,
@@ -13,10 +13,10 @@ import type {
   EnvironmentContextRecord,
   EnvironmentId,
   ThreadContextRecord,
-} from "@t3tools/contracts";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
+} from "@rs3/contracts";
+import { formatAttachmentSize } from "@rs3/client-runtime/state/attachments";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { videoMimeType } from "@t3tools/shared/video";
+import { videoMimeType } from "@rs3/shared/video";
 import { MessageCircleIcon, QuoteIcon } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, use } from "react";
 import { msg, useGT, useMessages } from "gt-react";

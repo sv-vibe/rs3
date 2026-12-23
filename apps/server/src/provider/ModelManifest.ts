@@ -1,8 +1,4 @@
-import {
-  ModelCapabilities,
-  TrimmedNonEmptyString,
-  type ProviderDriverKind,
-} from "@t3tools/contracts";
+import { ModelCapabilities, TrimmedNonEmptyString, type ProviderDriverKind } from "@rs3/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -15,7 +11,7 @@ import {
   ProviderCompatibilityPolicy,
   resolveProviderCompatibility,
 } from "./providerCompatibility.ts";
-import * as ModelCatalog from "@t3tools/provider-core/server/ModelCatalog";
+import * as ModelCatalog from "@rs3/provider-core/server/ModelCatalog";
 
 const MODEL_NEW_BADGE_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -138,7 +134,7 @@ function resolveProviderCatalog(
 export class ModelManifest extends Context.Service<
   ModelManifest,
   { readonly current: Effect.Effect<ModelManifestData> }
->()("t3/provider/ModelManifest") {}
+>()("rs3/provider/ModelManifest") {}
 
 export const layer = Layer.succeed(ModelManifest, {
   current: Effect.succeed(BUNDLED_MODEL_MANIFEST),

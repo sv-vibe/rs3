@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "organization": "Example Corp",
-  "supportUrl": "https://it.example/t3",
+  "supportUrl": "https://it.example/rs3",
   "settings": {
     "addProjectBaseDirectory": {
       "value": "",
@@ -479,7 +479,7 @@
     "linkedEnvironments": false,
     "updates": {
       "mode": "auto",
-      "feedUrl": "https://updates.example/t3",
+      "feedUrl": "https://updates.example/rs3",
       "allowNightly": false
     },
     "providers": {

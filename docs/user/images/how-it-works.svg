@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="352" viewBox="0 0 720 352" role="img" aria-labelledby="title desc">
-  <title id="title">How T3 Code fits together</title>
-  <desc id="desc">Desktop and web clients connect to a T3 Code server on your computer or server, over the same machine, your network or SSH. The server drives OpenCode, which works in your projects and talks directly to your model provider with your own account or API key. Code and prompts never pass through T3 Code.</desc>
+  <title id="title">How rs3 fits together</title>
+  <desc id="desc">Desktop and web clients connect to a rs3 server on your computer or server, over the same machine, your network or SSH. The server drives OpenCode, which works in your projects and talks directly to your model provider with your own account or API key. Code and prompts never pass through rs3.</desc>
   <style>
     text { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif; fill: #f5f5f5; }
     .label { font-size: 16px; font-weight: 600; }
@@ -28,7 +28,7 @@
   <rect x="240.5" y="16.5" width="260" height="288" rx="14" class="host"/>
   <text x="256.5" y="41" class="note">Your computer or server</text>
   <rect x="256.5" y="56.5" width="228" height="64" rx="10" class="card"/>
-  <text x="270" y="82.5" class="label">T3 Code server</text>
+  <text x="270" y="82.5" class="label">rs3 server</text>
   <text x="270" y="102.5" class="note">Threads, history, settings</text>
   <rect x="256.5" y="140.5" width="228" height="64" rx="10" class="card"/>
   <text x="270" y="166.5" class="label">Coding agent</text>
@@ -52,5 +52,5 @@
   <text x="540.5" y="229" class="note">Your account or</text>
   <text x="540.5" y="248" class="note">API key. Code and</text>
   <text x="540.5" y="267" class="note">prompts never pass</text>
-  <text x="540.5" y="286" class="note">through T3 Code.</text>
+  <text x="540.5" y="286" class="note">through rs3.</text>
 </svg>

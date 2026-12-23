@@ -1,7 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- reuse keys need a synchronous SHA-256; Crypto.digest is effectful.
 import * as NodeCrypto from "node:crypto";
 
-import type { OrchestrationV2HistoricalMessage } from "@t3tools/contracts";
+import type { OrchestrationV2HistoricalMessage } from "@rs3/contracts";
 import {
   ChatAttachment,
   CheckpointId,
@@ -39,7 +39,7 @@ import {
   type ServerProviderAuth,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Context from "effect/Context";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
@@ -74,7 +74,7 @@ export const ProviderAdapterRuntimePolicy = Schema.Struct({
   sandboxPolicy: Schema.optional(Schema.Unknown),
   /**
    * The administrator's ceiling, when a managed policy sets one. `runtimeMode` is already under
-   * it; adapters use it to refuse native mode choices a user makes beside T3 Code's own.
+   * it; adapters use it to refuse native mode choices a user makes beside rs3's own.
    */
   maxRuntimeMode: Schema.optional(RuntimeMode),
   workspace: Schema.optional(ProviderAdapterRuntimeWorkspace),
@@ -535,10 +535,10 @@ export class ProviderAdapterEventStreamError extends Schema.TaggedError<Provider
   {
     driver: ProviderDriverKind,
     providerSessionId: ProviderSessionId,
-    /** Set when T3 closed the session because this thread detached from it, not the provider. */
+    /** Set when rs3 closed the session because this thread detached from it, not the provider. */
     detachedThreadId: Schema.optional(ThreadId),
-    /** Set when T3 raised this itself; unset when the adapter reported its runtime failing. */
-    raisedByT3: Schema.optional(Schema.Boolean),
+    /** Set when rs3 raised this itself; unset when the adapter reported its runtime failing. */
+    raisedByRs3: Schema.optional(Schema.Boolean),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
@@ -823,7 +823,7 @@ export interface ProviderAdapterMcpSignIn {
     readonly callbackUrl: string;
   }) => Effect.Effect<void, ProviderMcpSignInError | ProviderAdapterError>;
   /**
-   * Connects a server again in the live session, after T3 signed it in for the gateway. A
+   * Connects a server again in the live session, after rs3 signed it in for the gateway. A
    * provider without it reopens the session instead.
    */
   readonly reconnect?: (input: {
@@ -873,7 +873,7 @@ export interface ProviderAdapterSessionRuntime {
   /**
    * Whether a network change may now end an idle session before its timeout, or unload the idle
    * thread of a shared one. Set it only if that closes the connection to the model, the agent can
-   * resume the conversation, and T3 sees the background work and dev servers it started.
+   * resume the conversation, and rs3 sees the background work and dev servers it started.
    */
   readonly releaseOnNetworkChange?: Effect.Effect<boolean>;
   /** A steering interrupt can leave session-owned work that an explicit Stop must end. */
@@ -1104,4 +1104,4 @@ export class ProviderAdapter extends Context.Service<
       input: ProviderAdapterOpenSessionInput,
     ) => Effect.Effect<ProviderAdapterSessionRuntime, ProviderAdapterError, Scope.Scope>;
   }
->()("@t3tools/provider-core/server/ProviderAdapter") {}
+>()("@rs3/provider-core/server/ProviderAdapter") {}

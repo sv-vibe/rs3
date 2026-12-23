@@ -1,14 +1,14 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@rs3/client-runtime/errors";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
 import { useFileMetadata } from "../../hooks/useFileMetadata";
 import { useAssetUrlState } from "../../assets/assetUrls";
-import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
+import { formatFilePathForClipboard } from "@rs3/client-runtime/media-actions";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
   type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import type { ContextMenuSource, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+} from "@rs3/client-runtime/state/runtime";
+import type { ContextMenuSource, EnvironmentId, ScopedThreadRef } from "@rs3/contracts";
 import { memo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useGT, useMessages } from "gt-react";
 import { FolderIcon } from "lucide-react";

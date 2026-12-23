@@ -3,7 +3,7 @@ import * as NodeModule from "node:module";
 import { FileFinder, type GrepResult, type WatchEvent } from "@ff-labs/fff-node";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, expect, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -28,7 +28,7 @@ it.live("keeps file filters and whitespace in regex searches", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-search-regex-filters-" });
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-search-regex-filters-" });
     yield* fileSystem.makeDirectory(path.join(cwd, "src"));
     yield* fileSystem.makeDirectory(path.join(cwd, "other"));
     yield* fileSystem.writeFileString(path.join(cwd, "src/app.ts"), "  HELLO\n");
@@ -84,7 +84,7 @@ it.live("skips .git segments but keeps .gitignore and .github searchable", () =>
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const vcsProcess = yield* VcsProcess.VcsProcess;
-    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-search-git-segment-" });
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-search-git-segment-" });
     yield* vcsProcess.run({ operation: "test.gitInit", command: "git", args: ["init"], cwd });
     yield* fileSystem.makeDirectory(path.join(cwd, ".github"));
     yield* fileSystem.makeDirectory(path.join(cwd, "linked"));
@@ -113,7 +113,7 @@ it.live("answers content searches with git grep while a slow content index build
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const vcsProcess = yield* VcsProcess.VcsProcess;
-    const repoRoot = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-content-warmup-" });
+    const repoRoot = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-content-warmup-" });
     yield* vcsProcess.run({
       operation: "test.gitInit",
       command: "git",
@@ -490,7 +490,7 @@ it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const home = yield* fs.realPath(
-          yield* fs.makeTempDirectoryScoped({ prefix: "t3-search-home-" }),
+          yield* fs.makeTempDirectoryScoped({ prefix: "rs3-search-home-" }),
         );
         yield* fs.makeDirectory(path.join(home, "OneDrive", "Remix"), { recursive: true });
         yield* fs.writeFileString(path.join(home, "OneDrive", "Remix", "part.stl"), "solid part\n");
@@ -520,7 +520,7 @@ it.live.each([
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-search-whole-word-" });
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-search-whole-word-" });
     yield* fileSystem.writeFileString(
       path.join(cwd, "words.ts"),
       "needleSuffix\nneedle, needle.\n\u00e9needle\n",
@@ -561,7 +561,7 @@ it.live("finds indexed whole-word hits past the line preview", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-search-long-line-" });
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-search-long-line-" });
     yield* fileSystem.writeFileString(
       path.join(cwd, "long.ts"),
       [
@@ -609,7 +609,7 @@ it.live("finds plain whole-word phrase hits past the line preview", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-search-long-phrase-" });
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-search-long-phrase-" });
     yield* fileSystem.writeFileString(
       path.join(cwd, "long.ts"),
       `${" ".repeat(600)}user.id\n${" ".repeat(600)}user.idle\n${" ".repeat(600)}User.Id here\n`,
@@ -631,7 +631,7 @@ it.live("finds non-ASCII capitals as typed with match case off", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-search-capitals-" });
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-search-capitals-" });
     yield* fileSystem.writeFileString(
       path.join(cwd, "notes.md"),
       "Über alles\nÜBER?\nCafé au lait\nη οδος εδω\nÉCOLE/X\nécole/x\nStraße\nSTRAẞE\néfoo\né\u00a0*foo\n",
@@ -758,7 +758,7 @@ it.live(
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-search-regex-cap-" });
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-search-regex-cap-" });
       yield* fileSystem.writeFileString(
         path.join(cwd, "words.ts"),
         `${"getUserName\n".repeat(110)}getUser\n`,
@@ -782,7 +782,7 @@ it.live("maps fff content match ranges on non-UTF-8 lines", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-search-non-utf8-" });
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-search-non-utf8-" });
     yield* fileSystem.writeFile(
       path.join(cwd, "latin1.ts"),
       Buffer.concat([
@@ -825,7 +825,7 @@ it.live(
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const vcsProcess = yield* VcsProcess.VcsProcess;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-content-file-cap-" });
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-content-file-cap-" });
       yield* vcsProcess.run({ operation: "test.gitInit", command: "git", args: ["init"], cwd });
       yield* fileSystem.writeFileString(path.join(cwd, ".ignore"), "out/\n");
       yield* fileSystem.makeDirectory(path.join(cwd, "out"));
@@ -914,7 +914,7 @@ it.live(
 it.live("fills missing shared ancestors even when a listed parent follows its children", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-shared-ancestors-" });
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-shared-ancestors-" });
     const items = ["a/b/c/two", "a/b/c/one", "a/b/c/", "a/b/c/two", "a/b/d/one"].map(
       (relativePath) => ({
         type: relativePath.endsWith("/") ? "directory" : "file",
@@ -955,7 +955,7 @@ it.live("restricts warmup regex ranges to matched literal paths and skips empty 
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const vcs = yield* VcsProcess.VcsProcess;
-    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-regex-ranges-" });
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-regex-ranges-" });
     yield* vcs.run({ operation: "test.gitInit", command: "git", args: ["init"], cwd });
     yield* fs.writeFileString(path.join(cwd, "[a].txt"), "needle needle\nneedle\n");
     yield* fs.writeFileString(path.join(cwd, "a.txt"), "no hit\n");
@@ -1003,7 +1003,7 @@ type WatchAttempt = PromiseWithResolvers<
 
 const makeIndexWithPendingWatches = Effect.fn(function* (scope: Scope.Scope) {
   const fs = yield* FileSystem.FileSystem;
-  const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-watch-" });
+  const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-watch-" });
   // Only an attempt the test asked for stays pending; any extra one fails at once, so a
   // duplicate registration shows up in the call count instead of hanging the test.
   let awaited: PromiseWithResolvers<WatchAttempt> | undefined;
@@ -1109,8 +1109,8 @@ it.effect("rereads the folders that changed since the last symlink scan", () =>
     const path = yield* Path.Path;
     // Folder times are real, and a scan relies on them only once they are a few seconds old.
     yield* TestClock.setTime(4_102_444_800_000);
-    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-incremental-symlinks-" });
-    const outside = yield* fs.makeTempDirectoryScoped({ prefix: "t3-incremental-outside-" });
+    const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-incremental-symlinks-" });
+    const outside = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-incremental-outside-" });
     const directories = ["late", "linked", "tree", "tree/sub"];
     for (const directory of directories.filter((directory) => directory !== "late")) {
       yield* fs.makeDirectory(path.join(cwd, directory));

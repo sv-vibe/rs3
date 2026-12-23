@@ -2,7 +2,7 @@ import {
   isLocalEditorFileUrl,
   REMOTE_CAPABLE_EDITOR_IDS,
   remoteSchemeForEditor,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -66,7 +66,7 @@ export class ElectronShell extends Context.Service<
     readonly copyText: (text: string) => Effect.Effect<void>;
     readonly showItemInFolder: (path: string) => Effect.Effect<void>;
   }
->()("@t3tools/desktop/electron/ElectronShell") {}
+>()("@rs3/desktop/electron/ElectronShell") {}
 
 /** @public */
 export const make = ElectronShell.of({

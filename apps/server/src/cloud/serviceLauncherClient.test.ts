@@ -2,7 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import { assert, expect, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -85,7 +85,7 @@ it.layer(NodeServices.layer)("legacy launcher log", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-legacy-log-" });
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-legacy-log-" });
       const log = path.join(root, "logs/boot-service.log");
       const plist = path.join(root, "Library/LaunchAgents", BOOT_SERVICE_PLIST_FILE);
       yield* fs.makeDirectory(path.dirname(log), { recursive: true });

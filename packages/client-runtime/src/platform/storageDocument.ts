@@ -1,6 +1,6 @@
 import { isObject } from "effect/Predicate";
 import * as SchemaTransformation from "effect/SchemaTransformation";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@rs3/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -58,7 +58,7 @@ function discardAccountRoutes(raw: unknown): unknown {
     if (
       isObject(profile) &&
       typeof profile.connectionId === "string" &&
-      (profile.authorization === "t3-connect" || profile.pairedOver === "t3-connect")
+      (profile.authorization === "rs3-connect" || profile.pairedOver === "rs3-connect")
     ) {
       excluded.add(profile.connectionId);
     }

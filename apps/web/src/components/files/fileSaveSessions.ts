@@ -1,17 +1,17 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@rs3/client-runtime/errors";
 import {
   AuthFilesystemWriteScope,
   type EnvironmentId,
   ProjectWriteFileError,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   isAtomCommandOutcomeUnknown,
   runAtomCommand,
   squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
+} from "@rs3/client-runtime/state/runtime";
+import { fileContentRevision } from "@rs3/shared/fileContentRevision";
 import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import { getMessages, msg } from "gt-react";
@@ -294,7 +294,7 @@ export function useFileSaveSession(
   { environmentId, cwd, relativePath }: FileSaveTarget,
   onPendingChange: FilePendingListener,
 ): void {
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the lease is a mount-scoped external resource; React runs every unmount cleanup before mount setups, so a surface switch flushes before the next surface recovers.
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- the lease is a mount-scoped external resource; React runs every unmount cleanup before mount setups, so a surface switch flushes before the next surface recovers.
   useEffect(
     () => fileSaveSessions.acquire({ environmentId, cwd, relativePath }, onPendingChange),
     [environmentId, cwd, relativePath, onPendingChange],

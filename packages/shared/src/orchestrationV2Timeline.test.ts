@@ -1,4 +1,4 @@
-import { NodeId, RunId } from "@t3tools/contracts";
+import { NodeId, RunId } from "@rs3/contracts";
 import { DateTime } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 

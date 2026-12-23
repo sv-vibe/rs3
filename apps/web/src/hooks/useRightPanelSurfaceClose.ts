@@ -2,9 +2,9 @@ import {
   AuthOrchestrationOperateScope,
   AuthTerminalOperateScope,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
+} from "@rs3/contracts";
+import { scopeThreadRef } from "@rs3/client-runtime/environment";
+import { getTerminalLabel } from "@rs3/shared/terminalLabelsCopy";
 import { useClosedViewStore } from "../closedViewStore";
 import { useThreadTerminalActions } from "../components/terminal/useThreadTerminalActions";
 import { useMessages } from "gt-react";

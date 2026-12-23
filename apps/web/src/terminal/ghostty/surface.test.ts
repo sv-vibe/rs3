@@ -3,16 +3,12 @@ import {
   applyTerminalAttachStreamEvent,
   INITIAL_TERMINAL_OUTPUT_CURSOR,
   nextTerminalAttachSeedState,
-} from "@t3tools/client-runtime/state/terminal";
+} from "@rs3/client-runtime/state/terminal";
 import { synchronizeTerminalSession } from "../../components/ThreadTerminalDrawer";
 import { webGhosttyHost } from "./host";
 
-import {
-  GhosttyTerminalCore,
-  type GhosttyCell,
-  type GhosttyRow,
-} from "@t3tools/terminal-ghostty/core";
-import { extractTerminalLinks } from "@t3tools/terminal-ghostty/links";
+import { GhosttyTerminalCore, type GhosttyCell, type GhosttyRow } from "@rs3/terminal-ghostty/core";
+import { extractTerminalLinks } from "@rs3/terminal-ghostty/links";
 import {
   advanceTerminalSelectionClickSequence,
   applyTerminalCopyEvent,
@@ -22,16 +18,16 @@ import {
   terminalWheelDeltaRows,
   GhosttyTerminalSurface,
   type GhosttyTerminalSurfaceOptions,
-} from "@t3tools/terminal-ghostty/surface";
+} from "@rs3/terminal-ghostty/surface";
 
-vi.mock("@t3tools/terminal-ghostty/vendor/ghostty-vt.wasm?url", async () => ({
-  default: (await import("@t3tools/terminal-ghostty/vendor/ghostty-vt.wasm?inline")).default,
+vi.mock("@rs3/terminal-ghostty/vendor/ghostty-vt.wasm?url", async () => ({
+  default: (await import("@rs3/terminal-ghostty/vendor/ghostty-vt.wasm?inline")).default,
 }));
-vi.mock("@t3tools/terminal-ghostty/vendor/ghostty-write-pty.wasm?url&no-inline", async () => ({
-  default: (await import("@t3tools/terminal-ghostty/vendor/ghostty-write-pty.wasm?inline")).default,
+vi.mock("@rs3/terminal-ghostty/vendor/ghostty-write-pty.wasm?url&no-inline", async () => ({
+  default: (await import("@rs3/terminal-ghostty/vendor/ghostty-write-pty.wasm?inline")).default,
 }));
-vi.mock("@t3tools/terminal-ghostty/links", async (importOriginal) => {
-  const links = await importOriginal<typeof import("@t3tools/terminal-ghostty/links")>();
+vi.mock("@rs3/terminal-ghostty/links", async (importOriginal) => {
+  const links = await importOriginal<typeof import("@rs3/terminal-ghostty/links")>();
   return { ...links, extractTerminalLinks: vi.fn(links.extractTerminalLinks) };
 });
 

@@ -1,5 +1,5 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { scopeThreadRef } from "@rs3/client-runtime/environment";
+import type { ScopedThreadRef } from "@rs3/contracts";
 import { useNavigate } from "@tanstack/react-router";
 
 import { type ThreadSurface, useRightPanelStore } from "../rightPanelStore";

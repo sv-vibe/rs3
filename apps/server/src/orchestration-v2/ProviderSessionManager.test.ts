@@ -16,7 +16,7 @@ import {
   ThreadId,
   type ThreadToolOverrides,
   missingWorkspaceMessage,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -39,19 +39,19 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
-import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
+import * as Rs3ProjectFileLoader from "../project/Rs3ProjectFileLoader.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
-import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as McpProviderSession from "@rs3/provider-core/server/mcpSession";
+import * as McpProviderSessions from "@rs3/provider-core/server/McpProviderSessions";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
+import { TestProviderCapabilities } from "@rs3/provider-testing/capabilities";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@rs3/provider-core/server/IdAllocator";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
@@ -66,7 +66,7 @@ import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 
 const layerTestDatabase = SqlitePersistence.layerMemory;
 const layerTestStores = Layer.merge(EventStore.layer, ProjectionStore.layer).pipe(
@@ -805,7 +805,7 @@ function layerTest(input: {
       : layerPausingMcpRegistry(input.pauseResolve);
   const layerProjectMetadata = ProjectEnrichmentService.layer.pipe(
     Layer.provide(RepositoryIdentityResolver.layer),
-    Layer.provide(ProjectFaviconResolver.layer.pipe(Layer.provide(T3ProjectFileLoader.layer))),
+    Layer.provide(ProjectFaviconResolver.layer.pipe(Layer.provide(Rs3ProjectFileLoader.layer))),
     Layer.provideMerge(WorkspacePaths.layer),
   );
   const layerTestProjectService = RuntimeLayer.layerProjectService.pipe(

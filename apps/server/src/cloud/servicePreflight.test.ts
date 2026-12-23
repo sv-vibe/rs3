@@ -26,10 +26,12 @@ it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (la
   const reason = result.status === "blocked" ? result.reason : "";
   expect(reason).toMatch(new RegExp(`\\b${launcherProtocol}\\b`));
   expect(reason).toMatch(new RegExp(`\\b${SERVICE_LAUNCHER_PROTOCOL}\\b`));
-  expect(reason).toContain("curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION=9.8.7 sh");
-  expect(reason).toContain("~/.local/bin/t3 service install");
-  expect(reason).toContain("t3 --version");
-  expect(reason).toContain("which -a t3");
+  expect(reason).toContain("matching rs3 9.8.7 build from a trusted local artifact");
+  expect(reason).toContain("no verified public installer");
+  expect(reason).not.toContain("t3.codes");
+  expect(reason).toContain("~/.local/bin/rs3 service install");
+  expect(reason).toContain("rs3 --version");
+  expect(reason).toContain("which -a rs3");
 });
 
 it.each([3, SERVICE_LAUNCHER_PROTOCOL])(
@@ -71,11 +73,15 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
               };
             }),
         }),
-        runtime: { versionDir: "/t3", entryPath: "/t3/t3", sentinelPath: "/t3/.install-complete" },
+        runtime: {
+          versionDir: "/rs3",
+          entryPath: "/rs3/rs3",
+          sentinelPath: "/rs3/.install-complete",
+        },
         targetVersion: "9.8.7",
         databasePath: "/missing/statev2.sqlite",
       });
-      expect(environments).toEqual([{ T3_SERVICE_LAUNCHER_CONTEXT: "" }]);
+      expect(environments).toEqual([{ RS3_SERVICE_LAUNCHER_CONTEXT: "" }]);
     }),
   );
 
@@ -84,7 +90,7 @@ it.layer(NodeServices.layer)("service preflight database", (it) => {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const databasePath = path.join(
-        yield* fs.makeTempDirectoryScoped({ prefix: "t3-preflight-" }),
+        yield* fs.makeTempDirectoryScoped({ prefix: "rs3-preflight-" }),
         "state.sqlite",
       );
       const db = new NodeSqlite.DatabaseSync(databasePath);

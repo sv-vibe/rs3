@@ -2,15 +2,15 @@ import { getFiletypeFromFileName } from "@pierre/diffs/utils/getFiletypeFromFile
 import { msg, T, useGT, useMessages } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
-import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
+import { resolvePathLinkTarget } from "@rs3/shared/fileLinks";
 import { documentChipKindForFileName } from "~/pierre-icons";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { ReadOnlySourcePreview } from "../files/AttachmentFilePreview";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { readThreadShell } from "~/state/entities";
-import { COMPOSER_CONTEXT_KINDS } from "@t3tools/contracts";
-import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import { fileQuotePreview } from "@t3tools/client-runtime/user-message";
+import { COMPOSER_CONTEXT_KINDS } from "@rs3/contracts";
+import { formatAttachmentSize } from "@rs3/client-runtime/state/attachments";
+import { fileQuotePreview } from "@rs3/client-runtime/user-message";
 import { useRenderedAppearance } from "~/hooks/useTheme";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { lazy, Suspense, use, type ReactNode } from "react";
@@ -33,9 +33,9 @@ import {
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
-import { isFileQuoteReviewComment } from "@t3tools/shared/reviewCommentFormat";
+import { isFileQuoteReviewComment } from "@rs3/shared/reviewCommentFormat";
 import { MessageCircleIcon, MousePointerClickIcon, PaintbrushIcon } from "lucide-react";
-import type { ComposerContextId, KnownComposerContextRecord } from "@t3tools/contracts";
+import type { ComposerContextId, KnownComposerContextRecord } from "@rs3/contracts";
 import { buildExpandedImagePreview } from "./ExpandedImagePreview";
 import { WorkspaceEntryIcon, WorkspaceEntryTooltip } from "./WorkspaceEntryIcon";
 import { TerminalContextInlineChip } from "./TerminalContextInlineChip";
@@ -54,7 +54,7 @@ import {
   pullRequestContextKindLabel,
   reviewCommentContextLabel,
 } from "~/lib/composerContextRecords";
-import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+import { formatComposerContextReference } from "@rs3/shared/composerContextReferences";
 import { ContextChip, ContextChipLabel, type ContextChipKind } from "../ContextChip";
 import { createContextPresentationRegistry } from "../contextPresentationRegistry";
 import type { ChatMarkdownContextReference } from "../ChatMarkdown";

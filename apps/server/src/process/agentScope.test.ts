@@ -5,7 +5,7 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -57,7 +57,7 @@ const withFakeSystemd = <A, E>(
   } = {},
 ) =>
   Effect.gen(function* () {
-    const bin = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-agent-scope-"));
+    const bin = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "rs3-agent-scope-"));
     for (const name of ["systemd-run", "systemctl", "agent"]) {
       NodeFS.writeFileSync(NodePath.join(bin, name), "", { mode: 0o755 });
     }
@@ -161,7 +161,7 @@ const withFakeSystemd = <A, E>(
   }).pipe(
     Effect.scoped,
     Effect.provide(
-      ServerConfig.layerTest(process.cwd(), { prefix: "t3-agent-scope-" }).pipe(
+      ServerConfig.layerTest(process.cwd(), { prefix: "rs3-agent-scope-" }).pipe(
         Layer.provideMerge(NodeServices.layer),
       ),
     ),
@@ -464,7 +464,7 @@ describe("AgentScope service", () => {
         const memoryLimits = () =>
           calls
             .filter(
-              ([, verb, , slice]) => verb === "set-property" && slice === "app-t3code-agents.slice",
+              ([, verb, , slice]) => verb === "set-property" && slice === "app-rs3-agents.slice",
             )
             .map((args) => args.slice(4));
         yield* launch;
@@ -509,7 +509,7 @@ describe("AgentScope service", () => {
             name: "terminal",
             survivesRestart: true,
           });
-          expect(sliceOf(terminal)).toBe("app-t3code-agents.slice");
+          expect(sliceOf(terminal)).toBe("app-rs3-agents.slice");
           expect(terminal.args).toContain("--no-ask-password");
           expect(terminal.args).toContain("--property=OOMPolicy=stop");
           expect(stopsOf(calls)).toHaveLength(1);
@@ -549,7 +549,7 @@ describe("AgentScope service", () => {
           yield* Fiber.interrupt(interrupted);
 
           expect(yield* Fiber.join(reading)).toBe(3);
-          expect(unitOf(yield* Fiber.join(launching))).toMatch(/^t3code-t-/);
+          expect(unitOf(yield* Fiber.join(launching))).toMatch(/^rs3-t-/);
           expect(setupOf(calls)).toHaveLength(3);
         }),
       { slow: true },

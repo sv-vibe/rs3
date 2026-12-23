@@ -1,4 +1,4 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@rs3/shared/graphemes";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -23,7 +23,7 @@ import {
   ProviderInteractionMode,
   RuntimeMode,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as PendingUploadOwners from "../assets/PendingUploadOwners.ts";
@@ -43,20 +43,20 @@ import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";
 import * as McpWebhookTransport from "./McpWebhookTransport.ts";
-import { HTML_RENDER_TOOL_NAME } from "@t3tools/shared/htmlRender";
+import { HTML_RENDER_TOOL_NAME } from "@rs3/shared/htmlRender";
 import {
-  compactT3McpToolOutput,
+  compactRs3McpToolOutput,
   MAX_TOOL_OUTPUT_IMAGE_BASE64_LENGTH,
   MAX_TOOL_OUTPUT_IMAGES,
-} from "@t3tools/shared/toolOutput";
-import { resolveT3McpToolId, type T3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+} from "@rs3/shared/toolOutput";
+import { resolveRs3McpToolId, type Rs3McpToolId } from "@rs3/shared/rs3McpToolPresentation";
+import * as McpProviderSessions from "@rs3/provider-core/server/McpProviderSessions";
 import {
-  DIRECT_ONLY_T3_TOOL_SET,
+  DIRECT_ONLY_RS3_TOOL_SET,
   MCP_DIRECT_TOOLS_HEADER,
   MCP_TOOL_EXPOSURE_HEADER,
   parseMcpToolExposureMode,
-} from "@t3tools/provider-core/server/mcpSession";
+} from "@rs3/provider-core/server/mcpSession";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
@@ -89,7 +89,7 @@ import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
 import { requestUrl } from "../requestUrl.ts";
-import { routineSpan } from "@t3tools/shared/observability";
+import { routineSpan } from "@rs3/shared/observability";
 
 const mcpResourceMetadataUrl = (request: HttpServerRequest.HttpServerRequest) =>
   requestUrl(request).pipe(
@@ -117,7 +117,7 @@ const unauthorized = (input: {
   return HttpServerResponse.jsonUnsafe(
     {
       error: "invalid_mcp_credential",
-      message: "A valid T3 Code MCP credential is required.",
+      message: "A valid rs3 MCP credential is required.",
     },
     {
       status: 401,
@@ -136,7 +136,7 @@ export class McpClientAuthenticator extends Context.Service<
       request: HttpServerRequest.HttpServerRequest,
     ) => Effect.Effect<McpInvocationContext.McpInvocationScope | undefined>;
   }
->()("t3/mcp/McpHttpServer/McpClientAuthenticator") {}
+>()("rs3/mcp/McpHttpServer/McpClientAuthenticator") {}
 
 type AuthenticatedHttpEffect = Effect.Effect<
   HttpServerResponse.HttpServerResponse,
@@ -212,7 +212,7 @@ const parseModeLimit = (value: string) => {
 const invalidModeLimit = HttpServerResponse.jsonUnsafe(
   {
     error: "invalid_mode_limit",
-    message: "T3-Mode-Limit must be <runtimeMode>/<interactionMode>, e.g. auto/default.",
+    message: "rs3-Mode-Limit must be <runtimeMode>/<interactionMode>, e.g. auto/default.",
   },
   { status: 400, headers: { "cache-control": "no-store" } },
 );
@@ -700,13 +700,13 @@ const withToolResultCapture = Effect.fn("McpHttpServer.withToolResultCapture")(f
                 }
                 const screenshot =
                   exit._tag === "Success" &&
-                  SCREENSHOT_TOOLS.has(resolveT3McpToolId(toolName) ?? toolName) &&
+                  SCREENSHOT_TOOLS.has(resolveRs3McpToolId(toolName) ?? toolName) &&
                   (yield* mcpSessions.value.areToolResultImagesRecovered(thread.providerInstanceId))
                     ? screenshotToolOutput(exit.value)
                     : undefined;
                 const output =
                   exit._tag === "Success"
-                    ? (screenshot ?? compactT3McpToolOutput(toolName, exit.value))
+                    ? (screenshot ?? compactRs3McpToolOutput(toolName, exit.value))
                     : { isError: true };
                 if (output === undefined) return;
                 yield* mcpSessions.value.recordToolResult(
@@ -856,12 +856,12 @@ export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, 
     Layer.provide(McpToolAccess.HandlersLayer.layer(handlers)),
   );
 
-/** A served tool without work-log copy in `T3_MCP_TOOLS` fails to compile here. */
-type RequirePresentation<Tools> = [Exclude<keyof Tools & string, T3McpToolId>] extends [never]
+/** A served tool without work-log copy in `RS3_MCP_TOOLS` fails to compile here. */
+type RequirePresentation<Tools> = [Exclude<keyof Tools & string, Rs3McpToolId>] extends [never]
   ? unknown
-  : { readonly missingT3McpToolPresentation: Exclude<keyof Tools & string, T3McpToolId> };
+  : { readonly missingRs3McpToolPresentation: Exclude<keyof Tools & string, Rs3McpToolId> };
 
-/** Registers one of T3's own toolkits. */
+/** Registers one of rs3's own toolkits. */
 const servedToolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, RX>(
   toolkit: Toolkit.Toolkit<Tools>,
   handlers: McpToolAccess.HandlersLayer<Tools, EX, RX> & RequirePresentation<Tools>,
@@ -939,7 +939,7 @@ export const layerInProcessMcpServer = McpServer.middleware<{
 
 export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE, RR>) =>
   McpServer.layerHttp({
-    name: "T3 Code",
+    name: "rs3",
     version: packageJson.version,
     path: MCP_HTTP_PATH,
     protocols: mcpProtocols,
@@ -947,7 +947,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
     registrations,
   }).pipe(Layer.provide(layerMcpAuthMiddleware));
 
-/** Every tool the T3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
+/** Every tool the rs3 MCP server advertises. AgentContextBudget.test.ts measures this set. */
 export const layerTools = Layer.mergeAll(
   layerOrchestratorToolkit,
   layerThreadToolkit,
@@ -966,7 +966,7 @@ export const layerTools = Layer.mergeAll(
 const enabledWhenFallbackClient = {
   protocolVersion: "2025-06-18",
   capabilities: {},
-  clientInfo: { name: "t3-code", version: packageJson.version },
+  clientInfo: { name: "rs3-code", version: packageJson.version },
 } as const;
 
 const isToolRegistrationEnabled = (
@@ -1020,7 +1020,7 @@ const withoutUndeclaredToolSummary = (
 };
 
 /**
- * Runs a deferred T3 MCP tool by name for clients that freeze their tool list
+ * Runs a deferred rs3 MCP tool by name for clients that freeze their tool list
  * per turn. Registered directly on `McpServer` so image results pass through intact.
  */
 const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* () {
@@ -1032,12 +1032,11 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
   yield* server.addTool({
     tool: new McpSchema.Tool({
       name: McpToolExposure.TOOL_CALL,
-      description:
-        "Invoke any T3 Code MCP tool by exact name (find schemas with tool_search first).",
+      description: "Invoke any rs3 MCP tool by exact name (find schemas with tool_search first).",
       inputSchema: {
         type: "object",
         properties: {
-          name: { type: "string", description: "Exact T3 MCP tool name." },
+          name: { type: "string", description: "Exact rs3 MCP tool name." },
           arguments: { type: "object", description: "Arguments object for that tool." },
         },
         required: ["name"],
@@ -1057,7 +1056,7 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
         if (invocation?.thread === undefined) {
           return Effect.fail(
             new McpSchema.InvalidParams({
-              message: "tool_call requires an active T3 thread session.",
+              message: "tool_call requires an active rs3 thread session.",
             }),
           );
         }
@@ -1177,7 +1176,7 @@ const layerDeferredListing = McpServer.visibility(
       if (
         providerSessionId !== undefined &&
         headers[MCP_DIRECT_TOOLS_HEADER]?.trim() === "1" &&
-        !DIRECT_ONLY_T3_TOOL_SET.has(target)
+        !DIRECT_ONLY_RS3_TOOL_SET.has(target)
       ) {
         return false;
       }

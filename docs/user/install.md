@@ -1,10 +1,10 @@
-# Install T3 Code
+# Install rs3
 
-T3 Code runs coding agents on your computer (or server) and lets you control them from the desktop app or web app. Install T3 Code on the machine where your agents will run first.
+rs3 runs coding agents on your computer (or server) and lets you control them from the desktop app or web app. Install rs3 on the machine where your agents will run first.
 
 ## Requirements
 
-Install OpenCode and sign in on the server before starting a thread. You can launch T3 Code first and set up OpenCode from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
+Install OpenCode and sign in on the server before starting a thread. You can launch rs3 first and set up OpenCode from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
 
 ## Desktop app
 
@@ -18,15 +18,15 @@ There is no download page. [Build the installer](../operations/00_development.md
 
 The app does not update itself. To update, install a newer build over the old one.
 
-### The `t3` command
+### The `rs3` command
 
-The desktop app bundles `t3` and sets it up on first launch (manage anytime under **Settings → About → t3 command**). Use **Add to PATH** if needed, then open a new terminal.
+The desktop app bundles `rs3` and sets it up on first launch (manage anytime under **Settings → About → rs3 command**). Use **Add to PATH** if needed, then open a new terminal.
 
-- **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
+- **Open a folder in the running desktop app**: Run `rs3 app` (or `rs3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 
 ## Command line
 
-On a host without the desktop app, install the `t3` command from a release archive. The install scripts download from GitHub unless you point them to a mirror, so host the archives on your own network:
+On a host without the desktop app, install the `rs3` command from a release archive. The install scripts require a release mirror. Host the archives on your own network and specify the exact version.
 
 1. [Build an archive](../operations/03_release.md#cli-archives) for each platform.
 2. Serve each archive and a `SHA256SUMS` file that lists it under `<mirror>/v<version>/`.
@@ -34,30 +34,30 @@ On a host without the desktop app, install the `t3` command from a release archi
 
 ```bash
 # macOS / Linux
-T3CODE_RELEASE_BASE_URL=https://files.example.com/t3 T3CODE_VERSION=<version> sh scripts/install.sh
+RS3_RELEASE_BASE_URL=https://files.example.com/rs3 RS3_VERSION=<version> sh scripts/install.sh
 ```
 
 ```powershell
 # Windows (PowerShell)
-$env:T3CODE_RELEASE_BASE_URL = "https://files.example.com/t3"
-$env:T3CODE_VERSION = "<version>"
+$env:RS3_RELEASE_BASE_URL = "https://files.example.com/rs3"
+$env:RS3_VERSION = "<version>"
 ./scripts/install.ps1
 ```
 
-| Task                          | Command                                                                 |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| Start server and open web app | `t3` (or `t3 ./my-project`)                                             |
-| Start server without browser  | `t3 serve`                                                              |
-| Set up remote access          | `t3 up` ([Remote access](./remote-access.md))                           |
-| Run in the background         | `t3 service install` ([Background service](./background-service.md))    |
-| Reclaim database space        | `t3 doctor` ([Details](./background-service.md#reclaim-database-space)) |
-| Uninstall                     | `t3 uninstall`                                                          |
+| Task                          | Command                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| Start server and open web app | `rs3` (or `rs3 ./my-project`)                                            |
+| Start server without browser  | `rs3 serve`                                                              |
+| Set up remote access          | `rs3 up` ([Remote access](./remote-access.md))                           |
+| Run in the background         | `rs3 service install` ([Background service](./background-service.md))    |
+| Reclaim database space        | `rs3 doctor` ([Details](./background-service.md#reclaim-database-space)) |
+| Uninstall                     | `rs3 uninstall`                                                          |
 
-If `t3` reports a server is already running, connect with `t3 pair` or pass a separate `--base-dir`. Run `t3 --help` for all commands.
+If `rs3` reports a server is already running, connect with `rs3 pair` or pass a separate `--base-dir`. Run `rs3 --help` for all commands.
 
 ### Intel Macs
 
-There is no standalone `t3` binary for Intel Macs. Use the desktop app, or build a server from a checkout ([development runbook](../operations/00_development.md#first-checkout)):
+There is no standalone `rs3` binary for Intel Macs. Use the desktop app, or build a server from a checkout ([development runbook](../operations/00_development.md#first-checkout)):
 
 ```bash
 vp i && vp run build:desktop
@@ -66,7 +66,7 @@ node apps/server/dist/bin.mjs
 
 ## Windows Subsystem for Linux
 
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install OpenCode inside that distro). T3 Code manages its own server runtime inside WSL automatically. With **WSL only** on, the `t3` command installs inside that distro, where it uses the same server and data as the app.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install OpenCode inside that distro). rs3 manages its own server runtime inside WSL automatically. With **WSL only** on, the `rs3` command installs inside that distro, where it uses the same server and data as the app.
 
 ## Providers
 
@@ -82,15 +82,15 @@ Open **Settings → Providers**, select the environment, and configure your Open
 
 ### Provider check timeouts
 
-If a working CLI times out during T3 Code's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
+If a working CLI times out during rs3's readiness check, increase its probe deadline (in milliseconds) in the server's environment (or systemd override / `service.env`) and restart:
 
 ```bash
-T3CODE_OPENCODE_PROBE_TIMEOUT_MS=60000 t3 serve
+RS3_OPENCODE_PROBE_TIMEOUT_MS=60000 rs3 serve
 ```
 
 ## Next steps
 
-- [User guide index](./README.md): overview of how T3 Code works.
+- [User guide index](./README.md): overview of how rs3 works.
 - [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
 - [Permission modes](./permission-modes.md): control when agents ask before acting.
 - [Remote access](./remote-access.md): connect from another device.

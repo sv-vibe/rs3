@@ -3,7 +3,7 @@ import {
   canonicalJsonDigest,
   type KeybindingRule,
   type ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

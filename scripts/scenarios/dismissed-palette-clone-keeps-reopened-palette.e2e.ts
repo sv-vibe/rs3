@@ -3,14 +3,14 @@
 import * as NodeHttp from "node:http";
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "A clone reply leaves a newly opened command palette open",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo");
-    const thread = await t3.thread({ project, title: "Current work", messages: ["Start"] });
+  async ({ rs3, app, browser, screen }) => {
+    const project = await rs3.project("demo");
+    const thread = await rs3.thread({ project, title: "Current work", messages: ["Start"] });
     const remote = NodeHttp.createServer();
     await new Promise<void>((resolve) => remote.listen(0, "127.0.0.1", resolve));
     try {
@@ -92,7 +92,7 @@ test(
         } as typeof WebSocket.prototype.addEventListener;
       });
 
-      await t3.open(thread);
+      await rs3.open(thread);
       await screen.getByText("Start", { exact: true }).waitFor({ timeout: 30_000 });
       const palette = screen.getByRole("dialog", "Command palette");
       await browser.keyboard.press("Control+k");
@@ -104,7 +104,7 @@ test(
       await palette.getByRole("combobox").fill(`${project}-copy`);
       await palette.getByRole("button", /^(?:Create & )?Clone \(/).tap();
       await browser.locator("html[data-scenario-clone-reply=ready]").waitFor();
-      t3.trackProject((await browser.locator("html").getAttribute("data-created-project"))!);
+      rs3.trackProject((await browser.locator("html").getAttribute("data-created-project"))!);
       // Escape steps back through submenus. Click the backdrop to dismiss the whole palette.
       await browser.mouse.move(10, 10);
       await browser.mouse.down();

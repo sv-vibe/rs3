@@ -13,8 +13,8 @@ import {
   type RunId,
   type ThreadId,
   type OrchestrationV2ProviderCapabilities,
-} from "@t3tools/contracts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@rs3/contracts";
+import type * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -22,7 +22,7 @@ import * as Stream from "effect/Stream";
 
 import * as CheckpointStore from "../src/checkpointing/CheckpointStore.ts";
 import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
-import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
+import { TestProviderCapabilities } from "@rs3/provider-testing/capabilities";
 import { TEST_PROVIDER_DRIVER, TEST_PROVIDER_INSTANCE_ID } from "./PersistenceFixtures.ts";
 
 export function makeCheckpointScope(
@@ -63,7 +63,7 @@ export function makeCheckpoint(
     parentCheckpointId: null,
     ordinalWithinScope,
     appRunOrdinal: null,
-    ref: CheckpointRef.make(`refs/t3/test/${scopeId}/${ordinalWithinScope}`),
+    ref: CheckpointRef.make(`refs/rs3/test/${scopeId}/${ordinalWithinScope}`),
     status: "ready",
     files: [],
     capturedAt: now,

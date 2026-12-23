@@ -11,7 +11,7 @@ import {
   type ServerProviderModel,
   type ServerSettings,
   type ServerProviderState,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   isProviderSnapshotHealthy,
   isProviderSnapshotPickerReady,
@@ -19,13 +19,13 @@ import {
   resolveProviderInstanceDisplayName,
   resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
-} from "@t3tools/client-runtime/state/provider-instance-display";
+} from "@rs3/client-runtime/state/provider-instance-display";
 
 export { normalizeProviderAccentColor, resolveProviderInstanceInitials, shouldShowInstanceBadge };
 
 /** Placeholder for untargetable drafts. Never persist or dispatch it; disable send until replaced. */
 export const NO_PROVIDER_MODEL_SELECTION: ModelSelection = {
-  instanceId: ProviderInstanceId.make("t3code_no_provider"),
+  instanceId: ProviderInstanceId.make("rs3_no_provider"),
   model: "",
 };
 

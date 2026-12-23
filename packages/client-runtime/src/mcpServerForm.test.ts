@@ -1,4 +1,4 @@
-import type { McpServerConfig } from "@t3tools/contracts";
+import type { McpServerConfig } from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -11,7 +11,7 @@ const saved: McpServerConfig = {
     type: "http",
     url: "https://tracker.example/mcp",
     headers: [{ name: "Authorization", value: "", sensitive: true, valueRedacted: true }],
-    oauth: { clientId: "t3" },
+    oauth: { clientId: "rs3" },
   },
 };
 

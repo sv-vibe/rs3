@@ -9,7 +9,7 @@ import {
   ProviderInstanceId,
   type AuthSessionState,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -28,7 +28,7 @@ const state = vi.hoisted(() => ({
   closeTerminal: vi.fn(),
 }));
 
-vi.mock(import("@t3tools/client-runtime/state/session"), async (original) => {
+vi.mock(import("@rs3/client-runtime/state/session"), async (original) => {
   const actual = await original();
   return {
     ...actual,
@@ -142,7 +142,7 @@ function setup(providers: ReadonlyArray<ServerProvider>, providerInstances: obje
       policy: "remote-reachable",
       bootstrapMethods: ["one-time-token"],
       sessionMethods: ["bearer-access-token"],
-      sessionCookieName: "t3_session",
+      sessionCookieName: "rs3_session",
     },
   };
   state.session = Atom.make<SessionResult>(AsyncResult.success(session)).pipe(Atom.keepAlive);

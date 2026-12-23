@@ -1,4 +1,4 @@
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import {
   buildEnvironmentCaptureCommand,
   extractEnvironmentValues,
@@ -16,7 +16,7 @@ import {
   setWindowsPath,
   WindowsPathRegistry,
   WindowsShellEnvironment,
-} from "@t3tools/shared/shell";
+} from "@rs3/shared/shell";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -48,12 +48,12 @@ const LOGIN_SHELL_ENV_NAMES = ["PATH", "__MISE_DIFF", "FNM_MULTISHELL_PATH", "JA
 const LOGIN_SHELL_TIMEOUT = Duration.seconds(5);
 const SLOW_LOGIN_SHELL_TIMEOUT = Duration.seconds(20);
 
-export const PosixShellProbe = Context.Reference<PosixProbe>("t3/os-jank/PosixShellProbe", {
+export const PosixShellProbe = Context.Reference<PosixProbe>("rs3/os-jank/PosixShellProbe", {
   defaultValue: () => runPosixProbe,
 });
 
 export const PosixAccountShell = Context.Reference<() => string | undefined>(
-  "t3/os-jank/PosixAccountShell",
+  "rs3/os-jank/PosixAccountShell",
   { defaultValue: () => readUserLoginShell },
 );
 
@@ -337,7 +337,7 @@ export const expandHomePath = Effect.fn(function* (input: string) {
 export const resolveBaseDir = Effect.fn(function* (raw: string | undefined) {
   const { join, resolve } = yield* Path.Path;
   if (!raw || raw.trim().length === 0) {
-    return join(yield* HostProcess.HomeDirectory, ".t3");
+    return join(yield* HostProcess.HomeDirectory, ".rs3");
   }
   return resolve(yield* expandHomePath(raw.trim()));
 });

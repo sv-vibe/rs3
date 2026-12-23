@@ -1,9 +1,9 @@
-import type { WorkEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
+import type { WorkEntryIconName } from "@rs3/client-runtime/work-log/entry-icon";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { type ToolActivityIcon } from "@t3tools/contracts";
-import { getProjectFaviconCacheKey } from "@t3tools/shared/projectFavicon";
+import { type ToolActivityIcon } from "@rs3/contracts";
+import { getProjectFaviconCacheKey } from "@rs3/shared/projectFavicon";
 import { use, useState } from "react";
-import { T3Wordmark } from "../T3Wordmark";
+import { Rs3Symbol } from "../Rs3Wordmark";
 import {
   BotIcon,
   BrainIcon,
@@ -204,8 +204,8 @@ function WorkEntryIcon({ name, className }: { name: WorkEntryIconName; className
       return <BrowserAppIcon className={className} />;
     case "code":
       return <Code2Icon className={className} aria-hidden />;
-    case "t3-code":
-      return <T3Wordmark className={className} aria-hidden />;
+    case "rs3-code":
+      return <Rs3Symbol className={className} aria-hidden />;
     case "check":
       return <CheckIcon className={className} aria-hidden />;
     case "list-todo":

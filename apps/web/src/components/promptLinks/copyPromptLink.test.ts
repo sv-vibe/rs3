@@ -1,14 +1,14 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId, type ComposerContextId } from "@t3tools/contracts";
-import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
-import { parseNewThreadLink } from "@t3tools/client-runtime/prompt-links";
+import { scopeThreadRef } from "@rs3/client-runtime/environment";
+import { EnvironmentId, ThreadId, type ComposerContextId } from "@rs3/contracts";
+import { formatComposerContextReference } from "@rs3/shared/composerContextReferences";
+import { parseNewThreadLink } from "@rs3/client-runtime/prompt-links";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
 
 import { composerPromptLink } from "./copyPromptLink";
 
-beforeEach(() => vi.stubGlobal("window", { location: { origin: "https://t3.example.test" } }));
+beforeEach(() => vi.stubGlobal("window", { location: { origin: "https://rs3.example.test" } }));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("composerPromptLink", () => {

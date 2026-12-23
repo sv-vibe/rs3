@@ -1,6 +1,6 @@
 import * as NodePathLayer from "@effect/platform-node/NodePath";
 import { assert, describe, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -14,7 +14,7 @@ import * as DesktopPreReadyFileSystem from "./DesktopPreReadyFileSystem.ts";
 import * as DesktopState from "./DesktopState.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 
-const PAIR_LINK = "t3code://pair?pairingUrl=https%3A%2F%2Fvps.example.com%2F%23token%3Dabc";
+const PAIR_LINK = "rs3://pair?pairingUrl=https%3A%2F%2Fvps.example.com%2F%23token%3Dabc";
 
 const harness = (options: { readonly hasLock?: boolean; readonly args?: string[] } = {}) => {
   const events: string[] = [];
@@ -64,7 +64,7 @@ const harness = (options: { readonly hasLock?: boolean; readonly args?: string[]
           receive: (url) => Effect.sync(() => void received.push(url)),
           setRendererReady: () => Effect.void,
         }),
-        Layer.succeed(HostProcess.Arguments, options.args ?? ["t3"]),
+        Layer.succeed(HostProcess.Arguments, options.args ?? ["rs3"]),
       ),
     ),
   );
@@ -82,10 +82,10 @@ const harness = (options: { readonly hasLock?: boolean; readonly args?: string[]
 describe("DesktopInstance", () => {
   it("takes the profile and the lock before startup can yield to the event loop", () => {
     const { events, layer } = harness();
-    // oxlint-disable-next-line t3code/no-manual-effect-runtime-in-tests -- The assertion IS that the layer builds synchronously; it.effect would mask a regression to async.
+    // oxlint-disable-next-line rs3/no-manual-effect-runtime-in-tests -- The assertion IS that the layer builds synchronously; it.effect would mask a regression to async.
     Effect.runSync(Effect.scoped(Layer.build(layer)));
     assert.deepEqual(events, [
-      "setPath:userData:/nonexistent/app-data/t3code-v2",
+      "setPath:userData:/nonexistent/app-data/rs3-desktop",
       "requestSingleInstanceLock",
       "on:second-instance",
       "on:open-url",
@@ -106,24 +106,24 @@ describe("DesktopInstance", () => {
   );
 
   it.effect("delivers links that arrived before configure once, then later ones", () => {
-    const test = harness({ args: ["t3", "t3code://new?prompt=launch"] });
+    const test = harness({ args: ["rs3", "rs3://new?prompt=launch"] });
     return Effect.gen(function* () {
       const instance = yield* DesktopInstance.DesktopInstance;
-      test.launch(["t3", "t3code://threads/env-1/thread-1"]);
+      test.launch(["rs3", "rs3://threads/env-1/thread-1"]);
       assert.isTrue(test.open("open-url", PAIR_LINK));
       assert.isTrue(test.open("open-file", "/tmp/page.html"));
       assert.deepEqual(test.received, []);
 
       yield* instance.configure;
-      test.launch(["t3", "t3code://new?prompt=later"]);
+      test.launch(["rs3", "rs3://new?prompt=later"]);
       assert.isTrue(test.open("open-url", "http://localhost:3000/"));
       yield* Effect.yieldNow;
       assert.deepEqual(test.received, [
-        "t3code://new?prompt=launch",
+        "rs3://new?prompt=launch",
         PAIR_LINK,
         "file:///tmp/page.html",
-        "t3code://threads/env-1/thread-1",
-        "t3code://new?prompt=later",
+        "rs3://threads/env-1/thread-1",
+        "rs3://new?prompt=later",
         "http://localhost:3000/",
       ]);
       assert.deepEqual(test.revealed, []);
@@ -134,8 +134,8 @@ describe("DesktopInstance", () => {
     const test = harness();
     return Effect.gen(function* () {
       yield* (yield* DesktopInstance.DesktopInstance).configure;
-      assert.isFalse(test.open("open-url", "t3code://pair"));
-      assert.isFalse(test.open("open-url", "t3code://somewhere-else"));
+      assert.isFalse(test.open("open-url", "rs3://pair"));
+      assert.isFalse(test.open("open-url", "rs3://somewhere-else"));
       assert.isFalse(test.open("open-url", "mailto:hello@example.com"));
       assert.isFalse(test.open("open-file", "/tmp/notes.txt"));
       assert.deepEqual(test.received, []);
@@ -146,16 +146,16 @@ describe("DesktopInstance", () => {
     const test = harness();
     return Effect.gen(function* () {
       const instance = yield* DesktopInstance.DesktopInstance;
-      test.launch(["t3"]);
+      test.launch(["rs3"]);
       yield* instance.configure;
-      test.launch(["t3"]);
-      test.launch(["t3", "--t3code-dev-supervised"]);
+      test.launch(["rs3"]);
+      test.launch(["rs3", "--rs3-dev-supervised"]);
       yield* Effect.yieldNow;
       assert.deepEqual(test.revealed, [test.window, test.window]);
 
       yield* Ref.set((yield* DesktopState.DesktopState).quitClosedWindows, true);
-      test.launch(["t3", "--flag"]);
-      test.launch(["t3", "--again"]);
+      test.launch(["rs3", "--flag"]);
+      test.launch(["rs3", "--again"]);
       yield* Effect.yieldNow;
       assert.deepEqual(test.relaunches, [{ execPath: "/opt/rs3", args: ["--flag"] }]);
       assert.equal(test.revealed.length, 2);

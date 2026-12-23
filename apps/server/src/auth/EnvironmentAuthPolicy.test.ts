@@ -22,7 +22,7 @@ const layerEnvironmentAuthPolicy = (overrides?: Partial<ServerConfig.ServerConfi
           } satisfies ServerConfig.ServerConfig["Service"];
         }),
       ).pipe(
-        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-auth-policy-test-" })),
+        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "rs3-auth-policy-test-" })),
       ),
     ),
   );
@@ -55,13 +55,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         expect(descriptor.policy).toBe("loopback-browser");
         expect(descriptor.bootstrapMethods).toEqual(["one-time-token"]);
         expect(descriptor.explicitPermissions).toBe(true);
-        expect(descriptor.sessionCookieName).toMatch(/^t3_session_3773_[a-f0-9]{12}$/);
+        expect(descriptor.sessionCookieName).toMatch(/^rs3_session_4773_[a-f0-9]{12}$/);
       }).pipe(
         Effect.provide(
           layerEnvironmentAuthPolicy({
             mode: "web",
             host: "127.0.0.1",
-            port: 3773,
+            port: 4773,
           }),
         ),
       ),

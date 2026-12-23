@@ -8,7 +8,7 @@ import {
   resolveTheme,
 } from "@pierre/diffs";
 import type { FileDiffMetadata } from "@pierre/diffs/types";
-import type { ThemeSyntax } from "@t3tools/shared/themePalettes";
+import type { ThemeSyntax } from "@rs3/shared/themePalettes";
 import { type M, mSource, msg } from "gt-react";
 import { useSyncExternalStore } from "react";
 
@@ -37,7 +37,7 @@ const loadingSyntaxThemes = new Set<string>();
 function syntaxThemeName(theme: "light" | "dark", syntax: ThemeSyntax): string {
   const known = syntaxThemeNames.get(syntax);
   if (known) return known;
-  const name = `t3-syntax-${theme}-${fnv1a32(JSON.stringify(syntax)).toString(36)}`;
+  const name = `rs3-syntax-${theme}-${fnv1a32(JSON.stringify(syntax)).toString(36)}`;
   syntaxThemeNames.set(syntax, name);
   return name;
 }

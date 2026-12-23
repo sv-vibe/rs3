@@ -1,4 +1,4 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@rs3/client-runtime/errors";
 
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 
@@ -10,9 +10,9 @@ import type { MessageResolver } from "../../i18n/messages";
 import {
   deriveAvailableInstanceId,
   deriveInstanceId,
-} from "@t3tools/client-runtime/provider-instance-ids";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
+} from "@rs3/client-runtime/provider-instance-ids";
+import { squashAtomCommandFailure } from "@rs3/client-runtime/state/runtime";
+import type { ProviderClientDefinition } from "@rs3/provider-core/client";
 import {
   AuthProvidersManageScope,
   ProviderInstanceId,
@@ -20,7 +20,7 @@ import {
   type EnvironmentId,
   type ProviderInstanceConfig,
   isManagedDriverAllowed,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 
 import {
   useEnvironmentSettings,

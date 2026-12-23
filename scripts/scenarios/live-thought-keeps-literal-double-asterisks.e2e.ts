@@ -1,12 +1,12 @@
 import { expect } from "e2e";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 test(
   "A live thought keeps the double asterisks of globs and exponents, and code in angle brackets",
   WEB,
-  async ({ t3, app, screen }) => {
-    const project = await t3.project("demo");
-    await t3.open(
-      await t3.thread({
+  async ({ rs3, app, screen }) => {
+    const project = await rs3.project("demo");
+    await rs3.open(
+      await rs3.thread({
         project,
         title: "Question",
         messages: ["Compare the globs."],

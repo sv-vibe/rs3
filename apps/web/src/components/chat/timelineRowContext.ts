@@ -1,13 +1,13 @@
-import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
+import type { ProviderMentionSkill } from "@rs3/client-runtime/providerSkills";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
-import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
-import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
+import type { SideThreadOpenIntent } from "@rs3/client-runtime/side-thread";
+import type { ThreadRunSummary } from "@rs3/client-runtime/state/models";
 import type {
   ProviderApprovalDecision,
   ResponseContextRecord,
   RuntimeRequestId,
   WorktreeSetupSnapshot,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   type EnvironmentId,
   type MessageId,
@@ -16,17 +16,17 @@ import {
   type ScopedThreadRef,
   type RunId,
   ThreadId,
-} from "@t3tools/contracts";
-import type { WorkflowOpening } from "@t3tools/client-runtime/state/subagentRuntime";
+} from "@rs3/contracts";
+import type { WorkflowOpening } from "@rs3/client-runtime/state/subagentRuntime";
 import { createContext, type MouseEvent } from "react";
 import { type LegendListRef } from "@legendapp/list/react";
-import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
+import type { CodexArtifactTemplate } from "@rs3/shared/codexArtifactTemplates";
 import type { PendingApproval } from "../../session-logic";
 import { type ChatFileAttachment } from "../../types";
 import { type ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
 import { type AssistantCitationTarget } from "./AssistantCitationSource";
 import { type MessagesTimelineRow, type WorkGroupScrollAnchor } from "./MessagesTimeline.logic";
-import { type TimestampFormat } from "@t3tools/contracts/settings";
+import { type TimestampFormat } from "@rs3/contracts/settings";
 import { type HandoffTimelineRun } from "./V2LifecycleRow";
 
 export interface TimelineRowSharedState {

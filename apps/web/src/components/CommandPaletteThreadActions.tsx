@@ -1,4 +1,4 @@
-import type { ContextMenuItem, ScopedThreadRef } from "@t3tools/contracts";
+import type { ContextMenuItem, ScopedThreadRef } from "@rs3/contracts";
 import {
   ArchiveIcon,
   CheckIcon,

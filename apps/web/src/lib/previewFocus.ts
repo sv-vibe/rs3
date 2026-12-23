@@ -1,4 +1,4 @@
-const PANEL_FIND_EVENT = "t3code:panel-find";
+const PANEL_FIND_EVENT = "rs3:panel-find";
 
 /** Whether focus is in the right panel. `doc` is the window to ask about: each thread pop-out has its own focus. */
 export function isPreviewFocused(doc: Document = document): boolean {

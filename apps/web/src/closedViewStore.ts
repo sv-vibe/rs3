@@ -1,5 +1,5 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { ChatFileAttachment, ScopedThreadRef } from "@t3tools/contracts";
+import { scopedThreadKey } from "@rs3/client-runtime/environment";
+import { ChatFileAttachment, ScopedThreadRef } from "@rs3/contracts";
 import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -120,7 +120,7 @@ export const useClosedViewStore = create<ClosedViewStoreState>()(
         }),
     }),
     {
-      name: "t3code:closed-views:v2",
+      name: "rs3:closed-views:v2",
       storage: createJSONStorage(() => {
         try {
           return resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined);

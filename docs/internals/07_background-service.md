@@ -1,7 +1,7 @@
 # Background service
 
 The [service launcher](../../apps/server/src/serviceLauncher.ts) runs the pinned server version
-selected by `t3 service install`. The selection survives restarts and does not depend on PATH, a
+selected by `rs3 service install`. The selection survives restarts and does not depend on PATH, a
 moving package tag, or an npm cache entry. Preflight checks the launcher protocol and database
 migration history before installation publishes the selection.
 

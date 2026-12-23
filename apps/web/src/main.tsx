@@ -5,7 +5,7 @@ import ReactDOM from "react-dom/client";
 import "@fontsource-variable/inter";
 import "./index.css";
 
-import { trackKeyboardLayout } from "@t3tools/shared/keyboardLayout";
+import { trackKeyboardLayout } from "@rs3/shared/keyboardLayout";
 import { isElectron } from "./env";
 import { startAppServices } from "./appInit";
 import { AppRoot } from "./AppRoot";

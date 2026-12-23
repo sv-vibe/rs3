@@ -7,9 +7,9 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { promptLinkAppPath } from "@t3tools/shared/promptLinks";
-import { readPairingAppLink } from "@t3tools/shared/remote";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import { promptLinkAppPath } from "@rs3/shared/promptLinks";
+import { readPairingAppLink } from "@rs3/shared/remote";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
@@ -27,12 +27,12 @@ export class DesktopInstance extends Context.Service<
       ElectronWindow.ElectronWindow | DesktopState.DesktopState | DesktopWebLinks.DesktopWebLinks
     >;
   }
->()("@t3tools/desktop/app/DesktopInstance") {}
+>()("@rs3/desktop/app/DesktopInstance") {}
 
 const decodeLaunchMetadata = Schema.decodeUnknownOption(Schema.Struct({ execPath: Schema.String }));
 
 // Matches devSupervisedLaunchFlag in apps/desktop/scripts/dev-electron.mjs.
-const DEV_SUPERVISED_LAUNCH_FLAG = "--t3code-dev-supervised";
+const DEV_SUPERVISED_LAUNCH_FLAG = "--rs3-dev-supervised";
 
 const isWebLink = (value: string) => {
   if (!URL.canParse(value)) return false;

@@ -6,7 +6,6 @@ import {
   DEFAULT_RESIZE_IMAGE_ATTACHMENTS,
   useResizeImageAttachments,
 } from "../../hooks/useResizeImageAttachments";
-import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -17,7 +16,7 @@ import {
   ProviderDriverKind,
   type ProviderInstanceId,
   type SidebarProjectGroupingMode,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   DEFAULT_UNIFIED_SETTINGS,
   type DiffLayout,
@@ -28,9 +27,9 @@ import {
   SidebarProjectSortOrder,
   ScreenReaderAnnouncements,
   ToolCallVisibility,
-} from "@t3tools/contracts/settings";
-import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
-import { resolvePastedPath } from "@t3tools/shared/path";
+} from "@rs3/contracts/settings";
+import { createModelSelection, pickModelSelection } from "@rs3/shared/model";
+import { resolvePastedPath } from "@rs3/shared/path";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 import { AboutVersionTitle } from "./AboutVersionTitle";
@@ -344,7 +343,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Thread title instructions`]
       : []),
     ...(settings.pullRequestLinksOpenInApp !== DEFAULT_UNIFIED_SETTINGS.pullRequestLinksOpenInApp
-      ? [gt`Open pull requests in T3 Code`]
+      ? [gt`Open pull requests in rs3`]
       : []),
   ];
 
@@ -2316,20 +2315,8 @@ export function AboutSettingsPanel() {
 
       <SettingsSection id="legal" title={gt`Legal`}>
         <SettingsRow
-          {...setting("privacy-policy")}
-          control={
-            <Button
-              render={<a href={PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
-              size="sm"
-              variant="outline"
-            >
-              <T>View policy</T>
-            </Button>
-          }
-        />
-        <SettingsRow
           {...setting("open-source-licenses")}
-          description={gt`Notices for dependencies, assets, and optional tools used by T3 Code.`}
+          description={gt`Notices for dependencies, assets, and optional tools used by rs3.`}
           control={
             <Button
               render={<Link to="/settings/open-source-licenses" />}
@@ -2354,11 +2341,11 @@ function PullRequestLinksOpenInAppSetting() {
   return (
     <SettingsRow
       {...searchableSetting("pull-request-links-open-in-app")}
-      description={gt`Clicking a pull request link opens it in T3 Code. Turn off to open pull request links like any other link, on your git host.`}
+      description={gt`Clicking a pull request link opens it in rs3. Turn off to open pull request links like any other link, on your git host.`}
       resetAction={
         openInApp ? null : (
           <SettingResetButton
-            ariaLabel={gt`Reset open pull requests in T3 Code to default`}
+            ariaLabel={gt`Reset open pull requests in rs3 to default`}
             onClick={() => updateSettings({ pullRequestLinksOpenInApp: true })}
           />
         )
@@ -2369,7 +2356,7 @@ function PullRequestLinksOpenInAppSetting() {
           onCheckedChange={(checked) =>
             updateSettings({ pullRequestLinksOpenInApp: Boolean(checked) })
           }
-          aria-label={gt`Open pull requests in T3 Code`}
+          aria-label={gt`Open pull requests in rs3`}
         />
       }
     />

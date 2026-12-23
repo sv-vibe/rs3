@@ -1,7 +1,7 @@
-import { isProviderDriverKind, ProviderDriverKind } from "@t3tools/contracts";
-import { makeProviderClientRegistry } from "@t3tools/provider-core/client";
-import { modelShortName } from "@t3tools/provider-core/modelShortName";
-import { openCodeClient } from "@t3tools/provider-opencode/client";
+import { isProviderDriverKind, ProviderDriverKind } from "@rs3/contracts";
+import { makeProviderClientRegistry } from "@rs3/provider-core/client";
+import { modelShortName } from "@rs3/provider-core/modelShortName";
+import { openCodeClient } from "@rs3/provider-opencode/client";
 
 export const providerClients = makeProviderClientRegistry([openCodeClient]);
 

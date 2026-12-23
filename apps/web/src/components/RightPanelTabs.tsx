@@ -7,11 +7,11 @@ import {
   preloadThreadPullRequestsPanel,
 } from "./chat/rightPanelSurfacePreload";
 import type { MessageResolver } from "../i18n/messages";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@rs3/client-runtime/environment";
 import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,
-} from "@t3tools/client-runtime/state/shell";
+} from "@rs3/client-runtime/state/shell";
 import { Atom } from "effect/reactivity";
 import { useProjects, useServerConfigs } from "~/state/entities";
 import { environmentThreadShells } from "~/state/threads";
@@ -23,9 +23,9 @@ import type {
   PullRequestState,
   ResolvedKeybindingsConfig,
   ThreadId,
-} from "@t3tools/contracts";
-import { getTerminalLabel } from "@t3tools/shared/terminalLabelsCopy";
-import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
+} from "@rs3/contracts";
+import { getTerminalLabel } from "@rs3/shared/terminalLabelsCopy";
+import { formatSubagentDisplayTitle } from "@rs3/client-runtime/state/subagent-display";
 import {
   closestCenter,
   DndContext,
@@ -398,7 +398,7 @@ function RightPanelEmptyState(props: {
     event.stopPropagation();
     action.onClick();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for surface shortcuts while the menu is mounted
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for surface shortcuts while the menu is mounted
   useEffect(() => {
     const handler = (event: KeyboardEvent) => handleShortcut(event);
     view.addEventListener("keydown", handler, true);
@@ -798,7 +798,7 @@ function SortableTabList(props: {
 }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const mounted = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the document-level pointer sensor can finish after this list unmounts
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- the document-level pointer sensor can finish after this list unmounts
   useLayoutEffect(() => {
     mounted.current = true;
     return () => {
@@ -876,7 +876,7 @@ function RightPanelTab(
   const translation = CSS.Translate.toString(transform);
   const { tabListRef } = props;
   const groupTranslation = props.selected && isDragging ? translation : undefined;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shares the applied drag transform with selected peers before paint, including during autoscroll
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- shares the applied drag transform with selected peers before paint, including during autoscroll
   useLayoutEffect(() => {
     if (groupTranslation === undefined) return;
     const strip = tabListRef.current;
@@ -1166,7 +1166,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       setAddSurfaceMenuOpen(true);
     }
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown for the new surface shortcut while the panel is open and can add a surface
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- subscribes document keydown for the new surface shortcut while the panel is open and can add a surface
   useEffect(() => {
     if (props.open === false || !canAddSurface) return;
     view.document.addEventListener("keydown", onNewSurfaceKeyDown, true);
@@ -1297,7 +1297,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   );
 
   // A newly active tab, or tabs that start overflowing, can sit outside the scrolled strip.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the active tab DOM node into view after it changes or the tab strip starts overflowing
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- scrolls the active tab DOM node into view after it changes or the tab strip starts overflowing
   useEffect(() => {
     if (!props.activeSurfaceId || !tabScrollState.hasOverflow) return;
     const activeTab = tabListRef.current?.querySelector<HTMLElement>("[data-active-tab='true']");

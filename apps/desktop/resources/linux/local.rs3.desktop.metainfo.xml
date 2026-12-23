@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>local.rs3.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>rs3</name>
+  <summary>Unofficial T3 Code fork for private networks</summary>
+  <description>
+    <p>
+      rs3 is an unofficial fork of T3 Code for private networks. It is an open-source desktop app
+      for coding agents. Work with your existing agent subscriptions, review code changes, and run
+      commands in your projects.
+    </p>
+    <p>Connect from desktop, web, or mobile to continue working remotely.</p>
+  </description>
+  <launchable type="desktop-id">rs3-desktop.desktop</launchable>
+  <icon type="stock">rs3-desktop</icon>
+  <provides>
+    <binary>rs3-desktop</binary>
+  </provides>
+  <categories>
+    <category>Development</category>
+  </categories>
+</component>

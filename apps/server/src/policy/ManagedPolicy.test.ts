@@ -16,9 +16,9 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ServerSettings,
-} from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { ManagedPolicyFileError } from "@t3tools/shared/managedPolicyFile";
+} from "@rs3/contracts";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import { ManagedPolicyFileError } from "@rs3/shared/managedPolicyFile";
 
 import { BUILT_IN_DRIVERS } from "../provider/builtInDrivers.ts";
 import * as ManagedPolicy from "./ManagedPolicy.ts";
@@ -32,7 +32,7 @@ it.layer(layerPolicy)("ManagedPolicy.load", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-managed-policy-" });
+      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-managed-policy-" });
       const file = path.join(dir, "policy.json");
       if (contents !== undefined) yield* fs.writeFileString(file, contents);
       return yield* ManagedPolicy.load(file);
@@ -51,7 +51,7 @@ it.layer(layerPolicy)("ManagedPolicy.load", (it) => {
         JSON.stringify({
           schemaVersion: 1,
           organization: "Example Corp",
-          supportUrl: "https://it.example/t3",
+          supportUrl: "https://it.example/rs3",
           settings: {
             "storageCleanup.logsAfterDays": { value: 30, locked: true },
             defaultRuntimeMode: { value: "approval-required", locked: false },
@@ -61,7 +61,7 @@ it.layer(layerPolicy)("ManagedPolicy.load", (it) => {
       );
       assert.deepEqual(policy.summary, {
         organization: "Example Corp",
-        supportUrl: "https://it.example/t3",
+        supportUrl: "https://it.example/rs3",
         lockedSettings: ["storageCleanup.logsAfterDays"],
       });
     }),

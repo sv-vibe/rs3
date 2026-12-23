@@ -8,12 +8,12 @@ import {
   type OrchestrationV2ThreadReference,
   type RuntimeMode,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import type { McpToolExposureMode } from "@t3tools/provider-core/server/mcpSession";
-import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
+import type { McpToolExposureMode } from "@rs3/provider-core/server/mcpSession";
+import { formatThreadLink, hostedThreadLink } from "@rs3/shared/threadLinks";
 
 const ALL_MCP_CAPABILITIES = [
   "orchestration",
@@ -36,18 +36,18 @@ export interface McpClientCaller {
   readonly sessionId: string;
   readonly label: string;
   readonly access: AuthMcpClientAccess;
-  /** Narrower modes requested through `T3-Mode-Limit`. */
+  /** Narrower modes requested through `rs3-Mode-Limit`. */
   readonly narrowedTo?: ClientModes | undefined;
   /** An outside client's thread links go through this hosted app, as Copy thread's do. */
   readonly hostedAppUrl?: string | undefined;
 }
 
 /**
- * `T3-Mode-Limit: <runtimeMode>/<interactionMode>` lets an OAuth client cap
+ * `rs3-Mode-Limit: <runtimeMode>/<interactionMode>` lets an OAuth client cap
  * a request below its approved access. It can only narrow (see
  * `clientModeCeiling`), so a client gains nothing by sending a broad one.
  */
-export const MODE_LIMIT_HEADER = "t3-mode-limit";
+export const MODE_LIMIT_HEADER = "rs3-mode-limit";
 
 export interface ClientModes {
   readonly runtimeMode: RuntimeMode;
@@ -135,9 +135,9 @@ export interface McpInvocationScope {
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
    */
   readonly origin?: string | undefined;
-  /** False when the calling thread's project is on no forge T3 reads; `/mcp` reads it per request. */
+  /** False when the calling thread's project is on no forge rs3 reads; `/mcp` reads it per request. */
   readonly forge?: boolean;
-  /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
+  /** Set from `rs3-tool-exposure` when an ACP client defers optional rs3 MCP tools. */
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
@@ -147,7 +147,7 @@ export const callerThread = (
   scope.thread === undefined ? undefined : { threadId: scope.thread.threadId };
 
 /**
- * T3 Code renders `t3-thread://` links as thread chips. Other MCP clients cannot open them, so
+ * rs3 renders `rs3-thread://` links as thread chips. Other MCP clients cannot open them, so
  * they get the hosted link Copy thread copies, which opens the thread in either app or a browser.
  * A known `title` labels the chip for clients that cannot load this environment's threads.
  */
@@ -166,14 +166,14 @@ export const threadLinkFor = (
 export class McpInvocationContext extends Context.Service<
   McpInvocationContext,
   McpInvocationScope
->()("t3/mcp/McpInvocationContext") {}
+>()("rs3/mcp/McpInvocationContext") {}
 
 export const pendingUploadOwner = (scope: McpInvocationScope): string =>
   scope.thread?.threadId ?? scope.requestNamespace;
 
 /**
  * `McpSchema.EnabledWhen` for tools a delegated child must not see or call.
- * EnabledWhen only receives the MCP client profile, so read the T3 caller from the request fiber.
+ * EnabledWhen only receives the MCP client profile, so read the rs3 caller from the request fiber.
  */
 export const hiddenFromSubagents = (): boolean => {
   const fiber = Fiber.getCurrent();
@@ -259,7 +259,7 @@ export const requireMcpCapability = (
 const threadCallerRequired = (operation: string) =>
   new OrchestratorMcpFailure({
     code: "thread_credential_required",
-    message: `${operation} acts as the calling T3 thread, so it needs an agent running inside T3 Code. This MCP client signed in from outside a thread.`,
+    message: `${operation} acts as the calling rs3 thread, so it needs an agent running inside rs3. This MCP client signed in from outside a thread.`,
   });
 
 export type McpThreadInvocationScope = McpInvocationScope & { readonly thread: McpThreadCaller };

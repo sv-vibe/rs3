@@ -6,7 +6,7 @@ const TRANSPORT_ERROR_PATTERNS = [
   /\bSocketCloseError\b/i,
   /\bSocketOpenError\b/i,
   /\bSocket is not connected\b/i,
-  /Unable to connect to the T3 server WebSocket\./i,
+  /Unable to connect to the rs3 server WebSocket\./i,
   new RegExp(
     `\\b(?:is not connected|disconnected|stopped responding|could not establish a WebSocket connection)\\.$`,
     "i",

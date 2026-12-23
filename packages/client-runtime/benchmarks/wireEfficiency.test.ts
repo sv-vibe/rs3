@@ -40,8 +40,8 @@ import {
   type OrchestrationV2ProviderSession,
   type OrchestrationV2TurnItem,
   type ServerConfig as ServerConfigType,
-} from "@t3tools/contracts";
-import { MAX_SOCKET_ACK_WINDOW } from "@t3tools/shared/socketFrameParts";
+} from "@rs3/contracts";
+import { MAX_SOCKET_ACK_WINDOW } from "@rs3/shared/socketFrameParts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -97,8 +97,8 @@ const CLIENT_WIRE_CEILINGS = {
   "thread-link-lookups-per-message": 1,
 } as const;
 
-const CLIENT_WIRE_REPORT_PATH_ENV = "T3CODE_CLIENT_WIRE_BENCHMARK_REPORT_PATH";
-const CLIENT_WIRE_RESULT_PATH_ENV = "T3CODE_CLIENT_WIRE_BENCHMARK_RESULT_PATH";
+const CLIENT_WIRE_REPORT_PATH_ENV = "RS3_CLIENT_WIRE_BENCHMARK_REPORT_PATH";
+const CLIENT_WIRE_RESULT_PATH_ENV = "RS3_CLIENT_WIRE_BENCHMARK_RESULT_PATH";
 
 const ENV_ID = EnvironmentId.make("environment-wire-efficiency");
 const PROJECT_ID = ProjectId.make("project-wire-efficiency");
@@ -472,7 +472,7 @@ function makeRichCommandProjection(): OrchestrationV2ThreadProjection {
     parentCheckpointId: null,
     ordinalWithinScope: 1,
     appRunOrdinal: 1,
-    ref: CheckpointRef.make("refs/t3/checkpoints/cp-1"),
+    ref: CheckpointRef.make("refs/rs3/checkpoints/cp-1"),
     status: "ready",
     files: Array.from({ length: 12 }, (_, index) => ({
       path: `src/changed-${index}.ts`,
@@ -821,10 +821,10 @@ const measurePullRequestUnrelatedRefreshRefetches = Effect.fn(
   const makeSummary = (number: number): PullRequestSummary => ({
     provider: SourceControlProviderKind.make("github"),
     projectId: PROJECT_ID,
-    repository: "t3tools/t3code",
+    repository: "rs3tools/rs3",
     number,
     title: `PR #${number}`,
-    url: `https://github.com/t3tools/t3code/pull/${number}`,
+    url: `https://github.com/rs3tools/rs3/pull/${number}`,
     state: "open",
     headBranch: `feat/pr-${number}`,
     baseBranch: "main",
@@ -866,7 +866,7 @@ const measurePullRequestUnrelatedRefreshRefetches = Effect.fn(
           const linkedSummaries = createLinkedPullRequestSummaryAtomFamily(runtime);
           const refs = prNumbers.map((number): PullRequestRef => ({
             projectId: PROJECT_ID,
-            repository: "t3tools/t3code",
+            repository: "rs3tools/rs3",
             number,
           }));
           const atoms = refs.map((input) => linkedSummaries({ environmentId: ENV_ID, input }));
@@ -891,7 +891,7 @@ const measurePullRequestUnrelatedRefreshRefetches = Effect.fn(
                   scope: {
                     projectId: PROJECT_ID,
                     projectIds: [PROJECT_ID],
-                    repositories: [{ host: "github.com", repository: "t3tools/t3code" }],
+                    repositories: [{ host: "github.com", repository: "rs3tools/rs3" }],
                     reference: refs[0],
                   },
                   reason: "mutation",

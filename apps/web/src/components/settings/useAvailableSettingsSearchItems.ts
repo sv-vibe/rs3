@@ -1,7 +1,7 @@
-import { hasToolsSettings } from "@t3tools/client-runtime/tools-settings";
+import { hasToolsSettings } from "@rs3/client-runtime/tools-settings";
 import { useAtomValue } from "@effect/atom-react";
 import { useMessages } from "gt-react";
-import { AuthEnvironmentMaintainScope } from "@t3tools/contracts";
+import { AuthEnvironmentMaintainScope } from "@rs3/contracts";
 
 import { isElectron } from "~/env";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";

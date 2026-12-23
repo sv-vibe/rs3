@@ -6,11 +6,11 @@ import {
   ProviderInstanceId,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
+import { applyServerSettingsPatch } from "@rs3/shared/serverSettings";
 import * as Cause from "effect/Cause";
-import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
+import { resolveWorktreeCleanup } from "@rs3/shared/projectSettings";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -275,7 +275,7 @@ describe("scoped settings writes", () => {
     const unsupported = [
       {
         label: server.label,
-        message: "This environment does not support this setting. Update T3 Code on it.",
+        message: "This environment does not support this setting. Update rs3 on it.",
       },
     ];
 
@@ -302,7 +302,7 @@ describe("scoped settings writes", () => {
         upgradedLaptop({ reviewGuidesEnabled: true }),
       );
       expect(result.failed).toHaveLength(1);
-      expect(result.failed[0]!.message).not.toContain("Update T3 Code on it");
+      expect(result.failed[0]!.message).not.toContain("Update rs3 on it");
     });
 
     it("accepts a write that matches what the environment already had", async () => {

@@ -6,7 +6,7 @@ import {
   AuthMcpRegistrationError,
   EnvironmentHttpApi,
   mcpClientScopes,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Effect from "effect/Effect";
 
 import * as Redacted from "effect/Redacted";

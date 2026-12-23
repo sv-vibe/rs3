@@ -5,7 +5,7 @@ import type {
   UsageReadError,
   UsageSource,
   UsageTokenTotals,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import type * as Effect from "effect/Effect";
 
 export interface UsageRecord {

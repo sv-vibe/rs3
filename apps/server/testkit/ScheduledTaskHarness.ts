@@ -5,11 +5,11 @@ import {
   ProviderInstanceId,
   ThreadId,
   type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+} from "@rs3/contracts";
+import * as IdAllocator from "@rs3/provider-core/server/IdAllocator";
+import type * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
+import * as TextGenerationOperations from "@rs3/provider-core/server/textGenerationOperations";
+import * as TestSourceControlHost from "@rs3/source-control-testing/TestSourceControlHost";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -20,7 +20,7 @@ import * as ServerSecretStore from "../src/auth/ServerSecretStore.ts";
 import * as CheckpointStore from "../src/checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../src/config.ts";
 import * as GitWorkflow from "../src/git/GitWorkflowService.ts";
-import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
+import { TestProviderCapabilities } from "@rs3/provider-testing/capabilities";
 import * as CommandReceiptStore from "../src/orchestration-v2/CommandReceiptStore.ts";
 import * as EffectOutbox from "../src/orchestration-v2/EffectOutbox.ts";
 import * as EventSink from "../src/orchestration-v2/EventSink.ts";
@@ -42,7 +42,7 @@ import * as ProjectFaviconResolver from "../src/project/ProjectFaviconResolver.t
 import * as ProjectService from "../src/project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../src/project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../src/project/RepositoryIdentityResolver.ts";
-import * as T3ProjectFileLoader from "../src/project/T3ProjectFileLoader.ts";
+import * as Rs3ProjectFileLoader from "../src/project/Rs3ProjectFileLoader.ts";
 import * as WorktreeSetupTracker from "../src/project/WorktreeSetupTracker.ts";
 import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../src/scheduledTasks/ScheduledTaskService.ts";
@@ -101,7 +101,7 @@ export interface ScheduledTaskDepsOptions {
 function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
   const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
   const layerConfig = ServerConfig.layerTest("/repo", {
-    prefix: "t3-sched-test-",
+    prefix: "rs3-sched-test-",
   }).pipe(Layer.provide(layerNode));
   const layerServerSettings = ServerSettings.layerTest();
   const layerWorkspacePaths = WorkspacePaths.layer.pipe(Layer.provide(NodeServices.layer));
@@ -154,7 +154,7 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
           Layer.provide(
             Layer.mergeAll(
               layerWorkspacePaths,
-              T3ProjectFileLoader.layer.pipe(Layer.provide(NodeServices.layer)),
+              Rs3ProjectFileLoader.layer.pipe(Layer.provide(NodeServices.layer)),
               NodeServices.layer,
             ),
           ),

@@ -9,8 +9,8 @@ import {
   TurnItemId,
   type McpAppRequestError,
   type OrchestrationV2AppThread,
-} from "@t3tools/contracts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@rs3/contracts";
+import * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 import { assert, describe, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -27,7 +27,7 @@ import {
   threadCreatedEvent,
   turnItemUpdatedEvent,
 } from "../../testkit/PersistenceFixtures.ts";
-import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
+import { TestProviderCapabilities } from "@rs3/provider-testing/capabilities";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as LegacyV1ThreadImporter from "../orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -75,7 +75,7 @@ const appItem = makeTurnItem(threadId, itemId, now, {
   completedAt: null,
   toolName: "weather.get_weather",
   input: {},
-  output: { t3McpApp: app },
+  output: { rs3McpApp: app },
 });
 
 const makeAdapter = (

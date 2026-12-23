@@ -1,4 +1,4 @@
-import { ProjectId, type PullRequestStack, type ThreadPullRequestLink } from "@t3tools/contracts";
+import { ProjectId, type PullRequestStack, type ThreadPullRequestLink } from "@rs3/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

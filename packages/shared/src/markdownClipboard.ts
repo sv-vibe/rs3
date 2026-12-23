@@ -994,7 +994,7 @@ let graphemes: Intl.Segmenter | undefined;
 
 function monospaceWidth(text: string): number {
   if (/^[ -~]*$/.test(text)) return text.length;
-  // oxlint-disable-next-line t3code/no-hermes-unsupported-apis -- web-only subpath export
+  // oxlint-disable-next-line rs3/no-hermes-unsupported-apis -- web-only subpath export
   graphemes ??= new Intl.Segmenter(undefined, { granularity: "grapheme" });
   let width = 0;
   for (const { segment } of graphemes.segment(text)) width += WIDE_GRAPHEME.test(segment) ? 2 : 1;

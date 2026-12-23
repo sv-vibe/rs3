@@ -4,10 +4,10 @@ import type {
   OrchestrationV2ThreadShell,
   OrchestrationProjectShell,
   ServerProvider,
-} from "@t3tools/contracts";
-import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/model";
-import { fileDisplayName } from "@t3tools/shared/path";
-import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
+} from "@rs3/contracts";
+import { formatModelSlugName, resolveSelectableModel } from "@rs3/shared/model";
+import { fileDisplayName } from "@rs3/shared/path";
+import { graphemeCutIndex, trimCutPrefix } from "@rs3/shared/String";
 import { resolveModelShortName } from "../providerClients.ts";
 import { isTerminalSubagentStatus } from "./subagentRuntime.ts";
 import { mSource, msg } from "gt-i18n";

@@ -1,18 +1,18 @@
 import {
   createAdvertisedEndpoint,
   type CreateAdvertisedEndpointInput,
-} from "@t3tools/shared/advertisedEndpoint";
+} from "@rs3/shared/advertisedEndpoint";
 import {
   isBenchmarkingAddressHost,
   isSharedAddressSpaceHost,
-} from "@t3tools/shared/hostClassification";
+} from "@rs3/shared/hostClassification";
 import {
   DesktopServerExposureModeSchema,
   type AdvertisedEndpoint,
   type AdvertisedEndpointProvider,
   type DesktopServerExposureMode,
   type DesktopServerExposureState,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -268,7 +268,7 @@ export class DesktopServerExposure extends Context.Service<
     ) => Effect.Effect<DesktopServerExposureChange, DesktopServerExposureSetModeError>;
     readonly getAdvertisedEndpoints: Effect.Effect<readonly AdvertisedEndpoint[]>;
   }
->()("@t3tools/desktop/backend/DesktopServerExposure") {}
+>()("@rs3/desktop/backend/DesktopServerExposure") {}
 
 interface RuntimeState {
   readonly requestedMode: DesktopServerExposureMode;

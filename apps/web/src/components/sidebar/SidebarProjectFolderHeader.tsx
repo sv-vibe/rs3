@@ -1,7 +1,7 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
-import type { ContextMenuSource } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@rs3/client-runtime/state/models";
+import { scopedThreadKey, scopeThreadRef } from "@rs3/client-runtime/environment";
+import { groupIconFallbacks } from "@rs3/client-runtime/state/project-grouping";
+import type { ContextMenuSource } from "@rs3/contracts";
 import { ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo, useState } from "react";
@@ -17,7 +17,7 @@ import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-const PROJECT_DRAG_TYPE = "application/x-t3-project-folder";
+const PROJECT_DRAG_TYPE = "application/x-rs3-project-folder";
 
 const FOLDER_DOT_CLASS_NAME = {
   attention: "bg-warning",

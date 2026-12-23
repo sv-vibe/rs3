@@ -9,7 +9,7 @@ import {
   ProviderTurnId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -23,7 +23,7 @@ import {
   ContextHandoffBackgroundWorkError,
 } from "./failure.ts";
 import * as IdAllocator from "./IdAllocator.ts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 
 it("redacts credentials and URL secrets from provider failures", () => {
   const failure = makeProviderFailure({
@@ -103,14 +103,14 @@ it("does not expose arbitrary cause messages and preserves explicit messages", (
   }
 });
 
-it("preserves actionable T3 errors wrapped by turn startup", () => {
+it("preserves actionable rs3 errors wrapped by turn startup", () => {
   for (const error of [
     new ContextHandoffBudgetError(),
     new ContextHandoffBackgroundWorkError(),
     new ProviderSetupError({
       instanceId: ProviderInstanceId.make("opencode"),
       operation: "runtime",
-      detail: "OpenCode 0.144.3 does not work with this T3 Code release.",
+      detail: "OpenCode 0.144.3 does not work with this rs3 release.",
     }),
   ]) {
     const cause = new ProviderAdapter.ProviderAdapterTurnStartError({

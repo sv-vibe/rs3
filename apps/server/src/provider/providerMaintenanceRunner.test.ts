@@ -6,8 +6,8 @@ import {
   ProviderInstanceId,
   type ServerProvider,
   type ServerProviderUpdateState,
-} from "@t3tools/contracts";
-import { ServerProviderUpdateError } from "@t3tools/contracts";
+} from "@rs3/contracts";
+import { ServerProviderUpdateError } from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -25,8 +25,8 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { SpawnExecutableResolution } from "@t3tools/shared/shell";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import { SpawnExecutableResolution } from "@rs3/shared/shell";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Settings from "../serverSettings.ts";
 import * as ProviderAutoUpdate from "./ProviderAutoUpdate.ts";
@@ -35,14 +35,14 @@ import * as ProviderRegistry from "./ProviderRegistry.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import { machineHasWork, workLease } from "./providerMaintenanceCommandCoordinator.ts";
 import * as ProviderMaintenanceRunner from "./providerMaintenanceRunner.ts";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
+import * as ProviderLatestVersions from "@rs3/provider-core/server/ProviderLatestVersions";
 import {
   createProviderVersionAdvisory,
   enrichProviderSnapshotWithVersionAdvisory,
   makeManualOnlyProviderMaintenanceCapabilities,
   makeProviderMaintenanceCapabilities,
   type ProviderMaintenanceCapabilities,
-} from "@t3tools/provider-core/server/maintenanceResolver";
+} from "@rs3/provider-core/server/maintenanceResolver";
 const isServerProviderUpdateError = Schema.is(ServerProviderUpdateError);
 class ManagedInstallError extends Schema.TaggedError<ManagedInstallError>()("ManagedInstallError", {
   detail: Schema.String,
@@ -260,7 +260,7 @@ const makeTestRunner = (
     currentModels: {},
     compatibility: [FIXTURE_DRIVER, OPENCODE_DRIVER].map((driver) => ({
       driver,
-      t3CodeRange: ">=0.0.42",
+      rs3Range: ">=0.0.42",
       ranges: [],
     })),
   },
@@ -531,7 +531,7 @@ describe("providerMaintenanceRunner", () => {
   it.effect("a work lease shows as machine work until it is released", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
-      const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-work-lease-" });
+      const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-work-lease-" });
       assert.isFalse(yield* machineHasWork(directory));
       yield* Effect.scoped(
         Effect.gen(function* () {
@@ -548,11 +548,11 @@ describe("providerMaintenanceRunner", () => {
 
   it.live("runs the update command without the server's AppImage runtime", () =>
     Effect.gen(function* () {
-      const appDir = "/tmp/.mount_T3-CodXXXX";
+      const appDir = "/tmp/.mount_Rs3-CodXXXX";
       const runtime = {
-        APPIMAGE: "/home/ada/T3-Code.AppImage",
+        APPIMAGE: "/home/ada/rs3-Code.AppImage",
         APPDIR: appDir,
-        ARGV0: "/home/ada/T3-Code.AppImage",
+        ARGV0: "/home/ada/rs3-Code.AppImage",
         OWD: "/home/ada",
         LD_LIBRARY_PATH: `${appDir}/usr/lib`,
       };
@@ -564,7 +564,7 @@ describe("providerMaintenanceRunner", () => {
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const seenPath = path.join(
-        yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-update-env-" }),
+        yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-update-env-" }),
         "seen",
       );
       const nodeSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -1251,7 +1251,7 @@ it.effect.each([
       compatibility: [
         {
           driver: OPENCODE_DRIVER,
-          t3CodeRange: ">=0.0.42",
+          rs3Range: ">=0.0.42",
           recommendedVersion: "1.14.20",
           ranges: [{ range: "=1.14.20", status: "supported" }],
         },
@@ -1349,7 +1349,7 @@ it.effect("refuses incompatible latest versions and unapproved or unpinnable tar
     compatibility: [
       {
         driver: "fixture",
-        t3CodeRange: ">=0.0.42",
+        rs3Range: ">=0.0.42",
         recommendedVersion: "2.0.0",
         ranges: [
           { range: "=2.0.0", status: "supported" },
@@ -1441,7 +1441,7 @@ it.effect(
       compatibility: [
         {
           driver: FIXTURE_DRIVER,
-          t3CodeRange: ">=0.0.42",
+          rs3Range: ">=0.0.42",
           recommendedVersion: "1.5.22",
           ranges: [{ range: "=1.5.25", status: "broken" }],
         },
@@ -1508,7 +1508,7 @@ it.effect(
       compatibility: [
         {
           driver: FIXTURE_DRIVER,
-          t3CodeRange: ">=0.0.42",
+          rs3Range: ">=0.0.42",
           recommendedVersion: "1.5.22",
           ranges: [{ range: "=1.5.25", status: "broken" }],
         },
@@ -1534,7 +1534,7 @@ it.effect(
                 compatibility: [
                   {
                     driver: FIXTURE_DRIVER,
-                    t3CodeRange: ">=0.0.42",
+                    rs3Range: ">=0.0.42",
                     recommendedVersion: "1.5.21",
                     ranges: [
                       { range: "=1.5.25", status: "broken" },

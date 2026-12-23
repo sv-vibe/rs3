@@ -9,18 +9,18 @@ import { isDesktopRuntimeExternalDependency } from "../../scripts/lib/desktop-ex
 // Install only bundle externals; the server bundle already carries its dependency tree.
 const isMainProcessExternal = (id: string) =>
   id === "electron" || id.startsWith("electron/") || isDesktopRuntimeExternalDependency(id);
-const shouldLaunchElectronAfterPack = process.env.T3CODE_DESKTOP_DEV === "1";
+const shouldLaunchElectronAfterPack = process.env.RS3_DESKTOP_DEV === "1";
 // tsdown runs onSuccess through a shell. dash forks instead of exec'ing the last command, which
 // would leave an `sh` between `vp pack` and the supervisor and hide `vp pack` dying from it.
 const devElectronCommand =
-  // oxlint-disable-next-line t3code/no-global-process-runtime -- Build config has no Effect runtime.
+  // oxlint-disable-next-line rs3/no-global-process-runtime -- Build config has no Effect runtime.
   NodeOS.platform() === "win32"
     ? "node scripts/dev-electron.mjs"
     : "exec node scripts/dev-electron.mjs";
 
 // vp pack uses Rolldown directly, without Vite's ?raw loader.
 const rawAssets: Rolldown.Plugin = {
-  name: "t3code:raw-assets",
+  name: "rs3:raw-assets",
   async load(id) {
     if (!id.endsWith("?raw")) return null;
     const file = id.slice(0, -4);
@@ -34,17 +34,17 @@ export default defineConfig({
     tasks: {
       build: {
         command: "vp pack",
-        dependsOn: ["t3#build"],
+        dependsOn: ["rs3#build"],
         cache: false,
       },
       "build:bundle": {
         command: "vp pack",
-        dependsOn: ["t3#build"],
+        dependsOn: ["rs3#build"],
         cache: false,
       },
       dev: {
-        command: "cross-env T3CODE_DESKTOP_DEV=1 vp pack --watch",
-        dependsOn: ["t3#build"],
+        command: "cross-env RS3_DESKTOP_DEV=1 vp pack --watch",
+        dependsOn: ["rs3#build"],
         cache: false,
       },
       "dev:bundle": {
@@ -53,7 +53,7 @@ export default defineConfig({
       },
       "dev:electron": {
         command: "node scripts/dev-electron.mjs",
-        dependsOn: ["t3#build"],
+        dependsOn: ["rs3#build"],
         cache: false,
       },
       test: {

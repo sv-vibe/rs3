@@ -1,7 +1,7 @@
-import { type RemoteOpenTarget } from "@t3tools/contracts";
-import { isLocalLoopbackHost, isSharedAddressSpaceHost } from "@t3tools/shared/hostClassification";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
+import { type RemoteOpenTarget } from "@rs3/contracts";
+import { isLocalLoopbackHost, isSharedAddressSpaceHost } from "@rs3/shared/hostClassification";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import * as NetService from "@rs3/shared/Net";
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -26,7 +26,7 @@ export class RemoteOpenTargets extends Context.Service<
     /** Waits for an expired value's refresh instead of answering stale. */
     readonly resolveSettledTargets: () => Effect.Effect<ReadonlyArray<RemoteOpenTarget>>;
   }
->()("t3/environment/RemoteOpenTargets") {}
+>()("rs3/environment/RemoteOpenTargets") {}
 
 /** @public */
 export const make = Effect.gen(function* () {

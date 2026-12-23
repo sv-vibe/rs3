@@ -14,7 +14,7 @@ import {
   RuntimeMode,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -180,7 +180,7 @@ const seedUnknownOwnerSubagent = (
 
 const makeSeededThreadsLayer = () => {
   const layerBase = McpToolkitSupport.makeMcpTestBaseLayer({
-    prefix: "t3-mcp-tool-access-",
+    prefix: "rs3-mcp-tool-access-",
     name: "mcp-tool-access",
     environmentDescriptor: descriptorOf(here, "Here"),
   });

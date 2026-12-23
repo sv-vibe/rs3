@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { EnvironmentId, ThreadId, type ThreadPullRequestLink } from "@t3tools/contracts";
-import { COMPOSER_CONTEXT_CLIPBOARD_MIME } from "@t3tools/shared/composerContextClipboard";
+import { EnvironmentId, ThreadId, type ThreadPullRequestLink } from "@rs3/contracts";
+import { COMPOSER_CONTEXT_CLIPBOARD_MIME } from "@rs3/shared/composerContextClipboard";
 
 import { toastManager } from "../components/ui/toast";
 import { copyActiveReference, resolveActiveReferenceCopyTarget } from "../lib/copyThreadReference";
@@ -35,7 +35,7 @@ describe("writeTextToClipboard", () => {
     const items = write.mock.calls[0]![0] as Array<{ data: Record<string, Blob> }>;
     const html = await items[0]!.data["text/html"]!.text();
     expect(html).toContain(rich);
-    expect(html).toContain("data-t3-context-fragment=");
+    expect(html).toContain("data-rs3-context-fragment=");
   });
 });
 
@@ -251,7 +251,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
       }),
     ).toMatchObject({
       kind: "thread",
-      value: "t3code://threads/env-1/side-1",
+      value: "rs3://threads/env-1/side-1",
       description: "Side investigation",
       successTitle: "Thread copied",
     });
@@ -265,7 +265,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
       }),
     ).toMatchObject({
       kind: "thread",
-      value: "t3code://threads/env-1/thread-1",
+      value: "rs3://threads/env-1/thread-1",
     });
 
     expect(

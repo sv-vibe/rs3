@@ -2,8 +2,8 @@ import {
   isClearComposerCommand,
   isForkComposerCommand,
   parseSideChatCommand,
-} from "@t3tools/shared/composerTrigger";
-import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
+} from "@rs3/shared/composerTrigger";
+import { isUsageLimitsCommand } from "@rs3/shared/usageLimits";
 import { msg } from "gt-i18n";
 
 export const FORK_UNAVAILABLE = msg("Cannot fork from the last response.");

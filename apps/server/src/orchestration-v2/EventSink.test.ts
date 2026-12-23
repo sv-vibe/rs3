@@ -27,8 +27,8 @@ import {
   type OrchestrationV2ProviderThread,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@rs3/contracts";
+import type * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as DateTime from "effect/DateTime";
@@ -904,7 +904,7 @@ describe("EventSinkV2 batching and isolation", () => {
         Effect.withTracerEnabled(true),
         Effect.provideService(
           ConfigProvider.ConfigProvider,
-          ConfigProvider.fromUnknown({ T3CODE_PROVIDER_COMMIT_BATCHING: true }),
+          ConfigProvider.fromUnknown({ RS3_PROVIDER_COMMIT_BATCHING: true }),
         ),
       );
     },

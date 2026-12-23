@@ -1,4 +1,4 @@
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -13,7 +13,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
-import { type DatabaseMigrationProgress, DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts";
+import { type DatabaseMigrationProgress, DEFAULT_CLIENT_SETTINGS } from "@rs3/contracts";
 
 import * as DesktopAssets from "../app/DesktopAssets.ts";
 
@@ -151,7 +151,7 @@ export class DesktopWindow extends Context.Service<
     readonly runMainContentsCommand: (command: MainWindowContentsCommand) => Effect.Effect<void>;
     readonly syncAppearance: Effect.Effect<void>;
   }
->()("@t3tools/desktop/window/DesktopWindow") {}
+>()("@rs3/desktop/window/DesktopWindow") {}
 
 const { logInfo: logWindowInfo, logWarning: logWindowWarning } =
   makeComponentLogger("desktop-window");
@@ -547,7 +547,7 @@ export const make = Effect.gen(function* () {
     DesktopWindowError
   > {
     if (yield* Ref.get(desktopState.quitting)) return Option.none();
-    const applicationUrl = getDesktopUrl(environment.isDevelopment);
+    const applicationUrl = getDesktopUrl(environment.isDevelopment, environment.isNightly);
     const iconPaths = yield* assets.iconPaths;
     const iconOption = getIconOption(iconPaths, environment.platform);
     shouldUseDarkColors = yield* electronTheme.shouldUseDarkColors;
@@ -1197,7 +1197,7 @@ export const make = Effect.gen(function* () {
     const detachRemoteRequestHeaders = installMainWindowRemoteRequestHeaderPolicy(
       window.webContents.session,
       {
-        desktopOrigin: getDesktopOrigin(environment.isDevelopment),
+        desktopOrigin: getDesktopOrigin(environment.isDevelopment, environment.isNightly),
         mainWebContentsId: window.webContents.id,
 
         devServerOrigin: Option.getOrUndefined(

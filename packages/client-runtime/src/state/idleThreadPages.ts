@@ -1,4 +1,4 @@
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef } from "@rs3/contracts";
 import type { Atom, AtomRegistry } from "effect/reactivity";
 
 import { threadKey } from "./entities.ts";

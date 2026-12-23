@@ -20,9 +20,9 @@ import type {
   IssueState,
   IssueTemplate,
   PullRequestState,
-} from "@t3tools/contracts";
-import { decodeJsonResult } from "@t3tools/shared/schemaJson";
-import type { TrackerIssueSummary } from "@t3tools/source-control-core/server/IssueTracker";
+} from "@rs3/contracts";
+import { decodeJsonResult } from "@rs3/shared/schemaJson";
+import type { TrackerIssueSummary } from "@rs3/source-control-core/server/IssueTracker";
 
 import { gitLabAvatarUrl } from "./gitLabAvatar.ts";
 

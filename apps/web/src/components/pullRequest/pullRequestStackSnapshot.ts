@@ -1,4 +1,4 @@
-import type { PullRequestStack } from "@t3tools/contracts";
+import type { PullRequestStack } from "@rs3/contracts";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "~/i18n/messages";

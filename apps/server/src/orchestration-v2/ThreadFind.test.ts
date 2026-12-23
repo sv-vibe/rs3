@@ -17,7 +17,7 @@ import {
   ProviderInstanceId,
   ThreadId,
   type OrchestrationV2DomainEvent,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -26,7 +26,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as PlatformError from "effect/PlatformError";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import * as Statement from "effect/sql/Statement";
 import * as Tracer from "effect/Tracer";
 
@@ -411,7 +411,7 @@ describe("V2 thread find", () => {
         return {
           ...item(id, ordinal, ""),
           type: "dynamic_tool" as const,
-          toolName: "mcp__t3-code__html_render",
+          toolName: "mcp__rs3-code__html_render",
           input: { html: "hidden.example" },
           output: { htmlRender: { attachmentId, title: "Report", height: 140 } },
         };
@@ -452,7 +452,7 @@ describe("V2 thread find", () => {
     }).pipe(
       Effect.provide(
         layerTest.pipe(
-          Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-find-" })),
+          Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "rs3-find-" })),
           Layer.provideMerge(NodeServices.layer),
         ),
       ),

@@ -3,7 +3,7 @@ import {
   ENVIRONMENT_NAME_MAX_LENGTH,
   type EnvironmentId,
   type ServerConfig,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { useRef, useState } from "react";
 import { T, useGT } from "gt-react";
 
@@ -45,7 +45,7 @@ function RenameEnvironmentForm({
     serverConfig === null
       ? gt`Connect to this environment to rename it.`
       : serverConfig.environment.capabilities.environmentName !== true
-        ? gt`Update T3 Code on this environment to rename it.`
+        ? gt`Update rs3 on this environment to rename it.`
         : !canWriteSettings
           ? gt`Your session on this environment cannot change its settings.`
           : null;

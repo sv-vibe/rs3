@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
+import { scopeThreadRef } from "@rs3/client-runtime/environment";
+import { parseThreadKey, threadKey } from "@rs3/client-runtime/state/entities";
 import { pipe } from "effect/Function";
 import { Atom } from "effect/reactivity";
 import type {
@@ -8,7 +8,7 @@ import type {
   OrchestrationV2ThreadShell,
   ScopedThreadRef,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   useRouter,
   type AnyRouter,
@@ -19,7 +19,7 @@ import {
   formatAssistantCitationHref,
   MAX_CITATION_HREF_LENGTH,
   parseAssistantCitationHref,
-} from "@t3tools/shared/assistantCitations";
+} from "@rs3/shared/assistantCitations";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Result from "effect/Result";
 import { useEffect } from "react";
@@ -214,7 +214,7 @@ export function useSideChatCitationReveal(
   const environmentId = routeThreadRef?.environmentId;
   const threadId = routeThreadRef?.threadId;
   const sideChatThreadId = sourceRef?.threadId;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves a side chat quote's router location and parent right panel once per activation, including after its shell loads
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- moves a side chat quote's router location and parent right panel once per activation, including after its shell loads
   useEffect(() => {
     if (
       environmentId === undefined ||

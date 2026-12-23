@@ -1,14 +1,14 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "A large GBK draft attachment previews the same text as a small one",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    await t3.project("demo");
-    await t3.open();
+  async ({ rs3, app, browser, screen }) => {
+    await rs3.project("demo");
+    await rs3.open();
 
     const input = '[data-chat-composer-form] input[type="file"]';
     await browser.locator(input).waitFor({ state: "attached" });

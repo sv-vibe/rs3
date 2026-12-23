@@ -7,8 +7,8 @@ import {
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItemStatus,
   type ThreadId,
-} from "@t3tools/contracts";
-import { copySorted } from "@t3tools/shared/Array";
+} from "@rs3/contracts";
+import { copySorted } from "@rs3/shared/Array";
 
 import { sideThreadKindOf } from "../sideThread.ts";
 import {

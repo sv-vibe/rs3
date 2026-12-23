@@ -1,13 +1,13 @@
 import { useMessages, msg, plural, part } from "gt-react";
 
-import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
+import { pastedSecretReferenceFiles } from "@rs3/client-runtime/secret-request";
 import type { ChatComposerProps } from "./ChatComposer";
 import {
   type ComposerContextRecord,
   type EnvironmentId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type ThreadContextRecord,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   type ComposerFileAttachment,
   type ComposerThreadDraftState,
@@ -31,14 +31,14 @@ import type { PendingUserInputProgress } from "../../pendingUserInput";
 import { type PendingUserInput } from "../../session-logic";
 import { type ReviewCommentContext } from "../../reviewCommentContext";
 import { collapseExpandedComposerCursor } from "../../composer-logic";
-import { restoreTrailingTokenSpace } from "@t3tools/shared/composerInlineTokens";
-import { collectComposerPromptInlineTokens } from "@t3tools/client-runtime/composer-editor/mentions";
+import { restoreTrailingTokenSpace } from "@rs3/shared/composerInlineTokens";
+import { collectComposerPromptInlineTokens } from "@rs3/client-runtime/composer-editor/mentions";
 import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachments";
 import { compressImageForStash } from "../../lib/imageCompression";
 import {
   formatInlineContextReference,
   removeInlineContextReference,
-} from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@rs3/client-runtime/composer-editor/inline-context-references";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import { isContextMenuOpen } from "../../contextMenuFallback";
 import { pendingDraftWork } from "./pendingDraftWork";
@@ -61,7 +61,7 @@ import { composerImageDedupKey } from "./composerAttachmentFiles";
 import {
   replaceComposerContextReferences,
   toKindScopedComposerContextId,
-} from "@t3tools/shared/composerContextReferences";
+} from "@rs3/shared/composerContextReferences";
 import { registerCommands } from "../../shortcuts/dispatcher";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../../terminalUiStateStore";
 import { toastManager } from "../ui/toast";
@@ -929,7 +929,7 @@ export function useComposerStash(input: {
       ).terminalOpen,
     ),
   }));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the capture-phase stash shortcut with the command registry while the composer is mounted
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- registers the capture-phase stash shortcut with the command registry while the composer is mounted
   useEffect(() => {
     if (hiddenThread) return;
     return registerCommands(

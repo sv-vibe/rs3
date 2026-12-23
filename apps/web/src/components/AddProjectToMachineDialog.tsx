@@ -1,26 +1,26 @@
-import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { pastedSecretReferenceFiles } from "@rs3/client-runtime/secret-request";
+import { thrownErrorMessage } from "@rs3/client-runtime/errors";
 import { useParams } from "@tanstack/react-router";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef } from "@rs3/client-runtime/environment";
 import {
   getAddProjectInitialQuery,
   getCloneDestinationPath,
   getCloneDirectoryPath,
   projectSubdirectory,
-} from "@t3tools/client-runtime/operations/projects";
-import { resolvePastedPath } from "@t3tools/shared/path";
+} from "@rs3/client-runtime/operations/projects";
+import { resolvePastedPath } from "@rs3/shared/path";
 import {
   type EnvironmentId,
   type ProjectIgnoredFile,
   type ScopedProjectRef,
   resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   type CloneProtocol,
   cloneUrlForProtocol,
   cloneUrlProtocol,
   withoutRemoteUrlCredentials,
-} from "@t3tools/shared/cloneUrl";
+} from "@rs3/shared/cloneUrl";
 import { ArrowRightIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { useMessages, T, useGT, Var, plural, part } from "gt-react";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { ModelCapabilities } from "@t3tools/contracts";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { createModelCapabilities } from "@t3tools/shared/model";
+import type { ModelCapabilities } from "@rs3/contracts";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import { createModelCapabilities } from "@rs3/shared/model";
 import * as Effect from "effect/Effect";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
@@ -117,11 +117,11 @@ describe("ProviderCommandNotFoundError", () => {
 
 describe("resolveProviderProbeTimeoutMs", () => {
   it.each(["codex"])("uses only %s's readiness override", (provider) => {
-    const key = `T3CODE_${provider.toUpperCase()}_PROBE_TIMEOUT_MS`;
+    const key = `RS3_${provider.toUpperCase()}_PROBE_TIMEOUT_MS`;
     expect(resolveProviderProbeTimeoutMs(provider, 25000, { [key]: "60000" })).toBe(60000);
     expect(resolveProviderProbeTimeoutMs(provider, 25000, { [key]: "1000" })).toBe(25000);
     expect(
-      resolveProviderProbeTimeoutMs(provider, 25000, { T3CODE_OTHER_PROBE_TIMEOUT_MS: "60000" }),
+      resolveProviderProbeTimeoutMs(provider, 25000, { RS3_OTHER_PROBE_TIMEOUT_MS: "60000" }),
     ).toBe(25000);
   });
 });

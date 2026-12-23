@@ -1,4 +1,4 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { thrownErrorMessage } from "@rs3/client-runtime/errors";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { useMessages, msg } from "gt-react";
 import {
@@ -6,8 +6,8 @@ import {
   type ProjectListEntriesResult,
   ProjectReadFileError,
   type ProjectReadFileResult,
-  T3_PROJECT_FILE_NAME,
-} from "@t3tools/contracts";
+  RS3_PROJECT_FILE_NAME,
+} from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -17,10 +17,10 @@ import type { MessageResolver } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
-import type { OptimisticProjectFile } from "@t3tools/client-runtime/state/projects";
+import type { OptimisticProjectFile } from "@rs3/client-runtime/state/projects";
 import { useProjectPathSearch } from "~/state/queries";
-import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
-import { fileContentRevision } from "@t3tools/shared/fileContentRevision";
+import { revisionedQuery } from "@rs3/client-runtime/state/revisionedQuery";
+import { fileContentRevision } from "@rs3/shared/fileContentRevision";
 
 const EMPTY_PROJECT_FILE_PATH = "";
 const EMPTY_PROJECT_ENTRIES_QUERY_ATOM = Atom.make(
@@ -84,7 +84,7 @@ export function getProjectFileQueryAtom(
     input: {
       cwd,
       relativePath: relativePath ?? EMPTY_PROJECT_FILE_PATH,
-      ...(relativePath === T3_PROJECT_FILE_NAME ? { allowMissing: true } : {}),
+      ...(relativePath === RS3_PROJECT_FILE_NAME ? { allowMissing: true } : {}),
     },
   });
 }

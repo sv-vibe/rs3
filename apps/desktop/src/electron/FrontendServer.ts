@@ -13,8 +13,8 @@ import {
   frontendFingerprint,
   frontendProof,
   isDevProxiedPath,
-} from "@t3tools/shared/devProxy";
-import { isPrivateNetworkHost, isWildcardHost } from "@t3tools/shared/hostClassification";
+} from "@rs3/shared/devProxy";
+import { isPrivateNetworkHost, isWildcardHost } from "@rs3/shared/hostClassification";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schedule from "effect/Schedule";

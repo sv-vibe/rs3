@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { RunId, type OrchestrationV2ThreadProjection } from "@t3tools/contracts";
+import { RunId, type OrchestrationV2ThreadProjection } from "@rs3/contracts";
 
 import {
   canForkProjectedAssistantItem,
@@ -104,7 +104,7 @@ describe("thread workflows", () => {
   });
 
   it("keeps provider switching after the next-turn selection moved to another provider", () => {
-    // t3_thread_configure saves the new provider before any turn runs on it.
+    // rs3_thread_configure saves the new provider before any turn runs on it.
     const projection = {
       thread: {
         id: "thread",

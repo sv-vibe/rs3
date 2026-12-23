@@ -5,15 +5,15 @@ import type {
   ServerProvider,
   ServerProviderUsageWindow,
   ThreadId,
-} from "@t3tools/contracts";
-import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+} from "@rs3/contracts";
+import type { ProviderInstance } from "@rs3/provider-core/server/driver";
 import {
   type UsageReport,
   usageProbeTime,
   usageReports,
   workspaceUsage,
-} from "@t3tools/provider-core/server/usageLimits";
-import { exhaustedUsageWindow, windowLimitsModel } from "@t3tools/shared/usageLimits";
+} from "@rs3/provider-core/server/usageLimits";
+import { exhaustedUsageWindow, windowLimitsModel } from "@rs3/shared/usageLimits";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -386,7 +386,7 @@ export class DelegateLaunches extends Context.Service<
     ) => Effect.Effect<void>;
     readonly finish: (attemptId: RunAttemptId, succeeded: boolean) => Effect.Effect<void>;
   }
->()("t3/orchestration-v2/DelegateLaunches") {}
+>()("rs3/orchestration-v2/DelegateLaunches") {}
 
 const make = Effect.gen(function* () {
   const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
@@ -407,7 +407,7 @@ const make = Effect.gen(function* () {
     if (instance?.driverKind === "opencode") return { key: `opencode:\0${id}`, provider: cached };
     if (!instance || !binding) return { key: individual, provider: cached };
     const shared = `binding:\0${instance.driverKind}\0${binding.owner}\0${instance.usageLimitKey ?? binding.key}`;
-    if (binding.owner === "t3")
+    if (binding.owner === "rs3")
       return { key: shared, provider: cached ?? (yield* instance.snapshot.getSnapshot) };
     // The driver can confirm a new login before registry enrichment finishes.
     const provider = yield* instance.snapshot.getSnapshot;

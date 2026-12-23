@@ -1,12 +1,12 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@rs3/contracts";
 import {
   isLocalLoopbackHost,
   isLoopbackHost,
   isPrivateNetworkHost,
   isWildcardHost,
-} from "@t3tools/shared/hostClassification";
+} from "@rs3/shared/hostClassification";
 
-import type { ConnectionTarget } from "@t3tools/client-runtime/connection";
+import type { ConnectionTarget } from "@rs3/client-runtime/connection";
 
 import { isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
 import { isElectron } from "~/env";

@@ -2,7 +2,7 @@ import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -50,6 +50,6 @@ describe("orchestration protocol compatibility", () => {
       descriptor(ORCHESTRATION_PROTOCOL_VERSION - 1),
     );
     expect(error).toMatchObject({ reason: "unsupported", serverVersionMismatch: true });
-    expect(error?.message).toContain("Reinstall a compatible T3 Code package");
+    expect(error?.message).toContain("Reinstall a compatible rs3 package");
   });
 });

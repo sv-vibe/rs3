@@ -8,16 +8,16 @@ import type {
   HostPressureLevel,
   HostPressureSevereSince,
   HostResourcesSnapshot,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   CALM_HOST_PRESSURE,
   HOST_PRESSURE_KINDS,
   hostPressureRanking,
   ThreadId,
-} from "@t3tools/contracts";
-import * as AgentScope from "@t3tools/shared/AgentScope";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
+} from "@rs3/contracts";
+import * as AgentScope from "@rs3/shared/AgentScope";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import { windowsPowerShellPath } from "@rs3/shared/windowsSystem";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -48,7 +48,7 @@ export class HostResources extends Context.Service<
     /** The latest pressure, sampling once when nobody listens. */
     readonly readPressure: Effect.Effect<HostPressure>;
   }
->()("t3/resourceTelemetry/HostResources") {}
+>()("rs3/resourceTelemetry/HostResources") {}
 
 interface HostCpuSample {
   readonly times: {
@@ -74,7 +74,7 @@ export const HostSystemProbes = Context.Reference<{
   readonly freemem: () => number;
   readonly loadavg: () => ReadonlyArray<number>;
   readonly availableParallelism: () => number;
-}>("t3/resourceTelemetry/HostResources/HostSystemProbes", {
+}>("rs3/resourceTelemetry/HostResources/HostSystemProbes", {
   defaultValue: () => ({
     statfs: (path) => NodeFSP.statfs(path),
     realpath: (path) => NodeFSP.realpath(path),
@@ -251,7 +251,7 @@ const cpuPsiLevel = (previous: HostPressureLevel, cpuSome: number) =>
 
 /**
  * Waiting work counts as CPU overload only while the CPUs are nearly all busy, with the same
- * hysteresis. Load also counts disk waits, and host PSI also counts a cgroup outside T3 held at
+ * hysteresis. Load also counts disk waits, and host PSI also counts a cgroup outside rs3 held at
  * its own cpu.max.
  */
 function whileCpusBusy(
@@ -274,7 +274,7 @@ function diskLevel(previous: HostPressureLevel, free: number, total: number): Ho
 
 /**
  * `full` means every task waited. The agents slice is throttled first, so it gets looser
- * thresholds. Host PSI also rises for a cgroup outside T3 stalled at its own limit, so it counts
+ * thresholds. Host PSI also rises for a cgroup outside rs3 stalled at its own limit, so it counts
  * only while memory is short. An unreadable kind keeps its level.
  */
 export function nextPressureLevels(
@@ -378,7 +378,7 @@ const MAX_IN_FLIGHT_OPTIONAL_PROBES = 1;
 export interface DiscoveredMount {
   readonly mount: string;
   readonly label?: string;
-  readonly isT3Storage: boolean;
+  readonly isRs3Storage: boolean;
   readonly isWslDrive?: boolean;
 }
 
@@ -459,12 +459,12 @@ const prefersMountCandidate = (
 
 /**
  * Local storage mounts from Linux `/proc/self/mountinfo`, deduplicated across bind mounts and
- * btrfs subvolumes. Matches `t3Dirs` before deduplicating so a bind mount such as
- * `~/.t3 -> /work/.t3` maps back to `/work`.
+ * btrfs subvolumes. Matches `rs3Dirs` before deduplicating so a bind mount such as
+ * `~/.rs3 -> /work/.rs3` maps back to `/work`.
  */
 export function parseLinuxMounts(
   mountInfo: string,
-  t3Dirs: ReadonlyArray<string>,
+  rs3Dirs: ReadonlyArray<string>,
 ): ReadonlyArray<DiscoveredMount> {
   interface RawLinuxMount {
     readonly mount: string;
@@ -506,14 +506,14 @@ export function parseLinuxMounts(
   }
   const visible = [...visibleByMount.values()];
 
-  const t3Keys = new Set<string>();
-  for (const dir of t3Dirs) {
+  const rs3Keys = new Set<string>();
+  for (const dir of rs3Dirs) {
     let deepest: RawLinuxMount | null = null;
     for (const entry of visible) {
       if (!posixPathContains(entry.mount, dir)) continue;
       if (deepest === null || entry.mount.length > deepest.mount.length) deepest = entry;
     }
-    if (deepest !== null) t3Keys.add(deepest.key);
+    if (deepest !== null) rs3Keys.add(deepest.key);
   }
 
   const kept = new Map<string, RawLinuxMount>();
@@ -521,9 +521,9 @@ export function parseLinuxMounts(
     if (!LINUX_STORAGE_FS_TYPES.has(entry.fsType) && !entry.isWslDrive) continue;
     if (/^\/dev\/(?:loop|zram|ram|sr)\d*/.test(entry.source)) continue;
     if (entry.options.includes("ro") && entry.mount !== "/") continue;
-    const isT3 = t3Keys.has(entry.key);
+    const isRs3 = rs3Keys.has(entry.key);
     if (
-      !isT3 &&
+      !isRs3 &&
       !posixPathContains("/run/media", entry.mount) &&
       LINUX_IGNORED_MOUNT_PREFIXES.some((prefix) => posixPathContains(prefix, entry.mount))
     ) {
@@ -537,7 +537,7 @@ export function parseLinuxMounts(
 
   return [...kept.values()].map((entry) => ({
     mount: entry.mount,
-    isT3Storage: t3Keys.has(entry.key),
+    isRs3Storage: rs3Keys.has(entry.key),
     ...(entry.isWslDrive ? { isWslDrive: true } : {}),
   }));
 }
@@ -556,7 +556,7 @@ const darwinMountDedupKey = (device: string, fsType: string) => {
  */
 export function parseDarwinMounts(
   output: string,
-  t3Dirs: ReadonlyArray<string>,
+  rs3Dirs: ReadonlyArray<string>,
 ): ReadonlyArray<DiscoveredMount> {
   interface RawDarwinMount {
     readonly device: string;
@@ -584,14 +584,14 @@ export function parseDarwinMounts(
     });
   }
 
-  const t3Keys = new Set<string>();
-  for (const dir of t3Dirs) {
+  const rs3Keys = new Set<string>();
+  for (const dir of rs3Dirs) {
     let deepest: RawDarwinMount | null = null;
     for (const entry of parsed) {
       if (!posixPathContains(entry.mount, dir)) continue;
       if (deepest === null || entry.mount.length > deepest.mount.length) deepest = entry;
     }
-    if (deepest !== null) t3Keys.add(deepest.key);
+    if (deepest !== null) rs3Keys.add(deepest.key);
   }
 
   const kept = new Map<string, RawDarwinMount>();
@@ -600,8 +600,8 @@ export function parseDarwinMounts(
     if (!entry.flags.has("local")) continue;
     if (entry.flags.has("nobrowse")) continue;
     if (entry.flags.has("read-only") && entry.mount !== "/") continue;
-    const isT3 = t3Keys.has(entry.key);
-    if (entry.mount !== "/" && !entry.mount.startsWith("/Volumes/") && !isT3) continue;
+    const isRs3 = rs3Keys.has(entry.key);
+    if (entry.mount !== "/" && !entry.mount.startsWith("/Volumes/") && !isRs3) continue;
     const existing = kept.get(entry.key);
     if (
       existing === undefined ||
@@ -618,7 +618,7 @@ export function parseDarwinMounts(
     return {
       mount: entry.mount,
       ...(volumeName ? { label: volumeName } : {}),
-      isT3Storage: t3Keys.has(entry.key),
+      isRs3Storage: rs3Keys.has(entry.key),
     };
   });
 }
@@ -627,12 +627,12 @@ const windowsDriveLetter = (path: string) => /^([A-Za-z]):/.exec(path.trim())?.[
 
 function buildWindowsMounts(
   drives: ReadonlyArray<WindowsFixedDrive>,
-  t3Dirs: ReadonlyArray<string>,
+  rs3Dirs: ReadonlyArray<string>,
 ): ReadonlyArray<DiscoveredMount> {
-  const t3Letters = new Set<string>();
-  for (const dir of t3Dirs) {
+  const rs3Letters = new Set<string>();
+  for (const dir of rs3Dirs) {
     const letter = windowsDriveLetter(dir);
-    if (letter) t3Letters.add(letter);
+    if (letter) rs3Letters.add(letter);
   }
   const kept = new Map<string, DiscoveredMount>();
   for (const drive of drives) {
@@ -644,7 +644,7 @@ function buildWindowsMounts(
     kept.set(letter, {
       mount: `${letter}:\\`,
       ...(rawLabel ? { label: rawLabel } : {}),
-      isT3Storage: t3Letters.has(letter),
+      isRs3Storage: rs3Letters.has(letter),
     });
   }
   return [...kept.values()];
@@ -653,7 +653,7 @@ function buildWindowsMounts(
 /** Local fixed drives from PowerShell `[System.IO.DriveInfo]::GetDrives()` TSV output. */
 function parseWindowsDrives(
   output: string,
-  t3Dirs: ReadonlyArray<string>,
+  rs3Dirs: ReadonlyArray<string>,
 ): ReadonlyArray<DiscoveredMount> {
   const drives: Array<WindowsFixedDrive> = [];
   for (const rawLine of output.split(/\r?\n/)) {
@@ -663,7 +663,7 @@ function parseWindowsDrives(
     const label = tab === -1 ? "" : rawLine.slice(tab + 1).trim();
     drives.push({ mount, label });
   }
-  return buildWindowsMounts(drives, t3Dirs);
+  return buildWindowsMounts(drives, rs3Dirs);
 }
 
 function cgroupNumber(text: string, pattern: RegExp): number | null {
@@ -789,7 +789,7 @@ const make = Effect.fn("makeHostResources")(function* () {
   });
 
   // libuv cannot cancel started `statfs`/`realpath` calls; keep separate bounded budgets for primary
-  // T3 storage (2) and optional discovery (1) so total probes stay below libuv's 4-worker default.
+  // rs3 storage (2) and optional discovery (1) so total probes stay below libuv's 4-worker default.
   type StatfsResult = {
     readonly blocks: number;
     readonly bsize: number;
@@ -884,12 +884,12 @@ const make = Effect.fn("makeHostResources")(function* () {
     );
   };
 
-  const t3DiskDirs = [...new Set([config.baseDir, config.worktreesDir])];
+  const rs3DiskDirs = [...new Set([config.baseDir, config.worktreesDir])];
 
   // The volume under the most pressure decides, so a severe small volume is not hidden by a larger one.
   const diskSpace = Effect.gen(function* () {
     const previous = (yield* Ref.get(levels)).disk;
-    const volumes = yield* Effect.forEach(t3DiskDirs, (dir) => readDiskSpace(dir), {
+    const volumes = yield* Effect.forEach(rs3DiskDirs, (dir) => readDiskSpace(dir), {
       concurrency: MAX_IN_FLIGHT_PRIMARY_PROBES,
     });
     return pickWorstDiskSpace(previous, volumes);
@@ -897,7 +897,7 @@ const make = Effect.fn("makeHostResources")(function* () {
 
   const resolvedStorageDirs = new Map<string, string>();
 
-  // Resolve symlinked storage dirs (e.g. `~/.t3 -> /work/.t3`) once per discovery TTL before matching mounts.
+  // Resolve symlinked storage dirs (e.g. `~/.rs3 -> /work/.rs3`) once per discovery TTL before matching mounts.
   const resolveStorageDir = (directory: string) =>
     Effect.promise<string | null>(() => {
       if (
@@ -928,7 +928,7 @@ const make = Effect.fn("makeHostResources")(function* () {
     );
 
   const discoverSubprocessMounts = Effect.fn("HostResources.discoverMounts")(function* () {
-    const resolvedDirs = yield* Effect.forEach(t3DiskDirs, resolveStorageDir, { concurrency: 1 });
+    const resolvedDirs = yield* Effect.forEach(rs3DiskDirs, resolveStorageDir, { concurrency: 1 });
     if (platform === "darwin") {
       const output = yield* spawner
         .string(ChildProcess.make("/sbin/mount", [], { stdin: "ignore", stderr: "ignore" }))
@@ -981,7 +981,9 @@ const make = Effect.fn("makeHostResources")(function* () {
   const discoverMounts = Effect.gen(function* () {
     if (platform === "linux") {
       // Read Linux mountinfo fresh so unmounted drives disappear immediately instead of probing their parent.
-      const resolvedDirs = yield* Effect.forEach(t3DiskDirs, resolveStorageDir, { concurrency: 1 });
+      const resolvedDirs = yield* Effect.forEach(rs3DiskDirs, resolveStorageDir, {
+        concurrency: 1,
+      });
       return parseLinuxMounts(yield* readFile("/proc/self/mountinfo"), resolvedDirs);
     }
     // Await from a scope-owned fiber: the sample deadline would otherwise interrupt the lookup, so a
@@ -992,19 +994,21 @@ const make = Effect.fn("makeHostResources")(function* () {
 
   const sampleDisks = Effect.gen(function* () {
     const previous = (yield* Ref.get(levels)).disk;
-    const primaryStats = yield* Effect.forEach(t3DiskDirs, (dir) => readDiskSpace(dir), {
+    const primaryStats = yield* Effect.forEach(rs3DiskDirs, (dir) => readDiskSpace(dir), {
       concurrency: MAX_IN_FLIGHT_PRIMARY_PROBES,
     });
     const disk = pickWorstDiskSpace(previous, primaryStats);
-    const statsByPath = new Map(t3DiskDirs.map((dir, index) => [dir, primaryStats[index] ?? null]));
+    const statsByPath = new Map(
+      rs3DiskDirs.map((dir, index) => [dir, primaryStats[index] ?? null]),
+    );
     let mounts: ReadonlyArray<DiscoveredMount> = [];
-    // Reserve primary slots strictly for `t3DiskDirs`; run all optional discovery and mount probes
-    // (T3-first) under one shared deadline so slow drives never starve pressure checks or the 5 s RPC.
+    // Reserve primary slots strictly for `rs3DiskDirs`; run all optional discovery and mount probes
+    // (rs3-first) under one shared deadline so slow drives never starve pressure checks or the 5 s RPC.
     yield* Effect.gen(function* () {
       const discovered = yield* discoverMounts;
       mounts = [
-        ...discovered.filter((entry) => entry.isT3Storage),
-        ...discovered.filter((entry) => !entry.isT3Storage),
+        ...discovered.filter((entry) => entry.isRs3Storage),
+        ...discovered.filter((entry) => !entry.isRs3Storage),
       ].slice(0, MAX_REPORTED_DISKS);
       const optionalMounts = mounts
         .filter((entry) => !statsByPath.has(entry.mount))
@@ -1031,13 +1035,13 @@ const make = Effect.fn("makeHostResources")(function* () {
         ...(entry.label ? { label: entry.label } : {}),
         freeBytes: stats.free,
         totalBytes: stats.total,
-        ...(entry.isT3Storage ? { isT3Storage: true } : {}),
+        ...(entry.isRs3Storage ? { isRs3Storage: true } : {}),
         ...(entry.isWslDrive ? { isWslDrive: true } : {}),
       });
     }
     disks.sort((left, right) => {
-      const t3Delta = Number(right.isT3Storage === true) - Number(left.isT3Storage === true);
-      if (t3Delta !== 0) return t3Delta;
+      const rs3Delta = Number(right.isRs3Storage === true) - Number(left.isRs3Storage === true);
+      if (rs3Delta !== 0) return rs3Delta;
       if (right.totalBytes !== left.totalBytes) return right.totalBytes - left.totalBytes;
       return left.mount.localeCompare(right.mount);
     });
@@ -1146,7 +1150,7 @@ const make = Effect.fn("makeHostResources")(function* () {
         ? probes.loadavg()[0]! / Math.max(1, probes.availableParallelism())
         : null;
     const previous = yield* Ref.get(levels);
-    // Host PSI also counts tasks a cgroup outside T3 holds back at its own cpu.max, so a level it
+    // Host PSI also counts tasks a cgroup outside rs3 holds back at its own cpu.max, so a level it
     // would raise is checked against the CPUs and the quotas the server itself has.
     const cgroup =
       cpuSome !== null && cpuPsiLevel(previous.cpu, cpuSome) !== "none"

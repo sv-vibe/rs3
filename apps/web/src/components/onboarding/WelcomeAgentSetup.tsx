@@ -1,5 +1,5 @@
-import type { ServerProvider } from "@t3tools/contracts";
-import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client-runtime/state/provider-instance-display";
+import type { ServerProvider } from "@rs3/contracts";
+import { resolveProviderInstanceDisplayName as agentName } from "@rs3/client-runtime/state/provider-instance-display";
 import { CheckIcon } from "lucide-react";
 import { T } from "gt-react";
 import type { ReactNode } from "react";

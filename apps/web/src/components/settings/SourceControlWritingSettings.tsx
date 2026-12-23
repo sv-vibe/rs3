@@ -5,13 +5,13 @@ import {
   type ProviderInstanceId,
   type ServerSettings,
   type SourceControlWritingStyleMode,
-} from "@t3tools/contracts";
-import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
-import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
+} from "@rs3/contracts";
+import { DEFAULT_UNIFIED_SETTINGS } from "@rs3/contracts/settings";
+import { createModelSelection, pickModelSelection } from "@rs3/shared/model";
 import {
   resolveReviewGuideModelSelection,
   resolveSourceControlWriterModelSelection,
-} from "@t3tools/shared/serverSettings";
+} from "@rs3/shared/serverSettings";
 import { msg, T, useGT, useMessages } from "gt-react";
 
 import {
@@ -352,7 +352,7 @@ export function SourceControlWritingSettingsSection() {
             serverScoped
             settingKeys={["reviewGuideModelSelection"]}
             {...setting("review-guide-model")}
-            description={gt`Review guides need access to the checkout. If the writer model cannot read it, T3 Code uses an available OpenCode instance.`}
+            description={gt`Review guides need access to the checkout. If the writer model cannot read it, rs3 uses an available OpenCode instance.`}
             control={
               !hasServerTargets ? (
                 <span className="text-sm text-muted-foreground">

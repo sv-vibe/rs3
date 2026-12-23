@@ -1,6 +1,6 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@rs3/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@rs3/client-runtime/source-control-clients";
 import { type M, useMessages, T, useGT, select } from "gt-react";
 import { ArrowLeftIcon, ExternalLinkIcon } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent } from "react";

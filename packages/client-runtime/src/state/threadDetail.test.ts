@@ -14,7 +14,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -526,7 +526,7 @@ const checkpoint = (ordinal: number): OrchestrationV2Checkpoint => ({
   parentCheckpointId: null,
   ordinalWithinScope: ordinal,
   appRunOrdinal: ordinal,
-  ref: CheckpointRef.make(`refs/t3/checkpoint-${ordinal}`),
+  ref: CheckpointRef.make(`refs/rs3/checkpoint-${ordinal}`),
   status: "ready",
   files: [],
   capturedAt: v2Now,

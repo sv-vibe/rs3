@@ -1,4 +1,4 @@
-import { EnvironmentId, type ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
+import { EnvironmentId, type ExecutionEnvironmentDescriptor } from "@rs3/contracts";
 import * as Schema from "effect/Schema";
 
 import { MarkedText } from "../errors/translatable.ts";

@@ -1,7 +1,7 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@rs3/contracts";
 import { it as effectIt } from "@effect/vitest";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { PullRequestAnswerHandlers } from "@t3tools/client-runtime/state/pull-requests";
+import type { EnvironmentProject } from "@rs3/client-runtime/state/shell";
+import type { PullRequestAnswerHandlers } from "@rs3/client-runtime/state/pull-requests";
 import {
   EnvironmentId,
   ProjectId,
@@ -10,7 +10,7 @@ import {
   type PullRequestListInput,
   type PullRequestListResult,
   type PullRequestSummary,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import * as TestClock from "effect/testing/TestClock";
 import * as Effect from "effect/Effect";
@@ -37,9 +37,8 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
   },
 }));
 vi.mock("../rpc/atomRegistry", () => ({ appAtomRegistry: registry }));
-vi.mock("@t3tools/client-runtime/state/pull-requests", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@t3tools/client-runtime/state/pull-requests")>();
+vi.mock("@rs3/client-runtime/state/pull-requests", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@rs3/client-runtime/state/pull-requests")>();
   return {
     ...actual,
     createPullRequestEnvironmentAtoms: (
@@ -192,7 +191,7 @@ describe("pull request list answers across a reload", () => {
       provider: SourceControlProviderKind.make("gitlab"),
       host: "gitlab.local.test",
       projectId: ProjectId.make("project-1"),
-      projectTitle: "t3code",
+      projectTitle: "rs3",
       repository: "pingdotgg/t3code",
       number,
       title: `Pull request ${number}`,
@@ -224,7 +223,7 @@ describe("pull request list answers across a reload", () => {
           detail: null,
         },
       ],
-      errors: [{ projectId: ProjectId.make("project-1"), projectTitle: "t3code", message: "boom" }],
+      errors: [{ projectId: ProjectId.make("project-1"), projectTitle: "rs3", message: "boom" }],
       truncated: true,
       nextCursors: { "pingdotgg/t3code": "cursor-1" },
     }) as PullRequestListResult;
@@ -280,7 +279,7 @@ describe("pull request list answers across a reload", () => {
   const project: EnvironmentProject = {
     id: checkout.projectId,
     environmentId: gitlabEnvironment,
-    title: "t3code",
+    title: "rs3",
     workspaceRoot: "/repo",
     repositoryIdentity: {
       canonicalKey: "gitlab.com/pingdotgg/t3code",

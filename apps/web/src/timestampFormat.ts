@@ -1,4 +1,4 @@
-import { type TimestampFormat } from "@t3tools/contracts/settings";
+import { type TimestampFormat } from "@rs3/contracts/settings";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "./i18n/messages";

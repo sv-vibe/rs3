@@ -4,7 +4,7 @@ import {
   MessageId,
   type AssistantCitation,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { useGT } from "gt-react";
 import { MessagesSquareIcon, QuoteIcon } from "lucide-react";
 import {
@@ -107,7 +107,7 @@ export function AssistantSelectionToolbar({
     action.focus({ preventScroll: true });
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the toolbar DOM node and places it beside the selection before paint; its size follows the actions shown
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- measures the toolbar DOM node and places it beside the selection before paint; its size follows the actions shown
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current;
     if (!toolbar || !selection) return;
@@ -126,12 +126,12 @@ export function AssistantSelectionToolbar({
     toolbar.style.top = `${position.y}px`;
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the working row can move the selection without a scroll or selectionchange
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- the working row can move the selection without a scroll or selectionchange
   useEffect(() => {
     if (!isWorking && toolbarRef.current) actionsRef.current?.selectionChanged();
   }, [isWorking]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to document selectionchange and keydown to track text selections in the viewport
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- subscribes to document selectionchange and keydown to track text selections in the viewport
   useEffect(() => {
     if (!viewport) return;
     const clear = () => setSelection(null);

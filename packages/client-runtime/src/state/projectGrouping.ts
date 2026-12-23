@@ -5,9 +5,9 @@ import {
   type EnvironmentId,
   type ScopedProjectRef,
   type SidebarProjectGroupingMode,
-} from "@t3tools/contracts";
-import type { ClientSettings } from "@t3tools/contracts/settings";
-import { isUncPath } from "@t3tools/shared/path";
+} from "@rs3/contracts";
+import type { ClientSettings } from "@rs3/contracts/settings";
+import { isUncPath } from "@rs3/shared/path";
 
 import type { EnvironmentProject } from "./models.ts";
 import { normalizeProjectPathForComparison, preferredPathSeparator } from "./projects.ts";

@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console, effecttsgo/global-timers -- standalone script with no Effect runtime: spawns the packaged app, prints progress, uses plain deadlines
-// Launches a packaged desktop app against a seeded T3 home, opens a thread, and checks its
+// Launches a packaged desktop app against a seeded rs3 home, opens a thread, and checks its
 // messages render. Release jobs run it so a build whose backend or bundle cannot start fails
 // before it is published.
 import * as NodeChildProcess from "node:child_process";
@@ -32,10 +32,10 @@ if (!executable)
   );
 const artifactsDir = NodePath.resolve(values["artifacts-dir"] ?? "desktop-launch-check");
 
-const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-desktop-launch-"));
-const t3Home = NodePath.join(home, "t3");
-NodeFS.mkdirSync(NodePath.join(t3Home, "userdata"), { recursive: true });
-NodeFS.copyFileSync(FIXTURE_DB, NodePath.join(t3Home, "userdata/statev2.sqlite"));
+const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "rs3-desktop-launch-"));
+const rs3Home = NodePath.join(home, "rs3");
+NodeFS.mkdirSync(NodePath.join(rs3Home, "userdata"), { recursive: true });
+NodeFS.copyFileSync(FIXTURE_DB, NodePath.join(rs3Home, "userdata/statev2.sqlite"));
 
 // Packaged builds turn off Electron's Node inspector fuse, so Playwright's `_electron.launch`
 // (which attaches through `--inspect`) never connects. Chromium's DevTools port still works.
@@ -90,8 +90,8 @@ try {
         ...process.env,
         XDG_CONFIG_HOME: NodePath.join(home, ".config"),
         XDG_DATA_HOME: NodePath.join(home, ".local/share"),
-        T3CODE_HOME: t3Home,
-        T3CODE_DISABLE_AUTO_UPDATE: "true",
+        RS3_HOME: rs3Home,
+        RS3_DISABLE_AUTO_UPDATE: "true",
       },
     },
   );
@@ -126,7 +126,7 @@ try {
   console.error(error instanceof Error ? error.message : error);
   try {
     NodeFS.mkdirSync(artifactsDir, { recursive: true });
-    const logs = NodePath.join(t3Home, "userdata/logs");
+    const logs = NodePath.join(rs3Home, "userdata/logs");
     if (NodeFS.existsSync(logs)) {
       NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
       const serverLog = NodePath.join(logs, "server-child.log");

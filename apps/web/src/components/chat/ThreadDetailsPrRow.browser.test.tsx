@@ -1,4 +1,4 @@
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentProject } from "@rs3/client-runtime/state/shell";
 import {
   EnvironmentId,
   ProjectId,
@@ -6,7 +6,7 @@ import {
   ThreadId,
   type PullRequestCheck,
   type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { DraftId } from "~/composerDraftStore";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
@@ -145,7 +145,7 @@ const scratchProject = {
   id: ProjectId.make("scratch"),
   environmentId: EnvironmentId.make("environment"),
   title: "No project",
-  workspaceRoot: "/home/user/.t3/scratch",
+  workspaceRoot: "/home/user/.rs3/scratch",
   scripts: [],
 };
 const repositoryProject = {

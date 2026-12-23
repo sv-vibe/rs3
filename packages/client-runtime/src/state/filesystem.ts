@@ -4,11 +4,11 @@ import {
   WS_METHODS,
   sessionGrantsScope,
   type SessionGrantInput,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { request } from "../rpc/client.ts";
-import { foldSearchText } from "@t3tools/shared/path";
-import { scoreQueryMatch } from "@t3tools/shared/searchRanking";
-import { graphemeCutIndex } from "@t3tools/shared/String";
+import { foldSearchText } from "@rs3/shared/path";
+import { scoreQueryMatch } from "@rs3/shared/searchRanking";
+import { graphemeCutIndex } from "@rs3/shared/String";
 import { Atom } from "effect/reactivity";
 
 import { mSource, msg } from "gt-i18n";
@@ -315,7 +315,7 @@ export function createFilesystemEnvironmentAtoms<R, E>(
       label: "environment-data:workspace:add-task-folder-repository",
       tag: WS_METHODS.workspaceAddTaskFolderRepository,
     }),
-    /** A project's `worktreeLayout` commands as its `t3.json` holds them now, and whether each is approved. */
+    /** A project's `worktreeLayout` commands as its `rs3.json` holds them now, and whether each is approved. */
     layoutCommands: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:workspace:layout-commands",
       tag: WS_METHODS.workspaceLayoutCommands,

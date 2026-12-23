@@ -1,15 +1,15 @@
 import { expect } from "e2e";
 
 import { keepTitleSeed } from "./keepTitleSeed.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "An automatic thread title keeps a Khmer conjunct intact",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    await t3.project("demo");
+  async ({ rs3, app, browser, screen }) => {
+    await rs3.project("demo");
     await browser.addInitScript(keepTitleSeed);
-    await t3.open();
+    await rs3.open();
     const prefix = "a".repeat(47);
     const composer = screen.getByRole("textbox");
     await composer.waitFor({ timeout: 120_000 });

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@rs3/contracts";
 
 import type { RemoteOpenMode } from "../../remoteOpen";
 

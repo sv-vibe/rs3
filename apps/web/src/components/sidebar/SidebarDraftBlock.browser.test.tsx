@@ -1,5 +1,5 @@
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { scopeProjectRef, scopeThreadRef } from "@rs3/client-runtime/environment";
+import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@rs3/contracts";
 import { Profiler, type DragEvent as ReactDragEvent } from "react";
 import { expect, it, vi } from "vite-plus/test";
 

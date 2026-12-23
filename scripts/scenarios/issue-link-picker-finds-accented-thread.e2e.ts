@@ -1,17 +1,17 @@
 import { expect } from "e2e";
 
 import { stubIssueDetail } from "./issue-link-picker-fixture.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "The issue link picker finds a thread title without its accent",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo");
-    await t3.thread({ project, title: "Café planning", messages: ["first"] });
+  async ({ rs3, app, browser, screen }) => {
+    const project = await rs3.project("demo");
+    await rs3.thread({ project, title: "Café planning", messages: ["first"] });
     await stubIssueDetail(browser);
 
-    await t3.open("/issues?selectedProjectId=demo&tracker=gitlab&scope=example/demo&key=42");
+    await rs3.open("/issues?selectedProjectId=demo&tracker=gitlab&scope=example/demo&key=42");
     await screen.getByText("Publish the release notes", { exact: true }).waitFor();
     await screen.getByRole("button", "Link to thread", { exact: true }).tap();
     const dialog = screen.getByRole("dialog", "Link issue to a thread");

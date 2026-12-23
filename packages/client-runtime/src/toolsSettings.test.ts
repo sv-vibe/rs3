@@ -1,11 +1,7 @@
-import {
-  suggestMcpServerName,
-  type AgentMcpServer,
-  type McpServerConfig,
-} from "@t3tools/contracts";
+import { suggestMcpServerName, type AgentMcpServer, type McpServerConfig } from "@rs3/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { isAgentMcpServerInT3 } from "./toolsSettings.ts";
+import { isAgentMcpServerInRs3 } from "./toolsSettings.ts";
 
 const transport = { type: "http", url: "https://tracker.example/mcp", headers: [] } as const;
 const agentServer = (
@@ -20,17 +16,17 @@ const agentServer = (
 });
 const saved: McpServerConfig = { enabled: true, transport };
 
-describe("isAgentMcpServerInT3", () => {
+describe("isAgentMcpServerInRs3", () => {
   it("recognizes the numbered name an import picks for a long or reserved name", () => {
     for (const [name, taken] of [
       ["a".repeat(60), new Set(["a".repeat(48)])],
-      ["t3-code", new Set(["t3-code-2"])],
+      ["rs3-code", new Set(["rs3-code-2"])],
     ] as const) {
       const server = agentServer(name);
       const imported = suggestMcpServerName(name, taken);
-      expect(isAgentMcpServerInT3(server, { [imported]: saved })).toBe(true);
+      expect(isAgentMcpServerInRs3(server, { [imported]: saved })).toBe(true);
       expect(
-        isAgentMcpServerInT3(server, {
+        isAgentMcpServerInRs3(server, {
           [imported]: { ...saved, transport: { ...transport, url: "https://other.example/mcp" } },
         }),
       ).toBe(false);
@@ -64,7 +60,7 @@ describe("isAgentMcpServerInT3", () => {
     ] as const;
     for (const [found, own, expected] of cases) {
       expect(
-        isAgentMcpServerInT3(agentServer("s", found), { s: { enabled: true, transport: own } }),
+        isAgentMcpServerInRs3(agentServer("s", found), { s: { enabled: true, transport: own } }),
       ).toBe(expected);
     }
   });

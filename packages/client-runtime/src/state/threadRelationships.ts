@@ -3,7 +3,7 @@ import {
   orchestrationV2SubagentDisplayStatus,
   type OrchestrationV2ThreadShell,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 
 import type { ThreadStructure } from "./models.ts";

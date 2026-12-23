@@ -1,19 +1,19 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "Escape cancels a sidebar thread drag without leaving Pull Requests",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo");
-    await t3.open();
+  async ({ rs3, app, browser, screen }) => {
+    const project = await rs3.project("demo");
+    await rs3.open();
     await browser.locator("[data-chat-provider-model-picker-label]").first().tap();
     await screen.getByRole("option", /Multi turn/).waitFor();
     await browser.keyboard.press("Escape");
-    const thread = await t3.thread({ project, title: "Release checklist", messages: ["Start"] });
-    await t3.open("/pull-requests");
+    const thread = await rs3.thread({ project, title: "Release checklist", messages: ["Start"] });
+    await rs3.open("/pull-requests");
     const row = `[data-sidebar-row$=":${thread.threadId}"]`;
     await browser.locator(row).waitFor();
     const start = await browser.evaluate((selector) => {

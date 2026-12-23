@@ -1,4 +1,4 @@
-import { EnvironmentId, type ServerConfigStreamEvent } from "@t3tools/contracts";
+import { EnvironmentId, type ServerConfigStreamEvent } from "@rs3/contracts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

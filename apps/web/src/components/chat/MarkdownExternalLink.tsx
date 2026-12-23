@@ -1,7 +1,7 @@
 import { GlobeIcon } from "lucide-react";
 import { Children, type ReactNode } from "react";
 
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@rs3/client-runtime/source-control-clients";
 
 import { sourceControlIcon } from "../../sourceControlPresentation";
 

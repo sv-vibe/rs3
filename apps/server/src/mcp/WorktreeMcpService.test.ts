@@ -12,8 +12,8 @@ import {
   RunId,
   ThreadId,
   WorktreeMcpHandoffInput,
-} from "@t3tools/contracts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@rs3/contracts";
+import type * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -32,7 +32,7 @@ import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
-import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
+import { TestProviderCapabilities } from "@rs3/provider-testing/capabilities";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
@@ -170,7 +170,7 @@ const makeHarness = (options: HarnessOptions = {}) => {
 
   const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
   const layerConfig = ServerConfig.layerTest(process.cwd(), {
-    prefix: "t3-worktree-mcp-test-",
+    prefix: "rs3-worktree-mcp-test-",
   }).pipe(Layer.provide(NodeServices.layer));
   const layerSettings = ServerSettings.layerTest({
     newWorktreesStartFromOrigin: false,
@@ -389,7 +389,7 @@ const runHandoff = (
 
 const decodeHandoffInput = Schema.decodeUnknownEffect(WorktreeMcpHandoffInput);
 
-describe("t3_worktree_handoff", () => {
+describe("rs3_worktree_handoff", () => {
   it.effect("rolls back a late handoff when another run has taken over the thread", () => {
     const harness = makeHarness();
     return Effect.gen(function* () {
@@ -570,7 +570,7 @@ describe("t3_worktree_handoff", () => {
   });
 });
 
-describe("t3_worktree_status", () => {
+describe("rs3_worktree_status", () => {
   // regression: #51676 status returned the recorded branch after the agent switched it in the shell
   it.effect("reports the branch Git has checked out in the thread's worktree", () => {
     const harness = makeHarness({

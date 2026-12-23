@@ -11,8 +11,8 @@ import {
   type RuntimeMode,
   type ServerProvider,
   ThreadId,
-} from "@t3tools/contracts";
-import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+} from "@rs3/contracts";
+import type { ProviderInstance } from "@rs3/provider-core/server/driver";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

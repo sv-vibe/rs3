@@ -5,13 +5,13 @@ import {
   DesktopBackendBootstrap,
   type DesktopBackendBootstrap as DesktopBackendBootstrapValue,
   DesktopTelemetryControlMessage,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   DATABASE_MIGRATION_PROGRESS_MESSAGE,
   DATABASE_MIGRATIONS_FINISHED_MESSAGE,
   DATABASE_MIGRATIONS_STARTED_MESSAGE,
-} from "@t3tools/shared/databaseMigrationLog";
-import * as NetService from "@t3tools/shared/Net";
+} from "@rs3/shared/databaseMigrationLog";
+import * as NetService from "@rs3/shared/Net";
 import { assert, describe, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
@@ -53,8 +53,8 @@ const baseConfig: DesktopBackendManager.DesktopBackendStartConfig = {
   bootstrap: {
     mode: "desktop",
     noBrowser: true,
-    port: 3773,
-    t3Home: "/tmp/t3",
+    port: 4773,
+    rs3Home: "/tmp/rs3",
     host: "127.0.0.1",
     desktopBootstrapToken: "token",
     desktopTelemetryFd: 4,
@@ -62,7 +62,7 @@ const baseConfig: DesktopBackendManager.DesktopBackendStartConfig = {
   },
   bootstrapDelivery: "fd3",
   extendEnv: true,
-  httpBaseUrl: new URL("http://127.0.0.1:3773"),
+  httpBaseUrl: new URL("http://127.0.0.1:4773"),
   captureOutput: true,
   preflightFailure: Option.none(),
 };
@@ -296,7 +296,7 @@ describe("DesktopBackendManager", () => {
       assert.isFalse((yield* instance.snapshot).ready);
       assert.deepStrictEqual(
         [...new Set(yield* Ref.get(probedUrls))],
-        ["http://127.0.0.1:3773/launch-proof?challenge=abc"],
+        ["http://127.0.0.1:4773/launch-proof?challenge=abc"],
       );
 
       yield* Ref.set(answersAsLaunch, true);

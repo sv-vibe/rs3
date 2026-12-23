@@ -3,10 +3,10 @@ import { defineConfig } from "vite-plus";
 import * as NodeURL from "node:url";
 import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
-import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
+import legacyMockSoupAllowlist from "./oxlint-plugin-rs3/legacy-mock-soup-allowlist.json" with { type: "json" };
 
 const TEST_EXCLUDE = [
-  "**/.t3/**",
+  "**/.rs3/**",
   "**/node_modules/**",
   "**/dist/**",
   "**/dist-electron/**",
@@ -36,9 +36,9 @@ const cachedInclude = await cachedTestInclude();
 
 const RESTRICTED_IMPORT_PATHS = [
   {
-    name: "@t3tools/client-runtime",
+    name: "@rs3/client-runtime",
     message:
-      "Import from an explicit @t3tools/client-runtime/* subpath. The package has no root export.",
+      "Import from an explicit @rs3/client-runtime/* subpath. The package has no root export.",
   },
   {
     name: "@pierre/diffs/react",
@@ -253,7 +253,7 @@ export default defineConfig({
   run: {
     cache: { scripts: false },
     tasks: {
-      ...cachedTestTasks(process.env.T3_CACHED_TESTS_FILE),
+      ...cachedTestTasks(process.env.RS3_CACHED_TESTS_FILE),
     },
   },
   resolve: {
@@ -264,7 +264,7 @@ export default defineConfig({
   test: {
     environment: "node",
     // Fixture subprocesses must not inherit the outer task runner’s cache policy.
-    env: { VP_REMOTE_CACHE: "off", VP_REMOTE_CACHE_URL: "", T3_CACHED_TEST_INCLUDE: "" },
+    env: { VP_REMOTE_CACHE: "off", VP_REMOTE_CACHE_URL: "", RS3_CACHED_TEST_INCLUDE: "" },
     include: cachedInclude ?? ["**/*.{test,spec,story}.?(c|m)[jt]s?(x)"],
     exclude: TEST_EXCLUDE,
     hookTimeout: 60_000,
@@ -354,7 +354,7 @@ export default defineConfig({
       // Only the Effect build of Oxlint knows this plugin, so lint runs through `effect-tsgo vp`.
       "effecttsgo" as never,
     ],
-    jsPlugins: ["./oxlint-plugin-t3code/index.ts", "@shadcn/lint"],
+    jsPlugins: ["./oxlint-plugin-rs3/index.ts", "@shadcn/lint"],
     settings: {
       shadcn: { ui: "~/components/ui" },
     },
@@ -437,29 +437,29 @@ export default defineConfig({
         { paths: [...RESTRICTED_IMPORT_PATHS, RESTRICTED_PULL_REQUEST_GLYPH_IMPORTS] },
       ],
       ...EFFECT_RULES,
-      "t3code/no-global-process-runtime": "error",
-      "t3code/no-inline-schema-compile": "error",
-      "t3code/no-low-value-comments": "error",
-      "t3code/no-manual-effect-runtime-in-tests": "error",
-      "t3code/no-native-title-tooltip": "error",
+      "rs3/no-global-process-runtime": "error",
+      "rs3/no-inline-schema-compile": "error",
+      "rs3/no-low-value-comments": "error",
+      "rs3/no-manual-effect-runtime-in-tests": "error",
+      "rs3/no-native-title-tooltip": "error",
       // Test files only (the rule checks the filename).
-      "t3code/no-polling-loop-in-tests": "error",
-      "t3code/no-layout-command-approval-writes": "error",
-      "t3code/no-raw-mcp-registration": "error",
-      "t3code/no-real-time-wait-in-tests": "error",
-      "t3code/no-test-in-loop": "error",
-      "t3code/no-test-timeout-or-unreasoned-skip": "error",
-      "t3code/no-rpc-permission-bypass": ["error", { allowRawClientAccess: true }],
-      "t3code/no-unbounded-retry": "error",
-      "t3code/no-unscoped-has": "error",
-      "t3code/no-wall-clock-in-tests": "error",
-      "t3code/namespace-node-imports": "error",
-      "t3code/prefer-catch-tags": "error",
-      "t3code/prefer-effect-fn": "error",
-      "t3code/prefer-redacted-config": "error",
-      "t3code/require-centered-scroll-gutter": "error",
-      "t3code/require-error-cause": "error",
-      "t3code/require-suppression-reason": "error",
+      "rs3/no-polling-loop-in-tests": "error",
+      "rs3/no-layout-command-approval-writes": "error",
+      "rs3/no-raw-mcp-registration": "error",
+      "rs3/no-real-time-wait-in-tests": "error",
+      "rs3/no-test-in-loop": "error",
+      "rs3/no-test-timeout-or-unreasoned-skip": "error",
+      "rs3/no-rpc-permission-bypass": ["error", { allowRawClientAccess: true }],
+      "rs3/no-unbounded-retry": "error",
+      "rs3/no-unscoped-has": "error",
+      "rs3/no-wall-clock-in-tests": "error",
+      "rs3/namespace-node-imports": "error",
+      "rs3/prefer-catch-tags": "error",
+      "rs3/prefer-effect-fn": "error",
+      "rs3/prefer-redacted-config": "error",
+      "rs3/require-centered-scroll-gutter": "error",
+      "rs3/require-error-cause": "error",
+      "rs3/require-suppression-reason": "error",
     },
     overrides: [
       {
@@ -468,7 +468,7 @@ export default defineConfig({
           "**/{test,tests,testkit,testing,fixtures}/**",
           "packages/provider-testing/**",
         ],
-        rules: { "t3code/prefer-effect-fn": "off" },
+        rules: { "rs3/prefer-effect-fn": "off" },
       },
       {
         files: [
@@ -505,29 +505,29 @@ export default defineConfig({
           "**/testkit/**/*.{ts,tsx}",
         ],
         excludeFiles: legacyMockSoupAllowlist,
-        rules: { "t3code/no-mock-soup-in-tests": "error" },
+        rules: { "rs3/no-mock-soup-in-tests": "error" },
       },
       {
         files: ["apps/web/src/**", "apps/desktop/src/**"],
         // Users still pick their own project icon from the full Lucide set.
         excludeFiles: ["apps/web/src/projectIconOptions.ts"],
-        rules: { "t3code/no-sparkles-icon": "error" },
+        rules: { "rs3/no-sparkles-icon": "error" },
       },
       {
         files: ["apps/web/**/*.test.{ts,tsx}"],
-        rules: { "t3code/require-disposable-render": "error" },
+        rules: { "rs3/require-disposable-render": "error" },
       },
       {
         files: ["apps/web/src/**/*.browser.test.{ts,tsx}"],
-        rules: { "t3code/no-frame-waits-in-browser-tests": "error" },
+        rules: { "rs3/no-frame-waits-in-browser-tests": "error" },
       },
       {
         files: ["apps/**/src/**", "packages/**/src/**"],
-        rules: { "t3code/no-dom-test-environment": "error" },
+        rules: { "rs3/no-dom-test-environment": "error" },
       },
       {
         files: ["packages/client-runtime/src/state/**", "apps/{web,desktop}/src/**"],
-        rules: { "t3code/no-rpc-permission-bypass": ["error", { allowRawClientAccess: false }] },
+        rules: { "rs3/no-rpc-permission-bypass": ["error", { allowRawClientAccess: false }] },
       },
       {
         files: [
@@ -535,7 +535,7 @@ export default defineConfig({
           "packages/client-runtime/src/state/vcsAction.ts",
         ],
         rules: {
-          "t3code/no-rpc-permission-bypass": [
+          "rs3/no-rpc-permission-bypass": [
             "error",
             { allowGuardInstallation: true, allowRawClientAccess: false },
           ],
@@ -547,34 +547,34 @@ export default defineConfig({
           "apps/web/src/components/device/DevicePhoneViewport.tsx",
           "apps/web/src/components/device/DeviceDuoViewport.tsx",
         ],
-        rules: { "t3code/no-rpc-permission-bypass": ["error", { allowRawClientAccess: true }] },
+        rules: { "rs3/no-rpc-permission-bypass": ["error", { allowRawClientAccess: true }] },
       },
       {
         files: ["packages/client-runtime/src/connection/outdatedHostUpdate.ts"],
-        rules: { "t3code/no-rpc-permission-bypass": "off" },
+        rules: { "rs3/no-rpc-permission-bypass": "off" },
       },
       {
         files: [
           "packages/client-runtime/src/rpc/**",
           "**/*.{test,spec,story}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
         ],
-        rules: { "t3code/no-rpc-permission-bypass": "off" },
+        rules: { "rs3/no-rpc-permission-bypass": "off" },
       },
       {
         files: ["packages/shared/src/HostProcess.ts"],
-        rules: { "t3code/no-global-process-runtime": "off" },
+        rules: { "rs3/no-global-process-runtime": "off" },
       },
       {
-        // The `t3` npm launcher is published as plain, dependency-free Node.
+        // The `rs3` npm launcher is published as plain, dependency-free Node.
         files: ["scripts/npm-launcher/**"],
         rules: {
-          "t3code/no-global-process-runtime": "off",
-          "t3code/namespace-node-imports": "off",
+          "rs3/no-global-process-runtime": "off",
+          "rs3/namespace-node-imports": "off",
         },
       },
       {
         files: ["apps/server/src/mcp/McpHttpServer.ts"],
-        rules: { "t3code/no-raw-mcp-registration": "off" },
+        rules: { "rs3/no-raw-mcp-registration": "off" },
       },
       {
         // The client RPC, the layer that builds it, and the tests that stand in for a person.
@@ -584,7 +584,7 @@ export default defineConfig({
           "apps/server/src/ws.test.ts",
           "apps/server/src/workspace/TaskFolders.testkit.ts",
         ],
-        rules: { "t3code/no-layout-command-approval-writes": "off" },
+        rules: { "rs3/no-layout-command-approval-writes": "off" },
       },
       {
         files: ["apps/web/src/**"],
@@ -619,16 +619,16 @@ export default defineConfig({
                     "react/*",
                     "react-*",
                     "lucide-react",
-                    "@t3tools/client-runtime",
-                    "@t3tools/client-runtime/*",
+                    "@rs3/client-runtime",
+                    "@rs3/client-runtime/*",
                     "../client/*",
                     "../server/*",
                     "../../client/*",
                     "../../server/*",
                     "../../../client/*",
                     "../../../server/*",
-                    "@t3tools/source-control-*/client/*",
-                    "@t3tools/source-control-*/server/*",
+                    "@rs3/source-control-*/client/*",
+                    "@rs3/source-control-*/server/*",
                   ],
                   message:
                     "Shared forge definitions load on the server and every client; keep UI and server code out.",
@@ -649,7 +649,7 @@ export default defineConfig({
               patterns: [
                 {
                   group: [
-                    "@t3tools/source-control-*/client/*",
+                    "@rs3/source-control-*/client/*",
                     "../client/*",
                     "../../client/*",
                     "../../../client/*",
@@ -669,7 +669,7 @@ export default defineConfig({
           "apps/web/src/lib/observeResize.ts",
           "**/*.{test,spec,story}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
         ],
-        rules: { "t3code/no-raw-resize-observer": "error" },
+        rules: { "rs3/no-raw-resize-observer": "error" },
       },
       {
         files: ["apps/web/src/**"],
@@ -677,11 +677,11 @@ export default defineConfig({
       },
       {
         files: ["apps/web/src/**"],
-        rules: { "t3code/no-outset-state-indicators": "error" },
+        rules: { "rs3/no-outset-state-indicators": "error" },
       },
       {
         files: ["apps/web/src/**"],
-        rules: { "t3code/max-settings-description-length": "error" },
+        rules: { "rs3/max-settings-description-length": "error" },
       },
       {
         files: ["apps/*/src/**", "packages/*/src/**"],
@@ -690,7 +690,7 @@ export default defineConfig({
           "**/testkit/**",
           "**/_generated/**",
         ],
-        rules: { "t3code/no-em-dash-copy": "error" },
+        rules: { "rs3/no-em-dash-copy": "error" },
       },
       {
         files: ["apps/web/src/**"],
@@ -756,7 +756,7 @@ export default defineConfig({
           "react/jsx-no-constructed-context-values": "off",
           "react/memo-dependencies": "error",
           "react/preserve-manual-memoization": "error",
-          // Render-time clock reads use @t3tools/client-runtime/clock or state seeded with the
+          // Render-time clock reads use @rs3/client-runtime/clock or state seeded with the
           // time; any other read carries a suppression that says why. oxlint also flags time reads
           // inside event handlers (oxc#27309); those suppressions cite it.
           "react/purity": "error",
@@ -765,7 +765,7 @@ export default defineConfig({
           "react/set-state-in-render": "error",
           "react/static-components": "error",
           "react/unsupported-syntax": "error",
-          "t3code/no-manual-memo": "error",
+          "rs3/no-manual-memo": "error",
         },
       },
       {
@@ -776,17 +776,17 @@ export default defineConfig({
           "packages/shared/src/**",
         ],
         excludeFiles: ["**/*.{test,story}.{ts,tsx}"],
-        rules: { "t3code/no-hermes-unsupported-apis": "error" },
+        rules: { "rs3/no-hermes-unsupported-apis": "error" },
       },
       {
         files: ["apps/web/src/**", "packages/*/src/**"],
-        rules: { "t3code/no-unreasoned-state-sync": "error" },
+        rules: { "rs3/no-unreasoned-state-sync": "error" },
       },
       {
         // React Compiler caches use* functions only if they call a hook.
         files: ["apps/web/src/**/*.{ts,tsx}"],
         excludeFiles: ["**/*.{test,story}.{ts,tsx}"],
-        rules: { "t3code/no-hookless-use-function": "error" },
+        rules: { "rs3/no-hookless-use-function": "error" },
       },
     ],
     options: {

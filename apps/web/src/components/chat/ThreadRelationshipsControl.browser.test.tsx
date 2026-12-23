@@ -5,7 +5,7 @@ import {
   ThreadId,
   type OrchestrationV2ThreadFamily,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
@@ -91,7 +91,7 @@ vi.mock(import("../../state/use-atom-command"), () => ({
       : AsyncResult.failure(Cause.fail(new Error("Connection lost")))) as never,
 }));
 
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@rs3/client-runtime/environment";
 
 import { render } from "../../../test/render";
 import { isMacPlatform } from "../../lib/utils";

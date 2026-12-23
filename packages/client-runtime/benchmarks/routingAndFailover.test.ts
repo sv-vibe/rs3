@@ -74,7 +74,7 @@ const measureTimeUntil = <E>(waiter: Effect.Effect<void, E>, stepMs: number, max
 
 const measureMobileLongResumeDeadSocket = Effect.fn("routingBenchmark.mobileLongResume")(
   function* () {
-    const lanOrigin = "http://192.168.1.75:3773";
+    const lanOrigin = "http://192.168.1.75:4773";
     const box = Story.Host.define("bench-mobile-resume", {
       label: "Mobile Resume Box",
       httpBaseUrl: lanOrigin,
@@ -113,7 +113,7 @@ const measureMobileLongResumeDeadSocket = Effect.fn("routingBenchmark.mobileLong
 );
 
 const measureDisposalHygiene = Effect.fn("routingBenchmark.disposalHygiene")(function* () {
-  const lanOrigin = "http://192.168.1.76:3773";
+  const lanOrigin = "http://192.168.1.76:4773";
   const box = Story.Host.define("bench-dispose", {
     label: "Disposal Hygiene Box",
     httpBaseUrl: lanOrigin,
@@ -160,8 +160,8 @@ const measureDisposalHygiene = Effect.fn("routingBenchmark.disposalHygiene")(fun
 
 const measureReconnectPastSilentLan = Effect.fn("routingBenchmark.reconnectPastSilentLan")(
   function* () {
-    const lanOrigin = "http://192.168.1.60:3773";
-    const vpnOrigin = "http://100.101.102.60:3773";
+    const lanOrigin = "http://192.168.1.60:4773";
+    const vpnOrigin = "http://100.101.102.60:4773";
     const box = Story.Host.define("bench-silent-lan", {
       label: "Firewalled Box",
       httpBaseUrl: lanOrigin,

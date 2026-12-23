@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ProviderInstanceId } from "@rs3/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   buildPhysicalToLogicalProjectKeyMap,

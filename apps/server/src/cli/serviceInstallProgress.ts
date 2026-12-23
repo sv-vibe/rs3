@@ -39,7 +39,7 @@ export function createServiceInstallProgress(
         const labels = {
           download: "Downloading...",
           verify: "Verifying the download...",
-          extract: "Extracting T3 Code...",
+          extract: "Extracting rs3...",
           validate: "Checking the new executable...",
           cached: "Using the downloaded release...",
         };

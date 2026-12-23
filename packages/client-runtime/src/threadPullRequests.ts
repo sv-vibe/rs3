@@ -1,24 +1,24 @@
-import type { PullRequestSummary, ThreadPullRequestLink } from "@t3tools/contracts";
-import { graphemeCutIndex } from "@t3tools/shared/String";
+import type { PullRequestSummary, ThreadPullRequestLink } from "@rs3/contracts";
+import { graphemeCutIndex } from "@rs3/shared/String";
 import {
   makeThreadPullRequests,
   pullRequestListLines,
   type PullRequestListLine,
-} from "@t3tools/source-control-core/shared/threadPullRequests";
+} from "@rs3/source-control-core/shared/threadPullRequests";
 
 import { sourceControlClients } from "./sourceControlClients.ts";
 
 export {
   threadPullRequestSearchTerms,
   visibleThreadPullRequests,
-} from "@t3tools/shared/threadPullRequests";
+} from "@rs3/shared/threadPullRequests";
 export {
   pullRequestListLines,
   type PullRequestListLine,
   type ThreadCurrentPullRequest,
   type ThreadPullRequestBadge,
   type ThreadPullRequestChain,
-} from "@t3tools/source-control-core/shared/threadPullRequests";
+} from "@rs3/source-control-core/shared/threadPullRequests";
 
 export const {
   normalizeThreadPullRequestKey,

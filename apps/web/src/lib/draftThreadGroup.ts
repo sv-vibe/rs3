@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadGroup } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadGroup } from "@rs3/contracts";
 
 import { readEnvironmentThreadGroupsEnabled, readThreadShells } from "../state/entities";
 

@@ -3,21 +3,21 @@ import type {
   TerminalContextRecord,
   ThreadContextRecord,
   UserInputQuestion,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   projectComposerContextForProvider,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
-import { formatThreadLink } from "@t3tools/shared/threadLinks";
+} from "@rs3/shared/composerContextReferences";
+import { formatThreadLink } from "@rs3/shared/threadLinks";
 import {
   buildPendingUserInputAnswers,
   normalizeSelectedOptionValues,
   resolvePendingUserInputAnswer,
   type PendingUserInputAnswer,
   type PendingUserInputDraftAnswer,
-} from "@t3tools/client-runtime/state/pending-user-input";
+} from "@rs3/client-runtime/state/pending-user-input";
 
-import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { collectInlineContextIds } from "@rs3/client-runtime/composer-editor/inline-context-references";
 import { reviewCommentContextRecord, terminalContextRecord } from "./lib/composerContextRecords";
 import type { TerminalContextDraft } from "./lib/terminalContext";
 import type { ReviewCommentContext } from "./reviewCommentContext";

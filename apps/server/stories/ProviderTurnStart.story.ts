@@ -1,7 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId, ProviderSessionId, type ThreadId } from "@t3tools/contracts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import { ProviderInstanceId, ProviderSessionId, type ThreadId } from "@rs3/contracts";
+import * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -42,7 +42,7 @@ describe("Spec: Provider turn startup", () => {
   it.effect("resends a message that failed on a missing workspace once the thread moves", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-turn-start-moved-" });
+      const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-turn-start-moved-" });
       const thread = Thread.ref("missing-workspace");
       yield* story(
         Story.when(Thread.create(thread, { worktreePath: `${cwd}/removed` })),
@@ -234,7 +234,7 @@ describe("Spec: Provider turn startup", () => {
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
-        const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-turn-start-shared-" });
+        const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-turn-start-shared-" });
         const concurrent = Story.make({
           name: "shared-checkout-start",
           providers: { opencode: { driver: "opencode" }, alternate: { driver: "testDriver" } },
@@ -433,7 +433,7 @@ describe("Regressions: Provider turn startup", () => {
       // OpenCode keeps every user message verbatim across compactions, so the body must not be one.
       Story.turnStarts(
         thread,
-        /^(?![\s\S]*MARKER_UPDATE_BODY)[\s\S]*t3_thread_read .*"itemId":"turn-item:message:/,
+        /^(?![\s\S]*MARKER_UPDATE_BODY)[\s\S]*rs3_thread_read .*"itemId":"turn-item:message:/,
       ),
     );
   });

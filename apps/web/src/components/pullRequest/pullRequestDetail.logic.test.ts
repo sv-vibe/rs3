@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@rs3/contracts";
 import {
   ProjectId,
   type PullRequestCheck,
@@ -7,7 +7,7 @@ import {
   type PullRequestDetailView,
   type PullRequestReviewThread,
   type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";

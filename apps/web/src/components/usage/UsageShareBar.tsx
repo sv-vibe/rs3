@@ -1,4 +1,4 @@
-import { formatPercent } from "@t3tools/shared/usageFormat";
+import { formatPercent } from "@rs3/shared/usageFormat";
 import { useLocale, useMessages, type Msg } from "gt-react";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 

@@ -1,6 +1,6 @@
-import { serviceTierSpeed } from "@t3tools/client-runtime/model-traits";
-import type { ProviderOptionDescriptor } from "@t3tools/contracts";
-import { getProviderOptionCurrentValue } from "@t3tools/shared/model";
+import { serviceTierSpeed } from "@rs3/client-runtime/model-traits";
+import type { ProviderOptionDescriptor } from "@rs3/contracts";
+import { getProviderOptionCurrentValue } from "@rs3/shared/model";
 import { mSource, msg, T } from "gt-react";
 import { ZapIcon } from "lucide-react";
 import type { MessageResolver } from "~/i18n/messages";

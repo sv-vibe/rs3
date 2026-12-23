@@ -3,7 +3,7 @@ import {
   RunId,
   type OrchestrationV2ThreadProjection,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import {
   resolveModelSwitchChange,
@@ -143,7 +143,7 @@ describe("model switch change", () => {
     expect(
       resolveModelSwitchChange(
         {
-          from: selection("retired", { variant: "t3:default" }),
+          from: selection("retired", { variant: "rs3:default" }),
           to: selection("retired", { variant: "high" }),
         },
         providers,

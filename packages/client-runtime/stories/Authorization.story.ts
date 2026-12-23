@@ -10,7 +10,7 @@ describe("Spec: Authorization, DPoP Renewal", () => {
     () => {
       const lan = Story.Host.define("env-auth-lan", {
         label: "LAN Auth Box",
-        httpBaseUrl: "http://192.168.1.90:3773",
+        httpBaseUrl: "http://192.168.1.90:4773",
       });
 
       return Story.make({ name: "checked-descriptor-cache-and-pinning", hosts: [lan] })(
@@ -59,7 +59,7 @@ describe("Spec: Authorization, DPoP Renewal", () => {
     () => {
       const lan = Story.Host.define("env-auth-lan", {
         label: "LAN Auth Box",
-        httpBaseUrl: "http://192.168.1.90:3773",
+        httpBaseUrl: "http://192.168.1.90:4773",
         dpopEnabled: true,
       });
 

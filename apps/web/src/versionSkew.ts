@@ -1,5 +1,5 @@
-import type { ServerConfig } from "@t3tools/contracts";
-import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
+import type { ServerConfig } from "@rs3/contracts";
+import { compareSemverVersions, parseSemver } from "@rs3/shared/semver";
 import { mSource, msg } from "gt-react";
 
 import { APP_VERSION } from "./branding";
@@ -50,7 +50,7 @@ export function resolveVersionMismatch(
   return {
     clientVersion: normalizedClientVersion,
     serverVersion: normalizedServerVersion,
-    hint: resolve(msg("Install matching T3 Code packages on the client and server.")),
+    hint: resolve(msg("Install matching rs3 packages on the client and server.")),
   };
 }
 

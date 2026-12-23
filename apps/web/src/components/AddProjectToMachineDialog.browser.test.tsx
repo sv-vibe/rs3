@@ -1,5 +1,5 @@
-import { EnvironmentId, ProjectId, type ProjectCloneSnapshot } from "@t3tools/contracts";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { EnvironmentId, ProjectId, type ProjectCloneSnapshot } from "@rs3/contracts";
+import { scopeProjectRef } from "@rs3/client-runtime/environment";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 

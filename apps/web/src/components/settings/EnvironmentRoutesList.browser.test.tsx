@@ -4,8 +4,8 @@ import {
   type ConnectionCatalogEntry,
   type ConnectionRoute,
   mergeLearnedRoutes,
-} from "@t3tools/client-runtime/connection";
-import { EnvironmentId } from "@t3tools/contracts";
+} from "@rs3/client-runtime/connection";
+import { EnvironmentId } from "@rs3/contracts";
 import * as Option from "effect/Option";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -44,7 +44,7 @@ function direct(id: string, httpBaseUrl: string): ConnectionRoute {
   };
 }
 
-const LAN = direct("lan", "http://192.168.1.10:3773/");
+const LAN = direct("lan", "http://192.168.1.10:4773/");
 
 function routesList(routes: ReadonlyArray<ConnectionRoute>) {
   const [first, ...rest] = routes;

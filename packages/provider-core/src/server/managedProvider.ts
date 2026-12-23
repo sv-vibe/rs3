@@ -2,8 +2,8 @@ import {
   DEFAULT_PROVIDER_HEALTH_REFRESH_INTERVAL,
   type ServerProvider,
   ServerSettingsError,
-} from "@t3tools/contracts";
-import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
+} from "@rs3/contracts";
+import { resolveServerBackgroundActivitySettings } from "@rs3/shared/backgroundActivitySettings";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -73,7 +73,7 @@ const ENRICHMENT_REFRESH_TIMEOUT = Duration.seconds(25);
  * True inside a `checkProvider` whose failure over a ready provider is discarded for a recheck.
  * A provider that also records check results in its own state must leave that failure out of it.
  */
-const DeferringFailedCheck = Context.Reference<boolean>("t3/provider/DeferringFailedCheck", {
+const DeferringFailedCheck = Context.Reference<boolean>("rs3/provider/DeferringFailedCheck", {
   defaultValue: () => false,
 });
 

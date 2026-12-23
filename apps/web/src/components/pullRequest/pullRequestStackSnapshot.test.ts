@@ -1,7 +1,7 @@
-import type { ThreadPullRequestLink } from "@t3tools/contracts";
-import { ProjectId } from "@t3tools/contracts";
+import type { ThreadPullRequestLink } from "@rs3/contracts";
+import { ProjectId } from "@rs3/contracts";
 import { describe, expect, it } from "vite-plus/test";
-import { savedPullRequestStack } from "@t3tools/client-runtime/pull-request-stack";
+import { savedPullRequestStack } from "@rs3/client-runtime/pull-request-stack";
 import { pullRequestStackView } from "./pullRequestStackSnapshot";
 
 const reference = {

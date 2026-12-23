@@ -11,7 +11,7 @@ import {
   type OrchestrationV2ThreadStreamItem,
   type OrchestrationV2TurnItem,
   type ServerConfig,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -611,7 +611,7 @@ describe("makeEnvironmentThreadState text-delta resync", () => {
         const firstStream = yield* Queue.unbounded<OrchestrationV2ThreadStreamItem>();
         const secondStream = yield* Queue.unbounded<OrchestrationV2ThreadStreamItem>();
         const t2 = DateTime.makeUnsafe("2026-06-20T00:00:02.000Z");
-        const t3 = DateTime.makeUnsafe("2026-06-20T00:00:03.000Z");
+        const rs3 = DateTime.makeUnsafe("2026-06-20T00:00:03.000Z");
 
         const harness = yield* makeDeltaHarness((attempt) =>
           Stream.fromQueue(attempt === 1 ? firstStream : secondStream),
@@ -679,7 +679,7 @@ describe("makeEnvironmentThreadState text-delta resync", () => {
             mirrorItemId: ITEM_ID,
             offset: 12,
             chunk: "!",
-            occurredAt: t3,
+            occurredAt: rs3,
             done: true,
           },
         ]);
@@ -690,11 +690,11 @@ describe("makeEnvironmentThreadState text-delta resync", () => {
 
         // Compare against applying the equivalent legacy non-delta events to the same starting snapshot.
         const finalProjection = streamingProjection("Hello, world!", false);
-        const finalMessage = { ...finalProjection.messages[0]!, updatedAt: t3 };
+        const finalMessage = { ...finalProjection.messages[0]!, updatedAt: rs3 };
         const finalItem = {
           ...finalProjection.turnItems[0]!,
-          completedAt: t3,
-          updatedAt: t3,
+          completedAt: rs3,
+          updatedAt: rs3,
         };
         const legacyItems: ReadonlyArray<OrchestrationV2ThreadStreamItem> = [
           {
@@ -731,7 +731,7 @@ describe("makeEnvironmentThreadState text-delta resync", () => {
               id: EventId.make("evt-legacy-msg-final"),
               threadId: v2ThreadId,
               type: "message.updated",
-              occurredAt: t3,
+              occurredAt: rs3,
               payload: finalMessage,
             },
           },
@@ -742,7 +742,7 @@ describe("makeEnvironmentThreadState text-delta resync", () => {
               id: EventId.make("evt-legacy-item-final"),
               threadId: v2ThreadId,
               type: "turn-item.updated",
-              occurredAt: t3,
+              occurredAt: rs3,
               payload: finalItem,
             },
           },

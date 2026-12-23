@@ -10,13 +10,13 @@ import {
   pinnedThreadsByGroup,
   threadGroupPinTargets,
 } from "./threadGroups.ts";
-import type { EnvironmentId, ProjectId, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ScopedProjectRef, ThreadGroup } from "@rs3/contracts";
 import {
   sameThreadGroup,
   isListedThreadLineage,
   isProviderNativeSubagentThread,
-} from "@t3tools/contracts";
-import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
+} from "@rs3/contracts";
+import { foldSearchQuery } from "@rs3/shared/paletteSearch";
 import * as Schema from "effect/Schema";
 import { mSource, msg, type M } from "gt-i18n";
 

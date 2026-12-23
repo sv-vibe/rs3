@@ -40,12 +40,12 @@ const quickExitWindowMs = 10_000;
 const maxQuickExits = 3;
 const quickExitBackoffMs = 1_000;
 // Tags our launches; the app's second-instance handler does not focus the running window for them.
-const devSupervisedLaunchFlag = "--t3code-dev-supervised";
+const devSupervisedLaunchFlag = "--rs3-dev-supervised";
 // DesktopLifecycle exits with this code in development to ask us for a relaunch.
 const devRelaunchExitCode = 75;
 const childTreeGracePeriodMs = 1_200;
-const remoteDebuggingPort = process.env.T3CODE_DESKTOP_REMOTE_DEBUGGING_PORT?.trim();
-// oxlint-disable-next-line t3code/no-global-process-runtime -- Standalone dev script has no Effect runtime.
+const remoteDebuggingPort = process.env.RS3_DESKTOP_REMOTE_DEBUGGING_PORT?.trim();
+// oxlint-disable-next-line rs3/no-global-process-runtime -- Standalone dev script has no Effect runtime.
 const hostPlatform = NodeOS.platform();
 const parentPid = process.ppid;
 const parentWatchIntervalMs = 1_000;
@@ -61,8 +61,8 @@ const childEnv = { ...process.env };
 delete childEnv.ELECTRON_RUN_AS_NODE;
 const devProtocolClient = resolveDevProtocolClient();
 if (devProtocolClient) {
-  childEnv.T3CODE_DESKTOP_APP_USER_MODEL_ID = devProtocolClient.appBundleId;
-  childEnv.T3CODE_DESKTOP_PROTOCOL_REGISTRATION_MANAGED = "1";
+  childEnv.RS3_DESKTOP_APP_USER_MODEL_ID = devProtocolClient.appBundleId;
+  childEnv.RS3_DESKTOP_PROTOCOL_REGISTRATION_MANAGED = "1";
 }
 
 let shuttingDown = false;
@@ -87,8 +87,8 @@ function log(message) {
   console.error(`[dev-electron] ${message}`);
 }
 
-// Side-by-side dev windows (each with its own T3CODE_DESKTOP_USER_DATA_DIR) keep each other.
-const keepOtherDevApps = process.env.T3CODE_DESKTOP_KEEP_OTHER_DEV_APPS === "1";
+// Side-by-side dev windows (each with its own RS3_DESKTOP_USER_DATA_DIR) keep each other.
+const keepOtherDevApps = process.env.RS3_DESKTOP_KEEP_OTHER_DEV_APPS === "1";
 
 // Checkout-scoped cleanup; Windows has no pgrep/pkill, as before.
 function findDevApps() {
@@ -112,11 +112,11 @@ function startApp() {
     devSupervisedLaunchFlag,
     ...(remoteDebuggingPort ? [`--remote-debugging-port=${remoteDebuggingPort}`] : []),
     // e.g. --use-mock-keychain, so a test instance never touches the login keychain.
-    ...(process.env.T3CODE_DESKTOP_EXTRA_ELECTRON_ARGS?.trim().split(/\s+/).filter(Boolean) ?? []),
+    ...(process.env.RS3_DESKTOP_EXTRA_ELECTRON_ARGS?.trim().split(/\s+/).filter(Boolean) ?? []),
   ];
   const launchArgs = devProtocolClient
     ? electronArgs
-    : [...electronArgs, `--t3code-dev-root=${desktopDir}`, "dist-electron/main.cjs"];
+    : [...electronArgs, `--rs3-dev-root=${desktopDir}`, "dist-electron/main.cjs"];
   const electronCommand = resolveElectronLaunchCommand(launchArgs);
   const app = NodeChildProcess.spawn(electronCommand.electronPath, electronCommand.args, {
     cwd: desktopDir,
@@ -175,17 +175,17 @@ async function restartAfterUnexpectedExit(reason) {
   }
   const holderNote =
     holders.length > 0
-      ? `; T3 Code (Dev) pid ${holders.join(", ")} is still running and holds the single-instance lock`
+      ? `; rs3 (Dev) pid ${holders.join(", ")} is still running and holds the single-instance lock`
       : "";
   if (quickExits >= maxQuickExits) {
     log(
-      `T3 Code (Dev) ${reason} ${quickExits} times within ${quickExitWindowMs / 1000}s of starting${holderNote}. ` +
+      `rs3 (Dev) ${reason} ${quickExits} times within ${quickExitWindowMs / 1000}s of starting${holderNote}. ` +
         "Not relaunching until the next rebuild.",
     );
     return;
   }
   const delay = quickExitBackoffMs * 2 ** (quickExits - 1);
-  log(`T3 Code (Dev) ${reason}${holderNote}; relaunching in ${delay / 1000}s`);
+  log(`rs3 (Dev) ${reason}${holderNote}; relaunching in ${delay / 1000}s`);
   scheduleRestart(delay);
 }
 

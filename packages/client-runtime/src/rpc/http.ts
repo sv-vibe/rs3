@@ -9,8 +9,8 @@ import {
   type EnvironmentRequestInvalidError,
   type EnvironmentResourceNotFoundError,
   type EnvironmentScopeRequiredError,
-} from "@t3tools/contracts";
-import * as HttpObservability from "@t3tools/shared/httpObservability";
+} from "@rs3/contracts";
+import * as HttpObservability from "@rs3/shared/httpObservability";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

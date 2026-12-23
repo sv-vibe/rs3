@@ -1,14 +1,14 @@
 import { expect } from "e2e";
 
-import { T3_HOME } from "../e2e.config.ts";
-import { makeState, runPromise, test, WEB } from "./t3.ts";
+import { RS3_HOME } from "../e2e.config.ts";
+import { makeState, runPromise, test, WEB } from "./rs3.ts";
 
 test(
   "A project added from the draft's project picker takes the draft's prompt with it",
   WEB,
-  async ({ t3, app, screen, browser }) => {
-    const workspace = await t3.project("demo", { "next/README.md": "" });
-    await t3.open();
+  async ({ rs3, app, screen, browser }) => {
+    const workspace = await rs3.project("demo", { "next/README.md": "" });
+    await rs3.open();
 
     const composer = screen.getByRole("textbox");
     await composer.fill("Plan the next project");
@@ -26,6 +26,8 @@ test(
     await expect(
       screen.getByRole("button", "Plan the next project, Unsent draft", { exact: false }),
     ).toBeHidden();
-    await runPromise(makeState(T3_HOME).cli(["project", "remove", `${workspace}/next`, "--force"]));
+    await runPromise(
+      makeState(RS3_HOME).cli(["project", "remove", `${workspace}/next`, "--force"]),
+    );
   },
 );

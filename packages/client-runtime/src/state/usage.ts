@@ -4,7 +4,7 @@ import {
   type UsageModelFilter,
   type UsageSummary,
   type UsageSummaryInput,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import type { Atom, AtomRegistry } from "effect/reactivity";
 import { mSource, msg } from "gt-i18n";

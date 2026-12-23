@@ -6,25 +6,25 @@ import {
   finishImageCompression,
   holdImageCompression,
 } from "./image-compression-hold.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "An image chosen in the previous thread leaves focus where it is in the current thread",
   WEB,
-  async ({ t3, app, browser, screen }) => {
+  async ({ rs3, app, browser, screen }) => {
     await holdImageCompression(browser);
-    const project = await t3.project("demo");
-    await t3.open();
+    const project = await rs3.project("demo");
+    await rs3.open();
     await browser.locator("[data-chat-provider-model-picker-label]").first().tap();
     await screen.getByRole("option", /Multi turn/).waitFor();
     await browser.keyboard.press("Escape");
-    const source = await t3.thread({
+    const source = await rs3.thread({
       project,
       title: "Image work",
       messages: ["First thread prompt"],
     });
-    await t3.thread({ project, title: "Other work", messages: ["Second thread prompt"] });
-    await t3.open(source);
+    await rs3.thread({ project, title: "Other work", messages: ["Second thread prompt"] });
+    await rs3.open(source);
 
     const input = '[data-chat-composer-form] input[type="file"]';
     await browser.locator(input).waitFor({ state: "attached" });

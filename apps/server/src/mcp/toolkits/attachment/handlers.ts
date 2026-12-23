@@ -1,5 +1,5 @@
-import { type ChatAttachment, MessageId, OrchestratorMcpFailure } from "@t3tools/contracts";
-import { stableStringify } from "@t3tools/shared/stableStringify";
+import { type ChatAttachment, MessageId, OrchestratorMcpFailure } from "@rs3/contracts";
+import { stableStringify } from "@rs3/shared/stableStringify";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Hex from "effect/encoding/Hex";
@@ -28,7 +28,7 @@ import { AttachmentToolkit } from "./tools.ts";
 const attachmentSendIds = Effect.fn("mcp.attachmentSendIds")(function* (
   scope: McpInvocationContext.McpInvocationScope,
   threadId: string,
-  input: Tool.Parameters<typeof AttachmentToolkit.tools.t3_thread_send_attachments>,
+  input: Tool.Parameters<typeof AttachmentToolkit.tools.rs3_thread_send_attachments>,
 ) {
   if (input.clientRequestId === undefined) {
     const commandId = yield* newCommandId();
@@ -75,7 +75,7 @@ export const layer = McpToolAccess.toLayer(
     const assetSigner = yield* AssetSigner.AssetSigner;
     const uploadOwners = yield* PendingUploadOwners.PendingUploadOwners;
     return {
-      t3_attachment_prepare_upload: McpToolAccess.writes((input) =>
+      rs3_attachment_prepare_upload: McpToolAccess.writes((input) =>
         Effect.gen(function* () {
           const result = yield* Upload.issueAttachmentUploadUrl(input.upload).pipe(
             Effect.provideService(AssetSigner.AssetSigner, assetSigner),
@@ -92,7 +92,7 @@ export const layer = McpToolAccess.toLayer(
             : { ...result, uploadUrl: `${origin}${result.relativeUrl}` };
         }),
       ),
-      t3_attachment_discard: McpToolAccess.writes((input) =>
+      rs3_attachment_discard: McpToolAccess.writes((input) =>
         Effect.gen(function* () {
           const scope = yield* McpInvocationContext.McpInvocationContext;
           if (
@@ -108,7 +108,7 @@ export const layer = McpToolAccess.toLayer(
           return {};
         }),
       ),
-      t3_thread_send_attachments: McpToolAccess.writesThreads(
+      rs3_thread_send_attachments: McpToolAccess.writesThreads(
         (input) => [input.threadId],
         (input) =>
           Effect.gen(function* () {

@@ -5,7 +5,7 @@ import {
   RuntimeRequestId,
   ThreadId,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 
 import type * as ProjectionStore from "./ProjectionStore.ts";

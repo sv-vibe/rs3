@@ -16,7 +16,7 @@ const workspaceFiles = [
   "apps/server/package.json",
   "apps/desktop/package.json",
   "apps/web/package.json",
-  "oxlint-plugin-t3code/package.json",
+  "oxlint-plugin-rs3/package.json",
   "packages/client-runtime/package.json",
   "packages/contracts/package.json",
   "packages/shared/package.json",
@@ -70,7 +70,7 @@ function assertPackageVersion(path: string, version: string): void {
   }
 }
 
-const tempRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-release-smoke-"));
+const tempRoot = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "rs3-release-smoke-"));
 
 try {
   copyWorkspaceManifestFixture(tempRoot);

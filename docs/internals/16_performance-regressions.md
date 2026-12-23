@@ -81,7 +81,7 @@ Anthropic API and the real `claude` CLI:
 ## Client switch metrics
 
 `report:client` builds the web app for production, seeds a server with OpenCode threads using a local model, a large diff, and a pull request on a fake GitLab, and drives headless Chromium
-like a person. `--help` lists the cases and groups `--cases` takes. Set `T3CODE_TEST_BROWSER` to an installed Chrome executable. Otherwise it launches Playwright's
+like a person. `--help` lists the cases and groups `--cases` takes. Set `RS3_TEST_BROWSER` to an installed Chrome executable. Otherwise it launches Playwright's
 Chromium headless shell, which installing dependencies does not download; install it once per
 machine for the pinned `playwright-core` with `node scripts/node_modules/playwright-core/cli.js
 install --only-shell chromium`.

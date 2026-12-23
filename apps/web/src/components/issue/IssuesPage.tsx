@@ -9,10 +9,10 @@ import {
   issueTrackerKey,
   createIssuePageRereader,
   type HeldIssuePage,
-} from "@t3tools/client-runtime/issue-list";
-import { issueTrackerDetailText } from "@t3tools/client-runtime/state/issue-trackers";
-import { issueEntryKey } from "@t3tools/client-runtime/state/issues";
-import { leftOutEnvironmentIds } from "@t3tools/client-runtime/state/workspace";
+} from "@rs3/client-runtime/issue-list";
+import { issueTrackerDetailText } from "@rs3/client-runtime/state/issue-trackers";
+import { issueEntryKey } from "@rs3/client-runtime/state/issues";
+import { leftOutEnvironmentIds } from "@rs3/client-runtime/state/workspace";
 import type {
   EnvironmentId,
   IssueInvolvement,
@@ -23,7 +23,7 @@ import type {
   IssueTrackerKind,
   IssueTrackerSummary,
   ProjectId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowDownUpIcon,
@@ -116,7 +116,7 @@ import {
   type RightPanelSurface,
 } from "~/rightPanelStore";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { squashAtomCommandFailure } from "@rs3/client-runtime/state/runtime";
 import { useProjects } from "~/state/entities";
 import { useEnvironments, useIssuesSupported } from "~/state/environments";
 import { issueEnvironment, useIssueList } from "~/state/issues";
@@ -297,7 +297,7 @@ export function IssuesPage() {
   const activeList = useRef<{ keys: typeof keys; readAnswers: typeof list.readAnswers } | null>(
     null,
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read the mounted targets and their latest answers when a continuation settles.
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- Read the mounted targets and their latest answers when a continuation settles.
   useLayoutEffect(() => {
     activeList.current = { keys, readAnswers: list.readAnswers };
     return () => {
@@ -316,7 +316,7 @@ export function IssuesPage() {
     };
   };
   const [rereadPages] = useState(createIssuePageRereader);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A refreshed first page reads the pages "Load more" had reached again from the server, so they show what changed.
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- A refreshed first page reads the pages "Load more" had reached again from the server, so they show what changed.
   useEffect(() => {
     rereadPages(held, readPage, (environmentId, next) =>
       setPages((current) => new Map(current).set(environmentId, next)),
@@ -515,7 +515,7 @@ export function IssuesPage() {
 
   // A link into the page names an issue before any row was pressed.
   const urlNamedIssueRef = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the URL-linked issue into the right panel store, hiding it when history clears the selection
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- mirrors the URL-linked issue into the right panel store, hiding it when history clears the selection
   useEffect(() => {
     const wasNamed = urlNamedIssueRef.current;
     urlNamedIssueRef.current = false;
@@ -603,7 +603,7 @@ export function IssuesPage() {
     } else toggleRightPanel();
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the document right panel shortcut
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- subscribes to the document right panel shortcut
   useEffect(() => {
     document.addEventListener("keydown", onRightPanelKeyDown);
     return () => document.removeEventListener("keydown", onRightPanelKeyDown);
@@ -618,7 +618,7 @@ export function IssuesPage() {
     <PullRequestsUnavailableState
       icon={<IssueGlyph.issue />}
       title={gt`Issues unavailable`}
-      error={gt`Update this environment's T3 Code server to browse issues.`}
+      error={gt`Update this environment's rs3 server to browse issues.`}
     />
   ) : noneAnswered && list.awaitingFirstAnswer ? (
     <PullRequestListGhost ariaLabel={gt`Loading issues`} />
@@ -907,7 +907,7 @@ export function IssuesPage() {
             open={rightPanelState.isOpen}
             keybindings={keybindings}
             getShortcutContext={getShortcutContext}
-            widthStorageKey="t3code:issue-panel-width"
+            widthStorageKey="rs3:issue-panel-width"
             defaultWidth={typeof window === "undefined" ? 640 : Math.floor(window.innerWidth / 2)}
             surfaces={presence.value?.surfaces ?? []}
             environmentId={panelEnvironmentId}

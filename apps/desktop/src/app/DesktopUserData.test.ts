@@ -6,38 +6,33 @@ import * as Path from "effect/Path";
 
 import { clearStaleGpuCaches, resolveUserDataPath } from "./DesktopUserData.ts";
 
-it.effect.each(["t3code", "T3 Code (Alpha)"])(
-  "preserves Windows credential keys from %s without copying browser databases",
-  (sourceName) =>
+it.effect(
+  "uses fresh production and development profiles without inspecting existing profiles",
+  () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-v2-profile-" });
-      const source = path.join(directory, sourceName);
-      const destination = path.join(directory, "t3code-v2");
-      const state = '{"os_crypt":{"encrypted_key":"test-encrypted-key"}}';
-      yield* fs.makeDirectory(path.join(directory, "T3 Code (Alpha)"), { recursive: true });
-      yield* fs.makeDirectory(path.join(source, "IndexedDB"), { recursive: true });
-      yield* fs.writeFileString(path.join(source, "Local State"), state);
-      yield* fs.writeFileString(path.join(source, "IndexedDB", "LOCK"), "V1 owns this database");
-      yield* resolveUserDataPath({
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-profile-" });
+      const foreign = directory + "/T3 Code";
+      yield* fs.makeDirectory(foreign, { recursive: true });
+      yield* fs.writeFileString(foreign + "/Local State", "leave untouched");
+      const production = yield* resolveUserDataPath({
         appDataDirectory: directory,
         isDevelopment: false,
-        platform: "win32",
       });
-      assert.equal(yield* fs.readFileString(path.join(destination, "Local State")), state);
-      assert.equal(yield* fs.readFileString(path.join(source, "Local State")), state);
-      assert.isFalse(yield* fs.exists(path.join(destination, "IndexedDB")));
-      yield* fs.writeFileString(path.join(destination, "Local State"), "existing V2 state");
-      yield* resolveUserDataPath({
+      const development = yield* resolveUserDataPath({
+        appDataDirectory: directory,
+        isDevelopment: true,
+      });
+      assert.equal(production, directory + "/rs3-desktop");
+      assert.equal(development, directory + "/rs3-desktop-dev");
+      const nightly = yield* resolveUserDataPath({
         appDataDirectory: directory,
         isDevelopment: false,
-        platform: "win32",
+        isNightly: true,
       });
-      assert.equal(
-        yield* fs.readFileString(path.join(destination, "Local State")),
-        "existing V2 state",
-      );
+      assert.equal(nightly, directory + "/rs3-desktop-nightly");
+      assert.equal(yield* fs.readFileString(foreign + "/Local State"), "leave untouched");
+      assert.isFalse(yield* fs.exists(production));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -56,7 +51,7 @@ it.effect.each([{ profile: "written by Electron 44.10.0", marker: "44.10.0" }])(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const userDataPath = yield* fs.makeTempDirectoryScoped({ prefix: "t3-v2-gpu-cache-" });
+      const userDataPath = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-v2-gpu-cache-" });
       for (const name of gpuCacheDirectories) {
         yield* fs.makeDirectory(path.join(userDataPath, name), { recursive: true });
         yield* fs.writeFileString(path.join(userDataPath, name, "data_0"), "44.10.0 shaders");

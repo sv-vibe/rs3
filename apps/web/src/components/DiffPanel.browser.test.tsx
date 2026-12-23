@@ -1,5 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { scopedThreadKey } from "@rs3/client-runtime/environment";
 import {
   CheckpointRef,
   DEFAULT_CLIENT_SETTINGS,
@@ -17,7 +17,7 @@ import {
   type ScopedThreadRef,
   type VcsListRefsResult,
   type VcsStatusResult,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
@@ -622,7 +622,7 @@ it("skips diff, patch, status, checkpoint, and ref queries while hidden and load
     {
       runId: RunId.make("run-1"),
       checkpointTurnCount: 1,
-      checkpointRef: CheckpointRef.make("refs/t3/root-1"),
+      checkpointRef: CheckpointRef.make("refs/rs3/root-1"),
       status: "ready",
       files: [],
       assistantMessageId: null,
@@ -906,7 +906,7 @@ it("hides Latest turn in the diff scope menu until a turn completes", async () =
     {
       runId: RunId.make("run-1"),
       checkpointTurnCount: 1,
-      checkpointRef: CheckpointRef.make("refs/t3/root-1"),
+      checkpointRef: CheckpointRef.make("refs/rs3/root-1"),
       status: "ready",
       files: [],
       assistantMessageId: null,

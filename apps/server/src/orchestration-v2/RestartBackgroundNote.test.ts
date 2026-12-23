@@ -12,7 +12,7 @@ import {
   type OrchestrationV2TurnItem,
   type ThreadPullRequestLink,
   type ThreadPullRequestWatch,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -318,7 +318,7 @@ it("tells the next completed turn about pull request watches Stop ended, once", 
   assert.deepEqual(pending([{ ...initial, status: "rolled_back" }]), []);
 });
 
-it("tells the next turn only after a failed run whose turn T3 interrupted", () => {
+it("tells the next turn only after a failed run whose turn rs3 interrupted", () => {
   const at = (seconds: number) => DateTime.makeUnsafe(seconds * 1000);
   const started = (ordinal: number, extra: Partial<OrchestrationV2Run> = {}) =>
     run(ordinal, claudeThread, {

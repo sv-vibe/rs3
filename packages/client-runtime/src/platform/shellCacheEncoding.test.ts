@@ -6,7 +6,7 @@ import {
   ProviderInstanceId,
   ThreadId,
   type OrchestrationV2ShellSnapshot,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -193,7 +193,7 @@ describe("stored shell cache decoding", () => {
       parentThreadId: null,
       relationshipToParent: null,
     },
-    branch: "t3/feature",
+    branch: "rs3/feature",
     titleRegeneration: null,
     providerInstanceHistory: [PROVIDER_INSTANCE_ID],
     pendingBackgroundTasks: [],

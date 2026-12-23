@@ -3,7 +3,7 @@ import type {
   ComposerContextId,
   EnvironmentContextRecord,
   ThreadContextRecord,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { useEffect, useState } from "react";
 
 import type { ComposerFileAttachment } from "../../composerDraftStore";
@@ -13,7 +13,7 @@ import type { ReviewCommentContext } from "../../reviewCommentContext";
 import {
   getOrCreateComposerDraftPayloads,
   markComposerDraftMounted,
-} from "@t3tools/client-runtime/composer-editor/draft-history-cache";
+} from "@rs3/client-runtime/composer-editor/draft-history-cache";
 import { isQueuedFileAttachment, isQueuedImageAttachment } from "./queuedMessageEdit";
 
 export interface QueuedAttachmentContextBinding {
@@ -52,14 +52,14 @@ function clearRetainedContextPayloads(payloads: RetainedContextPayloads): void {
 // Deleted chips keep their payloads until their draft's undo history ends.
 export function useRetainedContextPayloads(draftTargetKey: string): RetainedContextPayloads {
   const [ephemeralPayloads] = useState(createRetainedContextPayloads);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears unnamed composer payloads when the composer unmounts
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- clears unnamed composer payloads when the composer unmounts
   useEffect(
     () => () => {
       clearRetainedContextPayloads(ephemeralPayloads);
     },
     [ephemeralPayloads],
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pins the shown draft in the shared payload cache, which other windows also fill
+  // oxlint-disable-next-line rs3/no-unreasoned-state-sync -- pins the shown draft in the shared payload cache, which other windows also fill
   useEffect(
     () => (draftTargetKey.length > 0 ? markComposerDraftMounted(draftTargetKey) : undefined),
     [draftTargetKey],

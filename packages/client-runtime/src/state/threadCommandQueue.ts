@@ -5,7 +5,7 @@ import {
   type OrchestrationV2ThreadShell,
   type ScopedThreadRef,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -137,7 +137,7 @@ export class ThreadCommandQueue extends Context.Service<
       environmentId: EnvironmentId,
     ) => Stream.Stream<Option.Option<OrchestrationV2ShellSnapshot>>;
   }
->()("@t3tools/client-runtime/state/threadCommandQueue") {}
+>()("@rs3/client-runtime/state/threadCommandQueue") {}
 
 const make = Effect.gen(function* () {
   const shells = yield* EnvironmentShells.EnvironmentShells;

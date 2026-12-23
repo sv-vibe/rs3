@@ -1,9 +1,9 @@
 // Scenarios: e2e tests that run against the real dev stack. See docs/internals/15_testing.md#scenarios.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { chromium, type Browser } from "playwright-core";
-import * as NetService from "@t3tools/shared/Net";
+import * as NetService from "@rs3/shared/Net";
 import { web, type BrowserProvider } from "@e2e-dev/web";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import type { E2EConfig } from "e2e";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
@@ -13,18 +13,18 @@ const resolved = await Effect.gen(function* () {
   const path = yield* Path.Path;
   const env = yield* HostProcess.Environment;
   const scripts = yield* path.fromFileUrl(new URL(".", import.meta.url));
-  const home = path.resolve(scripts, "../.t3/scenarios");
+  const home = path.resolve(scripts, "../.rs3/scenarios");
   return {
-    browser: env.T3CODE_TEST_BROWSER,
+    browser: env.RS3_TEST_BROWSER,
     node: yield* HostProcess.ExecutablePath,
     scripts,
     /** The checkout whose app runs. `prove-scenario.ts` points it at a base or head worktree. */
-    appDir: path.resolve(scripts, env.T3_SCENARIO_APP_DIR ?? ".."),
+    appDir: path.resolve(scripts, env.RS3_SCENARIO_APP_DIR ?? ".."),
     home,
     startApp: path.join(scripts, "scenarios/start-app.ts"),
     // e2e gives the app only PATH, HOME and the temp directory. A scenario that needs more names
     // it here: exact names or prefixes ending in `*`, separated by commas.
-    inheritEnv: (env.T3_SCENARIO_INHERIT_ENV ?? "")
+    inheritEnv: (env.RS3_SCENARIO_INHERIT_ENV ?? "")
       .split(",")
       .map((name) => name.trim())
       .filter((name) => name !== ""),
@@ -32,8 +32,8 @@ const resolved = await Effect.gen(function* () {
 }).pipe(Effect.provide(NodeServices.layer), Effect.runPromise);
 
 export const APP_DIR = resolved.appDir;
-/** T3 homes only scenarios use, recreated on every run. `.t3` is gitignored. */
-export const T3_HOME = resolved.home;
+/** rs3 homes only scenarios use, recreated on every run. `.rs3` is gitignored. */
+export const RS3_HOME = resolved.home;
 const startApp = resolved.startApp;
 /**
  * The one address e2e opens the web app at and the app is told to bind. Never `localhost`: the
@@ -82,10 +82,10 @@ export default {
         // Lets a scenario put an image on the clipboard for a real keyboard paste.
         permissions: { "clipboard-write": "grant" },
         // Vite answers before the server does; this path is proxied to the server.
-        readyUrl: `http://${LOOPBACK}:{port}/.well-known/t3/environment`,
+        readyUrl: `http://${LOOPBACK}:{port}/.well-known/rs3/environment`,
         command: {
           executable: resolved.node,
-          args: [startApp, "web", T3_HOME, LOOPBACK, "{port}"],
+          args: [startApp, "web", RS3_HOME, LOOPBACK, "{port}"],
           cwd: APP_DIR,
           inheritEnv: resolved.inheritEnv,
           startupTimeout: 300_000,

@@ -9,8 +9,8 @@ import type {
   PullRequestReviewDecision,
   PullRequestState,
   ScopedThreadRef,
-} from "@t3tools/contracts";
-import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
+} from "@rs3/contracts";
+import { formatDiffCount } from "@rs3/client-runtime/diff-count";
 import {
   CircleCheckIcon,
   CircleDashedIcon,

@@ -1,6 +1,6 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { UnifiedSettings } from "@t3tools/contracts";
-import { createModelSelection, normalizeSelectionOptions } from "@t3tools/shared/model";
+import type { EnvironmentThreadShell } from "@rs3/client-runtime/state/shell";
+import type { UnifiedSettings } from "@rs3/contracts";
+import { createModelSelection, normalizeSelectionOptions } from "@rs3/shared/model";
 import { useMessages } from "gt-react";
 import type { Dispatch } from "react";
 import type { ComposerThreadTarget, DraftSessionState } from "../../composerDraftStore";
@@ -13,8 +13,8 @@ import {
   type ServerProvider,
   type ThreadId,
   RuntimeMode,
-} from "@t3tools/contracts";
-import type { deriveThreadStructureRuntime } from "@t3tools/client-runtime/state/thread-execution";
+} from "@rs3/contracts";
+import type { deriveThreadStructureRuntime } from "@rs3/client-runtime/state/thread-execution";
 import { type SetStateAction } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { toastManager } from "../ui/toast";

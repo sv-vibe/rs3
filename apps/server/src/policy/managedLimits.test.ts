@@ -1,4 +1,4 @@
-import type { ManagedPolicyDocument } from "@t3tools/contracts";
+import type { ManagedPolicyDocument } from "@rs3/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
@@ -44,7 +44,7 @@ it.effect("binds only the loopback address it approved when remote clients are n
       host: "0.0.0.0",
       privateNetworkOnly: true,
     }).pipe(Effect.flip);
-    assert.include(service.message, "set T3CODE_HOST=127.0.0.1 in its service.env");
+    assert.include(service.message, "set RS3_HOST=127.0.0.1 in its service.env");
     assert.equal(yield* bind("localhost", { document: undefined }), "localhost");
     assert.equal(yield* bind(undefined, { document: undefined }), "127.0.0.1");
   }),

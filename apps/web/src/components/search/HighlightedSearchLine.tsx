@@ -1,6 +1,6 @@
 import { getFiletypeFromFileName } from "@pierre/diffs";
-import type { ProjectContentMatch } from "@t3tools/contracts";
-import { splitMatchedLine } from "@t3tools/client-runtime/project-content-search";
+import type { ProjectContentMatch } from "@rs3/contracts";
+import { splitMatchedLine } from "@rs3/client-runtime/project-content-search";
 import { memo, Suspense, use, type CSSProperties } from "react";
 
 import { useDiffThemeName, type DiffThemeName } from "~/lib/diffRendering";

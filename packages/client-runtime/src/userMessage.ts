@@ -10,19 +10,19 @@ import {
   type OrchestrationV2UserMessageInputIntent,
   type ReviewCommentContextRecord,
   ScheduledTaskId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   collectComposerContextReferences,
   isAttachmentOnlyBootstrapPrompt,
   replaceComposerContextReferences,
-} from "@t3tools/shared/composerContextReferences";
-import { filePreviewKind } from "@t3tools/shared/filePreview";
-import { imageMimeType } from "@t3tools/shared/image";
-import { isFileQuoteReviewComment } from "@t3tools/shared/reviewCommentFormat";
-import { videoMimeType } from "@t3tools/shared/video";
+} from "@rs3/shared/composerContextReferences";
+import { filePreviewKind } from "@rs3/shared/filePreview";
+import { imageMimeType } from "@rs3/shared/image";
+import { isFileQuoteReviewComment } from "@rs3/shared/reviewCommentFormat";
+import { videoMimeType } from "@rs3/shared/video";
 import { msg } from "gt-i18n";
 
-/** The working row while T3 Code's own compaction runs. */
+/** The working row while rs3's own compaction runs. */
 export const IDLE_COMPACTING_LABELS = {
   beforeCacheExpires: msg("Compacting before the cache expires…"),
   onReturn: msg("Compacting…"),
@@ -116,7 +116,7 @@ export function resolveUserMessagePresentation(message: {
   readonly scheduledTaskId?: ScheduledTaskId | undefined;
 }): {
   readonly text: string;
-  readonly attribution: "automation" | "agent" | "t3code" | null;
+  readonly attribution: "automation" | "agent" | "rs3" | null;
   readonly scheduledTaskId: ScheduledTaskId | undefined;
 } {
   if (message.role !== "user") {
@@ -144,11 +144,7 @@ export function resolveUserMessagePresentation(message: {
     // The agent needs words to start a turn; people sent only the attachments.
     text: isAttachmentOnlyBootstrapPrompt(message.text) ? "" : message.text,
     attribution:
-      message.createdBy !== "agent"
-        ? null
-        : message.creationSource === "server"
-          ? "t3code"
-          : "agent",
+      message.createdBy !== "agent" ? null : message.creationSource === "server" ? "rs3" : "agent",
     scheduledTaskId: undefined,
   };
 }

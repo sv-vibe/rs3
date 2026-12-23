@@ -18,10 +18,10 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 
-import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
+import { TestProviderCapabilities } from "@rs3/provider-testing/capabilities";
 
 export const TEST_PROVIDER_INSTANCE_ID = ProviderInstanceId.make("opencode");
 export const TEST_PROVIDER_DRIVER = ProviderDriverKind.make("opencode");

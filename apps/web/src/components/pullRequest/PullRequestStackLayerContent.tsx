@@ -1,4 +1,4 @@
-import type { PullRequestStack } from "@t3tools/contracts";
+import type { PullRequestStack } from "@rs3/contracts";
 import { useMessages } from "gt-react";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";

@@ -3,8 +3,8 @@ import {
   isPrivateNetworkHost,
   isSharedAddressSpaceHost,
   normalizeHostname,
-} from "@t3tools/shared/hostClassification";
-import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";
+} from "@rs3/shared/hostClassification";
+import type { DesktopSshEnvironmentTarget } from "@rs3/contracts";
 import * as Option from "effect/Option";
 
 import {

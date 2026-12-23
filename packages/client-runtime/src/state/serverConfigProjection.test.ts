@@ -5,11 +5,11 @@ import {
   encodeSparseServerSettings,
   type ServerConfig,
   type ServerConfigStreamEvent,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
   compileResolvedKeybindingsConfig,
-} from "@t3tools/shared/keybindings";
+} from "@rs3/shared/keybindings";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -325,7 +325,7 @@ describe("applyServerConfigProjection discoveryUpdated", () => {
         settings,
         availableEditors: [],
         remoteOpenTargets: [],
-        directEndpoints: [{ kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" }],
+        directEndpoints: [{ kind: "lan", httpBaseUrl: "http://192.168.1.10:4773/" }],
       } as unknown as ServerConfig,
       latestEvent: {} as ServerConfigStreamEvent,
       source: "live" as const,

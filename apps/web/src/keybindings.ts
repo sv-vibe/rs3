@@ -8,7 +8,7 @@ import {
   THREAD_JUMP_KEYBINDING_COMMANDS,
   type ModelPickerJumpKeybindingCommand,
   type ThreadJumpKeybindingCommand,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   createKeybindingShortcutMatcher,
   duplicateSymbolLetterKey,
@@ -23,13 +23,13 @@ import {
   type ShortcutKeyboardLayoutMap,
   shiftedBracketKey,
   shortcutKeyFromEvent as sharedShortcutKeyFromEvent,
-} from "@t3tools/shared/keybindings";
+} from "@rs3/shared/keybindings";
 import { isElectron } from "./env";
 import { isEditableFocused } from "./lib/editableFocus";
 import { projectScriptIdFromCommand } from "./projectScripts";
-import { getKeyboardLayoutMap } from "@t3tools/shared/keyboardLayout";
+import { getKeyboardLayoutMap } from "@rs3/shared/keyboardLayout";
 
-export type { ShortcutModifierStateLike } from "@t3tools/shared/keybindings";
+export type { ShortcutModifierStateLike } from "@rs3/shared/keybindings";
 export function shortcutKeyFromEvent(
   event: Pick<ShortcutEventLike, "key" | "code" | "shiftKey" | "altKey">,
   platform: string,

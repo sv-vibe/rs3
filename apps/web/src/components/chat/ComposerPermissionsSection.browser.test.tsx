@@ -1,4 +1,4 @@
-import { type RuntimeMode } from "@t3tools/contracts";
+import { type RuntimeMode } from "@rs3/contracts";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { expect, it, vi } from "vite-plus/test";

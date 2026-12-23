@@ -6,15 +6,15 @@ import {
   ProviderThreadId,
   ThreadId,
   type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSwitch from "./ProviderSwitchService.ts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
+import type * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
+import { TestProviderCapabilities } from "@rs3/provider-testing/capabilities";
 
 const driver = ProviderDriverKind.make("opencode");
 const currentInstanceId = ProviderInstanceId.make("opencode_primary");

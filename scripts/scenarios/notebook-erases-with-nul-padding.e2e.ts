@@ -1,12 +1,12 @@
 import { expect } from "e2e";
 
 import { pickFile } from "./pickFile.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "A notebook stream erases the old status when the erase sequence contains NUL padding",
   WEB,
-  async ({ t3, app, screen, browser }) => {
+  async ({ rs3, app, screen, browser }) => {
     const notebook = {
       nbformat: 4,
       nbformat_minor: 5,
@@ -28,8 +28,8 @@ test(
         },
       ],
     };
-    await t3.project("demo", { "results.ipynb": JSON.stringify(notebook) });
-    await t3.open();
+    await rs3.project("demo", { "results.ipynb": JSON.stringify(notebook) });
+    await rs3.open();
     await screen.getByTestId("composer-editor").waitFor();
     await browser.keyboard.press("Control+p");
     await pickFile(browser, screen, "results.ipynb");

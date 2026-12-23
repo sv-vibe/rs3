@@ -1,7 +1,4 @@
-import {
-  type SideThreadOpenIntent,
-  sideThreadOpenIntentOf,
-} from "@t3tools/client-runtime/side-thread";
+import { type SideThreadOpenIntent, sideThreadOpenIntentOf } from "@rs3/client-runtime/side-thread";
 import { useGT } from "gt-react";
 import { createContext, use, type KeyboardEvent, type MouseEvent } from "react";
 

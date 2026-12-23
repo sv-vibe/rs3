@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "@effect/vitest";
 
 import { makeUsageDayFormatter, resolveModelAliases, UsageAggregator } from "./usageAggregation.ts";
-import type { UsageRecord } from "@t3tools/provider-core/server/usage";
+import type { UsageRecord } from "@rs3/provider-core/server/usage";
 
 function record(overrides: Partial<UsageRecord> = {}): UsageRecord {
   return {

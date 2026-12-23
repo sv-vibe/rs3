@@ -13,7 +13,7 @@ import {
   type OrchestrationProjectShell,
   type OrchestrationV2DomainEvent,
   type ThreadIssueLink,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -65,16 +65,16 @@ const project: OrchestrationProjectShell = {
   defaultModelSelection: null,
   scripts: [],
   repositoryIdentity: {
-    canonicalKey: "gitlab.com/t3tools/t3code",
+    canonicalKey: "gitlab.com/rs3tools/rs3",
     locator: {
       source: "git-remote",
       remoteName: "origin",
-      remoteUrl: "git@gitlab.com:T3Tools/T3Code.git",
+      remoteUrl: "git@gitlab.com:Rs3Tools/rs3.git",
     },
     provider: SourceControlProviderKind.make("gitlab"),
-    displayName: "T3Tools/T3Code",
-    owner: "T3Tools",
-    name: "T3Code",
+    displayName: "Rs3Tools/rs3",
+    owner: "Rs3Tools",
+    name: "rs3",
   },
   createdAt: "2026-08-01T00:00:00.000Z",
   updatedAt: "2026-08-01T00:00:00.000Z",
@@ -83,11 +83,11 @@ const project: OrchestrationProjectShell = {
 const detail: IssueDetail = {
   tracker: GITLAB,
   host: "gitlab.com",
-  scope: "t3tools/t3code",
+  scope: "rs3tools/rs3",
   key: "7",
   displayKey: "#7",
   title: "Seven",
-  url: "https://gitlab.com/T3Tools/T3Code/-/issues/7",
+  url: "https://gitlab.com/Rs3Tools/rs3/-/issues/7",
   author: null,
   state: { category: "open", name: "open" },
   createdAt: "2026-08-01T00:00:00.000Z",
@@ -129,14 +129,14 @@ const defaultIssueOverrides: Partial<IssueService.IssueService["Service"]> = {
       projectId,
       tracker: GITLAB,
       host: "gitlab.com",
-      scope: "t3tools/t3code",
+      scope: "rs3tools/rs3",
     }),
   resolveUrl: (url) =>
     Effect.succeed({
       projectId: PROJECT_ID,
       tracker: GITLAB,
       host: "gitlab.com",
-      scope: "t3tools/t3code",
+      scope: "rs3tools/rs3",
       key: url.split("/").at(-1)!,
       writable: true,
     }),
@@ -150,7 +150,7 @@ interface HarnessOptions {
 const makeHarness = Effect.fn("makeIssuesToolkitHarness")(function* (options: HarnessOptions = {}) {
   const links = yield* Ref.make<ReadonlyArray<ThreadIssueService.LinkThreadIssueInput>>([]);
   const layerBase = McpToolkitSupport.makeMcpTestBaseLayer({
-    prefix: "t3-mcp-issues-",
+    prefix: "rs3-mcp-issues-",
     name: "mcp-issues",
     environmentDescriptor: {
       environmentId: ENVIRONMENT_ID,
@@ -358,15 +358,15 @@ describe("issue toolkit handlers", () => {
       Effect.gen(function* () {
         const harness = yield* makeHarness();
         const result = yield* harness.call("link_issue", {
-          url: "https://gitlab.com/T3Tools/T3Code/-/issues/7",
+          url: "https://gitlab.com/Rs3Tools/rs3/-/issues/7",
         });
         expect(result).toEqual({
           projectId: PROJECT_ID,
           tracker: "gitlab",
           host: "gitlab.com",
-          scope: "t3tools/t3code",
+          scope: "rs3tools/rs3",
           key: "7",
-          url: "https://gitlab.com/T3Tools/T3Code/-/issues/7",
+          url: "https://gitlab.com/Rs3Tools/rs3/-/issues/7",
           alreadyLinked: false,
         });
         expect(yield* Ref.get(harness.links)).toEqual([
@@ -376,10 +376,10 @@ describe("issue toolkit handlers", () => {
               projectId: PROJECT_ID,
               tracker: "gitlab",
               host: "gitlab.com",
-              scope: "t3tools/t3code",
+              scope: "rs3tools/rs3",
               key: "7",
             },
-            url: "https://gitlab.com/T3Tools/T3Code/-/issues/7",
+            url: "https://gitlab.com/Rs3Tools/rs3/-/issues/7",
             displayKey: detail.displayKey,
             title: detail.title,
             source: "agent",
@@ -429,7 +429,7 @@ describe("issue toolkit handlers", () => {
             {
               tracker: GITLAB,
               host: "gitlab.com",
-              scope: "t3tools/t3code",
+              scope: "rs3tools/rs3",
               key: "7",
               projectId: PROJECT_ID,
               url: detail.url,

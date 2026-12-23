@@ -5,7 +5,7 @@ import {
   type OrchestrationV2ThreadShell,
   type Project,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -56,7 +56,7 @@ export function requestOutlivesRun(
 }
 
 /**
- * What a T3 subagent or side chat waits on the user for, keyed so each wait alerts once. The
+ * What a rs3 subagent or side chat waits on the user for, keyed so each wait alerts once. The
  * coordinator answers child questions, but not user-only cards. A wait only the user can end
  * has no card and outlives the run, so it skips the live-run gate; it is all a side chat sends.
  */

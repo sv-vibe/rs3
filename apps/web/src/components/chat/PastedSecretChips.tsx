@@ -1,7 +1,7 @@
 import {
   pastedSecretNameProblem,
   secretRequestPrivacyNote,
-} from "@t3tools/client-runtime/secret-request";
+} from "@rs3/client-runtime/secret-request";
 import { T, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,

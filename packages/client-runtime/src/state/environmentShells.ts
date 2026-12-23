@@ -9,7 +9,7 @@ import {
   type OrchestrationV2ThreadShell,
   type ThreadId,
   type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Clock from "effect/Clock";
@@ -1348,7 +1348,7 @@ export class EnvironmentShells extends Context.Service<
     /** The environment's shell state, then each change, for as long as the stream runs. */
     readonly changes: (environmentId: EnvironmentId) => Stream.Stream<EnvironmentShellState>;
   }
->()("@t3tools/client-runtime/state/environmentShells") {}
+>()("@rs3/client-runtime/state/environmentShells") {}
 
 // A reader that leaves and returns within this time keeps the sync instead of reloading it.
 const IDLE_TIME_TO_LIVE = "30 seconds";

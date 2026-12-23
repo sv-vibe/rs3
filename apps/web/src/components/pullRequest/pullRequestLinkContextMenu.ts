@@ -1,8 +1,8 @@
-import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts";
+import type { ContextMenuItem, ContextMenuSource } from "@rs3/contracts";
 import {
   type SourceControlDefinition,
   UNKNOWN_SOURCE_CONTROL_CLIENT,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@rs3/client-runtime/source-control-clients";
 
 import { type M, mSource, getMessages, msg } from "gt-react";
 

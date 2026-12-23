@@ -7,7 +7,7 @@ import {
   type ProviderOptionSelection,
   type ScopedThreadRef,
   type ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentValue,
@@ -15,7 +15,7 @@ import {
   isUltrathinkPrompt,
   resolveSelectableModel,
   withImplicitFastModeDefault,
-} from "@t3tools/shared/model";
+} from "@rs3/shared/model";
 
 import type { DraftId } from "../../composerDraftStore";
 import { getProviderModelCapabilities, hasRuntimeModelCatalog } from "../../providerModels";

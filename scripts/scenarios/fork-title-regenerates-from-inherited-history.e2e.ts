@@ -1,18 +1,18 @@
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "Regenerate title on a fresh fork reaches the title model with the inherited history",
   WEB,
-  async ({ t3, app, screen }) => {
-    const project = await t3.project("demo");
-    const thread = await t3.thread({
+  async ({ rs3, app, screen }) => {
+    const project = await rs3.project("demo");
+    const thread = await rs3.thread({
       project,
       title: "Earlier work",
       messages: ["Review storage options"],
     });
-    await t3.open(thread);
+    await rs3.open(thread);
 
     await expect(screen.getByText("first fixture turn complete", { exact: false })).toBeVisible();
     await screen.getByRole("button", "Fork from this response").first().tap();

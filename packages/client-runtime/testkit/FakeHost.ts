@@ -11,7 +11,7 @@ import {
   type ExecutionEnvironmentDescriptor,
   type ServerConfig as ServerConfigType,
   type ServerConfigStreamEvent as ServerConfigStreamEventType,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -251,7 +251,7 @@ export interface HostEndpointBehavior {
   httpDelay: Duration.Input | null;
   /** Reject HTTP requests with a network/DNS error (`TypeError: Failed to fetch`). */
   httpNetworkError: boolean;
-  /** Artificial HTTP error status (e.g. 503) for `/.well-known/t3/environment`. */
+  /** Artificial HTTP error status (e.g. 503) for `/.well-known/rs3/environment`. */
   descriptorStatus: number | null;
   /** Override descriptor returned by this origin (e.g. wrong machine on a LAN IP). */
   descriptorOverride: ExecutionEnvironmentDescriptor | null;
@@ -419,7 +419,7 @@ export const makeDefaultServerConfig = (
     policy: "loopback-browser",
     bootstrapMethods: ["one-time-token"],
     sessionMethods: ["browser-session-cookie", "bearer-access-token"],
-    sessionCookieName: "t3_session",
+    sessionCookieName: "rs3_session",
   },
   cwd: "/tmp/workspace",
   keybindingsConfigPath: "/tmp/workspace/keybindings.json",
@@ -634,7 +634,7 @@ export const makeFakeHost = Effect.fn("ClientTestkit.makeFakeHost")(function* (
         }
       }
 
-      if (url.pathname === "/.well-known/t3/environment") {
+      if (url.pathname === "/.well-known/rs3/environment") {
         if (behavior.descriptorStatus !== null) {
           return new Response("service unavailable", { status: behavior.descriptorStatus });
         }

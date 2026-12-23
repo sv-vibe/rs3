@@ -10,12 +10,12 @@ import {
   serverConfigSnapshotDigest,
   serverConfigSnapshotUnchangedEvent,
   type ServerConfig as ServerConfigType,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
   KEYBINDINGS_DEFAULTS_DIGEST,
   compileResolvedKeybindingsConfig,
-} from "@t3tools/shared/keybindings";
+} from "@rs3/shared/keybindings";
 import { describe, expect, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";
@@ -512,7 +512,7 @@ describe("Spec: RPC Session, Wire Protocol, and Server Config Stream", () => {
               version: 1,
               type: "discoveryUpdated",
               payload: {
-                directEndpoints: [{ httpBaseUrl: "http://192.168.1.99:3773", kind: "lan" }],
+                directEndpoints: [{ httpBaseUrl: "http://192.168.1.99:4773", kind: "lan" }],
               },
             },
           ],
@@ -546,7 +546,7 @@ describe("Spec: RPC Session, Wire Protocol, and Server Config Stream", () => {
               config: {
                 settings: nextSettings,
                 providers: [{ instanceId: "codex", checkedAt: T1, usageLimits: { checkedAt: T1 } }],
-                directEndpoints: [{ httpBaseUrl: "http://192.168.1.99:3773", kind: "lan" }],
+                directEndpoints: [{ httpBaseUrl: "http://192.168.1.99:4773", kind: "lan" }],
               },
             });
             expect(replayed[1]).toMatchObject({

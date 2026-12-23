@@ -1,7 +1,7 @@
-import { missingWorkspaceMessage } from "@t3tools/contracts";
+import { missingWorkspaceMessage } from "@rs3/contracts";
 import * as Schema from "effect/Schema";
 
-export { ProviderDriverError } from "@t3tools/provider-core/server/errors";
+export { ProviderDriverError } from "@rs3/provider-core/server/errors";
 
 export class ProviderWorkspaceMissingError extends Schema.TaggedError<ProviderWorkspaceMissingError>()(
   "ProviderWorkspaceMissingError",

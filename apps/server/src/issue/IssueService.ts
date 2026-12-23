@@ -39,16 +39,16 @@ import {
   type IssueUpdateInput,
   type OrchestrationProjectShell,
   type ProjectId,
-} from "@t3tools/contracts";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
+} from "@rs3/contracts";
+import * as SourceControlRateLimit from "@rs3/source-control-core/server/SourceControlRateLimit";
 import {
   IssueTrackerError,
   type IssueInvolvementFilter,
   type IssueTrackerApi,
   type TrackerIssueDetail,
   type TrackerIssueLink,
-} from "@t3tools/source-control-core/server/IssueTracker";
-import { parseUrl } from "@t3tools/shared/url";
+} from "@rs3/source-control-core/server/IssueTracker";
+import { parseUrl } from "@rs3/shared/url";
 
 import * as ProjectService from "../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
@@ -216,7 +216,7 @@ export class IssueService extends Context.Service<
       IssueError
     >;
   }
->()("t3/issue/IssueService") {}
+>()("rs3/issue/IssueService") {}
 
 const make = Effect.gen(function* () {
   const registry = yield* IssueTrackerRegistry.IssueTrackerRegistry;
@@ -871,7 +871,7 @@ const make = Effect.gen(function* () {
       if (found === null) {
         return yield* new IssueOperationError({
           operation: "resolveUrl",
-          detail: `No project in T3 Code is on ${link.host}. Add any ${link.host} project to read its issues.`,
+          detail: `No project in rs3 is on ${link.host}. Add any ${link.host} project to read its issues.`,
         });
       }
       return found.resolved;

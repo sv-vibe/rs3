@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentThreadShell } from "@rs3/client-runtime/state/models";
+import type { EnvironmentId, ScopedThreadRef } from "@rs3/contracts";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react";
 import {
@@ -8,8 +8,8 @@ import {
   guessThreadLinkRef,
   threadLinkCandidates,
   type ThreadLink,
-} from "@t3tools/shared/threadLinks";
-import { unknownThreadLinkLabel } from "@t3tools/shared/threadLinksCopy";
+} from "@rs3/shared/threadLinks";
+import { unknownThreadLinkLabel } from "@rs3/shared/threadLinksCopy";
 
 import { useThreadRefs } from "../../state/entities";
 import { readPreparedConnection } from "../../state/session";

@@ -1,4 +1,4 @@
-import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@rs3/contracts";
 import { describe, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";
@@ -69,7 +69,7 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
     () => {
       const box = Story.Host.define("env-wakeups", {
         label: "Workstation",
-        httpBaseUrl: "http://192.168.1.20:3773",
+        httpBaseUrl: "http://192.168.1.20:4773",
       });
 
       return Story.make({ name: "foreground-wakeups-and-mobile-resume-swap", hosts: [box] })(
@@ -232,8 +232,8 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
     () => {
       const dualDirect = Story.Host.define("env-dual-direct", {
         label: "Dual Direct",
-        httpBaseUrl: "http://192.168.1.51:3773",
-        aliasOrigins: ["http://192.168.1.52:3773"],
+        httpBaseUrl: "http://192.168.1.51:4773",
+        aliasOrigins: ["http://192.168.1.52:4773"],
       });
       const dualRoute1 = `bearer:${dualDirect.environmentId}:1`;
       const dualRoute2 = `bearer:${dualDirect.environmentId}:2`;
@@ -243,17 +243,17 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
           wsTicket: { status: 401, credentialFailureReason: "session_revoked" },
         }),
         Connection.setEndpoint(dualDirect, {
-          origin: "http://192.168.1.52:3773",
+          origin: "http://192.168.1.52:4773",
           httpSilent: true,
         }),
         Story.Client.registerBearer(dualDirect, {
           connectionId: dualRoute1,
-          httpBaseUrl: "http://192.168.1.51:3773",
+          httpBaseUrl: "http://192.168.1.51:4773",
           bearerToken: "revoked",
         }),
         Story.Client.registerBearer(dualDirect, {
           connectionId: dualRoute2,
-          httpBaseUrl: "http://192.168.1.52:3773",
+          httpBaseUrl: "http://192.168.1.52:4773",
           bearerToken: "revoked",
         }),
         Connection.stepUntil(dualDirect, { step: "1 second", maxSteps: 6, phase: "blocked" }),
@@ -380,7 +380,7 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
     () => {
       const mobileBox = Story.Host.define("env-mobile-deep", {
         label: "Mobile Deep",
-        httpBaseUrl: "http://192.168.1.60:3773",
+        httpBaseUrl: "http://192.168.1.60:4773",
       });
 
       return Story.make({ name: "supervisor-liveness-probe-and-stall", hosts: [mobileBox] })(

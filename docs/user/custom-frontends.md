@@ -1,15 +1,15 @@
 # Custom frontends on desktop
 
-Try an agent’s UI changes in your everyday T3 Code window, or use your own build. Switching frontends reloads the window. Your servers and running agents keep working, and the desktop app keeps its connections and preferences. Save any unsent work first.
+Try an agent’s UI changes in your everyday rs3 window, or use your own build. Switching frontends reloads the window. Your servers and running agents keep working, and the desktop app keeps its connections and preferences. Save any unsent work first.
 
 > **Only use code you trust.** A custom frontend runs with your desktop permissions. It can read conversations, access connected environments and run commands. That includes changes made later by agents and other contributors. Use custom frontends at your own risk.
 
 ## Watch your agent’s edits live
 
-If your agent is editing T3 Code on the same machine as your desktop app, paste this into its thread.
+If your agent is editing rs3 on the same machine as your desktop app, paste this into its thread.
 
 ```text
-I want to see your UI edits live in my running T3 Code desktop app.
+I want to see your UI edits live in my running rs3 desktop app.
 Reuse the Vite server for the worktree you're editing, or start one
 with `vp run dev:web` from that worktree's root. Don't start a backend.
 Send me the exact Local URL as soon as Vite is ready, and keep Vite
@@ -20,12 +20,12 @@ running while you work.
 
 ## Choose a frontend
 
-Open **View → Use Custom Frontend…** in the desktop app. On Windows and Linux, tap **Alt** to show the menu. Paste a development server URL or a build folder path, then choose **Trust and Use**. T3 Code remembers this choice on this device.
+Open **View → Use Custom Frontend…** in the desktop app. On Windows and Linux, tap **Alt** to show the menu. Paste a development server URL or a build folder path, then choose **Trust and Use**. rs3 remembers this choice on this device.
 
-- **Live edits** — In a compatible T3 Code checkout, run `vp run dev:web` and paste the **Local** URL. React and CSS changes usually appear without a page reload. Changes outside a component can reload the whole window.
-- **Built files** — Paste the full path to the folder containing `index.html`, such as `~/projects/t3code/apps/web/dist`, or choose **Browse…**. T3 Code watches the folder and reloads when the build changes.
+- **Live edits** — In a compatible rs3 checkout, run `vp run dev:web` and paste the **Local** URL. React and CSS changes usually appear without a page reload. Changes outside a component can reload the whole window.
+- **Built files** — Paste the full path to the folder containing `index.html`, such as `~/projects/rs3/apps/web/dist`, or choose **Browse…**. rs3 watches the folder and reloads when the build changes.
 
-Use a checkout compatible with your desktop app and servers. The URL option requires T3 Code’s Vite plugin. For other build tools, use a build folder.
+Use a checkout compatible with your desktop app and servers. The URL option requires rs3’s Vite plugin. For other build tools, use a build folder.
 
 ## Run your own build
 
@@ -43,7 +43,7 @@ After the first build, choose **View → Use Custom Frontend…** and browse to 
 
 Keep these parts of the web app intact when customizing it.
 
-- Put `index.html` at the root of the build folder and keep asset URLs relative to the origin, such as `/assets/app.js`. Desktop serves the files at its own `t3code://app` address.
+- Put `index.html` at the root of the build folder and keep asset URLs relative to the origin, such as `/assets/app.js`. Desktop serves the files at its own `rs3://app` address.
 - Keep desktop hash routing so reloading a thread returns you to that thread.
 - Let the desktop bridge supply the backend address. Leave `VITE_HTTP_URL` and `VITE_WS_URL` unset. Check that the installed app supports any new bridge methods before calling them.
 
@@ -51,7 +51,7 @@ Keep these parts of the web app intact when customizing it.
 
 On the other machine, run `vp dev --host <LAN-IP>` from `apps/web` and use the **Network** address. Only expose a development server to people you trust. Prefer HTTPS. Plain HTTP leaves source code and hot reload traffic visible to the network.
 
-Paste the server’s root URL, without a path, pairing code or query string. Compare the fingerprint shown by T3 Code with the one printed in the development server’s terminal. Cancel if they differ. A new identity at a saved address needs your approval again.
+Paste the server’s root URL, without a path, pairing code or query string. Compare the fingerprint shown by rs3 with the one printed in the development server’s terminal. Cancel if they differ. A new identity at a saved address needs your approval again.
 
 ## Switch back or recover
 
@@ -59,4 +59,4 @@ Paste the server’s root URL, without a path, pairing code or query string. Com
 
 If the current build disappears, the window reloads when `index.html` returns. You can also choose **Try again** after fixing a failed load. Both the load error page and the app’s crash screen offer **Use bundled frontend** to switch back.
 
-If the development server stops, the window keeps the last page it loaded. T3 Code reloads it when the same checkout's server is back. Restarting Vite therefore doesn't drop you back to the bundled frontend. If the saved source is missing or its identity changes at startup, the app also opens with the bundled frontend. The **View** menu still shows the saved source. Once it’s available, reopen **Use Custom Frontend…** and confirm the prefilled value, or restart T3 Code.
+If the development server stops, the window keeps the last page it loaded. rs3 reloads it when the same checkout's server is back. Restarting Vite therefore doesn't drop you back to the bundled frontend. If the saved source is missing or its identity changes at startup, the app also opens with the bundled frontend. The **View** menu still shows the saved source. Once it’s available, reopen **Use Custom Frontend…** and confirm the prefilled value, or restart rs3.

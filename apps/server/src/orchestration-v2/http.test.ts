@@ -31,11 +31,11 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { expect, it } from "@effect/vitest";
-import { boundedSnapshotProjection } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
-import { restoreHistoryPageBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
-import { threadTranscriptHeader } from "@t3tools/shared/threadTranscript";
+import { boundedSnapshotProjection } from "@rs3/shared/orchestrationV2BoundedSnapshot";
+import { restoreHistoryPageBodies } from "@rs3/shared/orchestrationV2DedupedBodies";
+import { threadTranscriptHeader } from "@rs3/shared/threadTranscript";
 import * as Effect from "effect/Effect";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -783,7 +783,7 @@ it.effect(
               parentCheckpointId: null,
               ordinalWithinScope: 1,
               appRunOrdinal: 1,
-              ref: CheckpointRef.make("refs/t3/checkpoints/new"),
+              ref: CheckpointRef.make("refs/rs3/checkpoints/new"),
               status: "ready" as const,
               files: checkpointFiles,
               capturedAt: now,

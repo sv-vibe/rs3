@@ -4,7 +4,7 @@ import {
   type ProjectWriteFileInput,
   type ReviewDiffPreviewInput,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

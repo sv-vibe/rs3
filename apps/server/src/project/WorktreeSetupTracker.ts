@@ -1,4 +1,4 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@rs3/shared/graphemes";
 import type {
   ThreadId,
   WorktreeSetupSnapshot,
@@ -6,14 +6,14 @@ import type {
   WorktreeSetupStageId,
   WorktreeSetupStageStatus,
   WorktreeSetupSubscribeInput,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   pendingWorktreeSetupStage,
   WORKTREE_SETUP_DETAIL_MAX_LENGTH,
   WORKTREE_SETUP_ERROR_MAX_LENGTH,
   WORKTREE_SETUP_STAGE_ORDER,
   WORKTREE_SETUP_TAIL_LINE_MAX_LENGTH,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -28,7 +28,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 export class WorkspaceRetryStopped extends Context.Reference<Effect.Effect<boolean>>(
-  "t3/project/WorktreeSetupTracker/WorkspaceRetryStopped",
+  "rs3/project/WorktreeSetupTracker/WorkspaceRetryStopped",
   { defaultValue: () => Effect.succeed(false) },
 ) {}
 
@@ -92,7 +92,7 @@ export class WorktreeSetupTracker extends Context.Service<
       input: WorktreeSetupSubscribeInput,
     ) => Stream.Stream<WorktreeSetupSnapshot | null>;
   }
->()("t3/project/WorktreeSetupTracker") {}
+>()("rs3/project/WorktreeSetupTracker") {}
 
 const TAIL_LINE_LIMIT = 4;
 

@@ -5,8 +5,8 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ScheduledTaskId,
-} from "@t3tools/contracts";
-import { projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
+} from "@rs3/contracts";
+import { projectThreadAwarenessV2 } from "@rs3/shared/agentAwareness";
 import * as DateTime from "effect/DateTime";
 
 import { threadShellFromProjection } from "../src/orchestration-v2/ProjectionStore.ts";

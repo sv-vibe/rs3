@@ -1,6 +1,6 @@
 import * as NodeSqlite from "node:sqlite";
 
-import type { ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow } from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -18,8 +18,8 @@ import {
   clampPercent,
   makeUnavailableUsageLimits,
   makeUsageLimits,
-} from "@t3tools/provider-core/server/usageLimits";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+} from "@rs3/provider-core/server/usageLimits";
+import * as HostProcess from "@rs3/shared/HostProcess";
 
 const AuthFile = Schema.Struct({ "opencode-go": Schema.optionalKey(Schema.Unknown) });
 const ApiAuth = Schema.Struct({ type: Schema.Literal("api"), key: Schema.String });
@@ -160,8 +160,7 @@ export const readOpenCodeGoUsageLimits = Effect.fn("readOpenCodeGoUsageLimits")(
     const decoded = yield* HttpClientResponse.schemaBodyJson(UsageResponse)(response).pipe(
       Effect.option,
     );
-    if (Option.isNone(decoded))
-      return failed("T3 Code could not read the OpenCode Go usage response.");
+    if (Option.isNone(decoded)) return failed("rs3 could not read the OpenCode Go usage response.");
     const body = decoded.value;
     const windows: ServerProviderUsageWindow[] = [
       {

@@ -1,12 +1,12 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { threadCanChangeProject } from "@t3tools/client-runtime/state/threadMoveHistory";
+import { scopedThreadKey } from "@rs3/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@rs3/client-runtime/state/models";
+import { threadCanChangeProject } from "@rs3/client-runtime/state/threadMoveHistory";
 import type {
   EnvironmentId,
   ProjectId,
   ScopedThreadRef,
   ThreadWorkspaceDestination,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { Atom } from "effect/reactivity";
 
 import {

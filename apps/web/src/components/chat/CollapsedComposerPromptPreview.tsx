@@ -1,9 +1,9 @@
 import "../../composer-markdown-math";
-import { isProviderSkillUserInvocable } from "@t3tools/client-runtime/providerSkills";
-import type { ServerProviderSkill } from "@t3tools/contracts";
-import { assistantCitationLabel } from "@t3tools/shared/assistantCitations";
-import { formatProviderSkillDisplayName } from "@t3tools/shared/inlineSkills";
-import { fileDisplayName } from "@t3tools/shared/path";
+import { isProviderSkillUserInvocable } from "@rs3/client-runtime/providerSkills";
+import type { ServerProviderSkill } from "@rs3/contracts";
+import { assistantCitationLabel } from "@rs3/shared/assistantCitations";
+import { formatProviderSkillDisplayName } from "@rs3/shared/inlineSkills";
+import { fileDisplayName } from "@rs3/shared/path";
 import {
   CircleDashedIcon,
   ImageIcon,
@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 
-import { splitPromptIntoComposerSegments } from "@t3tools/client-runtime/composer-editor/mentions";
+import { splitPromptIntoComposerSegments } from "@rs3/client-runtime/composer-editor/mentions";
 import { composerFileNeedsReattach } from "~/composerDraftStore";
 import type {
   ComposerDraftContextRecord,

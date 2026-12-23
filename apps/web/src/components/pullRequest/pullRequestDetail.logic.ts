@@ -2,22 +2,22 @@ import {
   parsePullRequestAnchor,
   pullRequestAnchorMatchesUrl,
   pullRequestLinkCommit,
-} from "@t3tools/shared/pullRequestAnchor";
-import { stripInlineContextReferences } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@rs3/shared/pullRequestAnchor";
+import { stripInlineContextReferences } from "@rs3/client-runtime/composer-editor/inline-context-references";
 import type { PullRequestDetailTab } from "~/rightPanelStore";
 import type { Nodes } from "hast";
-import { GITHUB_ALERT_MARKER } from "@t3tools/shared/markdownGithubAlerts";
-import { scriptNumber } from "@t3tools/shared/scriptNumber";
-import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
-import { expandGithubEmojiAliases } from "@t3tools/client-runtime/pull-request-markdown";
-import { pullRequestReviewerEntries } from "@t3tools/client-runtime/pull-request-reviewers";
-import { matchesPullRequestCommentFilter } from "@t3tools/client-runtime/pull-request-activity-filter";
-import { orderByTime } from "@t3tools/client-runtime/time-order";
+import { GITHUB_ALERT_MARKER } from "@rs3/shared/markdownGithubAlerts";
+import { scriptNumber } from "@rs3/shared/scriptNumber";
+import { graphemeCutIndex, trimCutPrefix } from "@rs3/shared/String";
+import { expandGithubEmojiAliases } from "@rs3/client-runtime/pull-request-markdown";
+import { pullRequestReviewerEntries } from "@rs3/client-runtime/pull-request-reviewers";
+import { matchesPullRequestCommentFilter } from "@rs3/client-runtime/pull-request-activity-filter";
+import { orderByTime } from "@rs3/client-runtime/time-order";
 import {
   allowedPullRequestUpdateMethods,
   canPerformPullRequestAction,
   type PullRequestActionSubject,
-} from "@t3tools/client-runtime/pull-request-actions";
+} from "@rs3/client-runtime/pull-request-actions";
 
 import {
   isEscapedAlertQuote,
@@ -30,7 +30,7 @@ import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import {
   sourceControlClients,
   type ChangeRequestTerminology,
-} from "@t3tools/client-runtime/source-control-clients";
+} from "@rs3/client-runtime/source-control-clients";
 import * as Schema from "effect/Schema";
 import type { AsyncResult } from "effect/reactivity";
 import {
@@ -59,12 +59,12 @@ import {
   type ThreadLinkedPullRequest,
   type ThreadPullRequestLink,
   type VcsRef,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   resolveThreadCurrentPullRequestLink,
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
-} from "@t3tools/client-runtime/thread-pull-requests";
+} from "@rs3/client-runtime/thread-pull-requests";
 
 import { type M, mSource, msg, select } from "gt-react";
 
@@ -1649,8 +1649,8 @@ const pullRequestDetailSnapshotKey = (
   reference: PullRequestDetailSnapshotRef,
 ) =>
   reference.host
-    ? `t3.pullRequests.detail:${JSON.stringify([environmentId, reference.projectId, reference.host.toLowerCase(), reference.repository.toLowerCase(), reference.number])}`
-    : `t3.pullRequests.detail:${environmentId}:${reference.projectId}:${reference.repository}#${reference.number}`;
+    ? `rs3.pullRequests.detail:${JSON.stringify([environmentId, reference.projectId, reference.host.toLowerCase(), reference.repository.toLowerCase(), reference.number])}`
+    : `rs3.pullRequests.detail:${environmentId}:${reference.projectId}:${reference.repository}#${reference.number}`;
 
 const decodeDetailSnapshot = Schema.decodeUnknownOption(PullRequestDetail);
 
@@ -1677,7 +1677,7 @@ export function readPullRequestDetailSnapshot(
   }
 }
 
-const PULL_REQUEST_DETAIL_SNAPSHOT_INDEX_KEY = "t3.pullRequests.recentDetails";
+const PULL_REQUEST_DETAIL_SNAPSHOT_INDEX_KEY = "rs3.pullRequests.recentDetails";
 const PULL_REQUEST_DETAIL_SNAPSHOT_LIMIT = 20;
 
 function readPullRequestDetailSnapshotIndex(storage: SnapshotStorage): string[] {

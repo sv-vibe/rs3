@@ -4,7 +4,7 @@ const branding = vi.hoisted(() => ({ APP_VERSION: "0.0.34" }));
 vi.mock("./branding", () => branding);
 import { resolveVersionMismatch } from "./versionSkew";
 
-const MISMATCH_HINT = "Install matching T3 Code packages on the client and server.";
+const MISMATCH_HINT = "Install matching rs3 packages on the client and server.";
 
 describe("versionSkew", () => {
   beforeEach(() => {

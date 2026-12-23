@@ -29,13 +29,13 @@ import {
   DesktopTelemetryControlMessage,
   type DesktopTelemetryControlMessage as DesktopTelemetryControlMessageValue,
   type DatabaseMigrationProgress,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   databaseMigrationProgress,
   isRunningDatabaseMigrations,
-} from "@t3tools/shared/databaseMigrationLog";
-import * as NetService from "@t3tools/shared/Net";
-import { waitForHttpReady as waitForHttpReadyShared } from "@t3tools/shared/httpReadiness";
+} from "@rs3/shared/databaseMigrationLog";
+import * as NetService from "@rs3/shared/Net";
+import { waitForHttpReady as waitForHttpReadyShared } from "@rs3/shared/httpReadiness";
 
 import { m } from "../i18n/messages.ts";
 import * as DesktopObservability from "../app/DesktopObservability.ts";
@@ -58,7 +58,7 @@ export const BACKEND_QUIT_STOP_TIMEOUT = Duration.sum(
   Duration.seconds(2),
 );
 const DEFAULT_BACKEND_OUTPUT_DRAIN_TIMEOUT = Duration.seconds(5);
-const BACKEND_READINESS_PATH = "/.well-known/t3/environment";
+const BACKEND_READINESS_PATH = "/.well-known/rs3/environment";
 // Three restarts without readiness is about 2 s of backoff: past a blip, early enough to help.
 const STARTUP_FAILURE_RESTART_ATTEMPTS = 3;
 const STARTUP_FAILURE_OUTPUT_CHARS = 4_000;
@@ -92,7 +92,7 @@ export interface BackendReadinessProbe {
 export interface DesktopBackendStartConfig extends BackendProcessContext {
   readonly args: ReadonlyArray<string>;
   readonly env: Record<string, string | undefined>;
-  /** False passes env verbatim, preventing the Windows T3CODE_HOME from leaking into WSL. */
+  /** False passes env verbatim, preventing the Windows RS3_HOME from leaking into WSL. */
   readonly extendEnv: boolean;
   readonly bootstrap: DesktopBackendBootstrapValue;
   readonly bootstrapDelivery: DesktopBackendBootstrapDelivery;
@@ -103,7 +103,7 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
   readonly readinessProbe?: Effect.Effect<BackendReadinessProbe>;
   readonly runningDistro?: string;
   readonly wslRuntimeId?: string;
-  readonly wslT3Home?: string | null;
+  readonly wslRs3Home?: string | null;
 }
 
 export interface PreflightFailure {
@@ -282,7 +282,7 @@ export interface BackendInstanceSpec {
   readonly onPreflightFailed?: (failure: PreflightFailure) => Effect.Effect<boolean>;
   /** Receives the refused run's WSL fields: a WSL backend's home is the distro's, not the desktop's. */
   readonly onStateDirOwned?: (
-    run: Pick<DesktopBackendStartConfig, "runningDistro" | "wslT3Home">,
+    run: Pick<DesktopBackendStartConfig, "runningDistro" | "wslRs3Home">,
   ) => Effect.Effect<void>;
   /** Reports refusals immediately, as well as repeated crashes and readiness timeouts. */
   readonly onStartupFailure?: (failure: BackendStartupFailure) => Effect.Effect<void>;
@@ -1060,7 +1060,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                       yield* reportStartupFailure(
                         m(
                           msg(
-                            "This version of T3 Code does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
+                            "This version of rs3 does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
                           ),
                         ),
                         "incompatible-database",
@@ -1142,7 +1142,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                 yield* wslEnvironment.pruneRuntimes(
                   config.value.runningDistro,
                   config.value.wslRuntimeId,
-                  config.value.wslT3Home ?? null,
+                  config.value.wslRs3Home ?? null,
                 );
               }
             }),

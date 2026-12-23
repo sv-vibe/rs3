@@ -5,7 +5,7 @@ import {
   type ProviderInteractionMode,
   type RuntimeMode,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 
 import { isTransportConnectionErrorMessage } from "../errors/transport.ts";
 

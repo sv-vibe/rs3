@@ -8,7 +8,7 @@ import {
   ThreadId,
   type GitRunStackedActionResult,
   type RepositoryIdentity,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -132,7 +132,7 @@ describe("linkCreatedPullRequest", () => {
         result: prResult({
           status: "created",
           number: 42,
-          url: "https://gitlab.com/t3tools/t3code/-/merge_requests/42",
+          url: "https://gitlab.com/rs3tools/rs3/-/merge_requests/42",
         }),
         cwd: "/work/project",
         commandId: Effect.succeed(CommandId.make("server:pr-created-link:1")),
@@ -146,12 +146,12 @@ describe("linkCreatedPullRequest", () => {
       });
 
       const linked = (yield* orchestrator.getThreadShell(THREAD_ID))?.pullRequests ?? [];
-      expect(linked.map((pr) => pr.repository)).toEqual(["t3tools/t3code", "platform/tracked"]);
+      expect(linked.map((pr) => pr.repository)).toEqual(["rs3tools/rs3", "platform/tracked"]);
       expect(linked[0]).toMatchObject({
         host: "gitlab.com",
-        repository: "t3tools/t3code",
+        repository: "rs3tools/rs3",
         number: 42,
-        url: "https://gitlab.com/t3tools/t3code/-/merge_requests/42",
+        url: "https://gitlab.com/rs3tools/rs3/-/merge_requests/42",
         source: "created",
       });
       expect(linked[1]).toMatchObject({
@@ -232,7 +232,7 @@ describe("linkCreatedPullRequest", () => {
         {
           status: "created",
           number: 42,
-          url: "https://gitlab.com/t3tools/t3code/-/merge_requests/42",
+          url: "https://gitlab.com/rs3tools/rs3/-/merge_requests/42",
         },
         "/work/tracked",
       );
@@ -246,7 +246,7 @@ describe("linkCreatedPullRequest", () => {
 
       const linked = (yield* orchestrator.getThreadShell(THREAD_ID))?.pullRequests ?? [];
       expect(linked.map((pr) => [pr.repository, pr.number])).toEqual([
-        ["t3tools/t3code", 42],
+        ["rs3tools/rs3", 42],
         ["platform/tracked", 7],
       ]);
     }).pipe(Effect.provide(makeTestLayer())),

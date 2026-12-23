@@ -1,4 +1,4 @@
-import { ENVIRONMENT_NAME_MAX_LENGTH } from "@t3tools/contracts";
+import { ENVIRONMENT_NAME_MAX_LENGTH } from "@rs3/contracts";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

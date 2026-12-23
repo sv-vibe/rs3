@@ -87,10 +87,10 @@ describe("resolveBoundEndpoints", () => {
       resolveBoundEndpoints({
         platform: "linux",
         host: "0.0.0.0",
-        port: 3773,
+        port: 4773,
         interfaces: INTERFACES,
       }),
-    ).toEqual([{ kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" }]);
+    ).toEqual([{ kind: "lan", httpBaseUrl: "http://192.168.1.10:4773/" }]);
   });
 
   it("skips container, VM, hotspot and VPN tunnel networks, which other devices rarely share", () => {
@@ -111,14 +111,14 @@ describe("resolveBoundEndpoints", () => {
       resolveBoundEndpoints({
         platform: "linux",
         host: "0.0.0.0",
-        port: 3773,
+        port: 4773,
         interfaces,
         isolatedBridges: new Set(["fhciowner"]),
       }),
     ).toEqual([
-      { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
-      { kind: "lan", httpBaseUrl: "http://192.168.10.20:3773/" },
-      { kind: "lan", httpBaseUrl: "http://192.168.1.20:3773/" },
+      { kind: "lan", httpBaseUrl: "http://192.168.1.10:4773/" },
+      { kind: "lan", httpBaseUrl: "http://192.168.10.20:4773/" },
+      { kind: "lan", httpBaseUrl: "http://192.168.1.20:4773/" },
     ]);
   });
 
@@ -129,8 +129,8 @@ describe("resolveBoundEndpoints", () => {
       tunl0: virtualInterface("10.234.5.1", "00:00:00:00:00:00"),
     };
     expect(
-      resolveBoundEndpoints({ platform: "linux", host: "0.0.0.0", port: 3773, interfaces }),
-    ).toEqual([{ kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" }]);
+      resolveBoundEndpoints({ platform: "linux", host: "0.0.0.0", port: 4773, interfaces }),
+    ).toEqual([{ kind: "lan", httpBaseUrl: "http://192.168.1.10:4773/" }]);
   });
 
   it("never reports a public address, which would carry the credential over plain HTTP", () => {
@@ -138,7 +138,7 @@ describe("resolveBoundEndpoints", () => {
       resolveBoundEndpoints({
         platform: "linux",
         host: "203.0.113.20",
-        port: 3773,
+        port: 4773,
         interfaces: INTERFACES,
       }),
     ).toEqual([]);

@@ -54,11 +54,7 @@ describe("fileLinkLabelParts", () => {
 
 describe("parseFileUrlHref", () => {
   it.each([
-    [
-      "file:///D:/Programme/t3code/OpenInPicker.tsx#L69",
-      "D:/Programme/t3code/OpenInPicker.tsx",
-      "#L69",
-    ],
+    ["file:///D:/Programme/rs3/OpenInPicker.tsx#L69", "D:/Programme/rs3/OpenInPicker.tsx", "#L69"],
     ["file://localhost/home/me/notes.md", "/home/me/notes.md", ""],
   ])("parses %s", (href, path, hash, localHostname?: string) => {
     expect(parseFileUrlHref(href, localHostname)).toEqual({ path, hash });

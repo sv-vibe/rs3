@@ -1,4 +1,4 @@
-import { EnvironmentId, type ClientConnectionMethod } from "@t3tools/contracts";
+import { EnvironmentId, type ClientConnectionMethod } from "@rs3/contracts";
 import { expect } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 
@@ -62,7 +62,7 @@ const takeCountSnapshot = (state: ClientStoryState, ref: HostRef): CountSnapshot
   const host = state.host(ref);
   const byPath = (path: string) => host.httpRequests.filter((r) => r.pathname === path).length;
   return {
-    descriptorFetches: byPath("/.well-known/t3/environment"),
+    descriptorFetches: byPath("/.well-known/rs3/environment"),
     wsTicketFetches: byPath("/api/auth/websocket-ticket/rpc"),
     tokenExchanges: byPath("/oauth/token"),
     hostHttpRequests: host.httpRequests.length,

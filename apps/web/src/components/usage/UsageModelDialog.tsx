@@ -1,11 +1,11 @@
 import { useGT, useLocale } from "gt-react";
-import { formatPercent, formatTokens } from "@t3tools/shared/usageFormat";
-import type { ModelTotals } from "@t3tools/shared/usageMerge";
+import { formatPercent, formatTokens } from "@rs3/shared/usageFormat";
+import type { ModelTotals } from "@rs3/shared/usageMerge";
 
 import {
   mergeAnsweredUsage,
   type EnvironmentUsageStatus,
-} from "@t3tools/client-runtime/state/usage-selection";
+} from "@rs3/client-runtime/state/usage-selection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
   Dialog,

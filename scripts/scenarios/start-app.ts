@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // The app command of e2e.config.ts: starts the dev stack of the checkout it runs in on a fresh
-// T3 home. e2e stops it with a signal, which ends the scope and the processes it started.
+// rs3 home. e2e stops it with a signal, which ends the scope and the processes it started.
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { writeFakeCli } from "@t3tools/provider-testing/fakeCli";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NetService from "@t3tools/shared/Net";
+import { writeFakeCli } from "@rs3/provider-testing/fakeCli";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import * as NetService from "@rs3/shared/Net";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -21,12 +21,12 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { startModel } from "./model.ts";
 import { ScenarioError } from "./shell.ts";
 
-// The dev runner's web port is 5733 plus an offset. Mirror of BASE_WEB_PORT in dev-runner.ts.
-const BASE_WEB_PORT = 5733;
+// The dev runner's web port is 9573 plus an offset. Mirror of BASE_WEB_PORT in dev-runner.ts.
+const BASE_WEB_PORT = 9573;
 /** Captures must not depend on, or show, the machine that made them. */
 export const SCENARIO_MACHINE_ENV = {
-  T3CODE_ENVIRONMENT_LABEL: "Scenario",
-  T3CODE_ENVIRONMENT_MACHINE_KIND: "laptop",
+  RS3_ENVIRONMENT_LABEL: "Scenario",
+  RS3_ENVIRONMENT_MACHINE_KIND: "laptop",
 };
 
 const encodeSettings = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -112,7 +112,7 @@ const startApp = Effect.fn("startApp")(function* (input: {
     PATH: [path.join(input.home, "bin"), hostEnvironment.PATH ?? ""].join(
       (yield* HostProcess.Platform) === "win32" ? ";" : ":",
     ),
-    T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
+    RS3_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
     ...SCENARIO_MACHINE_ENV,
   };
   const devRunner = (mode: string, args: ReadonlyArray<string>) => [
@@ -136,15 +136,15 @@ const startApp = Effect.fn("startApp")(function* (input: {
     mode: 0o600,
   });
   const ports = ["--port", serverPort, "--dev-url", origin];
-  const webEnv = { ...env, T3CODE_PORT_OFFSET: String(Number(webPort) - BASE_WEB_PORT) };
+  const webEnv = { ...env, RS3_PORT_OFFSET: String(Number(webPort) - BASE_WEB_PORT) };
   const server = yield* start({
     cwd: checkout,
     command: node,
     args: devRunner("dev:server", ports),
     env: {
       ...webEnv,
-      T3CODE_DEV_ALLOWED_ORIGINS: origin,
-      T3CODE_DEV_AUTH_TOKEN: credential,
+      RS3_DEV_ALLOWED_ORIGINS: origin,
+      RS3_DEV_AUTH_TOKEN: credential,
     },
     onLine: (line) => (line.includes("pairingUrl:") ? Effect.void : Console.log(line)),
   });
@@ -168,7 +168,7 @@ const startApp = Effect.fn("startApp")(function* (input: {
     );
     return 1;
   }).pipe(
-    // oxlint-disable-next-line t3code/no-unbounded-retry -- polls until the web server binds somewhere; raced against the server and web exit codes below
+    // oxlint-disable-next-line rs3/no-unbounded-retry -- polls until the web server binds somewhere; raced against the server and web exit codes below
     Effect.retry({
       schedule: Schedule.spaced("1 second"),
       while: (error) => error._tag === "ScenarioError",
@@ -183,7 +183,7 @@ const command = Command.make(
     surface: Argument.Literals("surface", ["web"]).pipe(
       Argument.withDescription("web: server and Vite."),
     ),
-    home: Argument.String("t3-home").pipe(Argument.withDescription("T3 home to recreate.")),
+    home: Argument.String("rs3-home").pipe(Argument.withDescription("rs3 home to recreate.")),
     ports: Argument.String("port").pipe(
       Argument.withDescription("web: <host> <web-port>."),
       Argument.variadic(),

@@ -1,6 +1,6 @@
-import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { isLoopbackHost } from "@t3tools/shared/hostClassification";
+import type { PreparedConnection } from "@rs3/client-runtime/connection";
+import type { EnvironmentId } from "@rs3/contracts";
+import { isLoopbackHost } from "@rs3/shared/hostClassification";
 
 import { readPreparedConnection } from "../../state/session";
 

@@ -9,10 +9,10 @@ import type {
   Todo as OpenCodeTodo,
   ToolPart,
 } from "@opencode-ai/sdk/v2";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as KeyedLock from "@t3tools/shared/KeyedLock";
-import { getModelSelectionStringOptionValue, trimMessageText } from "@t3tools/shared/model";
-import { causeErrorTag } from "@t3tools/shared/observability";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import * as KeyedLock from "@rs3/shared/KeyedLock";
+import { getModelSelectionStringOptionValue, trimMessageText } from "@rs3/shared/model";
+import { causeErrorTag } from "@rs3/shared/observability";
 import {
   defaultInstanceIdForDriver,
   type ModelSelection,
@@ -39,7 +39,7 @@ import {
   type RuntimeRequestId,
   type ThreadId,
   settingsSecretLiteral,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import type { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
 import * as Digest from "effect/crypto/Digest";
@@ -59,38 +59,35 @@ import * as Semaphore from "effect/Semaphore";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
-import { brokenVersionDetail } from "@t3tools/provider-core/server/compatibility";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
+import { brokenVersionDetail } from "@rs3/provider-core/server/compatibility";
+import * as ProviderHost from "@rs3/provider-core/server/ProviderHost";
+import { mcpToolPresentation } from "@rs3/provider-core/server/mcpToolPresentation";
+import * as McpProviderSessions from "@rs3/provider-core/server/McpProviderSessions";
+import * as ProviderEventLoggers from "@rs3/provider-core/server/ProviderEventLoggers";
 import {
   structuralProtocolMethod,
   summarizeNativeProtocolPayload,
-} from "@t3tools/provider-core/server/nativeProtocolLogging";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
-import { t3OrchestrationSystemPrompt } from "@t3tools/provider-core/server/orchestrationInstructions";
-import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
+} from "@rs3/provider-core/server/nativeProtocolLogging";
+import { mergeProviderInstanceEnvironment } from "@rs3/provider-core/server/instanceEnvironment";
+import { rs3OrchestrationSystemPrompt } from "@rs3/provider-core/server/orchestrationInstructions";
+import { buildRuntimeInstructions } from "@rs3/provider-core/server/runtimeInstructions";
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import { readableProviderErrorMessage } from "./providerErrorMessage.ts";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import {
-  makeProviderFailure,
-  makeProviderRetryTurnItem,
-} from "@t3tools/provider-core/server/failure";
-import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
-import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as IdAllocator from "@rs3/provider-core/server/IdAllocator";
+import * as ProviderContinuationRequests from "@rs3/provider-core/server/ProviderContinuationRequests";
+import { makeProviderFailure, makeProviderRetryTurnItem } from "@rs3/provider-core/server/failure";
+import { turnScopedSelectionTransition } from "@rs3/provider-core/server/selectionTransition";
+import { providerMessageTextWithAttachmentPaths } from "@rs3/provider-core/server/attachmentPrompt";
+import * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 import {
   ProviderAdapterDriverCreateError,
   type ProviderAdapterDriver,
   type ProviderAdapterDriverCreateInput,
-} from "@t3tools/provider-core/server/adapterDriver";
+} from "@rs3/provider-core/server/adapterDriver";
 import {
   makeSubagentChildThread,
   subagentThreadTitle,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@rs3/provider-core/server/subagentProjection";
 import { openCodeCommandFailed, openCodeToolOutput, openCodeToolTurnItem } from "./toolItems.ts";
 
 export const OPENCODE_PROVIDER = ProviderDriverKind.make("opencode");
@@ -403,7 +400,7 @@ function renderOpenCodeCompactionTail(messages: ReadonlyArray<OpenCodeMessageWit
 
 // Metadata on the compacted copy's tail message naming the session it was copied from; earlier
 // turns' message ids live there, since a fork gives every message a new id.
-const OPENCODE_COMPACTED_FROM = "t3CompactedFrom";
+const OPENCODE_COMPACTED_FROM = "rs3CompactedFrom";
 const isCompactionSource = Schema.is(
   Schema.Struct({
     id: Schema.String,
@@ -554,7 +551,7 @@ interface OpenCodeSubagentContext {
   launch: ToolPart | null;
 }
 
-/** Root work OpenCode began with no T3 turn, such as a background task's result; held until a run admits it. */
+/** Root work OpenCode began with no rs3 turn, such as a background task's result; held until a run admits it. */
 interface OpenCodeWake {
   readonly events: Array<OpenCodeEvent>;
   // A user message alone can be a late update; only a busy root is work worth a run.
@@ -927,17 +924,17 @@ function permissionRuleEquals(
 }
 
 /**
- * Separates the parent rules T3 writes into a child from the child's own rules, so a restarted
+ * Separates the parent rules rs3 writes into a child from the child's own rules, so a restarted
  * server can drop stale parent rules. OpenCode names tools with `[A-Za-z0-9_-]` only, so no tool
  * has this permission, and an `ask` is neither forwarded to grandchildren nor an allow config adds.
  */
 const OPENCODE_CHILD_RULES_MARKER = {
-  permission: "t3code/child-rules",
+  permission: "rs3/child-rules",
   pattern: "*",
   action: "ask",
 } as const;
 
-/** The denies T3 writes for any policy below full access; in a child they came from its parent. */
+/** The denies rs3 writes for any policy below full access; in a child they came from its parent. */
 const OPENCODE_POLICY_DENIES: PermissionRuleset = [
   { permission: "*", pattern: "*", action: "deny" },
   ...OPENCODE_RESTRICTED_PERMISSIONS.map((permission) => ({
@@ -951,7 +948,7 @@ const OPENCODE_POLICY_DENIES: PermissionRuleset = [
 
 /**
  * Children inherit only deny/external-directory rules; restore parent policy while retaining agent restrictions.
- * `previousParentRules` are the parent rules already written into `childRules` by a T3 that wrote no marker.
+ * `previousParentRules` are the parent rules already written into `childRules` by a rs3 that wrote no marker.
  * The last matching rule wins, so a child keeps only its own denies: anything else could widen the parent policy.
  */
 export function openCodeChildPermissionRules(
@@ -1326,12 +1323,12 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
         });
 
         const mcpSession = yield* mcpSessions.read(input.threadId);
-        const hasT3Mcp = mcpSession !== undefined && !connection.external;
-        const orchestrationSystemPrompt = t3OrchestrationSystemPrompt(hasT3Mcp);
-        if (hasT3Mcp) {
+        const hasRs3Mcp = mcpSession !== undefined && !connection.external;
+        const orchestrationSystemPrompt = rs3OrchestrationSystemPrompt(hasRs3Mcp);
+        if (hasRs3Mcp) {
           yield* OpenCodeRuntime.runOpenCodeSdk("mcp.add", () =>
             client.mcp.add({
-              name: "t3-code",
+              name: "rs3-code",
               config: {
                 type: "remote",
                 url: mcpSession.endpoint,
@@ -1341,9 +1338,9 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
             }),
           );
         }
-        // A server T3 starts serves this session alone. An external one shares
+        // A server rs3 starts serves this session alone. An external one shares
         // added servers with every client in the directory, including threads
-        // that switched them off, so it gets none, like T3's own. One that fails
+        // that switched them off, so it gets none, like rs3's own. One that fails
         // to register must not stop the session.
         yield* Effect.forEach(
           connection.external ? [] : (mcpSession?.tools?.servers ?? []),
@@ -1408,7 +1405,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
         const variantCache: OpenCodeRuntime.OpenCodeVariantCache = new Map();
         // OpenCode reads its config once per server; undefined until read.
         let compactionConfig: { readonly value: OpenCodeCompactionConfig | undefined } | undefined;
-        // A server T3 did not start may run with another output cap; OpenCode does not report it.
+        // A server rs3 did not start may run with another output cap; OpenCode does not report it.
         const outputTokenMax =
           (connection.external
             ? undefined
@@ -2015,7 +2012,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
             const resumedChild = knownChild?.parentSubagent == null ? undefined : knownChild;
             const resumingUnknownChild =
               resumedChild === undefined && recordString(input, "task_id") === childSessionId;
-            // A child T3 wrote before the marker existed holds parent rules T3 no longer knows.
+            // A child rs3 wrote before the marker existed holds parent rules rs3 no longer knows.
             const childPermission = openCodeChildPermissionRules(
               parentRules,
               nativeChildSession.permission ?? [],
@@ -3408,7 +3405,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
             onRunEndedWithoutStarting: () => stopWake(state, wake),
           });
 
-        // Callers hold eventPermit. A root user message with no T3 turn starts a wake; its work stays
+        // Callers hold eventPermit. A root user message with no rs3 turn starts a wake; its work stays
         // held, with that of children no turn has claimed yet, until startTurn takes it.
         const acceptEvent = Effect.fnUntraced(function* (event: OpenCodeEvent) {
           const sessionId = sessionWorkEventSessionId(event);

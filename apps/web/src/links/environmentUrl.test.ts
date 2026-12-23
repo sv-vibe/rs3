@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@rs3/contracts";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { needsForwardForLoopback, resolveReachableUrl } from "./environmentUrl";
@@ -31,7 +31,7 @@ describe("resolveReachableUrl", () => {
   });
 
   it("maps loopback and wildcard hosts onto a remote environment's private address", () => {
-    readPreparedConnection.mockReturnValue({ httpBaseUrl: "http://192.168.1.25:3773" });
+    readPreparedConnection.mockReturnValue({ httpBaseUrl: "http://192.168.1.25:4773" });
     expect(resolve("http://localhost:3000/docs?x=1#top")).toBe(
       "http://192.168.1.25:3000/docs?x=1#top",
     );
@@ -39,7 +39,7 @@ describe("resolveReachableUrl", () => {
   });
 
   it("keeps an explicit loopback host when the web client reaches the environment on loopback", () => {
-    readPreparedConnection.mockReturnValue({ httpBaseUrl: "http://127.0.0.1:3773" });
+    readPreparedConnection.mockReturnValue({ httpBaseUrl: "http://127.0.0.1:4773" });
     expect(resolve("http://127.0.0.1:8081/config?q=1#top")).toBe(
       "http://127.0.0.1:8081/config?q=1#top",
     );
@@ -54,13 +54,13 @@ describe("resolveReachableUrl", () => {
       { _tag: "BearerConnectionTarget", connectionId: "local:wsl:Ubuntu" },
       { _tag: "PrimaryConnectionTarget" },
     ] as const) {
-      readPreparedConnection.mockReturnValue({ httpBaseUrl: "http://172.24.66.27:3773", target });
+      readPreparedConnection.mockReturnValue({ httpBaseUrl: "http://172.24.66.27:4773", target });
       expect(resolve("http://localhost:3001/")).toBe("http://localhost:3001/");
       expect(needsForwardForLoopback(target as never)).toBe(false);
     }
     const saved = { _tag: "BearerConnectionTarget", connectionId: "saved:remote" } as const;
     readPreparedConnection.mockReturnValue({
-      httpBaseUrl: "http://192.168.1.25:3773",
+      httpBaseUrl: "http://192.168.1.25:4773",
       target: saved,
     });
     expect(resolve("http://localhost:3001/")).toBe("http://192.168.1.25:3001/");

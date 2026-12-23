@@ -4,15 +4,15 @@ import {
   PrimaryConnectionTarget,
   SshConnectionTarget,
   type ConnectionCatalogEntry,
-} from "@t3tools/client-runtime/connection";
-import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
-import { presentThreadShell } from "@t3tools/client-runtime/state/models";
-import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+} from "@rs3/client-runtime/connection";
+import type { EnvironmentCatalogState } from "@rs3/client-runtime/state/connections";
+import { presentThreadShell } from "@rs3/client-runtime/state/models";
+import { resolveThreadListStatus } from "@rs3/client-runtime/state/thread-status";
 import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
   type EnvironmentThreadState,
   ThreadSyncError,
-} from "@t3tools/client-runtime/state/threads";
+} from "@rs3/client-runtime/state/threads";
 import {
   EnvironmentId,
   MessageId,
@@ -23,7 +23,7 @@ import {
   ThreadId,
   type OrchestrationV2PendingRuntimeRequestSummary,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
@@ -150,8 +150,8 @@ function primaryEntry(
       target: new PrimaryConnectionTarget({
         environmentId,
         label: "Local",
-        httpBaseUrl: "http://127.0.0.1:3773",
-        wsBaseUrl: "ws://127.0.0.1:3773/ws",
+        httpBaseUrl: "http://127.0.0.1:4773",
+        wsBaseUrl: "ws://127.0.0.1:4773/ws",
       }),
       profile: Option.none(),
       enabled: true,

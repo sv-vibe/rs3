@@ -1,5 +1,5 @@
 /**
- * Translatable copies of the English labels in `@t3tools/contracts` helpers. Same ids, same
+ * Translatable copies of the English labels in `@rs3/contracts` helpers. Same ids, same
  * English; apps call these instead of the contracts helpers so the text follows the UI language.
  */
 import {
@@ -13,8 +13,8 @@ import {
   type RuntimeMode,
   type WorktreeSetupStageId,
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
-} from "@t3tools/contracts";
-import type { IdleCompactionMode } from "@t3tools/contracts/settings";
+} from "@rs3/contracts";
+import type { IdleCompactionMode } from "@rs3/contracts/settings";
 import { mSource, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -144,7 +144,7 @@ export function managedCapabilityDenial(
 }
 
 export const backgroundCompactionDescription = msg(
-  "Prepare context while OpenCode works. For OpenCode 2.3.1 and later, changes apply the next time T3 Code starts the server.",
+  "Prepare context while OpenCode works. For OpenCode 2.3.1 and later, changes apply the next time rs3 starts the server.",
 );
 
 const IDLE_COMPACTION_MODE_LABELS: Record<IdleCompactionMode | "default", string | Msg> = {

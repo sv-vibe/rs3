@@ -15,8 +15,8 @@ import {
   AuthOrchestrationReadScope,
   mcpClientScopes,
   type RuntimeMode,
-} from "@t3tools/contracts";
-import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
+} from "@rs3/contracts";
+import { encodeOAuthScope } from "@rs3/shared/oauthScope";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -84,7 +84,7 @@ export const protectedResourceMetadata = (
   authorization_servers: [urls.issuer],
   scopes_supported: MCP_OAUTH_SCOPES,
   bearer_methods_supported: ["header"],
-  resource_name: "T3 Code",
+  resource_name: "rs3",
 });
 
 export const authorizationServerMetadata = (
@@ -234,7 +234,7 @@ export class McpOAuth extends Context.Service<
       readonly token: AuthMcpTokenRequest;
     }) => Effect.Effect<AuthMcpTokenResult, AuthMcpTokenError>;
   }
->()("t3/auth/McpOAuth") {}
+>()("rs3/auth/McpOAuth") {}
 
 const redirectWith = (
   redirectUri: string,
@@ -337,7 +337,7 @@ const make = Effect.gen(function* () {
         });
       }
       // RFC 7591 allows ignoring unsupported registration options; all clients use public PKCE.
-      if (metadata.software_id === "t3code-peer-link") {
+      if (metadata.software_id === "rs3-peer-link") {
         return yield* new AuthMcpRegistrationError({
           error: "invalid_client_metadata",
           error_description: "This application is no longer supported.",
@@ -369,7 +369,7 @@ const make = Effect.gen(function* () {
       return yield* new McpOAuthPageError({
         // A local link opened on another computer reaches that computer's own server.
         description: LOOPBACK_HOSTNAMES.has(new URL(urls.issuer).hostname)
-          ? "This T3 Code server doesn't recognize the app. If your agent runs on another computer, open this link on that computer."
+          ? "This rs3 server doesn't recognize the app. If your agent runs on another computer, open this link on that computer."
           : "This sign-in link names an unknown app. Start the sign-in again from it.",
       });
     }

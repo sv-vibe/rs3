@@ -5,7 +5,7 @@ import {
   ProviderInstanceId,
   type ServerProvider,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { mSource, type M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -77,16 +77,16 @@ describe("load balancing shared project machines", () => {
   });
 });
 const repositoryIdentity = {
-  canonicalKey: "gitlab.com/t3tools/t3code",
+  canonicalKey: "gitlab.com/rs3tools/rs3",
   locator: {
     source: "git-remote" as const,
     remoteName: "upstream",
-    remoteUrl: "https://gitlab.com/t3tools/t3code.git",
+    remoteUrl: "https://gitlab.com/rs3tools/rs3.git",
   },
   provider: SourceControlProviderKind.make("gitlab"),
   owner: "t3tools",
-  name: "t3code",
-  displayName: "T3 Code",
+  name: "rs3",
+  displayName: "rs3",
 };
 
 function makeProject(
@@ -213,18 +213,18 @@ describe("buildProjectGroups", () => {
 
   it("preserves every physical clone as a selectable member in repository modes", () => {
     const projects = [
-      makeProject("t3code", "/work/t3code"),
-      makeProject("t3code-2", "/work/t3code-2"),
-      makeProject("t3code-3", "/work/t3code-3"),
+      makeProject("rs3", "/work/rs3"),
+      makeProject("rs3-2", "/work/rs3-2"),
+      makeProject("rs3-3", "/work/rs3-3"),
     ];
 
     for (const mode of ["repository", "repository_path"] as const) {
       const groups = buildProjectGroups({ projects, settings: settings(mode) });
       expect(groups).toHaveLength(1);
       expect(groups[0]?.members.map((member) => member.project.id)).toEqual([
-        "t3code",
-        "t3code-2",
-        "t3code-3",
+        "rs3",
+        "rs3-2",
+        "rs3-3",
       ]);
       expect(groups[0]?.memberProjectRefs).toHaveLength(3);
     }
@@ -353,13 +353,13 @@ describe("buildProjectGroups", () => {
       settings: settings("repository_path"),
     });
     expect(groups.map((group) => group.key)).toEqual([
-      "gitlab.com/t3tools/t3code",
-      "gitlab.com/t3tools/t3code::apps/web",
-      "gitlab.com/t3tools/t3code::apps/api",
+      "gitlab.com/rs3tools/rs3",
+      "gitlab.com/rs3tools/rs3::apps/web",
+      "gitlab.com/rs3tools/rs3::apps/api",
     ]);
     expect(isRepositoryRootProject(root)).toBe(true);
     expect(isRepositoryRootProject(web)).toBe(false);
-    expect(isSubfolderOfRepositoryGroup("gitlab.com/t3tools/t3code", web)).toBe(true);
+    expect(isSubfolderOfRepositoryGroup("gitlab.com/rs3tools/rs3", web)).toBe(true);
   });
 
   it("does not treat other shares, sibling folders or POSIX `//` roots as UNC repository members", () => {
@@ -376,38 +376,38 @@ describe("buildProjectGroups", () => {
       }),
     ];
     for (const project of cases) {
-      expect(isSubfolderOfRepositoryGroup("gitlab.com/t3tools/t3code", project)).toBe(false);
+      expect(isSubfolderOfRepositoryGroup("gitlab.com/rs3tools/rs3", project)).toBe(false);
     }
   });
 
   it("keeps a fork apart from its upstream checkout and labels it by its own remote", () => {
-    const fork = makeProject("fork", "/work/t3code-fork", {
+    const fork = makeProject("fork", "/work/rs3-fork", {
       repositoryIdentity: {
         ...repositoryIdentity,
         origin: {
-          canonicalKey: "gitlab.com/julius/t3code-fork",
-          displayName: "julius/t3code-fork",
+          canonicalKey: "gitlab.com/julius/rs3-fork",
+          displayName: "julius/rs3-fork",
         },
       },
     });
-    const forkWorktree = makeProject("fork-2", "/work/t3code-fork-2", {
+    const forkWorktree = makeProject("fork-2", "/work/rs3-fork-2", {
       repositoryIdentity: fork.repositoryIdentity,
     });
-    const projects = [makeProject("t3code", "/work/t3code"), fork, forkWorktree];
+    const projects = [makeProject("rs3", "/work/rs3"), fork, forkWorktree];
 
     const groups = buildProjectGroups({ projects, settings: settings("repository") });
     expect(groups.map((group) => group.key)).toEqual([
-      "gitlab.com/t3tools/t3code",
-      "gitlab.com/julius/t3code-fork",
+      "gitlab.com/rs3tools/rs3",
+      "gitlab.com/julius/rs3-fork",
     ]);
     expect(groups[1]?.members.map((member) => member.project.id)).toEqual(["fork", "fork-2"]);
-    expect(groups[1]?.label).toBe("julius/t3code-fork");
+    expect(groups[1]?.label).toBe("julius/rs3-fork");
   });
 
   it("applies a physical-project override without dropping its siblings", () => {
-    const first = makeProject("t3code", "/work/t3code");
-    const second = makeProject("t3code-2", "/work/t3code-2");
-    const third = makeProject("t3code-3", "/work/t3code-3");
+    const first = makeProject("rs3", "/work/rs3");
+    const second = makeProject("rs3-2", "/work/rs3-2");
+    const third = makeProject("rs3-3", "/work/rs3-3");
     const groups = buildProjectGroups({
       projects: [first, second, third],
       settings: settings("repository", {
@@ -417,18 +417,18 @@ describe("buildProjectGroups", () => {
 
     expect(groups).toHaveLength(2);
     expect(groups.flatMap((group) => group.members.map((member) => member.project.id))).toEqual([
-      "t3code",
-      "t3code-3",
-      "t3code-2",
+      "rs3",
+      "rs3-3",
+      "rs3-2",
     ]);
   });
 
   it("dedupes stale registrations at one physical path using the freshest project", () => {
-    const stale = makeProject("stale", "/work/t3code", {
+    const stale = makeProject("stale", "/work/rs3", {
       repositoryIdentity: null,
       updatedAt: "2026-07-01T00:00:00.000Z",
     });
-    const fresh = makeProject("fresh", "/work/t3code/", {
+    const fresh = makeProject("fresh", "/work/rs3/", {
       updatedAt: "2026-07-02T00:00:00.000Z",
     });
 
@@ -450,8 +450,8 @@ describe("project pins and archives", () => {
     buildProjectGroups({ projects, settings: settings("repository") })[0]!;
 
   it("keeps a project visible while its machines disagree", () => {
-    const local = makeProject("local", "/work/t3code");
-    const other = makeProject("remote", "/work/t3code", { environmentId: remote });
+    const local = makeProject("local", "/work/rs3");
+    const other = makeProject("remote", "/work/rs3", { environmentId: remote });
     const partial = group({ ...local, pinnedAt: at, archivedAt: at }, other);
     expect(partial).toMatchObject({ pinned: true, archived: false });
     expect(group({ ...local, archivedAt: at }, { ...other, archivedAt: at }).archived).toBe(true);

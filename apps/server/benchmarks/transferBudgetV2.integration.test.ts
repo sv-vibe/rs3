@@ -32,7 +32,7 @@ import {
   type OrchestrationV2ThreadStreamItem,
   type OrchestrationV2ShellStreamItem,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Context from "effect/Context";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -48,7 +48,7 @@ import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import { HttpRouter, HttpServer } from "effect/http";
 import { Rpc, RpcGroup, RpcServer, RpcSerialization } from "effect/rpc";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as IdAllocator from "@rs3/provider-core/server/IdAllocator";
 import * as ServerConfig from "../src/config.ts";
 import * as ServerEnvironment from "../src/environment/ServerEnvironment.ts";
 import * as ServerSettings from "../src/serverSettings.ts";
@@ -743,11 +743,9 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
     const fs = yield* FileSystem.FileSystem;
     const report = formatTransferBudgetReport(runs);
     const outputPaths = yield* Config.all({
-      report: Config.String("T3CODE_TRANSFER_BUDGET_REPORT_PATH").pipe(Config.withDefault("")),
-      result: Config.String("T3CODE_TRANSFER_BUDGET_RESULT_PATH").pipe(Config.withDefault("")),
-      scenarios: Config.String("T3CODE_TRANSFER_BUDGET_SCENARIOS_PATH").pipe(
-        Config.withDefault(""),
-      ),
+      report: Config.String("RS3_TRANSFER_BUDGET_REPORT_PATH").pipe(Config.withDefault("")),
+      result: Config.String("RS3_TRANSFER_BUDGET_RESULT_PATH").pipe(Config.withDefault("")),
+      scenarios: Config.String("RS3_TRANSFER_BUDGET_SCENARIOS_PATH").pipe(Config.withDefault("")),
     });
     for (const [path, contents] of [
       [outputPaths.report, report],

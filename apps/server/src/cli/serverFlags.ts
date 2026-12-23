@@ -3,7 +3,7 @@ import { Argument, Flag } from "effect/cli";
 
 import type { RuntimeMode } from "../config.ts";
 
-// Copied rather than imported so `t3 --help` and subcommand dispatch skip contracts and server config.
+// Copied rather than imported so `rs3 --help` and subcommand dispatch skip contracts and server config.
 const PortFlagSchema = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }));
 
 const modeFlag = Flag.Literals("mode", [
@@ -24,7 +24,7 @@ const hostFlag = Flag.String("host").pipe(
 );
 export const baseDirFlag = Flag.String("base-dir").pipe(
   Flag.withDescription(
-    "Explicit T3 Code data directory; runtime state is stored under userdata (equivalent to T3CODE_HOME).",
+    "Explicit rs3 data directory; runtime state is stored under userdata (equivalent to RS3_HOME).",
   ),
   Flag.optional,
 );
@@ -50,14 +50,14 @@ const autoBootstrapProjectFromCwdFlag = Flag.Boolean("auto-bootstrap-project-fro
 );
 const logWebSocketEventsFlag = Flag.Boolean("log-websocket-events").pipe(
   Flag.withDescription(
-    "Emit server-side logs for outbound WebSocket push traffic (equivalent to T3CODE_LOG_WS_EVENTS).",
+    "Emit server-side logs for outbound WebSocket push traffic (equivalent to RS3_LOG_WS_EVENTS).",
   ),
   Flag.withAlias("log-ws-events"),
   Flag.optional,
 );
 const lanFlag = Flag.Boolean("lan").pipe(
   Flag.withDescription(
-    "Accept connections from your local network, not only this machine (equivalent to T3CODE_LAN).",
+    "Accept connections from your local network, not only this machine (equivalent to RS3_LAN).",
   ),
   Flag.optional,
 );

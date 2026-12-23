@@ -11,10 +11,10 @@ import {
   type DesktopShellEnvironmentSnapshot,
   DesktopTelemetryControlMessage,
   type ResourceTelemetrySourceStatus,
-} from "@t3tools/contracts";
-import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { applyShellEnvironment } from "@t3tools/shared/shell";
+} from "@rs3/contracts";
+import { resolveServerBackgroundActivitySettings } from "@rs3/shared/backgroundActivitySettings";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import { applyShellEnvironment } from "@rs3/shared/shell";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -188,7 +188,7 @@ export class DesktopTelemetryReceiver extends Context.Service<
       path: string,
     ) => Effect.Effect<boolean, DesktopTelemetryControlError>;
   }
->()("t3/resourceTelemetry/DesktopTelemetryReceiver") {}
+>()("rs3/resourceTelemetry/DesktopTelemetryReceiver") {}
 
 class DesktopShellCertificatesUpdateFailed extends Schema.TaggedError<DesktopShellCertificatesUpdateFailed>()(
   "DesktopShellCertificatesUpdateFailed",

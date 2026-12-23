@@ -1,10 +1,6 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  type EditorId,
-  type EnvironmentId,
-} from "@t3tools/contracts";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { thrownErrorMessage } from "@rs3/client-runtime/errors";
+import { AuthOrchestrationOperateScope, type EditorId, type EnvironmentId } from "@rs3/contracts";
+import { squashAtomCommandFailure } from "@rs3/client-runtime/state/runtime";
 import { useMessages, T, useGT, Var } from "gt-react";
 
 import { useOpenInPreferredEditor } from "../editorPreferences";

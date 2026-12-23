@@ -2,8 +2,8 @@ import type {
   OrchestrationThreadSearchMatch,
   OrchestrationV2SearchThreadResult,
   ScopedThreadRef,
-} from "@t3tools/contracts";
-import { parseScopedThreadKey, scopedThreadKey } from "@t3tools/client-runtime/environment";
+} from "@rs3/contracts";
+import { parseScopedThreadKey, scopedThreadKey } from "@rs3/client-runtime/environment";
 import {
   findMessagePhrase,
   findSearchTokenRanges,
@@ -11,7 +11,7 @@ import {
   isMessageWordAt,
   isMessageWordStartAt,
   messageSearchTokens,
-} from "@t3tools/shared/paletteSearch";
+} from "@rs3/shared/paletteSearch";
 import { create, useStore } from "zustand";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import type { ThemeAppearance } from "~/themePalette";

@@ -1,6 +1,6 @@
 # Welcome page
 
-Use the Welcome page to check whether [OpenCode](./providers-opencode.md) is available on the machine that runs T3 Code. A remote connection uses the installation on that machine.
+Use the Welcome page to check whether [OpenCode](./providers-opencode.md) is available on the machine that runs rs3. A remote connection uses the installation on that machine.
 
 Install OpenCode on the host and run `opencode auth login` there to connect a model provider. If OpenCode is outside the server’s search path, set **Binary path** in **Settings → Providers**.
 

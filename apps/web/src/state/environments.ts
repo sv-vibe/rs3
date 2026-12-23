@@ -2,8 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   connectionCatalogDisplayUrl,
   type EnvironmentPresentation as BaseEnvironmentPresentation,
-} from "@t3tools/client-runtime/connection";
-import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
+} from "@rs3/client-runtime/connection";
+import { resolveEnvironmentMachineKind, type EnvironmentId } from "@rs3/contracts";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 

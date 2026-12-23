@@ -7,8 +7,8 @@ import * as NodeModule from "node:module";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import { fromJsonStringPretty } from "@rs3/shared/schemaJson";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -111,7 +111,7 @@ const buildWeb = Effect.fn("clientMetrics.buildWeb")(function* (checkout: string
     Object.entries(environment).filter(
       (entry): entry is [string, string] =>
         entry[1] !== undefined &&
-        !["T3CODE_WEB_SOURCEMAP", "VITE_HTTP_URL", "VITE_WS_URL"].includes(entry[0]),
+        !["RS3_WEB_SOURCEMAP", "VITE_HTTP_URL", "VITE_WS_URL"].includes(entry[0]),
     ),
   );
   yield* run("vp", minify ? ["build"] : ["build", "--minify", "false"], { cwd: web, env });
@@ -167,7 +167,7 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   const forge = yield* serveFakeGitLab({ detail: pullRequestDetail() });
   const project = path.join(home, "project");
   const git = (args: ReadonlyArray<string>) => run("git", args, { cwd: project });
-  const author = ["-c", "user.email=bench@t3.codes", "-c", "user.name=bench"];
+  const author = ["-c", "user.email=bench@rs3.invalid", "-c", "user.name=bench"];
   yield* fs.makeDirectory(path.join(project, "src"), { recursive: true });
   yield* fs.writeFileString(path.join(project, "README.md"), "# bench\n");
   for (let index = 0; index < DIFF_FILES; index++) {
@@ -188,7 +188,7 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   }
   yield* forge.setupProject(project);
 
-  const dropped = new Set(["T3CODE_HOME", "XDG_CONFIG_HOME", "VITE_HTTP_URL", "VITE_WS_URL"]);
+  const dropped = new Set(["RS3_HOME", "XDG_CONFIG_HOME", "VITE_HTTP_URL", "VITE_WS_URL"]);
   const env: Record<string, string> = {
     ...Object.fromEntries(
       Object.entries(hostEnvironment).filter(
@@ -201,8 +201,8 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     PATH: [forge.bin, path.join(baseDir, "bin"), hostEnvironment.PATH ?? ""].join(":"),
     npm_config_offline: "true",
     OTEL_SDK_DISABLED: "true",
-    T3CODE_DEV_SEED: "0",
-    T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
+    RS3_DEV_SEED: "0",
+    RS3_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
     ...SCENARIO_MACHINE_ENV,
     ...forge.env,
   };
@@ -365,7 +365,7 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
       message: `pair exited ${pair.exitCode} without a pairing URL (${pair.stdout.length} characters of output)`,
     });
   }
-  const environmentId = yield* http.get(`${origin}/.well-known/t3/environment`).pipe(
+  const environmentId = yield* http.get(`${origin}/.well-known/rs3/environment`).pipe(
     Effect.flatMap(HttpClientResponse.filterStatusOk),
     Effect.flatMap(
       HttpClientResponse.schemaBodyJson(Schema.Struct({ environmentId: Schema.String })),
@@ -1307,7 +1307,7 @@ const measurePass = Effect.fn("clientMetrics.measurePass")(function* (options: M
   if (options.artifacts !== undefined) {
     yield* fs.makeDirectory(options.artifacts, { recursive: true });
   }
-  const executablePath = (yield* HostProcess.Environment).T3CODE_TEST_BROWSER;
+  const executablePath = (yield* HostProcess.Environment).RS3_TEST_BROWSER;
   const browser = yield* Effect.acquireRelease(
     browserPromise("launch Chromium", () =>
       chromium.launch({
@@ -1673,7 +1673,7 @@ const workRoot = Effect.gen(function* () {
   const environment = yield* HostProcess.Environment;
   const home = environment.HOME ?? environment.USERPROFILE;
   if (home === undefined) return yield* new MetricsError({ message: "HOME is not set" });
-  const root = path.join(home, ".cache", "t3-client-metrics");
+  const root = path.join(home, ".cache", "rs3-client-metrics");
   yield* fs.makeDirectory(root, { recursive: true });
   return root;
 });

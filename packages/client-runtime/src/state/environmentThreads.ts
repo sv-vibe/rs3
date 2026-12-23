@@ -15,9 +15,9 @@ import {
   type ScopedThreadRef,
   type EnvironmentId as EnvironmentIdType,
   type ThreadId as ThreadIdType,
-} from "@t3tools/contracts";
-import { boundedSnapshotProjection } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
-import { pendingBackgroundTurnItems } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@rs3/contracts";
+import { boundedSnapshotProjection } from "@rs3/shared/orchestrationV2BoundedSnapshot";
+import { pendingBackgroundTurnItems } from "@rs3/shared/orchestrationV2PendingBackgroundWork";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -1997,7 +1997,7 @@ export class EnvironmentThreads extends Context.Service<
      */
     readonly saveLatestPage: (ref: ScopedThreadRef) => Effect.Effect<void>;
   }
->()("@t3tools/client-runtime/state/environmentThreads") {}
+>()("@rs3/client-runtime/state/environmentThreads") {}
 
 const make = Effect.gen(function* () {
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;

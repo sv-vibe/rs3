@@ -4,10 +4,10 @@ import {
   ProviderInstanceId,
   RuntimeRequestId,
   ScheduledTaskId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Effect from "effect/Effect";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 
 describe("Spec: Steering & Completion Races", () => {
   const story = Story.make({ name: "steering-completion" });
@@ -636,12 +636,12 @@ describe("Regressions: Steering & Stop Safety", () => {
       return story(
         Story.runningTurn(t, "first"),
         ...steer("update one", /update one$/),
-        ...steer("long update ".repeat(200), /t3_thread_read .*"itemId":"turn-item:message:/),
+        ...steer("long update ".repeat(200), /rs3_thread_read .*"itemId":"turn-item:message:/),
         Story.when(Thread.restart(t, "replacement")),
         Story.turnInterrupts(t),
         Story.turnStarts(
           t,
-          /worker[^\n]*\n\nupdate one\n\n[^\n]*worker[^\n]*\n\n[^\n]*t3_thread_read [^\n]*\n\nUser message:\nreplacement$/,
+          /worker[^\n]*\n\nupdate one\n\n[^\n]*worker[^\n]*\n\n[^\n]*rs3_thread_read [^\n]*\n\nUser message:\nreplacement$/,
         ),
         Story.emit(Provider.restartPromptRecorded(t)),
         Story.emit(Provider.turnCompleted(t)),

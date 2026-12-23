@@ -2,13 +2,13 @@ import type {
   ModelSelection,
   ProviderOptionChoice,
   ProviderOptionDescriptor,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
   isUltrathinkPrompt,
-} from "@t3tools/shared/model";
+} from "@rs3/shared/model";
 import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";

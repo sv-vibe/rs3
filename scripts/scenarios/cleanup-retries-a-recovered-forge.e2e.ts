@@ -1,20 +1,20 @@
-import { CommandId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
-import { writeFakeCli } from "@t3tools/provider-testing/fakeCli";
+import { CommandId, ProviderInstanceId, ThreadId } from "@rs3/contracts";
+import { writeFakeCli } from "@rs3/provider-testing/fakeCli";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
-import { T3_HOME } from "../e2e.config.ts";
+import { RS3_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { rpcClient, runPromise, test, WEB } from "./t3.ts";
+import { rpcClient, runPromise, test, WEB } from "./rs3.ts";
 
 test(
   "Retrying merged worktree cleanup reads a forge that has recovered",
   WEB,
-  async ({ t3, app, screen }) => {
+  async ({ rs3, app, screen }) => {
     const exists = (path: string) =>
       runPromise(Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(path)));
-    const project = await t3.project("cleanup-demo");
+    const project = await rs3.project("cleanup-demo");
     const upstream = `${project}-upstream.git`;
     const recovered = `${project}/../forge-recovered.json`;
     const git = (...args: string[]) => runPromise(run("git", args, { cwd: project }));
@@ -34,7 +34,7 @@ test(
     await git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
 
     const branch = "merged-review";
-    const worktree = `${T3_HOME}/worktrees/cleanup-demo-merged-review`;
+    const worktree = `${RS3_HOME}/worktrees/cleanup-demo-merged-review`;
     await git("worktree", "add", "-b", branch, worktree);
     const gitInWorktree = (...args: string[]) => runPromise(run("git", args, { cwd: worktree }));
     await gitInWorktree(
@@ -57,7 +57,7 @@ test(
 
     const withClient = <A, E, R>(
       use: (client: Effect.Success<ReturnType<typeof rpcClient>>) => Effect.Effect<A, E, R>,
-    ) => Effect.flatMap(rpcClient(T3_HOME, app.baseUrl ?? ""), use);
+    ) => Effect.flatMap(rpcClient(RS3_HOME, app.baseUrl ?? ""), use);
     const setCleanup = (worktreeOnMerge: boolean) =>
       runPromise(
         withClient((client) =>
@@ -92,7 +92,7 @@ test(
     );
     try {
       writeFakeCli({
-        directory: `${T3_HOME}/bin`,
+        directory: `${RS3_HOME}/bin`,
         name: "glab",
         source: `
           const { existsSync, readFileSync } = await import("node:fs");
@@ -109,7 +109,7 @@ test(
         `,
       });
       await setCleanup(true);
-      await t3.open("/settings/maintenance");
+      await rs3.open("/settings/maintenance");
       const deleteNow = screen.getByRole("button", "Delete now", { exact: true });
       await deleteNow.tap();
       await screen.getByText(/Cleanup failed on/).waitFor();
@@ -143,7 +143,7 @@ test(
         Effect.flatMap(FileSystem.FileSystem, (fs) =>
           Effect.forEach(
             ["glab", "glab-stub.mjs", "glab-env.json"],
-            (name) => fs.remove(`${T3_HOME}/bin/${name}`, { force: true }),
+            (name) => fs.remove(`${RS3_HOME}/bin/${name}`, { force: true }),
             { discard: true },
           ),
         ),

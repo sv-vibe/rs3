@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@rs3/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
@@ -77,7 +77,7 @@ describe("ConnectionCatalogDocument", () => {
           SECONDARY_TARGET,
           BEARER_TARGET,
         ],
-        profiles: [{ ...SECONDARY_PROFILE, pairedOver: "t3-connect" }, BEARER_PROFILE],
+        profiles: [{ ...SECONDARY_PROFILE, pairedOver: "rs3-connect" }, BEARER_PROFILE],
         remoteDpopTokens: [{}],
       }),
     ).toEqual(direct);

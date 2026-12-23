@@ -1,4 +1,4 @@
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
+import { isLocalLoopbackHost } from "@rs3/shared/hostClassification";
 import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
 import * as Option from "effect/Option";
@@ -8,7 +8,6 @@ import type { DesktopCustomFrontend } from "../app/DesktopCustomFrontend.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import { serverFingerprint } from "../electron/FrontendServer.ts";
-import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import { m } from "../i18n/messages.ts";
 import type { CustomFrontend } from "../settings/DesktopAppSettings.ts";
@@ -23,7 +22,6 @@ export const pickCustomFrontend = Effect.fn("desktop.menu.pickCustomFrontend")(f
   const saved = yield* getSaved;
   const windows = yield* ElectronWindow.ElectronWindow;
   const dialog = yield* ElectronDialog.ElectronDialog;
-  const shell = yield* ElectronShell.ElectronShell;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   // On macOS the app can run with every window closed; the picker then stands alone.
   const owner = yield* windows.main;
@@ -109,10 +107,6 @@ export const pickCustomFrontend = Effect.fn("desktop.menu.pickCustomFrontend")(f
     picker.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     picker.webContents.on("will-navigate", (event, url) => {
       event.preventDefault();
-      if (url === Pages.GUIDE || url === Pages.TERMS) {
-        runFork(shell.openExternal(url));
-        return;
-      }
       const target = URL.parse(url);
       if (target?.origin !== Pages.PICKER_ORIGIN) return;
       if (target.pathname === "/browse") {

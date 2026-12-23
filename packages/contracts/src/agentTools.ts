@@ -10,10 +10,10 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /**
- * MCP servers and skill switches that T3 applies to every provider session.
+ * MCP servers and skill switches that rs3 applies to every provider session.
  *
- * A server here is injected into each session next to the built-in `t3-code`
- * server; T3 never writes a provider's own config files. Servers a provider
+ * A server here is injected into each session next to the built-in `rs3-code`
+ * server; rs3 never writes a provider's own config files. Servers a provider
  * already loads from its own config keep working untouched.
  */
 
@@ -23,19 +23,19 @@ import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
  */
 const MCP_SERVER_NAME_PATTERN = /^[a-z][a-z0-9_-]*$/;
 const MCP_SERVER_NAME_MAX_CHARS = 48;
-/** T3's own server, which every session already gets. */
-const T3_MCP_SERVER_NAME = "t3-code";
-/** Reserved for T3's own servers. */
+/** rs3's own server, which every session already gets. */
+const RS3_MCP_SERVER_NAME = "rs3-code";
+/** Reserved for rs3's own servers. */
 const RESERVED_MCP_SERVER_NAMES: ReadonlySet<string> = new Set([
-  T3_MCP_SERVER_NAME,
-  "t3-code-direct",
+  RS3_MCP_SERVER_NAME,
+  "rs3-code-direct",
 ]);
 
 export const McpServerName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(MCP_SERVER_NAME_MAX_CHARS),
   Schema.isPattern(MCP_SERVER_NAME_PATTERN),
   Schema.makeFilter((name: string) =>
-    RESERVED_MCP_SERVER_NAMES.has(name) ? `"${name}" is reserved for T3 Code.` : true,
+    RESERVED_MCP_SERVER_NAMES.has(name) ? `"${name}" is reserved for rs3.` : true,
   ),
 );
 export type McpServerName = typeof McpServerName.Type;
@@ -244,19 +244,19 @@ const AgentMcpServerSource = Schema.Struct({
 type AgentMcpServerSource = typeof AgentMcpServerSource.Type;
 
 /**
- * A server an agent loads from its own config, as T3 would save it. Written environment and
+ * A server an agent loads from its own config, as rs3 would save it. Written environment and
  * header values stay behind: they are left empty and sensitive for the user to enter, while
  * `${NAME}` references come along as they are.
  */
 export const AgentMcpServer = Schema.Struct({
-  /** The agent's name for it, which T3 may not accept as is. */
+  /** The agent's name for it, which rs3 may not accept as is. */
   name: Schema.String,
-  /** Absent when T3 can't run it: `sse` servers predate the HTTP transport T3 speaks. */
+  /** Absent when rs3 can't run it: `sse` servers predate the HTTP transport rs3 speaks. */
   transport: Schema.optionalKey(McpServerTransport),
   unsupported: Schema.optionalKey(Schema.Literal("sse")),
   /** Variables and headers whose written values the user enters again. */
   valuesToEnter: Schema.Array(Schema.String),
-  /** Settings T3 keeps no place for, such as a working folder or timeouts. */
+  /** Settings rs3 keeps no place for, such as a working folder or timeouts. */
   dropped: Schema.Array(Schema.String),
   sources: Schema.Array(AgentMcpServerSource),
   /** Its icon as a small data URL: the one it advertises, else its site's favicon. */
@@ -275,7 +275,7 @@ const mcpServerNameBase = (name: string) =>
 const numberedMcpServerName = (base: string, suffix: number) =>
   `${base.slice(0, MCP_SERVER_NAME_MAX_CHARS - String(suffix).length - 1)}-${suffix}`;
 
-/** A name T3 accepts for a server an agent named `name`, unused among `taken`. */
+/** A name rs3 accepts for a server an agent named `name`, unused among `taken`. */
 export function suggestMcpServerName(name: string, taken: ReadonlySet<string>): string {
   const base = mcpServerNameBase(name);
   const free = (candidate: string) =>

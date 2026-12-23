@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import JSZip from "jszip";
 
 import { pickFile } from "./pickFile.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 async function workbook() {
   const zip = new JSZip();
@@ -29,9 +29,9 @@ async function workbook() {
 test(
   "A failed sheet switch keeps the original worksheet scroll position and selection",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    await t3.project("demo", { "budget.xlsx": await workbook() });
-    await t3.open();
+  async ({ rs3, app, browser, screen }) => {
+    await rs3.project("demo", { "budget.xlsx": await workbook() });
+    await rs3.open();
     await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
     await browser.keyboard.press("Control+p");
     await pickFile(browser, screen, "budget.xlsx");

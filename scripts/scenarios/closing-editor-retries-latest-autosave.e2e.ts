@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import * as FileSystem from "effect/FileSystem";
 
 import { pickFile } from "./pickFile.ts";
-import { runPromise, test, WEB } from "./t3.ts";
+import { runPromise, test, WEB } from "./rs3.ts";
 
 declare global {
   interface Window {
@@ -14,9 +14,9 @@ declare global {
 test(
   "Closing an editor retries the newest draft if its first write fails",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo", { "notes.txt": "Original notes" });
-    const thread = await t3.thread({ project, title: "Edit notes", messages: ["Start"] });
+  async ({ rs3, app, browser, screen }) => {
+    const project = await rs3.project("demo", { "notes.txt": "Original notes" });
+    const thread = await rs3.thread({ project, title: "Edit notes", messages: ["Start"] });
 
     await browser.addInitScript(() => {
       const send = WebSocket.prototype.send;
@@ -73,7 +73,7 @@ test(
       };
     });
 
-    await t3.open(thread);
+    await rs3.open(thread);
     await screen
       .getByRole("button", "Fork from this response", { exact: true })
       .waitFor({ state: "attached" });

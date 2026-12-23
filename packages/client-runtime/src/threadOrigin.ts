@@ -6,7 +6,7 @@ import {
   type OrchestrationV2WorkflowOrigin,
   type ScopedThreadRef,
   sideChatContextThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 
 /** Where a thread came from, for the one link that leads back there. */
 export type ThreadOrigin =

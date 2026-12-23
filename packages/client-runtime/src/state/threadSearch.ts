@@ -7,7 +7,7 @@ import {
   type OrchestrationV2SearchThreadsInput,
   type OrchestrationV2SearchThreadsResult,
   type OrchestrationV2ThreadFamily,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -19,9 +19,9 @@ import {
   messageSearchTokens,
   THREAD_OPEN_DEDUPE_MS,
   type ThreadSearchSubject,
-} from "@t3tools/shared/paletteSearch";
-import { foldLatinDiacritics } from "@t3tools/shared/path";
-import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
+} from "@rs3/shared/paletteSearch";
+import { foldLatinDiacritics } from "@rs3/shared/path";
+import { threadSearchPullRequests } from "@rs3/shared/threadPullRequests";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 import { getThreadSortTimestamp } from "./threadSort.ts";
@@ -125,7 +125,7 @@ export const threadSearchRecency = appThreadOpens.recency;
 
 /** The client's open ledger, for clients that read client-runtime without atoms. */
 export class ThreadOpens extends Context.Service<ThreadOpens, ThreadOpenLedger>()(
-  "@t3tools/client-runtime/state/threadSearch/ThreadOpens",
+  "@rs3/client-runtime/state/threadSearch/ThreadOpens",
 ) {
   static readonly layer = Layer.sync(ThreadOpens, makeThreadOpenLedger);
 }

@@ -1,4 +1,4 @@
-import { type ManagedPolicyDocument } from "@t3tools/contracts";
+import { type ManagedPolicyDocument } from "@rs3/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
@@ -30,7 +30,7 @@ const layerServerConfig = (
   ).pipe(
     Layer.provide(
       ServerConfig.layerTest(process.cwd(), {
-        prefix: "t3-auth-control-plane-test-",
+        prefix: "rs3-auth-control-plane-test-",
       }),
     ),
   );

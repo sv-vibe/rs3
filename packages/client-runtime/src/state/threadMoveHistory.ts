@@ -1,4 +1,4 @@
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadShell } from "@rs3/contracts";
 
 import type { EnvironmentThreadShell } from "./models.ts";
 

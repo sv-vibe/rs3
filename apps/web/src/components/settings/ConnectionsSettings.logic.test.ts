@@ -39,15 +39,15 @@ describe("togglePairingScopeSelection", () => {
 
 describe("resolveCurrentOriginPairingUrl", () => {
   it.each([
-    ["t3code://app/settings/connections", null],
+    ["rs3://app/settings/connections", null],
     ["http://127.0.0.1:3774/settings", null],
-    ["http://127.0.0.2:3773/settings", null],
-    ["http://[::ffff:127.0.0.1]:3773/settings", null],
-    ["http://0.0.0.0:3773/settings", null],
-    ["http://[::]:3773/settings", null],
-    ["http://[::ffff:0.0.0.0]:3773/settings", null],
-    ["http://t3.localhost:3773/settings/connections", null],
-    ["http://t3.localhost.:3773/settings", null],
+    ["http://127.0.0.2:4773/settings", null],
+    ["http://[::ffff:127.0.0.1]:4773/settings", null],
+    ["http://0.0.0.0:4773/settings", null],
+    ["http://[::]:4773/settings", null],
+    ["http://[::ffff:0.0.0.0]:4773/settings", null],
+    ["http://rs3.localhost:4773/settings/connections", null],
+    ["http://rs3.localhost.:4773/settings", null],
     ["https://host.example.com/settings", "https://host.example.com/pair#token=abc"],
   ])("from %s", (href, expected) => {
     expect(resolveCurrentOriginPairingUrl("abc", href)).toBe(expected);

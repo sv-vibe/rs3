@@ -7,7 +7,7 @@ import {
   type VcsStatusResult,
   type VcsStatusSubscriptionInput,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

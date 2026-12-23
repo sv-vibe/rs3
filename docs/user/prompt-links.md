@@ -1,6 +1,6 @@
 # Prompt links
 
-A prompt link opens T3 Code with a prefilled draft—useful for sharing prompts or adding one-click fixes in pull request comments.
+A prompt link opens rs3 with a prefilled draft—useful for sharing prompts or adding one-click fixes in pull request comments.
 
 Links **never** auto-send or change your permission mode, branch, or worktree. They only open a draft for you to review and send.
 
@@ -34,8 +34,8 @@ https://server.example.test/new?pr=owner/name/123&prompt=Fix%20the%20failing%20c
 
 `repo` and `pr` URLs support GitLab, including self-managed hosts.
 
-T3 Code strips invisible characters (such as zero-width and hidden tag characters) and warns you if a prompt contained them.
+rs3 strips invisible characters (such as zero-width and hidden tag characters) and warns you if a prompt contained them.
 
 ## Share a thread
 
-**Copy thread** copies a link (`https://server.example.test/threads/<environment>/<thread>`) that opens in T3 Code and pastes into any composer as a thread chip. Only someone connected to the machine running that thread can view it.
+**Copy thread** copies a link (`https://server.example.test/threads/<environment>/<thread>`) that opens in rs3 and pastes into any composer as a thread chip. Only someone connected to the machine running that thread can view it.

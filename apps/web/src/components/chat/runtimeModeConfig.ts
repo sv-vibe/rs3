@@ -1,5 +1,5 @@
-import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
-import type { ManagedPolicySummary, RuntimeMode } from "@t3tools/contracts";
+import { managedRuntimeModeDenial } from "@rs3/client-runtime/contract-labels";
+import type { ManagedPolicySummary, RuntimeMode } from "@rs3/contracts";
 import { mSource, msg, type Msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import {

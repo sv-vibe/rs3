@@ -1,10 +1,10 @@
-import { foldLatinLowercase } from "@t3tools/shared/path";
+import { foldLatinLowercase } from "@rs3/shared/path";
 import {
   displayedPlanMarkdown,
   planCodeFenceOpenAfterLine,
   proposedPlanTitle,
   proposedPlanTitleMarkdown,
-} from "@t3tools/shared/proposedPlanText";
+} from "@rs3/shared/proposedPlanText";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "./i18n/messages";

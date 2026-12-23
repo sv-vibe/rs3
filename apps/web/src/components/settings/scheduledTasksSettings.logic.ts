@@ -1,6 +1,6 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { isWebhookDedupeTemplate } from "@t3tools/contracts";
+import { isWebhookDedupeTemplate } from "@rs3/contracts";
 import {
   EnvironmentId,
   type ProjectId,
@@ -14,7 +14,7 @@ import {
   type ModelSelection,
   type RuntimeMode,
   type ProviderInteractionMode,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   parseWebhookFilterDrafts,
   webhookDedupeDraft,
@@ -23,14 +23,14 @@ import {
   webhookFilterDraftsChanged,
   type WebhookDedupeDraft,
   type WebhookFilterDraft,
-} from "@t3tools/client-runtime/scheduled-task-webhook";
-import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
-import { weekdayShortLabel as sharedWeekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
-import type { TimestampFormat } from "@t3tools/contracts/settings";
+} from "@rs3/client-runtime/scheduled-task-webhook";
+import { scheduleTimeZoneLabel } from "@rs3/client-runtime/scheduled-task-time-zone";
+import { weekdayShortLabel as sharedWeekdayShortLabel } from "@rs3/client-runtime/weekday-label";
+import type { TimestampFormat } from "@rs3/contracts/settings";
 import { type M, mSource, getLocale, msg, type Msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
-import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { formatRelativeTimeLabel } from "@rs3/client-runtime/relative-time";
 import { formatDateTimeTimestamp, formatTimeOfDay } from "../../timestampFormat";
 
 import type { ResolvedSettingsScope } from "./settingsScope";

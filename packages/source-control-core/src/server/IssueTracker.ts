@@ -23,8 +23,8 @@ import type {
   IssueTemplateList,
   IssueTrackerKind,
   IssueViewerPermissions,
-} from "@t3tools/contracts";
-import { IssueTrackerKind as IssueTrackerKindSchema } from "@t3tools/contracts";
+} from "@rs3/contracts";
+import { IssueTrackerKind as IssueTrackerKindSchema } from "@rs3/contracts";
 
 /**
  * The one failure shape every tracker reports, so the service can decide what a failure means

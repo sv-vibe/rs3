@@ -1,6 +1,6 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { scopeThreadRef } from "@rs3/client-runtime/environment";
+import type { SideThreadOpenIntent } from "@rs3/client-runtime/side-thread";
+import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@rs3/contracts";
 import { useNavigate } from "@tanstack/react-router";
 
 import { buildThreadRouteParams } from "../threadRoutes";

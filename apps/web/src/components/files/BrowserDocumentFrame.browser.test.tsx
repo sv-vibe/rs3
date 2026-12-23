@@ -3,9 +3,9 @@ import {
   HTML_RENDER_ESCAPE_SCRIPT,
   injectHtmlRenderBootstrap,
   readFilePreviewScroll,
-} from "@t3tools/shared/htmlRender";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+} from "@rs3/shared/htmlRender";
+import { EnvironmentId, ThreadId } from "@rs3/contracts";
+import { scopeThreadRef } from "@rs3/client-runtime/environment";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -32,7 +32,7 @@ vi.mock("~/lib/openIssueLink", () => ({ useOpenIssueLink: () => links.openIssueL
 vi.mock(import("~/state/server"), async (original) => {
   const actual = await original();
   const { Atom } = await import("effect/reactivity");
-  const { compileResolvedKeybindingsConfig } = await import("@t3tools/shared/keybindings");
+  const { compileResolvedKeybindingsConfig } = await import("@rs3/shared/keybindings");
   const keybindings = compileResolvedKeybindingsConfig([
     { key: "mod+shift+]", command: "thread.next" },
     { key: "mod+f", command: "preview.find", when: "previewFocus" },
@@ -146,7 +146,7 @@ describe("HtmlRenderDocument", () => {
 
   it("cancels a clicked thread link so the frame does not navigate away from the report", async () => {
     const html = injectHtmlRenderBootstrap(`<!doctype html><html><body>
-      <a href="t3-thread://v2/environment/thread">Open owner</a>
+      <a href="rs3-thread://v2/environment/thread">Open owner</a>
       <script>
         document.addEventListener("click", (event) => {
           parent.postMessage({ linkClick: true, cancelled: event.defaultPrevented }, "*");

@@ -34,11 +34,11 @@ Keep `apps/server/` tests grouped by kind and named in `PascalCase` so duplicate
   - Browser tests assert through `expect.element` or `vi.waitFor`, never `requestAnimationFrame` or `transitionend`.
   - `vi.mock` factories must not spread a real module that pulls in Shiki or the diff workers.
   - `it.skip` and friends need a tracking issue on the line above: `// quarantine: #1234 <why>`.
-  - Lint enforces this: `t3code/no-test-timeout-or-unreasoned-skip`, `t3code/no-frame-waits-in-browser-tests`, `t3code/no-wall-clock-in-tests`, `t3code/no-real-time-wait-in-tests`, `t3code/no-polling-loop-in-tests`.
+  - Lint enforces this: `rs3/no-test-timeout-or-unreasoned-skip`, `rs3/no-frame-waits-in-browser-tests`, `rs3/no-wall-clock-in-tests`, `rs3/no-real-time-wait-in-tests`, `rs3/no-polling-loop-in-tests`.
 
 ## Web browser tests
 
-- Web browser tests are `*.browser.test.tsx` or `*.browser.test.ts` and render with `await using screen = await render(...)` from `apps/web/test/render.tsx`. `t3code/require-disposable-render` errors on the old patterns.
+- Web browser tests are `*.browser.test.tsx` or `*.browser.test.ts` and render with `await using screen = await render(...)` from `apps/web/test/render.tsx`. `rs3/require-disposable-render` errors on the old patterns.
   - Acquire what the test drives after mounting (fake timers it advances, spies it sets up after mounting) after the render, so it disposes before the unmount. Anything the first render reads comes before it.
   - A helper that renders and then waits or clicks puts the screen in an `AsyncDisposableStack` and `move()`s it out only on success, so a failed wait still unmounts.
   - `rerender` needs a fresh element on every call.
@@ -61,15 +61,15 @@ Keep `apps/server/` tests grouped by kind and named in `PascalCase` so duplicate
 Scenarios are [e2e](https://e2e.com/docs) tests in [`scripts/scenarios`](../../scripts/scenarios) (`*.e2e.ts`) that drive the real app (server, HTTP/WS and web browser) using OpenCode on PATH and a local OpenAI-compatible model server. Use one as real-app proof for a user-reproducible bug fix:
 
 ```sh
-export T3CODE_TEST_BROWSER=/usr/bin/google-chrome-stable
+export RS3_TEST_BROWSER=/usr/bin/google-chrome-stable
 vp run scenarios
 vp run scenarios:prove scripts/scenarios/<name>.e2e.ts --base main
 ```
 
-- One test per file (`WEB` from `./t3.ts`). Seed projects and threads via `t3.project` / `t3.thread` before calling `t3.open(...)` so the app does not land on first-run setup.
-- In web scenarios, navigate directly with `t3.open(thread)` or `t3.open("/settings/...")` unless the scenario exercises sidebar navigation.
+- One test per file (`WEB` from `./rs3.ts`). Seed projects and threads via `rs3.project` / `rs3.thread` before calling `rs3.open(...)` so the app does not land on first-run setup.
+- In web scenarios, navigate directly with `rs3.open(thread)` or `rs3.open("/settings/...")` unless the scenario exercises sidebar navigation.
 - Put `expect` assertions only on the behavior the bug breaks, and take `app.screenshot("label")` where the bug shows so `scenarios:prove` pairs base and head captures. Never call `agent.act` or `agent.assert` (the local model only handles fixture prompts).
-- The runner recreates `.t3/scenarios` for OpenCode and T3. Installed Chrome runs with screenshots and traces. Leave `T3CODE_TEST_BROWSER` unset to use Playwright’s bundled browser and video recorder.
-- The app starts with a minimal env (`PATH`, `HOME`, temp dir); pass extra env vars via `T3_SCENARIO_INHERIT_ENV='VAR,PREFIX_*'`. Run one scenario run at a time per checkout.
+- The runner recreates `.rs3/scenarios` for OpenCode and rs3. Installed Chrome runs with screenshots and traces. Leave `RS3_TEST_BROWSER` unset to use Playwright’s bundled browser and video recorder.
+- The app starts with a minimal env (`PATH`, `HOME`, temp dir); pass extra env vars via `RS3_SCENARIO_INHERIT_ENV='VAR,PREFIX_*'`. Run one scenario run at a time per checkout.
 - `scenarios:prove` exits `0` only when the test fails on base and passes on head (`1` = did not prove, `2` = app failed to start, `3` = scenario failed before its assertion).
 - Scenarios cannot cover desktop shell/IPC, live model quality or timing/perf regressions.

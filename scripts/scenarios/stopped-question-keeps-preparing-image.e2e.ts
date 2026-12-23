@@ -5,15 +5,15 @@ import {
   holdImageCompression,
   pasteWideScreenshot,
 } from "./image-compression-hold.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 test(
   "Stopping an unanswered question keeps a screenshot that is still preparing",
   WEB,
-  async ({ t3, app, browser }) => {
+  async ({ rs3, app, browser }) => {
     await holdImageCompression(browser);
-    const project = await t3.project("demo");
-    await t3.open(
-      await t3.thread({
+    const project = await rs3.project("demo");
+    await rs3.open(
+      await rs3.thread({
         project,
         title: "Question",
         messages: ["Ask for a screenshot."],

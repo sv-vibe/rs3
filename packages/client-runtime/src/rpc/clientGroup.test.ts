@@ -3,7 +3,7 @@ import {
   OrchestrationV2ShellStreamItem,
   OrchestrationV2ThreadShell,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Predicate from "effect/Predicate";
 import { RpcSchema } from "effect/rpc";
 import * as Schema from "effect/Schema";

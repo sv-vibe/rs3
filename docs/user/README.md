@@ -2,19 +2,19 @@
 slug: index
 ---
 
-# T3 Code User Guide
+# rs3 User Guide
 
-Welcome to T3 Code. This guide explains how T3 Code works, what you need before starting, what to expect, and where to find documentation for every feature.
+Welcome to rs3. This guide explains how rs3 works, what you need before starting, what to expect, and where to find documentation for every feature.
 
-## How T3 Code works
+## How rs3 works
 
-T3 Code is an open-source control plane for the OpenCode coding agent. It gives the OpenCode installed on your computer (or server) one fast interface across **desktop** and **web**.
+rs3 is an open-source control plane for the OpenCode coding agent. It gives the OpenCode installed on your computer (or server) one fast interface across **desktop** and **web**.
 
-![Desktop and web clients connect to the T3 Code server on your host, which drives OpenCode there; OpenCode talks directly to your model provider](./images/how-it-works.svg)
+![Desktop and web clients connect to the rs3 server on your host, which drives OpenCode there; OpenCode talks directly to your model provider](./images/how-it-works.svg)
 
 ### Core concepts
 
-- **Host (Environment) vs. Clients**: A T3 Code **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app and browser are **clients** connected to one or more environments.
+- **Host (Environment) vs. Clients**: A rs3 **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app and browser are **clients** connected to one or more environments.
 - **OpenCode** runs on the host. You can switch models and delegate tasks between [OpenCode instances](./providers-opencode.md).
 - **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
 - **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
@@ -26,15 +26,15 @@ T3 Code is an open-source control plane for the OpenCode coding agent. It gives 
 - **Code stays on your machine**: Your code and prompts go directly from your host machine to your chosen model provider.
 - **Your host must stay awake**: Your other devices are remote controls. If the host machine sleeps or shuts down, agents pause until it wakes. Use the [background service](./background-service.md) for always-on hosts.
 - **Git is optional but unlocks the best features**: Branching, isolated worktrees, turn diffs, and one-click merge requests require a Git repository (and a signed-in `glab` for merge requests and issues).
-- **Works without internet access**: T3 Code itself only needs to reach your host, your GitLab, and the model endpoint that OpenCode uses.
+- **Works without internet access**: rs3 itself only needs to reach your host, your GitLab, and the model endpoint that OpenCode uses.
 - **Device vs. server settings**: Appearance, keybinding preferences, and saved PR views live per device; provider configs, thread rules, worktree cleanup, and scheduled tasks live on each server environment (with per-project overrides).
 
 ## Quickstart
 
-1. **Install T3 Code** on the machine where your agents will run ([Install T3 Code](./install.md)).
+1. **Install rs3** on the machine where your agents will run ([Install rs3](./install.md)).
 2. Run `opencode auth login` on the host, then check the [Welcome page](./welcome-page.md) or **Settings → Providers**.
 3. **Open or clone a project** and start a thread ([Working with threads](./thread-sidebar.md)).
-4. **Optional — connect another device**: Run `t3 up` on the host or enable **Network access** in **Settings → Sharing & access** ([Remote access](./remote-access.md)).
+4. **Optional — connect another device**: Run `rs3 up` on the host or enable **Network access** in **Settings → Sharing & access** ([Remote access](./remote-access.md)).
 
 ---
 
@@ -42,10 +42,10 @@ T3 Code is an open-source control plane for the OpenCode coding agent. It gives 
 
 ### Getting started
 
-- [Install T3 Code](./install.md) — Desktop app, `t3` CLI, WSL, and OpenCode setup.
+- [Install rs3](./install.md) — Desktop app, `rs3` CLI, WSL, and OpenCode setup.
 - [Welcome page](./welcome-page.md) — First-run setup.
 - [FAQ](./faq.md) — Common questions on accounts, models, privacy, and troubleshooting.
-- [Threads from older T3 Code versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
+- [Threads from older rs3 versions](./thread-migration.md) — V1 → V2 database migration and recovery backups.
 
 ### Everyday workflow
 
@@ -55,7 +55,7 @@ T3 Code is an open-source control plane for the OpenCode coding agent. It gives 
 - [Diffs and workspace files](./diffs.md) — Turn diffs, branch comparisons, commits view, file editor, and inline review comments.
 - [Source control](./source-control.md) — GitLab accounts and issues, merge request review guides, stacks, and watching.
 - [Activity log](./activity-log.md) — Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.
-- [Subagents and delegation](./subagents.md) — Parallel T3-delegated and provider-native subagents.
+- [Subagents and delegation](./subagents.md) — Parallel rs3-delegated and provider-native subagents.
 - [Context in portable handoffs](./portable-handoffs.md) — How conversation context transfers across provider switches and forks.
 - [Files in question answers](./question-attachments.md) — Attaching files and images when answering agent questions.
 - [Terminal](./terminal.md) — Integrated host terminals, scrollback limits, custom shells, and fish config.
@@ -68,7 +68,7 @@ T3 Code is an open-source control plane for the OpenCode coding agent. It gives 
 ### Projects, automation & customization
 
 - [Settings and project overrides](./project-settings.md) — Scope inheritance, pinning/archiving projects, worktree cleanup, scheduled tasks, and webhooks.
-- [Project configuration (`t3.json`) and actions](./t3-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
+- [Project configuration (`rs3.json`) and actions](./rs3-json.md) — Checked-in repo config, setup/dev/settle scripts, and schema reference.
 - [Projects with several repositories](./multi-repo-projects.md) — Multi-repo folders, external folders, submodules, and custom worktree layouts.
 - [Workflows](./workflows.md) — Durable multi-stage TypeScript workflows (Labs) with schedules, webhooks, and approvals.
 - [Text generation models](./text-generation.md) — Fast API models for titles, commits, and PR descriptions.
@@ -85,15 +85,15 @@ T3 Code is an open-source control plane for the OpenCode coding agent. It gives 
 ### Remote & integrations
 
 - [Remote access](./remote-access.md) — LAN pairing, desktop SSH, multi-route failover, and load balancing.
-- [Outside agents](./outside-agents.md) — Connecting external MCP clients to T3 Code over MCP, plus `t3 thread` host scripting.
+- [Outside agents](./outside-agents.md) — Connecting external MCP clients to rs3 over MCP, plus `rs3 thread` host scripting.
 - [Secrets](./secrets.md) — Private in-thread agent secret cards.
 
 ### Operations, monitoring & admin
 
-- [Running T3 Code in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `t3 doctor`.
+- [Running rs3 in the background](./background-service.md) — Background user service, `service.env`, Linux OOM protection, and `rs3 doctor`.
 - [Usage and limits](./usage.md) — Token tracking, pooled subscription quotas, and HTTP quota sources.
-- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `t3 trace`.
-- [CLI reference (`t3`)](./cli.md) — Complete overview of `t3` subcommands.
+- [Maintenance, power, and diagnostics](./diagnostics.md) — Background activity profiles, keep awake, Diagnostics UI, and `rs3 trace`.
+- [CLI reference (`rs3`)](./cli.md) — Complete overview of `rs3` subcommands.
 - [Diagnostics export](./telemetry.md) — OTLP export to your own collector.
 - [Managed policy](./managed-policy.md) — Machine-wide enterprise configuration via JSON, macOS profiles, and Windows GPO/registry.
 - [Open source licenses](./open-source-licenses.md) — Viewing third-party license notices in the app.

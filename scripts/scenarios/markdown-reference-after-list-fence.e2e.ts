@@ -1,18 +1,18 @@
 import { expect } from "e2e";
 
 import { pickFile } from "./pickFile.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "A long Markdown preview resolves a reference after an unclosed fence in a list item",
   WEB,
-  async ({ t3, app, screen, browser }) => {
+  async ({ rs3, app, screen, browser }) => {
     const markdown =
       "[Release notes][release]\n\n" +
       "Background for this release. ".repeat(180) +
       "\n\n## Appendix\n\n1. Example\n   ```text\n   sample\n[release]: https://example.com/releases\n";
-    await t3.project("documentation", { "release.md": markdown });
-    await t3.open();
+    await rs3.project("documentation", { "release.md": markdown });
+    await rs3.open();
     await screen.getByTestId("composer-editor").waitFor();
     await browser.keyboard.press("Control+p");
     await pickFile(browser, screen, "release.md");

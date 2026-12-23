@@ -9,7 +9,7 @@ import {
   type ProjectId,
   type ProjectReadFileResult as ProjectReadFileResultType,
   type ScopedProjectRef,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { expect } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

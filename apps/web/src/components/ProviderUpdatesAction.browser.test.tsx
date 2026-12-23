@@ -6,7 +6,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useEffect } from "react";
@@ -42,7 +42,7 @@ vi.mock(import("~/state/environments"), async () => {
       ),
   };
 });
-vi.mock(import("@t3tools/client-runtime/state/session"), async (original) => {
+vi.mock(import("@rs3/client-runtime/state/session"), async (original) => {
   const actual = await original();
   return {
     ...actual,
@@ -107,7 +107,7 @@ function session(
       policy: "remote-reachable",
       bootstrapMethods: ["one-time-token"],
       sessionMethods: ["bearer-access-token"],
-      sessionCookieName: "t3_session",
+      sessionCookieName: "rs3_session",
     },
   });
 }

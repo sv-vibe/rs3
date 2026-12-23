@@ -1,4 +1,4 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@rs3/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { sourceControlClients } from "./sourceControlClients.ts";
@@ -13,9 +13,9 @@ const kindOf = (url: string) => sourceControlClients.parseChangeRequestUrl(url)?
 
 describe("sourceControlClients.parseChangeRequestUrl", () => {
   it("reads a GitLab merge request on any host, nested groups and all", () => {
-    expect(parse("https://gitlab.com/t3tools/platform/t3code/-/merge_requests/42")).toEqual({
+    expect(parse("https://gitlab.com/rs3tools/platform/rs3/-/merge_requests/42")).toEqual({
       host: "gitlab.com",
-      repository: "t3tools/platform/t3code",
+      repository: "rs3tools/platform/rs3",
       number: 42,
     });
     expect(parse("https://code.acme.test/team/project/-/merge_requests/9")).toEqual({
@@ -38,25 +38,25 @@ describe("sourceControlClients.parseChangeRequestUrl", () => {
   });
 
   it("survives trailing segments, a trailing slash and a query string", () => {
-    expect(parse("https://gitlab.com/t3tools/t3code/-/merge_requests/123/files?w=1")).toEqual({
+    expect(parse("https://gitlab.com/rs3tools/rs3/-/merge_requests/123/files?w=1")).toEqual({
       host: "gitlab.com",
-      repository: "t3tools/t3code",
+      repository: "rs3tools/rs3",
       number: 123,
     });
-    expect(parse("https://gitlab.com/t3tools/t3code/-/merge_requests/123/")).toEqual({
+    expect(parse("https://gitlab.com/rs3tools/rs3/-/merge_requests/123/")).toEqual({
       host: "gitlab.com",
-      repository: "t3tools/t3code",
+      repository: "rs3tools/rs3",
       number: 123,
     });
   });
 
   it("claims nothing it cannot be sure of", () => {
     for (const link of [
-      "https://gitlab.com/t3tools/t3code/-/issues/123",
-      "https://gitlab.com/t3tools/t3code/commit/0a1b2c3",
-      "https://gitlab.com/t3tools/t3code",
-      "https://gitlab.com/t3tools/t3code/-/merge_requests/abc",
-      "https://gitlab.com/t3tools/t3code/-/issues/12",
+      "https://gitlab.com/rs3tools/rs3/-/issues/123",
+      "https://gitlab.com/rs3tools/rs3/commit/0a1b2c3",
+      "https://gitlab.com/rs3tools/rs3",
+      "https://gitlab.com/rs3tools/rs3/-/merge_requests/abc",
+      "https://gitlab.com/rs3tools/rs3/-/issues/12",
       "https://blog.example.test/2026/updates/archive/pull/3",
       "https://scm.example.test/tfs/Collection/Project/_git/Repo",
       "not a url",
@@ -112,7 +112,7 @@ describe("sourceControlClients.recognizeRemote", () => {
 describe("sourceControlClients repository keys", () => {
   // Persisted as `repositoryIdentity.canonicalKey` and in thread pull request keys.
   it.each([
-    ["git@gitlab.com:T3Tools/T3Code.git", "gitlab.com/t3tools/t3code"],
+    ["git@gitlab.com:Rs3Tools/rs3.git", "gitlab.com/rs3tools/rs3"],
     ["ssh://git@gitlab.company.com:2222/team/project.git", "gitlab.company.com/team/project"],
   ])("keys %s as %s", (remote, key) => {
     expect(sourceControlClients.repositoryKeyFromRemote(remote)).toBe(key);

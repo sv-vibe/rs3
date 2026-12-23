@@ -1,24 +1,24 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "Finishing a workspace move leaves another thread's move dialog open",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const source = await t3.project("Source");
-    await t3.project("Destination");
-    await t3.open();
+  async ({ rs3, app, browser, screen }) => {
+    const source = await rs3.project("Source");
+    await rs3.project("Destination");
+    await rs3.open();
     await browser.locator("[data-chat-provider-model-picker-label]").first().tap();
     await screen.getByRole("option", /Multi turn/).waitFor();
     await browser.keyboard.press("Escape");
-    const next = await t3.thread({
+    const next = await rs3.thread({
       project: source,
       title: "Next work",
       messages: ["Next prompt"],
     });
-    await t3.thread({ project: source, title: "First work", messages: ["First prompt"] });
+    await rs3.thread({ project: source, title: "First work", messages: ["First prompt"] });
     await browser.addInitScript(() => {
       const NativeWebSocket = window.WebSocket;
       window.WebSocket = class extends NativeWebSocket {
@@ -55,7 +55,7 @@ test(
       };
     });
 
-    await t3.open(next);
+    await rs3.open(next);
     await screen.getByRole("button", "First work", { exact: false }).first().tap();
     const dialog = screen.getByRole("dialog", "Move thread to project");
     const openMoveDialog = async (thread: string) => {

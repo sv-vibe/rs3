@@ -2,7 +2,7 @@
 import { expect } from "e2e";
 
 import { pickFile } from "./pickFile.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 const savedResults = Array.from({ length: 17 }, (_, index) => `Saved result ${index + 1}`);
 const notebook = {
@@ -32,11 +32,11 @@ const lastOutput = '[data-notebook-output="0-17"]';
 test(
   "All saved notebook outputs render when they fit in a tall preview",
   WEB,
-  async ({ t3, app, screen, browser }) => {
-    const project = await t3.project("demo", { "results.ipynb": JSON.stringify(notebook) });
-    const thread = await t3.thread({ project, title: "Review results", messages: ["Start"] });
+  async ({ rs3, app, screen, browser }) => {
+    const project = await rs3.project("demo", { "results.ipynb": JSON.stringify(notebook) });
+    const thread = await rs3.thread({ project, title: "Review results", messages: ["Start"] });
     await browser.setViewport({ width: 1440, height: 1080 });
-    await t3.open(thread);
+    await rs3.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
 
     await browser.keyboard.press("Control+p");

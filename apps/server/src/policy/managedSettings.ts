@@ -5,7 +5,7 @@ import {
   ProjectSettingsOverrides,
   type RuntimeMode,
   ServerSettings,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";

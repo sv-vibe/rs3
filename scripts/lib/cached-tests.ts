@@ -27,7 +27,7 @@ interface TaskRunSummary {
 // Vite Task records every directory Vitest's `include` globs list as an input, so a new file anywhere
 // would miss every cached task; generated commands set this marker to include only the named files.
 // Inspect with `vp run -vv` (each cached run's inputs) or `vp run --dry-run --json` (would it hit).
-const includeMarker = "T3_CACHED_TEST_INCLUDE";
+const includeMarker = "RS3_CACHED_TEST_INCLUDE";
 
 /** The literal `test.include` for a generated cached test command, or undefined for any other run. */
 export async function cachedTestInclude(
@@ -78,7 +78,7 @@ export function matchesTestPath(file: string, filters: Array<string>) {
 
 // Their `test` task is in their vite.config.ts, not package.json, and runs with the root config.
 const rootConfigTestPackages = new Set([
-  "oxlint-plugin-t3code",
+  "oxlint-plugin-rs3",
   "packages/contracts",
   "packages/provider-core",
   "packages/provider-opencode",

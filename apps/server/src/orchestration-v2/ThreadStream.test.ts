@@ -23,13 +23,13 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { boundedSnapshotProjection } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
+import { boundedSnapshotProjection } from "@rs3/shared/orchestrationV2BoundedSnapshot";
 
 import {
   applyOrchestrationV2ProjectionEvent,
@@ -316,7 +316,7 @@ describe("compact bounded snapshots", () => {
           parentCheckpointId: null,
           ordinalWithinScope: 1,
           appRunOrdinal: 1,
-          ref: CheckpointRef.make("refs/t3/checkpoints/stream"),
+          ref: CheckpointRef.make("refs/rs3/checkpoints/stream"),
           status: "ready",
           files: checkpointFiles,
           capturedAt: NOW,
@@ -728,7 +728,7 @@ describe("withLiveTextDeltas", () => {
         const initial = emptyProjection();
         const t1 = atMs(50);
         const t2 = atMs(100);
-        const t3 = atMs(150);
+        const rs3 = atMs(150);
         const t4 = atMs(200);
         const t5 = atMs(250);
         const batches: Array<ReadonlyArray<OrchestrationV2ThreadStreamItem>> = [
@@ -767,7 +767,7 @@ describe("withLiveTextDeltas", () => {
             }),
             eventItem(6, {
               type: "turn-item.updated",
-              occurredAt: t3,
+              occurredAt: rs3,
               payload: replyItemPayload("Hi there!", { phase: "commentary", updatedAt: t2 }),
             }),
           ],

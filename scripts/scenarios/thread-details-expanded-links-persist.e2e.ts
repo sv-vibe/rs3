@@ -1,18 +1,18 @@
 /// <reference lib="dom" />
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { CommandId, IssueTrackerKind, ProjectId, ThreadId } from "@t3tools/contracts";
+import { CommandId, IssueTrackerKind, ProjectId, ThreadId } from "@rs3/contracts";
 import { expect } from "e2e";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 
-import { T3_HOME } from "../e2e.config.ts";
-import { rpcClient, runPromise, test, WEB } from "./t3.ts";
+import { RS3_HOME } from "../e2e.config.ts";
+import { rpcClient, runPromise, test, WEB } from "./rs3.ts";
 
 const uuid = Effect.flatMap(SecureRandom.SecureRandom, (random) => random.uuidV4());
 
 const linkThreadItems = Effect.fn("scenario.linkThreadItems")(
   function* (origin: string, threadId: ThreadId) {
-    const client = yield* rpcClient(T3_HOME, origin);
+    const client = yield* rpcClient(RS3_HOME, origin);
     const { thread } = yield* client["orchestration.getThreadProjection"]({ threadId });
     for (const [index, title] of [
       [1, "First linked issue"],
@@ -74,14 +74,14 @@ const linkThreadItems = Effect.fn("scenario.linkThreadItems")(
 test(
   "Expanded pull request and issue lists in thread details stay expanded when returning to a thread",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo");
-    const stackedThread = await t3.thread({
+  async ({ rs3, app, browser, screen }) => {
+    const project = await rs3.project("demo");
+    const stackedThread = await rs3.thread({
       project,
       title: "Stacked pull requests",
       messages: ["Stacked prompt"],
     });
-    await t3.thread({
+    await rs3.thread({
       project,
       title: "Other thread",
       messages: ["Other thread prompt"],
@@ -89,7 +89,7 @@ test(
     await runPromise(linkThreadItems(app.baseUrl ?? "", ThreadId.make(stackedThread.threadId)));
 
     await browser.setViewport({ width: 1440, height: 900 });
-    await t3.open(stackedThread);
+    await rs3.open(stackedThread);
 
     const detailsCard = browser.locator("[data-thread-details-card]");
     const prList = browser.locator("[data-thread-details-card] [data-thread-details-pr-list]");
@@ -121,7 +121,7 @@ test(
     const issueExpandedAfterReturn = await issueList.isVisible();
 
     // Reload the app and check that persistence survives a full page reload.
-    await t3.open(stackedThread);
+    await rs3.open(stackedThread);
     await detailsCard.getByText("#102: Second pull request", { exact: true }).waitFor();
     await detailsCard.getByText("First linked issue", { exact: true }).waitFor();
 

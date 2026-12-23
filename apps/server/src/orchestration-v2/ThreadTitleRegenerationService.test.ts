@@ -12,7 +12,7 @@ import {
   RunId,
   TextGenerationError,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -38,8 +38,8 @@ import {
   runEvent,
 } from "../../testkit/PersistenceFixtures.ts";
 import { placeholderThreadTitle } from "./placeholderThreadTitle.ts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
+import type * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
+import { TestProviderCapabilities } from "@rs3/provider-testing/capabilities";
 
 const projectId = ProjectId.make("project:title-regeneration");
 const modelSelection = {

@@ -1,4 +1,4 @@
-import type { ContextMenuItem } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@rs3/contracts";
 import { type M, getMessages, msg } from "gt-react";
 
 type ExternalLinkContextMenuAction =

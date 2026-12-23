@@ -1,4 +1,4 @@
-import { setPairingTokenOnUrl } from "@t3tools/shared/remote";
+import { setPairingTokenOnUrl } from "@rs3/shared/remote";
 
 export function resolveDesktopPairingUrl(endpointUrl: string, credential: string): string {
   const url = new URL(endpointUrl);

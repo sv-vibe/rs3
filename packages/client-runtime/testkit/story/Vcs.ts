@@ -23,7 +23,7 @@ import {
   type VcsStatusResult,
   type VcsStatusStreamEvent as VcsStatusStreamEventType,
   type VcsStatusSubscriptionInput as VcsStatusSubscriptionInputType,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { expect } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";

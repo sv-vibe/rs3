@@ -1,11 +1,11 @@
 import "~/index.css";
 
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
-import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@rs3/contracts";
+import { serializeAssistantCitation } from "@rs3/shared/assistantCitations";
 import { expect, it } from "vite-plus/test";
 
-import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
-import { environmentContextRecord } from "@t3tools/shared/composerContextReferences";
+import { formatInlineContextReference } from "@rs3/client-runtime/composer-editor/inline-context-references";
+import { environmentContextRecord } from "@rs3/shared/composerContextReferences";
 import { environmentContextReference } from "~/lib/composerContextRecords";
 import { composerContextRecordsFromDraft } from "../composerContextPresentation";
 import { render } from "../../../test/render";

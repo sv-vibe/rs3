@@ -1,4 +1,4 @@
-import type { EnvironmentContextRecord } from "@t3tools/contracts";
+import type { EnvironmentContextRecord } from "@rs3/contracts";
 
 import { useGT } from "gt-react";
 
@@ -32,7 +32,7 @@ export function EnvironmentContextChip(props: {
           <ContextChipLabel>{label}</ContextChipLabel>
         </ContextChip>
       }
-      label={knownLabel !== null ? gt`T3 Code environment` : gt`Machine not in this app`}
+      label={knownLabel !== null ? gt`rs3 environment` : gt`Machine not in this app`}
     />
   );
 }

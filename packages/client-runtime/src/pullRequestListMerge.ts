@@ -9,7 +9,7 @@ import {
   type PullRequestProviderSummary,
   type RepositoryIdentity,
   type SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 
 import { sourceControlClients } from "./sourceControlClients.ts";
 import { toSortableTimestamp } from "./state/threadSort.ts";

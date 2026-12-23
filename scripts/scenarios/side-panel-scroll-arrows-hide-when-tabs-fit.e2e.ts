@@ -2,24 +2,27 @@
 import { expect } from "e2e";
 
 import { pickFile } from "./pickFile.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "Widening the side panel reveals all tabs that fit",
   WEB,
-  async ({ t3, app, browser, screen }) => {
+  async ({ rs3, app, browser, screen }) => {
     const names = ["architecture", "configuration", "implementation", "troubleshooting"].map(
       (section) => `workspace-${section}-notes.txt`,
     );
-    const project = await t3.project("demo", Object.fromEntries(names.map((name) => [name, name])));
+    const project = await rs3.project(
+      "demo",
+      Object.fromEntries(names.map((name) => [name, name])),
+    );
     const input = {
       project,
       title: "Workspace notes",
       messages: ["Start"],
     };
-    const thread = await t3.thread(input);
+    const thread = await rs3.thread(input);
     await browser.setViewport({ width: 1440, height: 900 });
-    await t3.open(thread);
+    await rs3.open(thread);
     await screen.getByRole("button", "Toggle right panel", { exact: true }).tap();
     await screen.getByRole("button", "Files F", { exact: true }).tap();
     for (const name of names) {

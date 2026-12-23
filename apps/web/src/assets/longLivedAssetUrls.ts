@@ -5,8 +5,8 @@ import {
   assetUrlStateFromResult,
   blockedAssetUrlState,
   EMPTY_ASSET_URL_ATOM,
-} from "@t3tools/client-runtime/state/assets";
-import type { AssetCreateUrlResult, AssetResource, EnvironmentId } from "@t3tools/contracts";
+} from "@rs3/client-runtime/state/assets";
+import type { AssetCreateUrlResult, AssetResource, EnvironmentId } from "@rs3/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { assetEnvironment } from "~/state/assets";

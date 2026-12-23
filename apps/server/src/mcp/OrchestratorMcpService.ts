@@ -1,4 +1,4 @@
-import { graphemePrefix } from "@t3tools/shared/graphemes";
+import { graphemePrefix } from "@rs3/shared/graphemes";
 
 import {
   CommandId,
@@ -74,17 +74,17 @@ import {
   resolveProjectProviderInstanceEnabled,
   liveQuestionRequestIds,
   SECRET_REQUEST_UNSAVED_NOTE,
-} from "@t3tools/contracts";
-import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
-import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3tools/shared/model";
-import { foldSearchText } from "@t3tools/shared/path";
-import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
-import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { resolveModelFavoriteSlug } from "@t3tools/shared/serverSettings";
-import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
-import { fileChangeOperation } from "@t3tools/shared/toolActivity";
+} from "@rs3/contracts";
+import { expandAssistantCitationsForProvider } from "@rs3/shared/assistantCitations";
+import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@rs3/shared/model";
+import { foldSearchText } from "@rs3/shared/path";
+import { backgroundWorkHoldsCompletion } from "@rs3/shared/orchestrationV2PendingBackgroundWork";
+import { runRanAfter } from "@rs3/shared/orchestrationV2ThreadError";
+import { resolveProjectSettings } from "@rs3/shared/projectSettings";
+import { resolveModelFavoriteSlug } from "@rs3/shared/serverSettings";
+import { formatThreadLink } from "@rs3/shared/threadLinks";
+import { threadPullRequestUpdatedAtMs } from "@rs3/shared/threadPullRequests";
+import { fileChangeOperation } from "@rs3/shared/toolActivity";
 import {
   normalizeThreadPullRequestKey,
   visibleThreadPullRequests,
@@ -111,7 +111,7 @@ import {
   delegatedTaskProgress,
   delegatedTaskReportRuns,
   monitorUpdateRunIds,
-} from "@t3tools/provider-core/server/subagentProjection";
+} from "@rs3/provider-core/server/subagentProjection";
 import {
   DispatchModeLimit,
   type DispatchModeRefusal,
@@ -280,7 +280,7 @@ export interface OrchestratorMcpServiceShape {
 export class OrchestratorMcpService extends Context.Service<
   OrchestratorMcpService,
   OrchestratorMcpServiceShape
->()("t3/mcp/OrchestratorMcpService") {}
+>()("rs3/mcp/OrchestratorMcpService") {}
 
 export const isThreadManagementError = Schema.is(ThreadManagementService.ThreadManagementError);
 
@@ -2691,7 +2691,7 @@ const make = Effect.gen(function* () {
         return yield* failure(
           "invalid_request",
           parent === undefined
-            ? "bindToCurrentThread needs an agent running inside a T3 thread."
+            ? "bindToCurrentThread needs an agent running inside a rs3 thread."
             : "bindToCurrentThread binds to this thread, which belongs to a different project.",
         );
       }
@@ -2795,7 +2795,7 @@ const make = Effect.gen(function* () {
           return yield* failure(
             "invalid_request",
             parent === undefined
-              ? "bindToCurrentThread needs an agent running inside a T3 thread."
+              ? "bindToCurrentThread needs an agent running inside a rs3 thread."
               : "bindToCurrentThread binds to this thread, which belongs to a different project.",
           );
         }
@@ -3892,7 +3892,7 @@ const make = Effect.gen(function* () {
             input.projectId,
             failure(
               "target_required",
-              "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a T3 thread.",
+              "Pass projectId, or allProjects: true for every project. This MCP client is not running inside a rs3 thread.",
             ),
           );
       if (!input.allProjects && input.projectId !== undefined) {

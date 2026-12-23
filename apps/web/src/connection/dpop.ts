@@ -1,7 +1,7 @@
 import { msg } from "gt-react";
-import { MarkedText, translatableMessage } from "@t3tools/client-runtime/errors";
-import { DpopProof } from "@t3tools/client-runtime/authorization";
-import { computeDpopJwkThumbprint, DpopPublicJwk } from "@t3tools/shared/dpop";
+import { MarkedText, translatableMessage } from "@rs3/client-runtime/errors";
+import { DpopProof } from "@rs3/client-runtime/authorization";
+import { computeDpopJwkThumbprint, DpopPublicJwk } from "@rs3/shared/dpop";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Signature from "effect/crypto/Signature";
@@ -24,7 +24,7 @@ export class BrowserDpopError extends Schema.TaggedError<BrowserDpopError>()("Br
 const isBrowserDpopError = Schema.is(BrowserDpopError);
 
 // Keep the original IndexedDB names so directly paired devices retain their proof key.
-const DPOP_DATABASE_NAME = "t3code:cloud-auth";
+const DPOP_DATABASE_NAME = "rs3:cloud-auth";
 const DPOP_DATABASE_VERSION = 1;
 const DPOP_KEY_STORE_NAME = "keys";
 const DPOP_KEY_ID = "relay-dpop-proof-key";

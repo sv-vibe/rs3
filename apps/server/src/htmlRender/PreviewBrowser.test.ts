@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -22,7 +22,7 @@ const lookup = (platform: NodeJS.Platform, env: Record<string, string>) =>
 const makeBrowsers = Effect.fn("test.makeBrowsers")(function* (files: ReadonlyArray<string>) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-preview-browser-" });
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-preview-browser-" });
   for (const file of files) {
     const target = path.join(root, file);
     yield* fs.makeDirectory(path.dirname(target), { recursive: true });

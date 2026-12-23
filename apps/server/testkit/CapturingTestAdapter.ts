@@ -9,7 +9,7 @@ import {
   ProviderTurnId,
   type ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -17,8 +17,8 @@ import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
-import * as TestAdapterSupport from "@t3tools/provider-testing/capabilities";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as TestAdapterSupport from "@rs3/provider-testing/capabilities";
+import * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 
 /** A turn the adapter was asked to run: its thread and the text the provider got. */
 export interface CapturedTurn {

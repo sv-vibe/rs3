@@ -1,4 +1,4 @@
-import { type ChatAttachment, isProviderSendTurnSupportedImageMimeType } from "@t3tools/contracts";
+import { type ChatAttachment, isProviderSendTurnSupportedImageMimeType } from "@rs3/contracts";
 import * as Effect from "effect/Effect";
 
 export function isProviderNativeImageAttachment(attachment: ChatAttachment): boolean {

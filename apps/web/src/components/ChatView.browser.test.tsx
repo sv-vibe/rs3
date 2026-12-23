@@ -1,8 +1,4 @@
-import {
-  scopeProjectRef,
-  scopeThreadRef,
-  scopedThreadKey,
-} from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef, scopedThreadKey } from "@rs3/client-runtime/environment";
 import {
   MessageId,
   ORCHESTRATION_V2_WS_METHODS,
@@ -11,12 +7,12 @@ import {
   RunId,
   ThreadId,
   WS_METHODS,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,
-} from "@t3tools/shared/composerContextClipboard";
-import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+} from "@rs3/shared/composerContextClipboard";
+import { formatComposerContextReference } from "@rs3/shared/composerContextReferences";
 import type * as Context from "effect/Context";
 
 import * as Schema from "effect/Schema";
@@ -896,7 +892,7 @@ it("pastes oversized local files as path chips in full access and keeps the limi
   }
   await vi.waitFor(() =>
     expect(readComposerDraftPrompt(threadRef)).toMatch(
-      /^check this \[note\.txt\]\(t3-context:\/\/v1\/file\/[^)]+\) \[Fight Night Round 3 \(USA\)\.7z\]\(\/tmp\/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$/,
+      /^check this \[note\.txt\]\(rs3-context:\/\/v1\/file\/[^)]+\) \[Fight Night Round 3 \(USA\)\.7z\]\(\/tmp\/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$/,
     ),
   );
   await act(() => {
@@ -1258,7 +1254,7 @@ it("folds large logs containing thread links in both focused and redirected past
   const log = "retrying build job\n".repeat(2_000);
   const pasteLog = (target: Element, environment: string) => {
     const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", `see t3code://threads/${environment}/${thread.id}\n${log}`);
+    clipboardData.setData("text/plain", `see rs3://threads/${environment}/${thread.id}\n${log}`);
     target.dispatchEvent(
       new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
     );

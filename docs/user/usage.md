@@ -10,15 +10,15 @@ Track token usage, cache hit rates, and pooled subscription quotas across all co
 Usage aggregates OpenCode history from the environments you select.
 
 - **Usage access** is per instance. Enable access to read its usage database and Go limits.
-- **Retention**: Servers keep scanned usage history for **92 days** by default. Change `usageHistoryRetentionDays` in `<t3-home>/userdata/settings.json` (e.g. `365` or `"unlimited"`; views show up to 90 days).
+- **Retention**: Servers keep scanned usage history for **92 days** by default. Change `usageHistoryRetentionDays` in `<rs3-home>/userdata/settings.json` (e.g. `365` or `"unlimited"`; views show up to 90 days).
 
 ## Read usage from the CLI
 
-Run these commands on the machine hosting your T3 Code server. Each prints one JSON object for the running local environment. Use `--base-dir /path/to/t3-home` or `T3CODE_HOME` to select another local server.
+Run these commands on the machine hosting your rs3 server. Each prints one JSON object for the running local environment. Use `--base-dir /path/to/rs3-home` or `RS3_HOME` to select another local server.
 
 ```sh
-t3 usage limits
-t3 usage tokens --since 2026-09-01 --until 2026-09-26
+rs3 usage limits
+rs3 usage tokens --since 2026-09-01 --until 2026-09-26
 ```
 
 `limits` reads cached quotas, counts duplicate accounts once, and reports remaining percentages, reset times, and when each account was checked. HTTP quotas appear under `quotaSources`. Check `notices` for failed readings. The command never refreshes providers or spends reset credits.
@@ -27,7 +27,7 @@ t3 usage tokens --since 2026-09-01 --until 2026-09-26
 
 ## Map and filter models
 
-Both settings live in `<t3-home>/userdata/settings.json`.
+Both settings live in `<rs3-home>/userdata/settings.json`.
 
 - **Map models**: Add `usageModelAliases` to merge a preview or alias model ID into a target model's totals, for example `"usageModelAliases": { "orbit-1-preview": "orbit-1" }`.
 - **Filter models**: Add `usageModelFilter`. It applies before the mapping:

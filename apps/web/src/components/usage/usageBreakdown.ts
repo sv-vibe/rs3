@@ -1,6 +1,6 @@
-import type { UsageTokenTotals } from "@t3tools/contracts";
-import { splitOutputTokens, type ModelTotals } from "@t3tools/shared/usageMerge";
-import { formatDateTimeShort, formatHourShort } from "@t3tools/shared/usageFormat";
+import type { UsageTokenTotals } from "@rs3/contracts";
+import { splitOutputTokens, type ModelTotals } from "@rs3/shared/usageMerge";
+import { formatDateTimeShort, formatHourShort } from "@rs3/shared/usageFormat";
 
 import { msg } from "gt-react";
 

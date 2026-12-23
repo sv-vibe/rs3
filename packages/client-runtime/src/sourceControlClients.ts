@@ -1,5 +1,5 @@
-import { builtInSourceControlDefinitions } from "@t3tools/source-control-definitions/registry";
-import { type SourceControlDefinition } from "@t3tools/source-control-core/shared/definition";
+import { builtInSourceControlDefinitions } from "@rs3/source-control-definitions/registry";
+import { type SourceControlDefinition } from "@rs3/source-control-core/shared/definition";
 
 export {
   UNKNOWN_SOURCE_CONTROL_CLIENT,
@@ -9,7 +9,7 @@ export {
   type ReferenceAutolink,
   type SourceControlDefinition,
   type SourceControlIcon,
-} from "@t3tools/source-control-core/shared/definition";
+} from "@rs3/source-control-core/shared/definition";
 
 export const sourceControlClients = builtInSourceControlDefinitions;
 

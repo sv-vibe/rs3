@@ -13,9 +13,9 @@ const defaultInput = {
   platform: "darwin",
   processArch: "arm64",
   appVersion: "0.0.22",
-  appPath: "/Applications/T3 Code.app/Contents/Resources/app.asar",
+  appPath: "/Applications/rs3.app/Contents/Resources/app.asar",
   isPackaged: false,
-  resourcesPath: "/Applications/T3 Code.app/Contents/Resources",
+  resourcesPath: "/Applications/rs3.app/Contents/Resources",
 } satisfies DesktopEnvironment.MakeDesktopEnvironmentInput;
 
 const layerEnvironment = (
@@ -67,8 +67,17 @@ describe("DesktopEnvironment", () => {
       );
       const production = yield* makeEnvironment();
 
-      assert.equal(development.stateDir, "/Users/alice/.t3/dev");
-      assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
+      assert.equal(development.stateDir, "/Users/alice/.rs3/dev");
+      assert.equal(production.stateDir, "/Users/alice/.rs3/userdata");
+    }),
+  );
+
+  it.effect("separates nightly desktop identity and profile", () =>
+    Effect.gen(function* () {
+      const nightly = yield* makeEnvironment({ appVersion: "0.1.0-nightly.20261224.1" });
+      assert.isTrue(nightly.isNightly);
+      assert.equal(nightly.appUserModelId, "local.rs3.desktop.nightly");
+      assert.equal(nightly.linuxDesktopEntryName, "local.rs3.nightly.desktop");
     }),
   );
 });

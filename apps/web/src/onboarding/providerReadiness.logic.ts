@@ -1,9 +1,9 @@
-import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-instance-display";
+import { isProviderCheckPending } from "@rs3/client-runtime/state/provider-instance-display";
 import {
   type ExecutionEnvironmentPlatformOs,
   type ServerProvider,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 const SAFE_SHELL_BINARY_PATTERN = /^[A-Za-z0-9_./:\\-]+$/;
 
 function quoteProviderBinary(

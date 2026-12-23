@@ -1,13 +1,13 @@
-import { pastedSecretReference } from "@t3tools/client-runtime/secret-request";
-import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@t3tools/contracts";
-import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
-import { composerMathRanges } from "@t3tools/shared/composerInlineTokens";
+import { pastedSecretReference } from "@rs3/client-runtime/secret-request";
+import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@rs3/contracts";
+import { serializeAssistantCitation } from "@rs3/shared/assistantCitations";
+import { composerMathRanges } from "@rs3/shared/composerInlineTokens";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   selectionTouchesMentionBoundary,
   splitPromptIntoComposerSegments,
-} from "@t3tools/client-runtime/composer-editor/mentions";
+} from "@rs3/client-runtime/composer-editor/mentions";
 import { formatTerminalContextReference } from "./lib/terminalContext";
 import { markdownMathRanges } from "./markdown/wordsHast";
 
@@ -57,7 +57,7 @@ describe("splitPromptIntoComposerSegments", () => {
   });
 
   it("collapses the entire saved key reference without turning the file into a link", () => {
-    const file = "/home/me/.t3/userdata/secrets/files/0439a05833b753350439a05833b75335";
+    const file = "/home/me/.rs3/userdata/secrets/files/0439a05833b753350439a05833b75335";
     const prompt = `Use ${pastedSecretReference("OPENROUTER_API_KEY", file)} and ${pastedSecretReference("EXAMPLE", "/etc/hosts")}`;
     const segments = splitPromptIntoComposerSegments(prompt);
     expect(segments.filter((segment) => segment.type !== "text")).toEqual([

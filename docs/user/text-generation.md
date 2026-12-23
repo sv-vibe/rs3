@@ -1,6 +1,6 @@
 # Text generation models
 
-T3 Code uses an LLM for lightweight background text tasks: thread titles, branch names, commit messages, and PR titles/descriptions. Configure the default in **Settings → Threads → Text generation model** (overridable in **Settings → Source control & issues**).
+rs3 uses an LLM for lightweight background text tasks: thread titles, branch names, commit messages, and PR titles/descriptions. Configure the default in **Settings → Threads → Text generation model** (overridable in **Settings → Source control & issues**).
 
 By default, OpenCode handles these tasks by starting a session per request. Adding a dedicated **text generator** API is usually much faster.
 

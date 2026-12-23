@@ -1,8 +1,8 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { IssueTrackerKind, SourceControlProviderKind } from "@t3tools/contracts";
-import { type IssueTrackerApi } from "@t3tools/source-control-core/server/IssueTracker";
+import { IssueTrackerKind, SourceControlProviderKind } from "@rs3/contracts";
+import { type IssueTrackerApi } from "@rs3/source-control-core/server/IssueTracker";
 
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 
@@ -12,7 +12,7 @@ export class IssueTrackerRegistry extends Context.Service<
     /** Null for a kind with no implementation, which the service reports as unsupported. */
     readonly get: (kind: IssueTrackerKind) => Effect.Effect<IssueTrackerApi | null>;
   }
->()("t3/issue/IssueTrackerRegistry") {}
+>()("rs3/issue/IssueTrackerRegistry") {}
 
 /** Exported for tests, which stand a registry up from trackers they supply themselves. */
 export function fromTrackers(

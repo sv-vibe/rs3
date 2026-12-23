@@ -9,7 +9,7 @@ import * as PlatformError from "effect/PlatformError";
 import * as TestClock from "effect/testing/TestClock";
 import { ChildProcessSpawner } from "effect/process";
 
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
@@ -24,7 +24,7 @@ const layerTest = WorkspaceEntries.layer.pipe(
 const makeTempDir = Effect.fn(function* (opts?: { prefix?: string; git?: boolean }) {
   const fileSystem = yield* FileSystem.FileSystem;
   const dir = yield* fileSystem.makeTempDirectoryScoped({
-    prefix: opts?.prefix ?? "t3code-workspace-entries-",
+    prefix: opts?.prefix ?? "rs3-workspace-entries-",
   });
   if (opts?.git) {
     yield* git(dir, ["init"]);
@@ -270,7 +270,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
   describe("search", () => {
     it.effect("applies the file filter before limiting search results", () =>
       Effect.gen(function* () {
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-file-limit-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-file-limit-" });
         yield* writeTextFile(cwd, "src/index.ts");
         yield* writeTextFile(cwd, "src/internal.ts");
 
@@ -291,7 +291,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
 
     it.effect("matches glob metacharacters in the query literally", () =>
       Effect.gen(function* () {
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-brackets-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-brackets-" });
         yield* writeTextFile(cwd, "src/app/game/[id]/index.tsx");
         yield* writeTextFile(cwd, "src/foo{bar}.ts");
         yield* writeTextFile(cwd, "src/main.ts");
@@ -319,7 +319,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
 
     it.effect("keeps the case of glob words, which fff matches case-sensitively", () =>
       Effect.gen(function* () {
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-glob-case-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-glob-case-" });
         yield* writeTextFile(cwd, "README.md");
         yield* writeTextFile(cwd, "src/Components/Button.tsx");
         yield* writeTextFile(cwd, "src/Components/Modal.tsx");
@@ -342,7 +342,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
 
     it.effect("excludes gitignored paths for git repositories", () =>
       Effect.gen(function* () {
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-gitignore-", git: true });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-gitignore-", git: true });
         yield* writeTextFile(cwd, ".gitignore", ".convex/\nconvex/\nignored.txt\n");
         yield* writeTextFile(cwd, "src/keep.ts", "export {};");
         yield* writeTextFile(cwd, "ignored.txt", "ignore me");
@@ -369,8 +369,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
 
     it.effect("excludes the .git file of a linked worktree or submodule", () =>
       Effect.gen(function* () {
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-gitfile-" });
-        const gitDirs = yield* makeTempDir({ prefix: "t3code-workspace-gitdirs-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-gitfile-" });
+        const gitDirs = yield* makeTempDir({ prefix: "rs3-workspace-gitdirs-" });
         yield* git(cwd, ["init", `--separate-git-dir=${gitDirs}/root`]);
         yield* git(cwd, ["init", `--separate-git-dir=${gitDirs}/sub`, "vendor/sub"]);
         yield* writeTextFile(cwd, ".gitmodules", "");
@@ -417,7 +417,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           Layer.provide(wrappedVcsProcess),
         );
 
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-nested-wt-", git: true });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-nested-wt-", git: true });
         yield* writeTextFile(cwd, ".gitignore", ".worktrees/\n");
         yield* git(cwd, ["add", "."]);
         yield* git(cwd, ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "init"]);
@@ -500,7 +500,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           Layer.provide(Layer.fresh(WorkspaceSearchIndex.WorkspaceSearchIndexMap.layer)),
           Layer.provide(wrappedVcsProcess),
         );
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-no-repo-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-no-repo-" });
 
         yield* searchWorkspaceEntries({ cwd, query: "src/only.ts", limit: 10 }).pipe(
           Effect.provide(workspaceEntriesLayer),
@@ -568,7 +568,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
     it.effect("indexes symlinked files and directories inside the workspace", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-symlinks-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-symlinks-" });
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         yield* writeTextFile(cwd, "src/index.ts", "export {};");
@@ -593,7 +593,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
     it.effect("filters symlinked files by glob, exclusion, and multi-word queries like fff", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-symlink-globs-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-symlink-globs-" });
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         yield* writeTextFile(cwd, "src/index.ts", "export {};");
@@ -636,7 +636,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
     it.effect("keeps a short bang word as text for symlinked files like fff", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-symlink-bang-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-symlink-bang-" });
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         yield* writeTextFile(cwd, "src/index.ts", "export {};");
@@ -656,7 +656,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
   describe("searchContents", () => {
     it.effect("returns content matches with file paths, line numbers, and ranges", () =>
       Effect.gen(function* () {
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-content-search-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-content-search-" });
         yield* writeTextFile(
           cwd,
           "src/shapes.ts",
@@ -685,7 +685,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
 
     it.effect("honors case sensitivity and gitignore rules", () =>
       Effect.gen(function* () {
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-content-ignore-", git: true });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-content-ignore-", git: true });
         yield* writeTextFile(cwd, ".gitignore", "ignored.txt\n");
         yield* writeTextFile(cwd, "src/keep.ts", "square\nSquare\n");
         yield* writeTextFile(cwd, "ignored.txt", "Square\n");
@@ -709,7 +709,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
 
     it.effect("searches an invalid regex literally without matching case", () =>
       Effect.gen(function* () {
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-content-invalid-regex-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-content-invalid-regex-" });
         yield* writeTextFile(cwd, "src/calls.ts", "call(Foo(bar));\n");
 
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
@@ -735,7 +735,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
 
     it.effect("serves content search once a first scan that outlasted the wait finishes", () =>
       Effect.gen(function* () {
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-content-slow-scan-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-content-slow-scan-" });
         yield* writeTextFile(cwd, "src/notes.ts", "const needle = 1;\n");
         // Real finders; only the initial wait and the progress it reads report a scan still running.
         let scanning = true;
@@ -812,7 +812,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       "retires inactive search variants on passive refresh while keeping active ones live",
       () =>
         Effect.gen(function* () {
-          const cwd = yield* makeTempDir({ prefix: "t3code-workspace-passive-retire-" });
+          const cwd = yield* makeTempDir({ prefix: "rs3-workspace-passive-retire-" });
           yield* writeTextFile(cwd, "src/notes.ts", "const needle = 1;\n");
           const rescans = { paths: 0, content: 0 };
           const destroyed = { paths: 0, content: 0 };
@@ -907,7 +907,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       Effect.gen(function* () {
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
         const path = yield* Path.Path;
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-browse-hidden-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-browse-hidden-" });
         yield* writeTextFile(cwd, ".config/settings.json", "{}");
         yield* writeTextFile(cwd, "config/settings.json", "{}");
         const cwdWithSeparator = yield* appendSeparator(cwd);
@@ -930,7 +930,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
     it.effect("orders directories with numeric-aware names", () =>
       Effect.gen(function* () {
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-browse-order-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-browse-order-" });
         yield* writeTextFile(cwd, "item10/a.txt", "");
         yield* writeTextFile(cwd, "item2/a.txt", "");
         yield* writeTextFile(cwd, "item1/a.txt", "");
@@ -949,9 +949,9 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-browse-symlink-" });
+        const cwd = yield* makeTempDir({ prefix: "rs3-workspace-browse-symlink-" });
         const externalTarget = yield* makeTempDir({
-          prefix: "t3code-workspace-browse-symlink-target-",
+          prefix: "rs3-workspace-browse-symlink-target-",
         });
         yield* writeTextFile(cwd, "real-dir/readme.md", "hi");
         yield* writeTextFile(cwd, "plain.txt", "hi");

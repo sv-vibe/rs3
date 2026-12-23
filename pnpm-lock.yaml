@@ -305,7 +305,7 @@ overrides:
 
 packageExtensionsChecksum: sha256-+v8ntounVLrYFu5whiqOiF5wsCM8sIM8cT3HaXVONag=
 
-pnpmfileChecksum: sha256-Ye/5yMBuyBwYJ3vlvFnxwjtM/4GJsR5lMFXKCbt5IbE=
+pnpmfileChecksum: sha256-oz3+m5KyuWsLpN6gxqjhspC959nEXIAF223h/LeBE10=
 
 patchedDependencies:
   '@effect/platform-node-shared@4.2.0': 393050df0c8016bd28dd54bd330bd658ad48bc1a7b0fc25c007d772fc430f987
@@ -355,16 +355,16 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0(patch_hash=d4ec8893d28ee89bb884a206b9585a610945b518118e7d2bf764007994cbf0ea))(redis@6.2.1)
-      '@t3tools/client-runtime':
+      '@rs3/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@t3tools/ssh':
+      '@rs3/ssh':
         specifier: workspace:*
         version: link:../../packages/ssh
       dbus-next:
@@ -425,19 +425,19 @@ importers:
       '@ff-labs/fff-node':
         specifier: 0.11.0
         version: 0.11.0(patch_hash=93f62a76399b435a76588b2bef237db0a1e85880c1ac0d0759c416e9cc579252)
-      '@t3tools/provider-core':
+      '@rs3/provider-core':
         specifier: workspace:*
         version: link:../../packages/provider-core
-      '@t3tools/provider-opencode':
+      '@rs3/provider-opencode':
         specifier: workspace:*
         version: link:../../packages/provider-opencode
-      '@t3tools/source-control-core':
+      '@rs3/source-control-core':
         specifier: workspace:*
         version: link:../../packages/source-control-core
-      '@t3tools/source-control-definitions':
+      '@rs3/source-control-definitions':
         specifier: workspace:*
         version: link:../../packages/source-control-definitions
-      '@t3tools/source-control-gitlab':
+      '@rs3/source-control-gitlab':
         specifier: workspace:*
         version: link:../../packages/source-control-gitlab
       character-entities:
@@ -480,19 +480,19 @@ importers:
       '@opencode-ai/sdk':
         specifier: 1.15.13
         version: 1.15.13(patch_hash=8baa895f1aa22188d41ec6b96e3cbce8d43af74e7e8f57ea497341df40bc1fe4)
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@t3tools/provider-testing':
+      '@rs3/provider-testing':
         specifier: workspace:*
         version: link:../../packages/provider-testing
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@t3tools/source-control-testing':
+      '@rs3/source-control-testing':
         specifier: workspace:*
         version: link:../../packages/source-control-testing
-      '@t3tools/web':
+      '@rs3/web':
         specifier: workspace:*
         version: link:../web
       '@types/node':
@@ -567,19 +567,19 @@ importers:
       '@pierre/words':
         specifier: file:deps/pierre-words-0.2.2-t3.9-95a24f16.tgz
         version: file:apps/web/deps/pierre-words-0.2.2-t3.9-95a24f16.tgz(@pierre/highlights@0.5.1)(react@19.3.0)
-      '@t3tools/client-runtime':
+      '@rs3/client-runtime':
         specifier: workspace:*
         version: link:../../packages/client-runtime
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@t3tools/provider-core':
+      '@rs3/provider-core':
         specifier: workspace:*
         version: link:../../packages/provider-core
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@t3tools/terminal-ghostty':
+      '@rs3/terminal-ghostty':
         specifier: workspace:*
         version: link:../../packages/terminal-ghostty
       '@tanstack/react-pacer':
@@ -746,7 +746,7 @@ importers:
         specifier: 1.9.0
         version: 1.9.0(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
 
-  oxlint-plugin-t3code:
+  oxlint-plugin-rs3:
     dependencies:
       '@oxlint/plugins':
         specifier: ^1.63.0
@@ -770,22 +770,22 @@ importers:
       '@pierre/diffs':
         specifier: 1.7.0-beta.4
         version: 1.7.0-beta.4(patch_hash=dce6312bb5f59c8fab7ab754b65e206873158a9ff7c61066e853d0654c3ee080)(@shikijs/themes@4.6.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@rs3/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/provider-opencode':
+      '@rs3/provider-opencode':
         specifier: workspace:*
         version: link:../provider-opencode
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@rs3/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
-      '@t3tools/source-control-definitions':
+      '@rs3/source-control-definitions':
         specifier: workspace:*
         version: link:../source-control-definitions
       '@tiptap/core':
@@ -883,10 +883,10 @@ importers:
 
   packages/provider-core:
     dependencies:
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -920,13 +920,13 @@ importers:
       '@opencode/schema':
         specifier: 2.0.28
         version: 2.0.28
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@rs3/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -939,7 +939,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.0(patch_hash=d4ec8893d28ee89bb884a206b9585a610945b518118e7d2bf764007994cbf0ea))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/provider-testing':
+      '@rs3/provider-testing':
         specifier: workspace:*
         version: link:../provider-testing
       '@types/node':
@@ -954,13 +954,13 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0(patch_hash=d4ec8893d28ee89bb884a206b9585a610945b518118e7d2bf764007994cbf0ea))(redis@6.2.1)
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/provider-core':
+      '@rs3/provider-core':
         specifier: workspace:*
         version: link:../provider-core
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -985,7 +985,7 @@ importers:
       '@noble/hashes':
         specifier: 'catalog:'
         version: 1.8.0
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../contracts
       culori:
@@ -1097,10 +1097,10 @@ importers:
 
   packages/source-control-core:
     dependencies:
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -1119,22 +1119,22 @@ importers:
 
   packages/source-control-definitions:
     dependencies:
-      '@t3tools/source-control-core':
+      '@rs3/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
-      '@t3tools/source-control-gitlab':
+      '@rs3/source-control-gitlab':
         specifier: workspace:*
         version: link:../source-control-gitlab
 
   packages/source-control-gitlab:
     dependencies:
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@rs3/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -1147,7 +1147,7 @@ importers:
       '@effect/vitest':
         specifier: 4.2.0
         version: 4.2.0(patch_hash=ad2db0b4df808cf52800fb8320afbf7b7a008b16c9c5e3d19c97c489581b20c0)(@types/node@24.12.4)(@vitest/browser-playwright@5.1.2)(@vitest/ui@5.1.2)(effect@4.2.0(patch_hash=d4ec8893d28ee89bb884a206b9585a610945b518118e7d2bf764007994cbf0ea))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.64.1)(typescript@6.0.3)(yaml@2.9.0)
-      '@t3tools/source-control-testing':
+      '@rs3/source-control-testing':
         specifier: workspace:*
         version: link:../source-control-testing
       '@types/node':
@@ -1162,13 +1162,13 @@ importers:
       '@effect/platform-node':
         specifier: 4.2.0
         version: 4.2.0(effect@4.2.0(patch_hash=d4ec8893d28ee89bb884a206b9585a610945b518118e7d2bf764007994cbf0ea))(redis@6.2.1)
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../shared
-      '@t3tools/source-control-core':
+      '@rs3/source-control-core':
         specifier: workspace:*
         version: link:../source-control-core
       effect:
@@ -1181,10 +1181,10 @@ importers:
 
   packages/ssh:
     dependencies:
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../shared
       effect:
@@ -1206,7 +1206,7 @@ importers:
 
   packages/terminal-ghostty:
     dependencies:
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../shared
 
@@ -1224,13 +1224,13 @@ importers:
       '@electron/osx-sign':
         specifier: 2.7.0
         version: 2.7.0(supports-color@7.2.0)
-      '@t3tools/contracts':
+      '@rs3/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
-      '@t3tools/provider-testing':
+      '@rs3/provider-testing':
         specifier: workspace:*
         version: link:../packages/provider-testing
-      '@t3tools/shared':
+      '@rs3/shared':
         specifier: workspace:*
         version: link:../packages/shared
       e2e:

@@ -1,4 +1,4 @@
-import { pullRequestAuthorPriority } from "@t3tools/client-runtime/thread-pull-requests";
+import { pullRequestAuthorPriority } from "@rs3/client-runtime/thread-pull-requests";
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentId,
@@ -7,8 +7,8 @@ import type {
   PullRequestRef,
   ScopedThreadRef,
   ThreadPullRequestLink,
-} from "@t3tools/contracts";
-import { pullRequestWatchTaskId } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+} from "@rs3/contracts";
+import { pullRequestWatchTaskId } from "@rs3/shared/orchestrationV2PendingBackgroundWork";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages, plural, part } from "gt-react";
 import { useState, type MouseEvent } from "react";

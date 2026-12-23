@@ -5,8 +5,8 @@ import {
   type OrchestrationMessageContext,
   type ScopedThreadRef,
   ThreadId,
-} from "@t3tools/contracts";
-import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
+} from "@rs3/contracts";
+import { remapComposerContextAttachments } from "@rs3/shared/composerContextReferences";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
@@ -63,7 +63,7 @@ export function makeUnconfirmedSideChatForks(storage: () => UnconfirmedSideChatF
   const written = new Map<string, UnconfirmedSideChatFork | null>();
   const removing = new Set<string>();
   const keyOf = (parent: ScopedThreadRef, turnKey?: string) => {
-    const key = `t3code.side-chat-unconfirmed-fork.${parent.environmentId}.${parent.threadId}`;
+    const key = `rs3.side-chat-unconfirmed-fork.${parent.environmentId}.${parent.threadId}`;
     return turnKey === undefined ? key : `${key}.${turnKey}`;
   };
 

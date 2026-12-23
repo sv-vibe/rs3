@@ -6,14 +6,10 @@ import * as NodeHttp from "node:http";
 import * as NodeHttp2 from "node:http2";
 import * as NodeNet from "node:net";
 
-import { writeFakeCli } from "@t3tools/provider-testing/fakeCli";
+import { writeFakeCli } from "@rs3/provider-testing/fakeCli";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import type {
-  PullRequestListInput,
-  PullRequestListResult,
-  PullRequestRef,
-} from "@t3tools/contracts";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import type { PullRequestListInput, PullRequestListResult, PullRequestRef } from "@rs3/contracts";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Duration from "effect/Duration";
@@ -83,7 +79,7 @@ export const serveFakeGitLab = Effect.fn("serverMetrics.serveFakeGitLab")(functi
   const detail = options.detail;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-server-metrics-forge-" });
+  const dir = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-server-metrics-forge-" });
   const keyFile = path.join(dir, "key.pem");
   const certFile = path.join(dir, "cert.pem");
   yield* run("openssl", [
@@ -324,7 +320,7 @@ export const serveFakeGitLab = Effect.fn("serverMetrics.serveFakeGitLab")(functi
     yield* git(["add", "."]);
     yield* git([
       "-c",
-      "user.email=bench@t3.codes",
+      "user.email=bench@rs3.invalid",
       "-c",
       "user.name=bench",
       "commit",
@@ -364,7 +360,7 @@ export const serveFakeGitLab = Effect.fn("serverMetrics.serveFakeGitLab")(functi
     const git = (args: ReadonlyArray<string>) => run("git", ["--git-dir", bare, ...args]);
     const commit = (yield* git([
       "-c",
-      "user.email=bench@t3.codes",
+      "user.email=bench@rs3.invalid",
       "-c",
       "user.name=bench",
       "commit-tree",

@@ -13,9 +13,9 @@ import {
   TurnItemId,
   type OrchestrationV2DomainEvent,
   type ServerProvider,
-} from "@t3tools/contracts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
+} from "@rs3/contracts";
+import type * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
+import { checkpointWorkspace } from "@rs3/provider-testing/replayWorkspace";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -26,7 +26,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
-import { TestProviderCapabilities as ClaudeProviderCapabilities } from "@t3tools/provider-testing/capabilities";
+import { TestProviderCapabilities as ClaudeProviderCapabilities } from "@rs3/provider-testing/capabilities";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -90,7 +90,7 @@ const cancelBackgroundOnlyTask = (
       const layerAdapters = ProviderAdapterRegistry.layerSingle(adapter);
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-task-cancel-" });
+      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-task-cancel-" });
       const databaseLayer = SqlitePersistence.layerFromPath(
         path.join(directory, "state.sqlite"),
       ).pipe(Layer.provide(NodeServices.layer));
@@ -101,7 +101,7 @@ const cancelBackgroundOnlyTask = (
         OrchestratorMcpService.layer.pipe(
           Layer.provideMerge(
             McpToolkitSupport.makeMcpTestBaseLayer({
-              prefix: "t3-task-cancel-native-",
+              prefix: "rs3-task-cancel-native-",
               name: "task-cancel-native-subagent",
               databaseLayer,
               adapterRegistry: layerAdapters,

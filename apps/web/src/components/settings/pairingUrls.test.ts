@@ -8,8 +8,8 @@ describe("settings pairing URL helpers", () => {
   });
 
   it("uses direct backend pairing URLs for HTTP endpoints", () => {
-    expect(resolveDesktopPairingUrl("http://192.168.1.44:3773", "PAIRCODE")).toBe(
-      "http://192.168.1.44:3773/pair#token=PAIRCODE",
+    expect(resolveDesktopPairingUrl("http://192.168.1.44:4773", "PAIRCODE")).toBe(
+      "http://192.168.1.44:4773/pair#token=PAIRCODE",
     );
   });
 });

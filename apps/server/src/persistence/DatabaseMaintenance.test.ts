@@ -1,7 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import * as NodeSqliteClient from "@rs3/shared/nodeSqliteClient";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -24,7 +24,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const maintenance = yield* DatabaseMaintenance.DatabaseMaintenance;
-        const userdata = yield* fs.makeTempDirectoryScoped({ prefix: "t3-legacy-" });
+        const userdata = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-legacy-" });
         const dbPath = path.join(userdata, "statev2.sqlite");
         const legacy = path.join(userdata, "state.sqlite");
         yield* Effect.gen(function* () {
@@ -118,7 +118,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const maintenance = yield* DatabaseMaintenance.DatabaseMaintenance;
-        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-incompatible-" });
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-incompatible-" });
         const dbPath = path.join(directory, "statev2.sqlite");
         const paths = {
           dbPath,
@@ -158,7 +158,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-requested-reclaim-" });
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-requested-reclaim-" });
         const dbPath = path.join(baseDir, "userdata", "statev2.sqlite");
         const failure = DatabaseMaintenance.reclaimFailurePath(path, dbPath);
         const paths = {
@@ -256,7 +256,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const maintenance = yield* DatabaseMaintenance.DatabaseMaintenance;
-        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-compact-" });
+        const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-compact-" });
         const dbPath = path.join(baseDir, "userdata", "statev2.sqlite");
         // Opening the database migrates it.
         yield* Effect.void.pipe(Effect.provide(Sqlite.layerFromPath(dbPath)));
@@ -353,8 +353,8 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
         if ((yield* HostProcess.Platform) === "win32") return;
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-space-home-" });
-        const data = yield* fs.makeTempDirectoryScoped({ prefix: "t3-space-data-" });
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-space-home-" });
+        const data = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-space-data-" });
         yield* fs.writeFileString(path.join(data, "statev2.sqlite"), "");
         const linked = path.join(home, "statev2.sqlite");
         yield* fs.symlink(path.join(data, "statev2.sqlite"), linked);

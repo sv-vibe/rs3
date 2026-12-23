@@ -5,20 +5,20 @@ import {
   type PullRequestPreview,
   ProjectSnapshot,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
-import { T3_HOME } from "../e2e.config.ts";
+import { RS3_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
-import { environmentId, makeState, runPromise, test, WEB } from "./t3.ts";
+import { environmentId, makeState, runPromise, test, WEB } from "./rs3.ts";
 
 test(
   "An earlier pull request lookup leaves the newer link selected",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const workspace = await t3.project("Release");
+  async ({ rs3, app, browser, screen }) => {
+    const workspace = await rs3.project("Release");
     await runPromise(
       run(
         "git",
@@ -32,7 +32,7 @@ test(
     const environment = await runPromise(environmentId(origin));
     const project = await runPromise(
       Effect.gen(function* () {
-        const issued = yield* makeState(T3_HOME).cli(["auth", "session", "issue", "--token-only"]);
+        const issued = yield* makeState(RS3_HOME).cli(["auth", "session", "issue", "--token-only"]);
         const { projects } = yield* HttpClient.execute(
           HttpClientRequest.get(`${origin}/api/projects`).pipe(
             HttpClientRequest.bearerToken(issued.stdout.trim()),
@@ -162,7 +162,7 @@ test(
       selectedEnvironmentId: environment,
       selectedHost: new URL(detail.url).host,
     });
-    await t3.open(`/pull-requests?${query}`);
+    await rs3.open(`/pull-requests?${query}`);
     await screen.getByRole("link", "!41", { exact: true }).tap();
     await browser.locator('html[data-first-pull-request-lookup="pending"]').waitFor();
     await screen.getByRole("link", "!42", { exact: true }).tap();

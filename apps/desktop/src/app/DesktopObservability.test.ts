@@ -61,8 +61,8 @@ const layerEnvironmentFor = (
       Layer.mergeAll(
         NodeServices.layer,
         DesktopConfig.layerTest({
-          T3CODE_HOME: baseDir,
-          VITE_DEV_SERVER_URL: isDevelopment ? "http://127.0.0.1:5733" : undefined,
+          RS3_HOME: baseDir,
+          VITE_DEV_SERVER_URL: isDevelopment ? "http://127.0.0.1:9573" : undefined,
           ...env,
         }),
       ),
@@ -121,7 +121,7 @@ describe("DesktopObservability", () => {
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-desktop-backend-output-log-test-",
+        prefix: "rs3-desktop-backend-output-log-test-",
       });
       const layerEnvironment = layerEnvironmentFor(baseDir, false);
       const logPath = yield* Effect.gen(function* () {
@@ -137,7 +137,7 @@ describe("DesktopObservability", () => {
         const factory = yield* DesktopObservability.DesktopBackendOutputLogFactory;
         const outputLog = yield* factory.forInstance("primary");
         yield* outputLog.beginSession({
-          details: "pid=123 port=3773 cwd=/repo",
+          details: "pid=123 port=4773 cwd=/repo",
         });
         yield* outputLog.writeOutputChunk("stdout", new TextEncoder().encode("hello server\n"));
         assert.isFalse(yield* fileSystem.exists(logPath));
@@ -163,7 +163,7 @@ describe("DesktopObservability", () => {
       assert.equal(start.annotations.runId, "test-run");
       assert.equal(start.annotations.instanceId, "primary");
       assert.equal(start.annotations.phase, "START");
-      assert.equal(start.annotations.details, "pid=123 port=3773 cwd=/repo");
+      assert.equal(start.annotations.details, "pid=123 port=4773 cwd=/repo");
 
       assert.equal(output.message, "backend child process output");
       assert.equal(output.level, "INFO");
@@ -199,7 +199,7 @@ describe("DesktopObservability", () => {
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-desktop-backend-output-bound-test-",
+        prefix: "rs3-desktop-backend-output-bound-test-",
       });
       const layerEnvironment = layerEnvironmentFor(baseDir, false);
       const logPath = yield* Effect.gen(function* () {
@@ -267,7 +267,7 @@ describe("DesktopObservability", () => {
     return Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const baseDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-desktop-observability-test-",
+        prefix: "rs3-desktop-observability-test-",
       });
       const layerEnvironment = layerEnvironmentFor(baseDir);
       yield* writeObservabilitySettings(layerEnvironment, {

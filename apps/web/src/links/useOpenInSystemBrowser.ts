@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthTerminalOperateScope, type EnvironmentId } from "@t3tools/contracts";
-import { isLoopbackHost, isWildcardHost } from "@t3tools/shared/hostClassification";
+import { AuthTerminalOperateScope, type EnvironmentId } from "@rs3/contracts";
+import { isLoopbackHost, isWildcardHost } from "@rs3/shared/hostClassification";
 import { msg, useMessages } from "gt-react";
 
 import { isElectron } from "~/env";

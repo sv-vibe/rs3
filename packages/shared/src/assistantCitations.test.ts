@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId, type AssistantCitation } from "@rs3/contracts";
 import {
   assistantCitationsToPlainText,
   collectAssistantCitations,
@@ -23,7 +23,7 @@ const citation: AssistantCitation = {
 };
 
 const legacyHref =
-  "t3-citation://v1/a/b/c?text=A+quote+%26+a+newline.%0A&start=0&end=21&prefix=&suffix=+Next.";
+  "rs3-citation://v1/a/b/c?text=A+quote+%26+a+newline.%0A&start=0&end=21&prefix=&suffix=+Next.";
 const legacyCitation: AssistantCitation = {
   version: 1,
   environmentId: EnvironmentId.make("a"),
@@ -54,7 +54,7 @@ describe("assistant citation references", () => {
     const href = formatAssistantCitationHref(citation);
     expect(parseAssistantCitationHref(href)).toEqual(citation);
     expect(href).toMatch(
-      /^t3-citation:\/\/v1\/environment%2Fremote\/thread%3Aone\/assistant%3Fone\?/,
+      /^rs3-citation:\/\/v1\/environment%2Fremote\/thread%3Aone\/assistant%3Fone\?/,
     );
     expect(href).not.toContain("localhost");
     const marker = serializeAssistantCitation(citation);
@@ -78,7 +78,7 @@ describe("assistant citation references", () => {
     ]);
   });
 
-  it.each(["t3-citation://v2/a/b/c?text=quote&start=0&end=5&prefix=&suffix="])(
+  it.each(["rs3-citation://v2/a/b/c?text=quote&start=0&end=5&prefix=&suffix="])(
     "leaves invalid or unsupported references unchanged: %s",
     (href) => {
       expect(parseAssistantCitationHref(href)).toBeNull();
@@ -136,7 +136,7 @@ describe("assistant citation references", () => {
     expect(expanded).toContain("citation.comment is a user-authored request or comment");
     expect(expanded.match(/<\/assistant_citations>/g)).toHaveLength(1);
     expect(expanded).not.toContain("<other>");
-    expect(expanded).not.toContain("t3-citation://");
+    expect(expanded).not.toContain("rs3-citation://");
   });
 
   it("replaces each marker once, including adjacent and repeated citations", () => {

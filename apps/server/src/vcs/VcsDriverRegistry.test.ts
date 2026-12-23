@@ -66,7 +66,7 @@ describe("VcsDriverRegistry", () => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const repoDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-vcs-registry-" });
+      const repoDir = yield* fs.makeTempDirectoryScoped({ prefix: "rs3-vcs-registry-" });
       const calls: string[] = [];
 
       yield* Effect.gen(function* () {

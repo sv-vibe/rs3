@@ -1,6 +1,6 @@
-import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
-import type { ProjectEntry } from "@t3tools/contracts";
-import { isWindowsAbsolutePath, isHostPath } from "@t3tools/shared/path";
+import { projectEntryPath, projectPanelPath } from "@rs3/client-runtime/project-entry-path";
+import type { ProjectEntry } from "@rs3/contracts";
+import { isWindowsAbsolutePath, isHostPath } from "@rs3/shared/path";
 
 export interface FileBreadcrumb {
   label: string;

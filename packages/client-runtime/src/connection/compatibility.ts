@@ -6,7 +6,7 @@ import {
   ORCHESTRATION_PROTOCOL_QUERY_PARAM,
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 
 import { ConnectionBlockedError } from "./model.ts";
 
@@ -28,7 +28,7 @@ export function orchestrationProtocolCompatibilityError(
     : new ConnectionBlockedError({
         reason: "unsupported",
         ...translatableDetail(
-          msg`This client requires a newer server. Reinstall a compatible T3 Code package on ${{ host: descriptor.label }} to connect.`,
+          msg`This client requires a newer server. Reinstall a compatible rs3 package on ${{ host: descriptor.label }} to connect.`,
         ),
         serverVersionMismatch: true,
       });

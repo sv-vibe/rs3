@@ -1,14 +1,14 @@
 /// <reference lib="dom" />
 import { expect } from "e2e";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "Moving the caret onto /mod leaves editing keys with the text",
   WEB,
-  async ({ t3, app, screen, browser }) => {
-    const project = await t3.project("demo");
-    const thread = await t3.thread({ project, title: "Caret control", messages: ["Hello"] });
-    await t3.open(thread);
+  async ({ rs3, app, screen, browser }) => {
+    const project = await rs3.project("demo");
+    const thread = await rs3.thread({ project, title: "Caret control", messages: ["Hello"] });
+    await rs3.open(thread);
     const composer = screen.getByRole("textbox");
     // Chrome reports caret moves asynchronously and merges quick ones, so the editor can miss a
     // move that is undone, or followed by an edit, within a frame.

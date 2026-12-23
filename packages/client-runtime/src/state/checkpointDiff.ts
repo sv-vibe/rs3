@@ -3,7 +3,7 @@ import type {
   OrchestrationGetFullThreadDiffResult,
   OrchestrationGetTurnDiffResult,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 
 export type CheckpointDiffResult =
   | OrchestrationGetTurnDiffResult

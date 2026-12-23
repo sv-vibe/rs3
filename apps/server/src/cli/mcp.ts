@@ -1,5 +1,5 @@
-import { EnvironmentHttpApi } from "@t3tools/contracts";
-import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
+import { EnvironmentHttpApi } from "@rs3/contracts";
+import { isLocalLoopbackHost } from "@rs3/shared/hostClassification";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -34,7 +34,7 @@ const mcpUrlCommand = Command.make("url", {
       if (Option.isNone(running)) {
         return yield* new CliError.UserError({
           cause: "server-not-running",
-          userMessage: `No running T3 Code server uses ${config.baseDir}. Start T3 Code, then retry.`,
+          userMessage: `No running rs3 server uses ${config.baseDir}. Start rs3, then retry.`,
         });
       }
       const { origin } = running.value;
@@ -50,7 +50,7 @@ const mcpUrlCommand = Command.make("url", {
           (cause) =>
             new CliError.UserError({
               cause,
-              userMessage: "Could not reach the running T3 Code server.",
+              userMessage: "Could not reach the running rs3 server.",
             }),
         ),
       );

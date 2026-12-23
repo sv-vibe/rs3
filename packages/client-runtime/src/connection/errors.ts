@@ -2,7 +2,7 @@ import type {
   ClientConnectionMethod,
   EnvironmentAuthInvalidError,
   EnvironmentId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { msg } from "gt-i18n";
 import { dpopFailureText } from "./dpopErrors.ts";
 import type { RemoteEnvironmentAuthError } from "../authorization/remote.ts";
@@ -46,7 +46,7 @@ export function environmentMismatchError(input: {
   return new ConnectionBlockedError({
     reason: "configuration",
     ...translatableDetail(
-      msg`This address now runs a different T3 Code install (${{ actual: input.actual }}, not ${{ expected: input.expected }}). Remove this connection and add it again.`,
+      msg`This address now runs a different rs3 install (${{ actual: input.actual }}, not ${{ expected: input.expected }}). Remove this connection and add it again.`,
     ),
   });
 }

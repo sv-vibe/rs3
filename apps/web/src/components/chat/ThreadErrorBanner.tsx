@@ -1,4 +1,4 @@
-import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts";
+import type { OrchestrationV2ProviderFailureClass } from "@rs3/contracts";
 import { useGT } from "gt-react";
 import { memo } from "react";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";

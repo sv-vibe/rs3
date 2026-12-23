@@ -1,13 +1,13 @@
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "Composer control shortcut closes open popups before opening",
   WEB,
-  async ({ t3, app, browser }) => {
-    await t3.project("demo");
-    await t3.open("/");
+  async ({ rs3, app, browser }) => {
+    await rs3.project("demo");
+    await rs3.open("/");
 
     const branchTrigger = browser
       .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')

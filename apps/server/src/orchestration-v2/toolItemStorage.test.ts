@@ -1,8 +1,8 @@
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
-import { ThreadId, TurnItemId } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@rs3/contracts";
+import { ThreadId, TurnItemId } from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
-import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
+import { compactDynamicToolOutput } from "@rs3/shared/toolOutput";
 
 import { makeDynamicToolItem } from "../../testkit/PersistenceFixtures.ts";
 import { capToolItemForStorage } from "./toolItemStorage.ts";
@@ -37,12 +37,15 @@ describe("capToolItemForStorage", () => {
     const item = tool({}, [{ type: "text", text }]);
     expect(capToolItemForStorage(item)).toBe(item);
     expect(
-      compactDynamicToolOutput([{ type: "text", text }], "t3_thread_read")?.thread?.title,
+      compactDynamicToolOutput([{ type: "text", text }], "rs3_thread_read")?.thread?.title,
     ).toBe("Read");
   });
 
   it("leaves an MCP app's call whole, because its frame receives it", () => {
-    const item = tool({ html: "x".repeat(200_000) }, { t3McpApp: {}, result: "x".repeat(200_000) });
+    const item = tool(
+      { html: "x".repeat(200_000) },
+      { rs3McpApp: {}, result: "x".repeat(200_000) },
+    );
     expect(capToolItemForStorage(item)).toBe(item);
   });
 });

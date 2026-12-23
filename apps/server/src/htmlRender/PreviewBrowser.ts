@@ -1,5 +1,5 @@
-import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveCommandPath } from "@t3tools/shared/shell";
+import * as HostProcess from "@rs3/shared/HostProcess";
+import { resolveCommandPath } from "@rs3/shared/shell";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -9,7 +9,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 /** Names a Chromium-based browser outside the usual install locations. */
-export const BROWSER_PATH_ENV = "T3CODE_BROWSER_PATH";
+export const BROWSER_PATH_ENV = "RS3_BROWSER_PATH";
 
 export class PreviewBrowserNotFoundError extends Schema.TaggedError<PreviewBrowserNotFoundError>()(
   "PreviewBrowserNotFoundError",
@@ -17,8 +17,8 @@ export class PreviewBrowserNotFoundError extends Schema.TaggedError<PreviewBrows
 ) {
   override get message(): string {
     return this.configuredPath === undefined
-      ? `No Chrome, Edge or Chromium was found on the T3 server's machine. Install one there, or set \`${BROWSER_PATH_ENV}\` to its executable in the server's environment and restart the server.`
-      : `\`${BROWSER_PATH_ENV}\` names ${this.configuredPath}, which is not an executable file on the T3 server's machine. Correct it and restart the server.`;
+      ? `No Chrome, Edge or Chromium was found on the rs3 server's machine. Install one there, or set \`${BROWSER_PATH_ENV}\` to its executable in the server's environment and restart the server.`
+      : `\`${BROWSER_PATH_ENV}\` names ${this.configuredPath}, which is not an executable file on the rs3 server's machine. Correct it and restart the server.`;
   }
 }
 
@@ -28,7 +28,7 @@ export class PreviewBrowser extends Context.Service<
     readonly executable: Effect.Effect<string, PreviewBrowserNotFoundError>;
     readonly installed: Effect.Effect<Option.Option<string>>;
   }
->()("t3/htmlRender/PreviewBrowser") {}
+>()("rs3/htmlRender/PreviewBrowser") {}
 
 const LINUX_COMMANDS = [
   "google-chrome-stable",

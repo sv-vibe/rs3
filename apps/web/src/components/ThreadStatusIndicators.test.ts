@@ -1,5 +1,5 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
-import { ProjectId, type VcsStatusResult } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@rs3/contracts";
+import { ProjectId, type VcsStatusResult } from "@rs3/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
 import {

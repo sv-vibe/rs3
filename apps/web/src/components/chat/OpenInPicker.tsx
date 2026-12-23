@@ -5,7 +5,7 @@ import {
   buildRemoteOpenUrl,
   EditorId,
   type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { memo, use, useRef } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";

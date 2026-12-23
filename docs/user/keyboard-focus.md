@@ -1,6 +1,6 @@
 # Keyboard focus
 
-Navigate T3 Code's workspace, sidebar, and settings entirely from the keyboard. See [Keybindings](./keybindings.md) to customize shortcuts.
+Navigate rs3's workspace, sidebar, and settings entirely from the keyboard. See [Keybindings](./keybindings.md) to customize shortcuts.
 
 ## Move between workspace areas
 

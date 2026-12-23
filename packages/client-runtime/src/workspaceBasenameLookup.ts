@@ -1,15 +1,12 @@
-import {
-  FILESYSTEM_METADATA_BATCH_LIMIT,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+import { FILESYSTEM_METADATA_BATCH_LIMIT, type OrchestrationV2ThreadShell } from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
-import { expandHomePath } from "@t3tools/shared/fileLinks";
+import { expandHomePath } from "@rs3/shared/fileLinks";
 import {
   isAbsolutePath,
   isNetworkPath,
   isWindowsAbsolutePath,
   resolveWorkspaceFilePath,
-} from "@t3tools/shared/path";
+} from "@rs3/shared/path";
 
 export const WORKSPACE_BASENAME_LOOKUP_LIMIT = 25;
 

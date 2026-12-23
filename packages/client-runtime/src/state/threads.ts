@@ -1,7 +1,4 @@
-import type {
-  EnvironmentId as EnvironmentIdType,
-  ThreadId as ThreadIdType,
-} from "@t3tools/contracts";
+import type { EnvironmentId as EnvironmentIdType, ThreadId as ThreadIdType } from "@rs3/contracts";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";

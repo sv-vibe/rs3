@@ -1,11 +1,11 @@
-import { filePreviewResponseSize } from "@t3tools/client-runtime/file-preview";
-import { createCsvPreviewDetector, parseDelimitedPreview } from "@t3tools/shared/delimitedPreview";
+import { filePreviewResponseSize } from "@rs3/client-runtime/file-preview";
+import { createCsvPreviewDetector, parseDelimitedPreview } from "@rs3/shared/delimitedPreview";
 import {
   createLegacyTextEncodingDetector,
   FILE_TEXT_SAMPLE_BYTES,
   filePreviewEncoding,
   type LegacyTextEncoding,
-} from "@t3tools/shared/filePreview";
+} from "@rs3/shared/filePreview";
 import {
   LARGE_TEXT_MAX_BYTES,
   LARGE_TEXT_MAX_ROWS,

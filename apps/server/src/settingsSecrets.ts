@@ -8,9 +8,9 @@ import {
   type UsageLimitSourceId,
   isSecretReference,
   secretSettingsFields,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Predicate from "effect/Predicate";
-import { openCodeClient } from "@t3tools/provider-opencode/client";
+import { openCodeClient } from "@rs3/provider-opencode/client";
 import {
   readSecretFieldValues,
   SOURCE_CONTROL_HOST_SECRET_FIELDS,

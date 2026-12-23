@@ -9,7 +9,7 @@ import {
   invalidateCustomThemes,
   themeColorToHex,
 } from "../../themePalette";
-import { parseVsCodeThemeFile } from "@t3tools/shared/vscodeThemeImport";
+import { parseVsCodeThemeFile } from "@rs3/shared/vscodeThemeImport";
 import { ThemeImportDialog } from "./ThemeImportDialog";
 
 vi.mock("../../hooks/useEnvironmentTheme", () => ({ useEnvironmentThemeDefinitions: () => [] }));

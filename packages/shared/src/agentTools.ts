@@ -1,4 +1,4 @@
-import type { ServerSettings, ThreadToolOverrides } from "@t3tools/contracts";
+import type { ServerSettings, ThreadToolOverrides } from "@rs3/contracts";
 
 import { mergeProjectDisabledSkills } from "./projectSettings.ts";
 
@@ -9,8 +9,8 @@ export function isSkillDisabled(disabledSkills: ReadonlyArray<string>, name: str
   return disabledSkills.some((entry) => entry.toLowerCase() === lowered);
 }
 
-/** Whether T3 itself gives agents a server named `name`, on the environment or in any project. */
-export function isT3McpServer(
+/** Whether rs3 itself gives agents a server named `name`, on the environment or in any project. */
+export function isRs3McpServer(
   settings: Pick<ServerSettings, "mcpServers" | "projectSettingsOverrides">,
   name: string,
 ): boolean {
@@ -23,7 +23,7 @@ export function isT3McpServer(
 }
 
 /**
- * Whether T3's agent sessions skip the agent's own server `name`. A server T3 gives agents has its
+ * Whether rs3's agent sessions skip the agent's own server `name`. A server rs3 gives agents has its
  * own switch in `mcpServers`, so the list never reaches it.
  */
 export function isAgentMcpServerOff(
@@ -33,7 +33,7 @@ export function isAgentMcpServerOff(
   >,
   name: string,
 ): boolean {
-  return settings.disabledAgentMcpServers.includes(name) && !isT3McpServer(settings, name);
+  return settings.disabledAgentMcpServers.includes(name) && !isRs3McpServer(settings, name);
 }
 
 function switchesEqual(

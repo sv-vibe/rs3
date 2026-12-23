@@ -6,7 +6,7 @@ import {
   EnvironmentHttpApi,
   EnvironmentId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { expect, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -38,7 +38,7 @@ class AuthTestApi extends HttpApi.make("environment")
   .add(EnvironmentHttpApi.groups.auth)
   .add(EnvironmentHttpApi.groups.mcpOAuth) {}
 
-const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-oauth-test-" });
+const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "rs3-mcp-oauth-test-" });
 const layerEnvironmentAuth = EnvironmentAuth.layer.pipe(
   Layer.provide(ManagedPolicy.layerTest()),
   Layer.provide(Sqlite.layerMemory),
@@ -660,7 +660,7 @@ it.effect("an app approval code approves only an app sign-in, at its own level",
           headers: { "content-type": "application/json" },
           body: encodeJson({
             client_name: "Studio",
-            software_id: "t3code-peer-link",
+            software_id: "rs3-peer-link",
             redirect_uris: [REDIRECT],
           }),
         }),

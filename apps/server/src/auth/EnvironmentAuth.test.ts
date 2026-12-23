@@ -1,6 +1,6 @@
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthAdministrativeClientScopes } from "@t3tools/contracts";
+import { AuthAdministrativeClientScopes } from "@rs3/contracts";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -32,7 +32,7 @@ const layerServerConfig = (overrides?: Partial<ServerConfig.ServerConfig["Servic
         port: TEST_SERVER_PORT,
       } satisfies ServerConfig.ServerConfig["Service"];
     }),
-  ).pipe(Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-auth-server-test-" })));
+  ).pipe(Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "rs3-auth-server-test-" })));
 
 const layerEnvironmentAuth = (overrides?: Partial<ServerConfig.ServerConfig["Service"]>) =>
   EnvironmentAuth.layer.pipe(
@@ -143,7 +143,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const sessions = yield* SessionStore.SessionStore;
         const bearer = yield* serverAuth.issueSession();
         const verified = yield* serverAuth.authenticateHttpRequest({
-          cookies: { [sessions.legacyCookieName ?? "t3_session"]: "stale" },
+          cookies: { [sessions.legacyCookieName ?? "rs3_session"]: "stale" },
           headers: { authorization: `Bearer ${bearer.token}` },
         } as never);
 
@@ -429,7 +429,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const paired = yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
           pairing.credential,
           undefined,
-          { ...requestMetadata, label: "T3 Code Desktop" },
+          { ...requestMetadata, label: "rs3 Desktop" },
         );
         const first = yield* serverAuth.exchangeBootstrapCredentialForAccessToken(
           "desktop-bootstrap-token",
@@ -481,7 +481,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
         const sessions = yield* SessionStore.SessionStore;
 
-        const pairingUrl = yield* serverAuth.issueStartupPairingUrl("http://127.0.0.1:3773");
+        const pairingUrl = yield* serverAuth.issueStartupPairingUrl("http://127.0.0.1:4773");
         const token = new URLSearchParams(new URL(pairingUrl).hash.slice(1)).get("token");
         const listedPairingLinks = yield* serverAuth.listPairingLinks();
         expect(token).toBeTruthy();
@@ -646,18 +646,18 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
             {
               url: "/ws",
               cookies: { [sessions.cookieName]: exchanged.sessionToken },
-              headers: { host: "192.168.1.50:3773", ...headers },
+              headers: { host: "192.168.1.50:4773", ...headers },
             } as never,
             "rpc",
           );
 
-        yield* upgrade({ origin: "http://192.168.1.50:3773" });
+        yield* upgrade({ origin: "http://192.168.1.50:4773" });
         yield* upgrade({
           origin: "https://box.tail1234.ts.net",
           "x-forwarded-host": "box.tail1234.ts.net",
         });
-        yield* upgrade({ origin: "t3code://app" });
-        yield* upgrade({ origin: "http://localhost:5733" });
+        yield* upgrade({ origin: "rs3://app" });
+        yield* upgrade({ origin: "http://localhost:9573" });
         yield* upgrade({});
 
         const otherPort = yield* Effect.flip(upgrade({ origin: "http://192.168.1.50:8080" }));
@@ -669,7 +669,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           layerEnvironmentAuth({
             mode: "web",
             host: "192.168.1.50",
-            devUrl: new URL("http://localhost:5733"),
+            devUrl: new URL("http://localhost:9573"),
           }),
         ),
       ),
@@ -687,15 +687,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         const post = (headers: Record<string, string>) =>
           serverAuth.authenticateHttpRequest({
             cookies: { [sessions.cookieName]: exchanged.sessionToken },
-            headers: { host: "localhost:13773", ...headers },
+            headers: { host: "localhost:23773", ...headers },
           } as never);
 
-        yield* post({ origin: "http://192.168.1.50:5733", "sec-fetch-site": "same-origin" });
-        const session = yield* post({ origin: "http://localhost:13773" });
+        yield* post({ origin: "http://192.168.1.50:9573", "sec-fetch-site": "same-origin" });
+        const session = yield* post({ origin: "http://localhost:23773" });
         // A client learns which session is its own, to tell its answers from another client's.
         const own = yield* serverAuth.getSessionState({
           cookies: { [sessions.cookieName]: exchanged.sessionToken },
-          headers: { host: "localhost:13773", origin: "http://localhost:13773" },
+          headers: { host: "localhost:23773", origin: "http://localhost:23773" },
         } as never);
         expect(own.sessionId).toBe(session.sessionId);
 
@@ -705,7 +705,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
         expect(otherPort._tag).toBe("ServerAuthInvalidCredentialError");
         const state = yield* serverAuth.getSessionState({
           cookies: { [sessions.cookieName]: exchanged.sessionToken },
-          headers: { host: "localhost:13773", origin: "http://localhost:3000" },
+          headers: { host: "localhost:23773", origin: "http://localhost:3000" },
         } as never);
         expect(state.authenticated).toBe(false);
       }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web" }))),
@@ -721,7 +721,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
             url: "/ws",
             cookies: {},
             headers: {
-              host: "192.168.1.50:3773",
+              host: "192.168.1.50:4773",
               origin: "http://192.168.1.50:8080",
               authorization: `${scheme} ${bearer.token}`,
             },
@@ -747,7 +747,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           { proofKeyThumbprint: key.thumbprint },
         );
         const session = yield* sessions.verify(exchanged.access_token);
-        const host = "192.168.1.50:3773";
+        const host = "192.168.1.50:4773";
         const socketUrl = `http://${host}/ws`;
         const iat = Math.floor((yield* DateTime.now).epochMilliseconds / 1_000);
         const upgrade = (ticket: string, use: "rpc" | "media", proof?: string) =>
@@ -821,11 +821,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           url: "/api/auth/session",
           cookies: {},
           headers: {
-            host: "192.168.1.50:3773",
+            host: "192.168.1.50:4773",
             authorization: `${scheme} ${token}`,
             dpop: key.sign({
               method: "GET",
-              url: "http://192.168.1.50:3773/api/auth/session",
+              url: "http://192.168.1.50:4773/api/auth/session",
               token,
               iat,
             }),
@@ -854,12 +854,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           method: "GET",
           url: `/ws?wsTicket=${Redacted.value(rpc.ticket)}&dpop=${key.sign({
             method: "GET",
-            url: "http://192.168.1.50:3773/ws",
+            url: "http://192.168.1.50:4773/ws",
             token: Redacted.value(rpc.ticket),
             iat: Math.floor((yield* DateTime.now).epochMilliseconds / 1_000),
           })}`,
           cookies: {},
-          headers: { host: "192.168.1.50:3773" },
+          headers: { host: "192.168.1.50:4773" },
         } as never;
 
         yield* serverAuth.authenticateWebSocketUpgrade(request, "rpc");

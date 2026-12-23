@@ -1,7 +1,7 @@
 import { expect } from "e2e";
 
 import { pickFile } from "./pickFile.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 const CHAPTERS = String.raw`{\rtf1\ansi\pard\pagebb Chapter one\par
 Chapter two\par
@@ -11,10 +11,10 @@ Chapter three\par
 test(
   "An RTF page break before applies to following paragraphs until reset",
   WEB,
-  async ({ t3, app, screen, browser }) => {
-    const project = await t3.project("demo", { "chapters.rtf": CHAPTERS });
-    const thread = await t3.thread({ project, title: "Review chapters", messages: ["Start"] });
-    await t3.open(thread);
+  async ({ rs3, app, screen, browser }) => {
+    const project = await rs3.project("demo", { "chapters.rtf": CHAPTERS });
+    const thread = await rs3.thread({ project, title: "Review chapters", messages: ["Start"] });
+    await rs3.open(thread);
     await expect(screen.getByText("fixture turn complete", { exact: false })).toBeVisible();
 
     await browser.keyboard.press("Control+p");

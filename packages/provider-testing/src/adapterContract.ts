@@ -3,8 +3,8 @@ import {
   type ProviderApprovalDecision,
   type ProviderDriverKind,
   type ProviderUserInputAnswers,
-} from "@t3tools/contracts";
-import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+} from "@rs3/contracts";
+import * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

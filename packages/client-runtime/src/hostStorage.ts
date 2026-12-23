@@ -1,4 +1,4 @@
-import type { HostDiskSnapshot, HostResourcesSnapshot } from "@t3tools/contracts";
+import type { HostDiskSnapshot, HostResourcesSnapshot } from "@rs3/contracts";
 
 export const percentOf = (fraction: number) => Math.round(Math.max(0, Math.min(1, fraction)) * 100);
 
@@ -25,13 +25,13 @@ interface DiskUsage {
 interface HostDiskEntry extends DiskUsage {
   readonly mount: string;
   readonly displayName: string;
-  readonly isT3Storage: boolean;
+  readonly isRs3Storage: boolean;
 }
 
 export interface HostStorageSummary {
   readonly primary: DiskUsage;
-  readonly primarySource: "t3" | "disks";
-  /** All mounted local disks reported by the server, sorted with T3 storage first. */
+  readonly primarySource: "rs3" | "disks";
+  /** All mounted local disks reported by the server, sorted with rs3 storage first. */
   readonly disks: ReadonlyArray<HostDiskEntry>;
   readonly combined: DiskUsage | null;
 }
@@ -57,7 +57,7 @@ export function summarizeHostStorage(
       usedBytes,
       totalBytes: entry.totalBytes,
       usedPercent: percentUsed(usedBytes, entry.totalBytes),
-      isT3Storage: entry.isT3Storage === true,
+      isRs3Storage: entry.isRs3Storage === true,
     });
   }
   const usedAllBytes = Math.max(0, totalAllBytes - freeAllBytes);
@@ -84,7 +84,7 @@ export function summarizeHostStorage(
         totalBytes: diskTotal,
         usedPercent: percentUsed(primaryUsed, diskTotal),
       },
-      primarySource: "t3",
+      primarySource: "rs3",
       disks,
       combined,
     };

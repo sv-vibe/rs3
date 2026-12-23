@@ -1,17 +1,17 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@rs3/contracts";
 import {
   comparePullRequestsByRecency,
   mergePullRequestLists,
   type EnvironmentPullRequestEntry,
-} from "@t3tools/client-runtime/pull-request-list-merge";
-import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import { pullRequestMergeReadinessTier } from "@t3tools/client-runtime/thread-pull-requests";
+} from "@rs3/client-runtime/pull-request-list-merge";
+import { toSortableTimestamp } from "@rs3/client-runtime/state/thread-sort";
+import { pullRequestMergeReadinessTier } from "@rs3/client-runtime/thread-pull-requests";
 import type {
   EnvironmentId,
   ProjectId,
   PullRequestAction,
   PullRequestListEntry,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -49,7 +49,7 @@ function entry(
     provider: SourceControlProviderKind.make("gitlab"),
     host: "gitlab.com",
     projectId: "project-1",
-    projectTitle: "t3code",
+    projectTitle: "rs3",
     repository: "pingdotgg/t3code",
     title: "Add the pull requests page",
     url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${overrides.number}`,

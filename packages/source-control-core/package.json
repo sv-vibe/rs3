@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/source-control-core",
+  "name": "@rs3/source-control-core",
   "private": true,
   "type": "module",
   "exports": {
@@ -20,8 +20,8 @@
     "test": "vp test run --config ../../vite.config.ts --dir ."
   },
   "dependencies": {
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/shared": "workspace:*",
+    "@rs3/contracts": "workspace:*",
+    "@rs3/shared": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

@@ -9,7 +9,7 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, type M } from "gt-i18n";
 
@@ -65,7 +65,7 @@ const TITLES = [
 ] as const;
 
 const BRANCHES = [
-  "t3/mobile-workflows",
+  "rs3/mobile-workflows",
   "fix/deploy-check",
   "feature/settings-rename",
   "perf/build-cache",
@@ -244,7 +244,7 @@ function previewProjects(
       updatedAt: "2026-01-01T00:00:00.000Z",
     }) satisfies EnvironmentProject;
   return [
-    project("preview-project-app", "t3code", "T3", "blue"),
+    project("preview-project-app", "rs3", "rs3", "blue"),
     project("preview-project-site", "website", "WS", "emerald"),
   ];
 }
@@ -325,9 +325,9 @@ function previewThread(
       ? [
           {
             host: "gitlab.com",
-            repository: "pingdotgg/t3code",
+            repository: "rs3/rs3",
             number: spec.pullRequest.number,
-            url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${spec.pullRequest.number}`,
+            url: `https://gitlab.com/rs3/rs3/-/merge_requests/${spec.pullRequest.number}`,
             source: "manual",
             linkedAt: iso(now, spec.minutesAgo),
             snapshot: {
@@ -346,10 +346,10 @@ function previewThread(
     issues: Array.from({ length: spec.issues }, (_, issue) => ({
       tracker: IssueTrackerKind.make("gitlab"),
       host: "gitlab.com",
-      scope: "pingdotgg/t3code",
+      scope: "rs3/rs3",
       key: String(41 + issue),
       projectId: project.id,
-      url: `https://gitlab.com/pingdotgg/t3code/-/issues/${41 + issue}`,
+      url: `https://gitlab.com/rs3/rs3/-/issues/${41 + issue}`,
       source: "manual" as const,
       linkedAt: iso(now, spec.minutesAgo),
       displayKey: `#${41 + issue}`,

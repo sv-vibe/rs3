@@ -1,4 +1,4 @@
-import type { EnvironmentId, ServerConfig } from "@t3tools/contracts";
+import type { EnvironmentId, ServerConfig } from "@rs3/contracts";
 
 import type { NetworkStatus } from "../connection/model.ts";
 import { type EnvironmentConnectionPhase } from "../connection/presentation.ts";

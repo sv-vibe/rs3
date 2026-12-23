@@ -1,4 +1,4 @@
-import { isSecretReference, secretSettingsFields } from "@t3tools/contracts";
+import { isSecretReference, secretSettingsFields } from "@rs3/contracts";
 
 import { sourceControlDefinitions } from "./sourceControlDefinitions.ts";
 

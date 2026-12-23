@@ -6,7 +6,7 @@ import {
   ProviderDriverKind,
   TrimmedNonEmptyString,
   isProviderDriverKind,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import type * as SchemaAST from "effect/SchemaAST";

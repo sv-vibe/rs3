@@ -1,6 +1,6 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { settlePromise } from "@t3tools/client-runtime/state/runtime";
-import type { DesktopSshPasswordPromptRequest } from "@t3tools/contracts";
+import { thrownErrorMessage } from "@rs3/client-runtime/errors";
+import { settlePromise } from "@rs3/client-runtime/state/runtime";
+import type { DesktopSshPasswordPromptRequest } from "@rs3/contracts";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import { type M, msg, T, useGT, Var, useMessages } from "gt-react";
@@ -176,8 +176,8 @@ function ActiveSshPasswordPrompt({
               <code>
                 <Var>{target}</Var>
               </code>
-              . T3 Code passes your response to the local SSH process and keeps it in memory to
-              reuse for this host. T3 Code does not write it to disk.
+              . rs3 passes your response to the local SSH process and keeps it in memory to reuse
+              for this host. rs3 does not write it to disk.
             </T>
           </DialogDescription>
         </DialogHeader>

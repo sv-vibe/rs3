@@ -12,7 +12,7 @@ import {
   type OrchestrationV2ThreadShell,
   type RuntimeMode,
   type ServerProvider,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -66,7 +66,7 @@ const clientLaunchHarness = (input: {
   const workspaceRoot = input.workspaceRoot ?? "/projects/client-target";
 
   const layerBase = McpToolkitSupport.makeMcpTestBaseLayer({
-    prefix: "t3-client-launch-",
+    prefix: "rs3-client-launch-",
     name: "mcp-project-handlers",
     environmentDescriptor: {
       environmentId,
@@ -315,7 +315,7 @@ it.effect(
               ...(refusedByCeiling === undefined ? {} : { refusedByCeiling }),
             });
             const result = yield* call(
-              "t3_thread_launch",
+              "rs3_thread_launch",
               targeted === false ? input : { ...input, projectId },
             );
             return { result: result.at(-1)?.result, launched, projectId, modelSelection };
@@ -330,7 +330,7 @@ it.effect(
       expect(belowCeiling.result).toMatchObject({
         projectId: belowCeiling.projectId,
         modelSelection: belowCeiling.modelSelection,
-        link: `[Fix](t3-thread://v2/environment/${belowCeiling.launched[0]?.threadId})`,
+        link: `[Fix](rs3-thread://v2/environment/${belowCeiling.launched[0]?.threadId})`,
       });
       expect(belowCeiling.launched[0]?.runtimeMode).toBe("approval-required");
       expect(belowCeiling.launched[0]?.initialMessage?.senderThreadId).toBeUndefined();
@@ -371,11 +371,11 @@ it.effect(
 
       const aboveCeiling = yield* launchWith("auto-accept-edits", "full-access", {
         title: "Fix",
-        hostedAppUrl: "https://t3.example.com",
+        hostedAppUrl: "https://rs3.example.com",
       });
       expect(aboveCeiling.launched[0]?.runtimeMode).toBe("auto-accept-edits");
       expect(aboveCeiling.result).toMatchObject({
-        link: `https://t3.example.com/threads/environment/${encodeURIComponent(aboveCeiling.launched[0]?.threadId ?? "")}`,
+        link: `https://rs3.example.com/threads/environment/${encodeURIComponent(aboveCeiling.launched[0]?.threadId ?? "")}`,
       });
 
       const requested = yield* launchWith("full-access", "approval-required", {
@@ -446,7 +446,7 @@ it.effect("a launch steps an inherited mode down to the provider's, and refuses 
             },
           ],
         });
-        const result = yield* call("t3_thread_launch", {
+        const result = yield* call("rs3_thread_launch", {
           projectId,
           title: "Fix",
           modelSelection: { instanceId: pi, model: "pi-model" },
@@ -480,7 +480,7 @@ it.effect("launches a review only with PR access and a recognized URL", () =>
           pullRequests,
         });
         const launch = (reviewPullRequest: string) =>
-          call("t3_thread_launch", {
+          call("rs3_thread_launch", {
             projectId,
             modelSelection,
             title: "Review",
@@ -529,7 +529,7 @@ it.effect("a worker launched by a thread starts with that thread's tool override
           toolOverrides,
         },
       });
-      yield* call("t3_thread_launch", { projectId, title: "Worker", modelSelection });
+      yield* call("rs3_thread_launch", { projectId, title: "Worker", modelSelection });
 
       expect(launched[0]?.toolOverrides).toEqual(toolOverrides);
     }),
@@ -585,7 +585,7 @@ it.effect("a launch with a model its provider does not advertise creates no thre
         providers,
       });
       const launchWith = (instanceId: string, model: string) =>
-        call("t3_thread_launch", {
+        call("rs3_thread_launch", {
           title: "Fix",
           projectId,
           modelSelection: { instanceId: ProviderInstanceId.make(instanceId), model },
@@ -643,7 +643,7 @@ it.effect("only a full-access client may pick the agent's own mode at launch", (
                     capabilities: {
                       optionDescriptors: [
                         {
-                          id: "_t3/session-mode",
+                          id: "_rs3/session-mode",
                           label: "Mode",
                           type: "select",
                           options: [
@@ -661,14 +661,14 @@ it.effect("only a full-access client may pick the agent's own mode at launch", (
               },
             ],
           });
-          const result = yield* call("t3_thread_launch", {
+          const result = yield* call("rs3_thread_launch", {
             projectId,
             title: "Fix",
             message: "Fix the bug",
             modelSelection: {
               instanceId: agent,
               model: "default",
-              options: [{ id: "_t3/session-mode", value: "yolo" }],
+              options: [{ id: "_rs3/session-mode", value: "yolo" }],
             },
           }).pipe(Effect.map((collected) => collected.at(-1)?.result));
           return { result, launched };
@@ -680,7 +680,7 @@ it.effect("only a full-access client may pick the agent's own mode at launch", (
 
       const fullAccess = yield* launchAs("full-access");
       expect(fullAccess.launched.map((launch) => launch.modelSelection.options)).toEqual([
-        [{ id: "_t3/session-mode", value: "yolo" }],
+        [{ id: "_rs3/session-mode", value: "yolo" }],
       ]);
     }),
   ),
@@ -695,7 +695,7 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
         launched,
       });
       const launch = (clientRequestId: string | undefined) =>
-        call("t3_thread_launch", {
+        call("rs3_thread_launch", {
           title: "Fix",
           projectId,
           message: "Fix the bug",
@@ -729,7 +729,7 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
         checkWorktreeBase: ({ projectId, workspaceStrategy }) =>
           workspaceStrategy.type !== "worktree"
             ? Effect.void
-            : workspaceStrategy.baseRef === "t3/renamed"
+            : workspaceStrategy.baseRef === "rs3/renamed"
               ? Effect.fail(
                   new ThreadLaunch.ThreadLaunchBaseRefError({
                     projectId,
@@ -749,7 +749,7 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
                 : Effect.void,
       });
       const launchFrom = (baseRef: string, branch?: string) =>
-        call("t3_thread_launch", {
+        call("rs3_thread_launch", {
           title: "Fix",
           projectId,
           workspaceStrategy: {
@@ -760,11 +760,11 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
           },
         });
 
-      const refused = (yield* launchFrom("t3/renamed")).at(-1)?.result;
+      const refused = (yield* launchFrom("rs3/renamed")).at(-1)?.result;
       expect(refused).toMatchObject({
         code: "invalid_request",
         message: expect.stringContaining(
-          'Base ref "t3/renamed" does not resolve to a commit in project "Client target" (/projects/client-target). No thread was created. Pass a branch, tag, or commit that exists there',
+          'Base ref "rs3/renamed" does not resolve to a commit in project "Client target" (/projects/client-target). No thread was created. Pass a branch, tag, or commit that exists there',
         ),
       });
       expect((yield* launchFrom("main", "feature/taken")).at(-1)?.result).toMatchObject({
@@ -783,8 +783,8 @@ it.effect("a launch into a new worktree creates nothing when its base ref has no
 it.effect("a launch that omits its workspace follows the new-threads-in-a-worktree default", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
-    for (const source of ["setting", "t3.json"] as const) {
-      const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-launch-env-mode-" });
+    for (const source of ["setting", "rs3.json"] as const) {
+      const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-launch-env-mode-" });
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
       const { projectId, built, call } = yield* clientLaunchHarness({
         runtimeModeCeiling: "auto",
@@ -799,13 +799,13 @@ it.effect("a launch that omits its workspace follows the new-threads-in-a-worktr
       ]) {
         yield* git.execute({ operation: "test.setupRepo", cwd: repo, args });
       }
-      if (source === "t3.json")
+      if (source === "rs3.json")
         yield* fileSystem.writeFileString(
-          `${repo}/t3.json`,
+          `${repo}/rs3.json`,
           JSON.stringify({ defaultThreadEnvMode: "worktree" }),
         );
       for (const workspaceStrategy of [undefined, { type: "root" as const }]) {
-        yield* call("t3_thread_launch", {
+        yield* call("rs3_thread_launch", {
           title: "Fix",
           projectId,
           ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
@@ -830,7 +830,7 @@ it.effect("a defaulted worktree launch stays shared only when Git says HEAD has 
       ["branch tip object missing", "worktree"],
       ["git refuses the repository", "refused"],
     ] as const) {
-      const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-launch-head-" });
+      const repo = yield* fileSystem.makeTempDirectoryScoped({ prefix: "rs3-launch-head-" });
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
       const { projectId, built, call } = yield* clientLaunchHarness({
         runtimeModeCeiling: "auto",
@@ -860,7 +860,7 @@ it.effect("a defaulted worktree launch stays shared only when Git says HEAD has 
           `[include]\n\tpath = ${repo}/not a git repository\n`,
         );
       }
-      const result = (yield* call("t3_thread_launch", { title: "Fix", projectId })).at(-1)?.result;
+      const result = (yield* call("rs3_thread_launch", { title: "Fix", projectId })).at(-1)?.result;
 
       if (expected === "refused") {
         expect(result, checkout).toMatchObject({ code: "orchestration_error" });
@@ -910,7 +910,7 @@ it.effect("a client launches with the fallback for an exhausted default", () =>
         fallbackModel,
         providers,
       });
-      const result = yield* call("t3_thread_launch", {
+      const result = yield* call("rs3_thread_launch", {
         projectId,
         title: "Fallback",
       });
@@ -935,7 +935,7 @@ it.effect("an agent cannot delete the built-in scratch project, even with force"
         },
       });
 
-      const refused = yield* call("t3_project_delete", { projectId, force: true });
+      const refused = yield* call("rs3_project_delete", { projectId, force: true });
 
       expect(deleted).toEqual([]);
       expect(refused.at(-1)?.result).toMatchObject({
@@ -955,7 +955,7 @@ it.effect("a project read reports the automatic pull that Settings applies", () 
         launched: [],
       });
 
-      const result = yield* call("t3_project_read", { projectId });
+      const result = yield* call("rs3_project_read", { projectId });
 
       expect(result.at(-1)?.result).toMatchObject({ id: projectId, autoPull: true });
     }),

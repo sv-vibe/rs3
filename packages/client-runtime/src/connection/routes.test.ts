@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@rs3/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Option from "effect/Option";
 
@@ -45,8 +45,8 @@ function direct(id: string, httpBaseUrl: string): ConnectionRoute {
   };
 }
 
-const SECONDARY = direct("secondary", "http://10.0.0.7:3773/");
-const LAN = direct("lan", "http://192.168.1.10:3773/");
+const SECONDARY = direct("secondary", "http://10.0.0.7:4773/");
+const LAN = direct("lan", "http://192.168.1.10:4773/");
 const HTTPS = direct("https", "https://desk.vpn.example.com/");
 const PUBLIC = direct("public", "https://desk.example.com/");
 
@@ -61,11 +61,11 @@ function learned(id: string, httpBaseUrl: string): ConnectionRoute {
 
 describe("connection routes", () => {
   it("knows which addresses reach the same machine on every network", () => {
-    const sharedIp = direct("ts-ip", "http://100.101.102.103:3773/");
+    const sharedIp = direct("ts-ip", "http://100.101.102.103:4773/");
     expect(routeKeepsItsHost(PUBLIC)).toBe(true);
     expect(routeKeepsItsHost(direct("ts-tls", "https://desk.vpn.example.com/"))).toBe(true);
-    expect(routeKeepsItsHost(direct("lo", "http://127.0.0.1:3773/"))).toBe(true);
-    expect(routeKeepsItsHost(direct("ts", "http://desk.vpn.example.com:3773/"))).toBe(false);
+    expect(routeKeepsItsHost(direct("lo", "http://127.0.0.1:4773/"))).toBe(true);
+    expect(routeKeepsItsHost(direct("ts", "http://desk.vpn.example.com:4773/"))).toBe(false);
     expect(routeKeepsItsHost(sharedIp)).toBe(false);
     expect(routeKeepsItsHost(LAN)).toBe(false);
     expect(routeKeepsItsHost(direct("http", "http://desk.example.com/"))).toBe(false);
@@ -77,22 +77,22 @@ describe("connection routes", () => {
       httpBaseUrl,
     });
     const direct = (httpBaseUrl: string) => isDirectUploadConnection(connection(LAN, httpBaseUrl));
-    expect(direct("http://127.0.0.1:3773/")).toBe(true);
-    expect(direct("http://100.101.102.103:3773/")).toBe(true);
-    expect(direct("http://192.168.1.10:3773/")).toBe(true);
-    expect(direct("http://desk:3773/")).toBe(true);
+    expect(direct("http://127.0.0.1:4773/")).toBe(true);
+    expect(direct("http://100.101.102.103:4773/")).toBe(true);
+    expect(direct("http://192.168.1.10:4773/")).toBe(true);
+    expect(direct("http://desk:4773/")).toBe(true);
     expect(direct("https://desk.example.com/")).toBe(false);
     expect(isDirectUploadConnection(null)).toBe(false);
   });
 
   it("places a new route after faster kinds", () => {
     expect(insertRoute([HTTPS], LAN)).toEqual([LAN, HTTPS]);
-    const nas = direct("nas", "http://nas.lan:3773/");
+    const nas = direct("nas", "http://nas.lan:4773/");
     expect(insertRoute([HTTPS], nas)).toEqual([nas, HTTPS]);
   });
 
   it("puts a newly paired route ahead of saved routes of the same kind", () => {
-    const pasted = direct("lan-2", "http://192.168.1.11:3773/");
+    const pasted = direct("lan-2", "http://192.168.1.11:4773/");
     expect(upsertRoute([LAN, HTTPS], pasted)).toEqual([pasted, LAN, HTTPS]);
   });
 });
@@ -111,7 +111,7 @@ describe("learned routes", () => {
     const first = mergeLearnedRoutes({
       entry: directOnly,
       activeRoute: SECONDARY,
-      reported: [{ httpBaseUrl: "http://192.168.1.10:3773/" }],
+      reported: [{ httpBaseUrl: "http://192.168.1.10:4773/" }],
       allowInsecure: true,
     })!;
     const entry: ConnectionCatalogEntry = {
@@ -123,12 +123,12 @@ describe("learned routes", () => {
     const moved = mergeLearnedRoutes({
       entry,
       activeRoute: SECONDARY,
-      reported: [{ httpBaseUrl: "http://10.0.0.42:3773/" }],
+      reported: [{ httpBaseUrl: "http://10.0.0.42:4773/" }],
       allowInsecure: true,
     });
     expect(ids(moved)).toEqual([
       "secondary",
-      `learned:${ENVIRONMENT_ID}:http://10.0.0.42:3773@secondary`,
+      `learned:${ENVIRONMENT_ID}:http://10.0.0.42:4773@secondary`,
     ]);
   });
 
@@ -143,7 +143,7 @@ describe("learned routes", () => {
       mergeLearnedRoutes({
         entry,
         activeRoute: SECONDARY,
-        reported: [{ httpBaseUrl: "http://192.168.1.10:3773" }],
+        reported: [{ httpBaseUrl: "http://192.168.1.10:4773" }],
         allowInsecure: true,
       }),
     ).toBeNull();
@@ -175,7 +175,7 @@ describe("learned routes", () => {
       entry,
       activeRoute: PUBLIC,
       reported: [
-        { kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" },
+        { kind: "lan", httpBaseUrl: "http://192.168.1.10:4773/" },
         { kind: "lan", httpBaseUrl: "https://desk.vpn.example.com/" },
       ],
       allowInsecure: true,
@@ -187,7 +187,7 @@ describe("learned routes", () => {
   });
 
   it("keeps a legacy private-network token on its original route", () => {
-    const saved = direct("legacy", "http://desk.example.com:3773/");
+    const saved = direct("legacy", "http://desk.example.com:4773/");
     const profile = Option.getOrThrow(saved.profile) as BearerConnectionProfile;
     const legacy = {
       target: saved.target,
@@ -197,14 +197,14 @@ describe("learned routes", () => {
       mergeLearnedRoutes({
         entry: entryWithRoutes(directOnly, [legacy]),
         activeRoute: legacy,
-        reported: [{ kind: "lan", httpBaseUrl: "http://192.168.1.10:3773/" }],
+        reported: [{ kind: "lan", httpBaseUrl: "http://192.168.1.10:4773/" }],
         allowInsecure: true,
       }),
     ).toBeNull();
   });
 
   it("drops a stale plain HTTP route borrowing an HTTPS-paired token while another route is active", () => {
-    const lanOrigin = "http://10.0.0.42:3773";
+    const lanOrigin = "http://10.0.0.42:4773";
     const stale = learned(`learned:${ENVIRONMENT_ID}:${lanOrigin}@public`, `${lanOrigin}/`);
     const entry = entryWithRoutes(directOnly, [stale, PUBLIC, SECONDARY]);
     expect(sendsTokenInClear([stale, PUBLIC, SECONDARY], stale)).toBe(true);
@@ -227,10 +227,10 @@ describe("learned routes", () => {
     const routes = mergeLearnedRoutes({
       entry,
       activeRoute: LAN,
-      reported: [{ kind: "lan", httpBaseUrl: "http://10.0.0.42:3773/" }],
+      reported: [{ kind: "lan", httpBaseUrl: "http://10.0.0.42:4773/" }],
       allowInsecure: true,
     });
-    expect(ids(routes)).toEqual(["lan", `learned:${ENVIRONMENT_ID}:http://10.0.0.42:3773@lan`]);
+    expect(ids(routes)).toEqual(["lan", `learned:${ENVIRONMENT_ID}:http://10.0.0.42:4773@lan`]);
   });
 
   it("skips plain HTTP from an HTTPS page and never learns loopback", () => {
@@ -239,8 +239,8 @@ describe("learned routes", () => {
         entry: directOnly,
         activeRoute: SECONDARY,
         reported: [
-          { httpBaseUrl: "http://192.168.1.10:3773/" },
-          { httpBaseUrl: "http://127.0.0.1:3773/" },
+          { httpBaseUrl: "http://192.168.1.10:4773/" },
+          { httpBaseUrl: "http://127.0.0.1:4773/" },
         ],
         allowInsecure: false,
       }),
@@ -268,7 +268,7 @@ describe("learned routes", () => {
     const learned = mergeLearnedRoutes({
       entry: directOnly,
       activeRoute: SECONDARY,
-      reported: [{ httpBaseUrl: "http://192.168.1.10:3773/" }],
+      reported: [{ httpBaseUrl: "http://192.168.1.10:4773/" }],
       allowInsecure: true,
     })!;
     const withLearned: ConnectionCatalogEntry = {

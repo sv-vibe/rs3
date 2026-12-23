@@ -46,7 +46,7 @@ const LIST_RESULT: PullRequestListResult = {
       provider: SourceControlProviderKind.make("gitlab"),
       host: "gitlab.internal.test",
       projectId: "project-1" as PullRequestListResult["entries"][number]["projectId"],
-      projectTitle: "t3code",
+      projectTitle: "rs3",
       repository: "pingdotgg/t3code",
       number: 1,
       title: "Add a pull requests page",
@@ -104,7 +104,7 @@ describe("PullRequestCapabilities", () => {
     };
     const detail = {
       ...LIST_RESULT.entries[0],
-      workspaceRoot: "/workspace/t3code",
+      workspaceRoot: "/workspace/rs3",
       body: "",
       changedFiles: 1,
       mergedAt: null,

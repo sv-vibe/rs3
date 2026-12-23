@@ -2,12 +2,12 @@ import { expect } from "e2e";
 import JSZip from "jszip";
 
 import { pickFile } from "./pickFile.ts";
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "An ODT preview keeps a list's uppercase Roman numeral markers",
   WEB,
-  async ({ t3, app, browser, screen }) => {
+  async ({ rs3, app, browser, screen }) => {
     const document = await new JSZip()
       .file("mimetype", "application/vnd.oasis.opendocument.text", { compression: "STORE" })
       .file(
@@ -25,9 +25,13 @@ test(
         </office:document-content>`,
       )
       .generateAsync({ type: "uint8array" });
-    const project = await t3.project("demo", { "procedure.odt": document });
-    const thread = await t3.thread({ project, title: "Review the procedure", messages: ["Start"] });
-    await t3.open(thread);
+    const project = await rs3.project("demo", { "procedure.odt": document });
+    const thread = await rs3.thread({
+      project,
+      title: "Review the procedure",
+      messages: ["Start"],
+    });
+    await rs3.open(thread);
     await screen.getByText("fixture turn complete", { exact: false }).waitFor();
     await browser.keyboard.press("Control+p");
     await pickFile(browser, screen, "procedure.odt");

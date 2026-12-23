@@ -1,4 +1,4 @@
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -7,7 +7,7 @@ const NO_SANDBOX_SIGNATURE = "No usable sandbox";
 const ROOT_SANDBOX_SIGNATURE = "Running as root without --no-sandbox";
 
 export const sandboxDisabled = (env: Readonly<Record<string, string | undefined>>) =>
-  env.T3CODE_SERVER_BROWSER_SANDBOX === "0";
+  env.RS3_SERVER_BROWSER_SANDBOX === "0";
 
 /** Ubuntu's AppArmor profiles cover packaged browsers only, so an unpacked one is refused. */
 class PreviewBrowserSandboxError extends Schema.TaggedError<PreviewBrowserSandboxError>()(
@@ -25,7 +25,7 @@ class PreviewBrowserRootError extends Schema.TaggedError<PreviewBrowserRootError
   {},
 ) {
   override get message(): string {
-    return "T3 server is running as root; Chrome's sandbox cannot start. Run T3 as a nonroot user. Otherwise set `T3CODE_SERVER_BROWSER_SANDBOX=0` in the T3 server's environment and restart the server; this disables Chrome's sandbox. Manual: `T3CODE_SERVER_BROWSER_SANDBOX=0 t3 serve`. Systemd: add `Environment=T3CODE_SERVER_BROWSER_SANDBOX=0` under `[Service]`, reload systemd, then restart the service.";
+    return "rs3 server is running as root; Chrome's sandbox cannot start. Run rs3 as a nonroot user. Otherwise set `RS3_SERVER_BROWSER_SANDBOX=0` in the rs3 server's environment and restart the server; this disables Chrome's sandbox. Manual: `RS3_SERVER_BROWSER_SANDBOX=0 rs3 serve`. Systemd: add `Environment=RS3_SERVER_BROWSER_SANDBOX=0` under `[Service]`, reload systemd, then restart the service.";
   }
 }
 

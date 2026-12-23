@@ -1,11 +1,8 @@
 import { useMessages, msg } from "gt-react";
 
-import {
-  ConnectionBlockedError,
-  ConnectionTransientError,
-} from "@t3tools/client-runtime/connection";
-import { EnvironmentRpcUnavailableError } from "@t3tools/client-runtime/rpc";
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { ConnectionBlockedError, ConnectionTransientError } from "@rs3/client-runtime/connection";
+import { EnvironmentRpcUnavailableError } from "@rs3/client-runtime/rpc";
+import { scopeThreadRef } from "@rs3/client-runtime/environment";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import type { RefObject } from "react";
@@ -16,7 +13,7 @@ import {
   type ComposerContextRecord,
   type EnvironmentId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import {
   type ComposerFileAttachment,
   type ComposerImageAttachment,
@@ -49,7 +46,7 @@ import {
 import {
   collectInlineContextIds,
   formatInlineContextReference,
-} from "@t3tools/client-runtime/composer-editor/inline-context-references";
+} from "@rs3/client-runtime/composer-editor/inline-context-references";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { pendingDraftWork } from "./pendingDraftWork";
 import {
@@ -64,7 +61,7 @@ import { resolveAssetUrl } from "~/assets/assetUrls";
 import {
   replaceComposerContextReferences,
   toKindScopedComposerContextId,
-} from "@t3tools/shared/composerContextReferences";
+} from "@rs3/shared/composerContextReferences";
 import { toastManager } from "../ui/toast";
 import {
   type ComposerDraftContextRecords,

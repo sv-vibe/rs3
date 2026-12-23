@@ -1,4 +1,4 @@
-import { numberedListItems } from "@t3tools/shared/markdownClipboard";
+import { numberedListItems } from "@rs3/shared/markdownClipboard";
 
 import { type Canvas2D, createCanvas } from "~/lib/imageCanvas";
 import { encodeCanvas } from "~/lib/imageCompression";

@@ -5,7 +5,7 @@ import {
   type SourceControlCloneProtocol,
   SourceControlProviderKind,
   SourceControlRepositoryError,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -21,10 +21,10 @@ import { ProjectConflictError } from "./ProjectService.ts";
 const projectId = ProjectId.make("project-1");
 const startInput = {
   projectId,
-  title: "t3code",
+  title: "rs3",
   createdAt: "2026-01-01T00:00:00.000Z",
-  remoteUrl: "git@github.com:octocat/t3code.git",
-  destinationPath: "/workspace/t3code",
+  remoteUrl: "git@github.com:octocat/rs3.git",
+  destinationPath: "/workspace/rs3",
 };
 
 function makeRepositoryService(
@@ -126,8 +126,8 @@ describe("ProjectCloneTracker", () => {
       );
 
       const result = yield* tracker.start(startInput, harness.hooks);
-      expect(result.cwd).toBe("/workspace/t3code");
-      expect(harness.created).toEqual([{ projectId, workspaceRoot: "/workspace/t3code" }]);
+      expect(result.cwd).toBe("/workspace/rs3");
+      expect(harness.created).toEqual([{ projectId, workspaceRoot: "/workspace/rs3" }]);
 
       yield* Deferred.await(progressed);
       const running = yield* tracker.get(projectId);
@@ -172,7 +172,7 @@ describe("ProjectCloneTracker", () => {
       expect(failed).toMatchObject({ phase: "failed", error: "fatal: repository not found" });
 
       expect(yield* tracker.retry(projectId)).toBe(true);
-      expect(harness.discarded).toEqual(["/workspace/t3code"]);
+      expect(harness.discarded).toEqual(["/workspace/rs3"]);
       expect((yield* awaitPhase(tracker, projectId, "done")).phase).toBe("done");
       expect(protocols).toEqual(["ssh", "ssh"]);
     }).pipe(Effect.provide(harness.layer));
@@ -207,7 +207,7 @@ describe("ProjectCloneTracker", () => {
 
       expect(yield* tracker.cancel(projectId)).toBe(true);
       expect((yield* tracker.get(projectId))?.phase).toBe("cancelled");
-      expect(harness.discarded).toEqual(["/workspace/t3code"]);
+      expect(harness.discarded).toEqual(["/workspace/rs3"]);
       expect(yield* tracker.cancel(projectId)).toBe(false);
       expect(yield* tracker.retry(projectId)).toBe(true);
     }).pipe(Effect.provide(harness.layer));
@@ -250,8 +250,8 @@ describe("ProjectCloneTracker", () => {
       prepare: (input) =>
         Effect.succeed({
           destinationPath: input.destinationPath,
-          remoteUrl: "https://github.com/octocat/t3code.git",
-          cloneUrl: "https://user:s3cret@github.com/octocat/t3code.git",
+          remoteUrl: "https://github.com/octocat/rs3.git",
+          cloneUrl: "https://user:s3cret@github.com/octocat/rs3.git",
           repository: null,
         }),
       clone: (input) =>
@@ -264,8 +264,8 @@ describe("ProjectCloneTracker", () => {
       const tracker = yield* ProjectCloneTracker.ProjectCloneTracker;
       const result = yield* tracker.start(startInput, harness.hooks);
       yield* awaitPhase(tracker, projectId, "done");
-      expect(result.remoteUrl).toBe("https://github.com/octocat/t3code.git");
-      expect(cloneUrls).toEqual(["https://user:s3cret@github.com/octocat/t3code.git"]);
+      expect(result.remoteUrl).toBe("https://github.com/octocat/rs3.git");
+      expect(cloneUrls).toEqual(["https://user:s3cret@github.com/octocat/rs3.git"]);
     }).pipe(Effect.provide(harness.layer));
   });
 
@@ -278,7 +278,7 @@ describe("ProjectCloneTracker", () => {
       yield* Deferred.await(hanging.started);
       yield* tracker.discard(projectId);
       expect(yield* tracker.get(projectId)).toBeNull();
-      expect(harness.discarded).toEqual(["/workspace/t3code"]);
+      expect(harness.discarded).toEqual(["/workspace/rs3"]);
     }).pipe(Effect.provide(harness.layer));
   });
 

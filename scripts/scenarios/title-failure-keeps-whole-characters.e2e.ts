@@ -3,8 +3,8 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
-import { T3_HOME } from "../e2e.config.ts";
-import { runPromise, test, WEB } from "./t3.ts";
+import { RS3_HOME } from "../e2e.config.ts";
+import { runPromise, test, WEB } from "./rs3.ts";
 
 const KEPT = "The title model refused this request. ".repeat(10).slice(0, 298);
 // The emoji's two UTF-16 units straddle unit 299, where the server cuts the failure message.
@@ -16,20 +16,20 @@ exit 1
 test(
   "A long title regeneration failure ends without a broken character",
   WEB,
-  async ({ t3, app, browser, screen }) => {
+  async ({ rs3, app, browser, screen }) => {
     const { fakeOpenCode, settingsPath, originalSettings } = await runPromise(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         return {
-          fakeOpenCode: path.join(T3_HOME, "bin/fake-opencode"),
-          settingsPath: path.join(T3_HOME, "userdata/settings.json"),
-          originalSettings: yield* fs.readFileString(path.join(T3_HOME, "userdata/settings.json")),
+          fakeOpenCode: path.join(RS3_HOME, "bin/fake-opencode"),
+          settingsPath: path.join(RS3_HOME, "userdata/settings.json"),
+          originalSettings: yield* fs.readFileString(path.join(RS3_HOME, "userdata/settings.json")),
         };
       }),
     );
-    const project = await t3.project("demo");
-    const thread = await t3.thread({ project, title: "Earlier work", messages: ["first"] });
+    const project = await rs3.project("demo");
+    const thread = await rs3.thread({ project, title: "Earlier work", messages: ["first"] });
     const settings = JSON.parse(originalSettings);
     settings.providerInstances.opencode = {
       driver: "opencode",
@@ -47,7 +47,7 @@ test(
         }),
       );
 
-      await t3.open(thread);
+      await rs3.open(thread);
 
       await screen.getByRole("button", "Thread actions for Earlier work").tap();
       await screen.getByRole("menuitem", "Regenerate title").tap();

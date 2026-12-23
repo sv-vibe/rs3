@@ -1,26 +1,26 @@
 /// <reference lib="dom" />
-import { CommandId, ThreadId } from "@t3tools/contracts";
+import { CommandId, ThreadId } from "@rs3/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
-import { T3_HOME } from "../e2e.config.ts";
-import { rpcClient, runPromise, test, WEB } from "./t3.ts";
+import { RS3_HOME } from "../e2e.config.ts";
+import { rpcClient, runPromise, test, WEB } from "./rs3.ts";
 
 test(
   "Undo returns an older pin to its place in the sidebar",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    const project = await t3.project("demo");
+  async ({ rs3, app, browser, screen }) => {
+    const project = await rs3.project("demo");
     const startThread = (title: string) => {
       const input = { project, title, messages: ["Start"] };
-      return t3.thread(input);
+      return rs3.thread(input);
     };
     const older = await startThread("Older pin");
     const arranged = await startThread("Arranged pin");
 
     await runPromise(
       Effect.gen(function* () {
-        const client = yield* rpcClient(T3_HOME, app.baseUrl ?? "");
+        const client = yield* rpcClient(RS3_HOME, app.baseUrl ?? "");
         // Older versions saved pins without a manual order key.
         yield* client["orchestration.dispatchCommand"]({
           type: "thread.pin",
@@ -36,7 +36,7 @@ test(
       }).pipe(Effect.scoped),
     );
 
-    await t3.open(arranged);
+    await rs3.open(arranged);
     const olderRow = browser.locator(`li[data-thread-item$=":${older.threadId}"]`);
     const unpin = olderRow.getByRole("button", "Unpin thread", { exact: true });
     await unpin.tap();
@@ -44,7 +44,7 @@ test(
     await screen.getByRole("button", /undo/i).tap();
     await unpin.waitFor();
     // Reload so the order comes from the server, not the optimistic restore.
-    await t3.open(arranged);
+    await rs3.open(arranged);
     await unpin.waitFor();
 
     await app.screenshot("pinned-order-after-undo");

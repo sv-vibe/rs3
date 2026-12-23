@@ -1,8 +1,5 @@
-import { OpenCodeDriver, type OpenCodeDriverEnv } from "@t3tools/provider-opencode/server/driver";
-import type {
-  AnyProviderDriver,
-  ProviderUsageReaderEnv,
-} from "@t3tools/provider-core/server/driver";
+import { OpenCodeDriver, type OpenCodeDriverEnv } from "@rs3/provider-opencode/server/driver";
+import type { AnyProviderDriver, ProviderUsageReaderEnv } from "@rs3/provider-core/server/driver";
 
 export type BuiltInDriversEnv = OpenCodeDriverEnv;
 export const BUILT_IN_DRIVERS: ReadonlyArray<AnyProviderDriver<BuiltInDriversEnv>> = [

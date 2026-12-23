@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/source-control-gitlab",
+  "name": "@rs3/source-control-gitlab",
   "private": true,
   "type": "module",
   "exports": {
@@ -7,15 +7,15 @@
     "./server/driver": "./src/server/driver.ts"
   },
   "dependencies": {
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/shared": "workspace:*",
-    "@t3tools/source-control-core": "workspace:*",
+    "@rs3/contracts": "workspace:*",
+    "@rs3/shared": "workspace:*",
+    "@rs3/source-control-core": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@t3tools/source-control-testing": "workspace:*",
+    "@rs3/source-control-testing": "workspace:*",
     "@types/node": "catalog:",
     "vite-plus": "catalog:"
   }

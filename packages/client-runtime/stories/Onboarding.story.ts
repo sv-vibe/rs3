@@ -1,4 +1,4 @@
-import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@rs3/contracts";
 import { describe, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";
@@ -12,7 +12,7 @@ describe("Spec: Onboarding, Pairing, SSH, and Direct Pairing", () => {
       const hostA = Story.Host.define("env-pair-a", {
         label: "Studio Mac",
         httpBaseUrl: "https://studio.example.test",
-        aliasOrigins: ["http://192.168.1.40:3773"],
+        aliasOrigins: ["http://192.168.1.40:4773"],
         dpopEnabled: true,
         capabilities: {
           repositoryIdentity: true,
@@ -39,7 +39,7 @@ describe("Spec: Onboarding, Pairing, SSH, and Direct Pairing", () => {
 
         // Targeted multi-route pairing adds LAN route.
         Story.Client.pair(hostA, {
-          host: "http://192.168.1.40:3773",
+          host: "http://192.168.1.40:4773",
           pairingCode: "lan-code",
           expectedEnvironmentId: hostA.environmentId,
         }),

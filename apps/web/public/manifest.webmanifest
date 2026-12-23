@@ -1,7 +1,7 @@
 {
-  "id": "/",
-  "name": "T3 Code",
-  "short_name": "T3 Code",
+  "id": "/rs3",
+  "name": "rs3",
+  "short_name": "rs3",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

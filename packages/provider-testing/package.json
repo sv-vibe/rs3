@@ -1,5 +1,5 @@
 {
-  "name": "@t3tools/provider-testing",
+  "name": "@rs3/provider-testing",
   "private": true,
   "type": "module",
   "exports": {
@@ -17,9 +17,9 @@
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/provider-core": "workspace:*",
-    "@t3tools/shared": "workspace:*",
+    "@rs3/contracts": "workspace:*",
+    "@rs3/provider-core": "workspace:*",
+    "@rs3/shared": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

@@ -1,19 +1,14 @@
 /// <reference lib="dom" />
-import type {
-  IssueListInput,
-  IssueListResult,
-  IssueTrackerKind,
-  ProjectId,
-} from "@t3tools/contracts";
+import type { IssueListInput, IssueListResult, IssueTrackerKind, ProjectId } from "@rs3/contracts";
 import { expect } from "e2e";
 
-import { test, WEB } from "./t3.ts";
+import { test, WEB } from "./rs3.ts";
 
 test(
   "A late Load more response does not restore rows removed by Refresh",
   WEB,
-  async ({ t3, app, browser, screen }) => {
-    await t3.project("demo");
+  async ({ rs3, app, browser, screen }) => {
+    await rs3.project("demo");
     await browser.addInitScript(() => {
       const cursorKey = "gitlab.com example/demo";
       let refreshed = false;
@@ -98,7 +93,7 @@ test(
       };
     });
 
-    await t3.open("/issues");
+    await rs3.open("/issues");
     const loadMore = screen.getByRole("button", "Load more", { exact: true });
     await loadMore.tap();
     await screen.getByText("Older issue", { exact: true }).waitFor();

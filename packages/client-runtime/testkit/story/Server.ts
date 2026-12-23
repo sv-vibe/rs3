@@ -14,7 +14,7 @@ import {
   type ServerConfig,
   type ServerLifecycleStreamEvent as ServerLifecycleStreamEventType,
   type UsageSource,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import { expect } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";

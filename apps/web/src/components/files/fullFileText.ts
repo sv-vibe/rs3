@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { createLegacyTextEncodingDetector } from "@t3tools/shared/filePreview";
-import { splitMarkdown, type SplitMarkdown } from "@t3tools/shared/markdownChunks";
+import { createLegacyTextEncodingDetector } from "@rs3/shared/filePreview";
+import { splitMarkdown, type SplitMarkdown } from "@rs3/shared/markdownChunks";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 import * as Stream from "effect/Stream";

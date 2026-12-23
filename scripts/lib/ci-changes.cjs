@@ -14,18 +14,18 @@ const RUNS_EVERYTHING = [
 // Includes cross-package reads absent from package.json dependencies.
 const EXTRA_OWNERS = [
   // Vite configs and tsconfigs of these apps import scripts/lib directly.
-  [/^scripts\/lib\//, ["@t3tools/desktop", "@t3tools/web", "t3"]],
-  [/^native\/libghostty-vt\//, ["@t3tools/web"]],
+  [/^scripts\/lib\//, ["@rs3/desktop", "@rs3/web", "rs3"]],
+  [/^native\/libghostty-vt\//, ["@rs3/web"]],
 ];
 const RUST = /^native\/resource-monitor\//;
 
 // These tests read other packages without declaring dependencies.
 const TEST_ONLY_DEPS = {
-  "@t3tools/provider-pi": ["@t3tools/client-runtime"],
-  "@t3tools/scripts": ["@t3tools/desktop", "@t3tools/web", "t3", "@t3tools/provider-cursor"],
+  "@rs3/provider-pi": ["@rs3/client-runtime"],
+  "@rs3/scripts": ["@rs3/desktop", "@rs3/web", "rs3", "@rs3/provider-cursor"],
 };
 // The server bundles the web build without importing it.
-const BUILD_ONLY_DEPS = { t3: ["@t3tools/web"] };
+const BUILD_ONLY_DEPS = { rs3: ["@rs3/web"] };
 
 // Startup, migration, settlement, and sidebar paths that decide whether an upgraded user's
 // threads show after launch. Build runs scripts/smoke-desktop-app.ts for them, so they do not
@@ -42,17 +42,17 @@ const DESKTOP_LAUNCH = [
   /^scripts\/(smoke-desktop-app\.ts|fixtures\/desktop-launch\/)/,
 ];
 
-const OWN_TEST_JOB = new Set(["t3", "@t3tools/web", "@t3tools/monorepo"]);
+const OWN_TEST_JOB = new Set(["rs3", "@rs3/web", "@rs3/monorepo"]);
 // Packages whose `test` task lives in vite.config.ts (for Vite+ caching) rather than package.json scripts.
 const VITE_TASK_TEST_PACKAGES = new Set([
-  "@t3tools/contracts",
-  "@t3tools/desktop",
-  "@t3tools/oxlint-plugin-t3code",
-  "@t3tools/provider-core",
-  "@t3tools/provider-cursor",
-  "@t3tools/provider-opencode",
-  "@t3tools/shared",
-  "@t3tools/source-control-gitlab",
+  "@rs3/contracts",
+  "@rs3/desktop",
+  "@rs3/oxlint-plugin-rs3",
+  "@rs3/provider-core",
+  "@rs3/provider-cursor",
+  "@rs3/provider-opencode",
+  "@rs3/shared",
+  "@rs3/source-control-gitlab",
 ]);
 
 function readWorkspace() {
@@ -102,7 +102,7 @@ function ownersOf(file, roots) {
   if (path.posix.basename(file) === "package.json") return null;
   if (RUNS_EVERYTHING.some((pattern) => pattern.test(file))) return null;
   // scripts/build-desktop-artifact.test.ts reads the crates' sources.
-  if (RUST.test(file)) return ["@t3tools/scripts", ...extra];
+  if (RUST.test(file)) return ["@rs3/scripts", ...extra];
 
   let end = file.lastIndexOf("/");
   while (end > 0) {
@@ -146,7 +146,7 @@ function decide(files, packages, full) {
         }
       }
     }
-    scriptsChanged = affected.has("@t3tools/scripts");
+    scriptsChanged = affected.has("@rs3/scripts");
     for (const [name, deps] of Object.entries(TEST_ONLY_DEPS)) {
       if (deps.some((dep) => affected.has(dep))) affected.add(name);
     }
@@ -165,13 +165,13 @@ function decide(files, packages, full) {
   return {
     affected: [...affected].sort(),
     outputs: {
-      build: has("@t3tools/desktop") || has("t3") || has("@t3tools/web") || desktopLaunch,
+      build: has("@rs3/desktop") || has("rs3") || has("@rs3/web") || desktopLaunch,
       desktop_launch: desktopLaunch,
       test: tested.length > 0,
       // Empty means every package the Test job covers.
       test_packages: everything ? "" : tested.map((pkg) => pkg.name).join(" "),
-      test_web: has("@t3tools/web"),
-      test_server: has("t3"),
+      test_web: has("@rs3/web"),
+      test_server: has("rs3"),
       rust: everything || rust,
       release_smoke: scriptsChanged,
     },

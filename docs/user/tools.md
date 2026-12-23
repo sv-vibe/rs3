@@ -1,13 +1,13 @@
 # MCP servers and skills
 
-T3 Code can add MCP servers to the agent sessions on an environment and hide skills from its
+rs3 can add MCP servers to the agent sessions on an environment and hide skills from its
 agents. Add, edit and remove servers in **Settings → Tools**, or ask an agent to add one: it asks you
-for any key in a private card. Either way, a value marked **Secret** goes to T3 Code's secret store,
-never into settings.json. You can also edit the environment's `<t3-home>/userdata/settings.json`
-(`~/.t3/userdata/settings.json` by default) yourself. T3 Code reads the file as soon as it's saved.
+for any key in a private card. Either way, a value marked **Secret** goes to rs3's secret store,
+never into settings.json. You can also edit the environment's `<rs3-home>/userdata/settings.json`
+(`~/.rs3/userdata/settings.json` by default) yourself. rs3 reads the file as soon as it's saved.
 Agent sessions get the change when they next start.
 
-If the file isn't valid JSON or holds a value T3 Code can't read, T3 Code runs on default settings
+If the file isn't valid JSON or holds a value rs3 can't read, rs3 runs on default settings
 until the file is fixed. The server log says what it couldn't read.
 
 ## MCP servers
@@ -29,14 +29,14 @@ works as written. Never put a key or token in this file. Name an environment var
 }
 ```
 
-T3 Code fills in variables when an agent session starts, from the environment T3 Code runs in. On
+rs3 fills in variables when an agent session starts, from the environment rs3 runs in. On
 macOS and Linux it also reads them from your login shell, so an `export` in your shell profile works
 for the desktop app too. A server that names a variable that isn't set is left out of the session,
 and the server log says which variable.
 
 A key an agent saved shows in the file as an empty value with `"valueRedacted": true`. Leave that
 line as it is to keep the key. Keys are stored under the server's name, so after renaming a server,
-ask an agent to set its keys again. T3 Code reads a value you write as written: a key typed into the
+ask an agent to set its keys again. rs3 reads a value you write as written: a key typed into the
 file reaches the server as written. Header values and OAuth client secrets show hidden in the app,
 and the next settings save moves them to the secret store.
 
@@ -52,7 +52,7 @@ agent like any other key:
     "calendar": {
       "url": "https://calendar.example.com/mcp",
       "oauth": {
-        "clientId": "t3-code",
+        "clientId": "rs3-code",
         "clientSecret": "${CALENDAR_CLIENT_SECRET}"
       }
     }
@@ -60,15 +60,15 @@ agent like any other key:
 }
 ```
 
-With **Settings → Labs → MCP gateway** on, T3 Code signs in to such servers itself, and every agent
-that gets your servers reaches them through T3 Code, which keeps the sign-in out of the agent's
+With **Settings → Labs → MCP gateway** on, rs3 signs in to such servers itself, and every agent
+that gets your servers reaches them through rs3, which keeps the sign-in out of the agent's
 config. With the gateway off, OpenCode connects without this OAuth configuration.
 
-Set `"enabled": false` on a server to switch it off without removing it. The names `t3-code` and
-`t3-code-direct` are taken by T3 Code's own servers.
+Set `"enabled": false` on a server to switch it off without removing it. The names `rs3-code` and
+`rs3-code-direct` are taken by rs3's own servers.
 
-These servers come on top of the ones each agent loads from its own config, which T3 Code never
-edits. OpenCode 1.x receives them only when T3 Code starts the server. An external OpenCode 1.x server uses its own configuration.
+These servers come on top of the ones each agent loads from its own config, which rs3 never
+edits. OpenCode 1.x receives them only when rs3 starts the server. An external OpenCode 1.x server uses its own configuration.
 
 ## Skills
 

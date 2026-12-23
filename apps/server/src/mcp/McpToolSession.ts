@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { discardResponseBody, responsePayloads } from "@t3tools/shared/mcpResponsePayloads";
+import { discardResponseBody, responsePayloads } from "@rs3/shared/mcpResponsePayloads";
 
 const JsonRpcError = Schema.Struct({ code: Schema.Number, message: Schema.String });
 
@@ -76,8 +76,8 @@ export interface McpToolSession {
 }
 
 /**
- * One initialized MCP session over T3 Code's HTTP endpoint, terminated when
- * the scope closes. Used by `t3 thread`.
+ * One initialized MCP session over rs3's HTTP endpoint, terminated when
+ * the scope closes. Used by `rs3 thread`.
  */
 export const mcpToolSession = (
   options: McpToolSessionOptions,
@@ -111,7 +111,7 @@ export const mcpToolSession = (
     if (!response.ok) {
       yield* discardResponseBody(response);
       return yield* new McpToolSessionError({
-        message: `T3 Code MCP endpoint responded with HTTP ${response.status}.`,
+        message: `rs3 MCP endpoint responded with HTTP ${response.status}.`,
       });
     }
     const payloads: Array<unknown> = [];
@@ -131,13 +131,13 @@ export const mcpToolSession = (
     method: string,
     params: unknown,
   ): Effect.fn.Return<JsonRpcEnvelope, McpToolSessionError> {
-    const id = `t3-cli-${nextId++}`;
+    const id = `rs3-cli-${nextId++}`;
     const responses = yield* send({ jsonrpc: "2.0", id, method, params });
     const envelope = asEnvelope(responses.find((entry) => asEnvelope(entry)?.id === id));
     if (envelope === null || envelope.error !== undefined) {
       const rpcError = Option.getOrUndefined(decodeRpcError(envelope?.error));
       return yield* new McpToolSessionError({
-        message: `T3 Code MCP ${method} failed${envelope?.error === undefined ? "." : `: ${JSON.stringify(envelope.error)}`}`,
+        message: `rs3 MCP ${method} failed${envelope?.error === undefined ? "." : `: ${JSON.stringify(envelope.error)}`}`,
         ...(rpcError === undefined ? {} : { rpcError }),
       });
     }

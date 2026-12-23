@@ -4,7 +4,7 @@ import {
   EnvironmentId,
   managedCapabilityDenial,
   type ManagedPolicySummary,
-} from "@t3tools/contracts";
+} from "@rs3/contracts";
 import type { Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -164,7 +164,7 @@ describe("PairingClientsList", () => {
   it("confirms only the button whose value was copied", async () => {
     using _write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
     await using screen = await renderList({
-      endpointUrl: "http://192.168.1.5:3773",
+      endpointUrl: "http://192.168.1.5:4773",
       shareOpen: true,
     });
 
@@ -179,7 +179,7 @@ describe("PairingClientsList", () => {
       .spyOn(navigator.clipboard, "writeText")
       .mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
     using execCommand = vi.spyOn(document, "execCommand").mockReturnValue(true);
-    const options = { endpointUrl: "http://192.168.1.5:3773", shareOpen: false };
+    const options = { endpointUrl: "http://192.168.1.5:4773", shareOpen: false };
     await using screen = await renderList(options);
     await expect.element(screen.getByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
 

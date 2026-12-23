@@ -2,14 +2,14 @@ import {
   BearerConnectionTarget,
   PrimaryConnectionTarget,
   type EnvironmentConnectionPhase,
-} from "@t3tools/client-runtime/connection";
-import { EnvironmentId, type KeybindingRule, type ServerConfig } from "@t3tools/contracts";
+} from "@rs3/client-runtime/connection";
+import { EnvironmentId, type KeybindingRule, type ServerConfig } from "@rs3/contracts";
 import {
   DEFAULT_KEYBINDINGS,
   DEFAULT_RESOLVED_KEYBINDINGS,
   compileResolvedKeybindingsConfig,
   extractKeybindingOverrides,
-} from "@t3tools/shared/keybindings";
+} from "@rs3/shared/keybindings";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -310,8 +310,8 @@ describe("web server config subscription options", () => {
     const primaryTarget = new PrimaryConnectionTarget({
       environmentId: PRIMARY,
       label: "Local",
-      httpBaseUrl: "http://127.0.0.1:3773",
-      wsBaseUrl: "ws://127.0.0.1:3773",
+      httpBaseUrl: "http://127.0.0.1:4773",
+      wsBaseUrl: "ws://127.0.0.1:4773",
     });
     const bearerTarget = new BearerConnectionTarget({
       environmentId: A,
