@@ -37,8 +37,6 @@ export function welcomeAgentState(
 
 const FIRST_CLASS_AGENT_DRIVERS = ["opencode"] as const;
 export type FirstClassAgentDriver = (typeof FIRST_CLASS_AGENT_DRIVERS)[number];
-export const isFirstClassAgentDriver = (driver: string): driver is FirstClassAgentDriver =>
-  (FIRST_CLASS_AGENT_DRIVERS as ReadonlyArray<string>).includes(driver);
 
 const firstClassAgents = (allowed: ReadonlyArray<ServerProvider>) =>
   FIRST_CLASS_AGENT_DRIVERS.flatMap((driver) => {

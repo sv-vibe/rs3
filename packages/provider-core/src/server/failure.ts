@@ -318,13 +318,6 @@ export function makeProviderFailureTurnItem(input: {
   };
 }
 
-/**
- * Longest a provider retry may run before the adapter fails the turn. Codex counts
- * the whole retry window; Claude counts silence since the latest attempt, since a
- * hung request can take minutes per attempt and its CLI bounds quick failures.
- */
-export const PROVIDER_RETRY_BUDGET_MS = 10 * 60 * 1000;
-
 export function makeProviderRetryTurnItem(input: {
   readonly id?: TurnItemId;
   readonly driver: ProviderDriverKind;

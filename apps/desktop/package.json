@@ -17,7 +17,6 @@
     "dbus-next": "0.10.2",
     "effect": "catalog:",
     "electron": "44.13.3",
-    "electron-store": "^8.2.0",
     "ffi-rs": "1.3.7",
     "gt-i18n": "12.0.0",
     "koffi": "3.3.6"

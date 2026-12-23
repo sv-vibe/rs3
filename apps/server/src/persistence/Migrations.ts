@@ -523,7 +523,7 @@ const LONG_MIGRATION_IDS: ReadonlySet<number> = new Set([
 ]);
 
 // Node accounts for the process's cgroup limit. Leave room for the WAL and other allocations.
-export const migrationPrefetchBytes = (availableBytes: number) => Math.floor(availableBytes * 0.75);
+const migrationPrefetchBytes = (availableBytes: number) => Math.floor(availableBytes * 0.75);
 
 // SQLite skips overflow pages during index builds, defeating filesystem read-ahead.
 // Closing another descriptor here would drop SQLite's POSIX locks. Only a child opens the file.

@@ -93,7 +93,7 @@ export const providerCompatibility = (
   resolveProviderCompatibility(manifest.compatibility, driver, version) ??
   resolveProviderCompatibility(BUNDLED_MODEL_MANIFEST.compatibility, driver, version);
 
-export function resolveProviderCatalog(
+function resolveProviderCatalog(
   manifest: ModelManifestData,
   driverKind: ProviderDriverKind,
   nowMs = DateTime.toEpochMillis(DateTime.nowUnsafe()),

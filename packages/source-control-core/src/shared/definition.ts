@@ -179,15 +179,6 @@ export interface SourceControlIconPath {
   readonly strokeWidth?: number;
 }
 
-/** Whether the mark is drawn in the text colour alone, so a client may tint it. */
-export function isMonochromeSourceControlIcon(icon: SourceControlIcon): boolean {
-  return icon.paths.every(
-    (path) =>
-      (path.fill === undefined || path.fill === "currentColor") &&
-      (path.stroke === undefined || path.stroke === "currentColor"),
-  );
-}
-
 /**
  * What the server and every client know about a forge. It is plain data and pure functions so
  * one copy serves both sides; a lint rule keeps UI runtimes out of `shared/`.
@@ -464,7 +455,7 @@ export function defineSourceControl<const Definition extends SourceControlDefini
   return definition;
 }
 
-export function isChangeRequestAuthorityOfProject(
+function isChangeRequestAuthorityOfProject(
   identity: ChangeRequestProjectIdentity,
   link: ChangeRequestLink | CommitLink,
 ): boolean {
@@ -925,16 +916,4 @@ export function makeSourceControlDefinitionRegistry(
       return null;
     },
   };
-}
-
-export function readSourceControlHostSettings<S extends SourceControlHostSettingsSchema>(
-  schema: S,
-  saved: unknown,
-): S["Type"] {
-  const decode = Schema.decodeUnknownOption(schema as Schema.Decoder<S["Type"]>);
-  const decoded = decode(saved ?? {});
-  if (decoded._tag === "Some") return decoded.value;
-  const fallback = decode({});
-  if (fallback._tag === "Some") return fallback.value;
-  throw new Error("A source control host settings schema must decode an empty object.");
 }

@@ -4,7 +4,6 @@ import {
   type EnvironmentId,
   type ManagedPolicySummary,
   type AgentMcpServer,
-  type AgentMcpServerSource,
   type McpGatewayServer,
   type McpGatewaySignOutInput,
   type McpServerConfig,
@@ -17,7 +16,6 @@ import {
   type ServerSettingsPatch,
 } from "@t3tools/contracts";
 import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
-import { fileDisplayName } from "@t3tools/shared/path";
 import { Atom } from "effect/reactivity";
 import { msg, type Msg } from "gt-i18n";
 
@@ -450,96 +448,6 @@ export function mcpServerStartup(
       isManagedSettingPath(policy, "eagerMcpServers") ||
       isManagedSettingPath(policy, `mcpServers.${name}`),
   };
-}
-
-function sortAgentMcpServers(
-  servers: ReadonlyArray<AgentMcpServer>,
-  configs: Readonly<Record<string, McpServerConfig>>,
-): ReadonlyArray<AgentMcpServer> {
-  const rank = (server: AgentMcpServer) => {
-    if (server.transport === undefined) return 2;
-    return isAgentMcpServerInT3(server, configs) ? 1 : 0;
-  };
-  return [...servers].sort(
-    (left, right) => rank(left) - rank(right) || left.name.localeCompare(right.name),
-  );
-}
-
-/** The filter's value for servers from every agent. */
-export const ALL_AGENTS = "all";
-
-/** What "Found in your agents" lists for the chosen agent. `servers` is null until they're read. */
-export function agentMcpServerList(
-  servers: ReadonlyArray<AgentMcpServer> | null,
-  settings: Pick<
-    ServerSettings,
-    "disabledAgentMcpServers" | "mcpServers" | "projectSettingsOverrides"
-  >,
-  agentFilter: string,
-) {
-  // The agents found, once each, in the order they first appear.
-  const agents = [
-    ...new Map(
-      (servers ?? [])
-        .flatMap((server) => server.sources)
-        .map((source) => [source.driver as string, source]),
-    ).values(),
-  ];
-  // An agent whose servers are gone falls back to all of them.
-  const shown = agents.some((source) => source.driver === agentFilter) ? agentFilter : ALL_AGENTS;
-  // A disabled server may come from a file T3 doesn't read, such as a plugin's.
-  const found = new Set((servers ?? []).map((server) => server.name));
-  return {
-    agents,
-    shown,
-    servers: sortAgentMcpServers(
-      (servers ?? []).filter(
-        (server) =>
-          shown === ALL_AGENTS || server.sources.some((source) => source.driver === shown),
-      ),
-      settings.mcpServers,
-    ),
-    unlisted:
-      shown === ALL_AGENTS
-        ? settings.disabledAgentMcpServers.filter(
-            (name) => isAgentMcpServerOff(settings, name) && !found.has(name),
-          )
-        : [],
-  };
-}
-
-/** Short label for the From column, using project folder names instead of full paths. */
-export function formatAgentSourcesCompact(sources: ReadonlyArray<AgentMcpServerSource>): string {
-  const labels: Array<string> = [];
-  const seen = new Set<string>();
-  for (const source of sources) {
-    const label =
-      source.project === undefined
-        ? source.agent
-        : `${source.agent} · ${fileDisplayName(source.project)}`;
-    if (!seen.has(label)) {
-      seen.add(label);
-      labels.push(label);
-    }
-  }
-  return labels.join(", ");
-}
-
-/** Full origin details for hover/focus tooltips, including full project folders and config files. */
-export function formatAgentSourcesDetail(sources: ReadonlyArray<AgentMcpServerSource>): string {
-  const lines: Array<string> = [];
-  const seen = new Set<string>();
-  for (const source of sources) {
-    const line =
-      source.project === undefined
-        ? `${source.agent} (${source.file})`
-        : `${source.agent} · ${source.project} (${source.file})`;
-    if (!seen.has(line)) {
-      seen.add(line);
-      lines.push(line);
-    }
-  }
-  return lines.join("\n");
 }
 
 export const MCP_SERVER_GROUP_LABELS: Readonly<Record<McpServerGroup, string | Msg>> = {

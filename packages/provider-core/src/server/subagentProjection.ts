@@ -195,7 +195,7 @@ function reportsRequestedModel(requestedModel: string, executedModel: string): b
 }
 
 /** A delegated result, led by a note when the provider reported running another model than requested. */
-export function withExecutedModelNote(
+function withExecutedModelNote(
   result: string,
   requestedModel: string,
   executedModel: string | null | undefined,

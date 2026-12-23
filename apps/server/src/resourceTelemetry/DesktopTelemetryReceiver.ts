@@ -317,7 +317,7 @@ function normalizeReceiverError(error: unknown): DesktopTelemetryReceiverError {
   return new DesktopTelemetryDecodeFailed({ cause: error });
 }
 
-export const writeAllToFileDescriptor = Effect.fn(
+const writeAllToFileDescriptor = Effect.fn(
   "resourceTelemetry.desktopTelemetryReceiver.writeAllToFileDescriptor",
 )(function* (fd: number, payload: Buffer) {
   let offset = 0;
@@ -376,7 +376,7 @@ function requireDesktopTelemetryWriteProgress(
     : Effect.fail(new DesktopTelemetryControlStalled({ fd, remainingBytes }));
 }
 
-export const makeDesktopShellEnvironmentUpdates = Effect.fn(
+const makeDesktopShellEnvironmentUpdates = Effect.fn(
   "DesktopTelemetryReceiver.makeDesktopShellEnvironmentUpdates",
 )(function* (environment: NodeJS.ProcessEnv, platform: NodeJS.Platform) {
   const applyShellEnvironment = makeApplyDesktopShellEnvironmentSnapshot(environment, platform);

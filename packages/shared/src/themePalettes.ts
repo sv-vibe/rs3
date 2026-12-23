@@ -743,14 +743,6 @@ export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
   IRIS_THEME,
 ];
 
-export function getThemeColorsForAppearance(
-  theme: ThemeDefinition,
-  appearance: ThemeAppearance,
-): ThemeColors | null {
-  if (theme.appearance === appearance) return theme.colors;
-  return theme.variants?.[appearance] ?? null;
-}
-
 /** The CSS variable each theme role paints, read by both web clients' index.css. */
 export const APP_THEME_VARIABLES: Readonly<Record<ThemeColorRole, string>> = {
   canvas: "--app-theme-canvas",

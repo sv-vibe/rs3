@@ -222,7 +222,7 @@ export interface AggregateResult {
  * Partial copies share a message's key: keep each token channel's maximum, and the first copy's
  * time, model and session so it stays in its bucket.
  */
-export function mergeUsageCopies(held: UsageRecord, copy: UsageRecord): UsageRecord {
+function mergeUsageCopies(held: UsageRecord, copy: UsageRecord): UsageRecord {
   const a = held.totals;
   const b = copy.totals;
   if (

@@ -71,7 +71,7 @@ export function createPendingAttachmentId(extension?: string): string {
   return `${PENDING_ATTACHMENT_THREAD_SEGMENT}-${NodeCrypto.randomUUID()}${attachmentIdExtensionSuffix(extension)}`;
 }
 
-export function parseAttachmentUuid(attachmentId: string): string | null {
+function parseAttachmentUuid(attachmentId: string): string | null {
   const normalizedId = normalizeAttachmentRelativePath(attachmentId);
   if (!normalizedId || normalizedId.includes("/") || normalizedId.includes(".")) {
     return null;

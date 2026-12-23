@@ -43,7 +43,7 @@ export const MAX_CUSTOM_MODEL_LENGTH = 256;
 const DEFAULT_TEXT_GENERATION_INSTANCE_ID = ProviderInstanceId.make("opencode");
 
 // Legacy per-driver buckets would leak custom-instance models into stock instances.
-export function readInstanceCustomModels(
+function readInstanceCustomModels(
   settings: UnifiedSettings,
   instanceId: ProviderInstanceId,
   _driverKind: ProviderDriverKind,

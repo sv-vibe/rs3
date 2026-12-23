@@ -227,7 +227,7 @@ function parseTokenColors(
   return foreground ? { ...syntax, foreground: { color: foreground } } : syntax;
 }
 
-export function isVsCodeThemeFile(value: unknown): boolean {
+function isVsCodeThemeFile(value: unknown): boolean {
   if (!isRecord(value)) return false;
   if (value.version === THEME_FILE_VERSION) return false;
   const hasWorkbenchColors =

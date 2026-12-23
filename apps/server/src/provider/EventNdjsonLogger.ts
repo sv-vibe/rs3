@@ -172,7 +172,7 @@ export function providerThreadLogPath(providerEventLogPath: string, threadId: st
   );
 }
 
-export function shouldPersistProviderEvent(stream: EventNdjsonStream, event: unknown): boolean {
+function shouldPersistProviderEvent(stream: EventNdjsonStream, event: unknown): boolean {
   if (stream === "orchestration" || typeof event !== "object" || event === null) {
     return true;
   }
@@ -290,7 +290,7 @@ function summarizeProviderEvent(event: unknown): unknown {
   }
 }
 
-export function boundProviderEventForLogging(event: unknown): unknown {
+function boundProviderEventForLogging(event: unknown): unknown {
   let remainingCharacters = MAX_RECORD_CHARACTERS;
   let remainingFields = MAX_RECORD_FIELDS;
   const ancestors = new WeakSet<object>();

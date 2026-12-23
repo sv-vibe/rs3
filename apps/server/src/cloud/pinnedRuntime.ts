@@ -551,7 +551,7 @@ const publishedArchive = Effect.fn("cloud.pinned_runtime.published_archive")(fun
 const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
 
 /** Whether an install failed because the release source does not publish the version for this machine. */
-export const isUnpublishedRelease = (error: unknown): error is PinnedRuntimeInstallError =>
+const isUnpublishedRelease = (error: unknown): error is PinnedRuntimeInstallError =>
   isPinnedRuntimeInstallError(error) &&
   (error.step.startsWith("finding ") ||
     (error.step.startsWith("downloading the t3 release") &&
@@ -857,7 +857,7 @@ export const readPosixLauncherTarget = Effect.fn("cloud.pinned_runtime.read_posi
  * into this home's runtime/versions it was run through, if any, then, since a script execs the
  * executable and argv0 names it, every unedited {@link posixLauncherScript} that runs it, PATH first.
  */
-export const findPosixLaunchers = Effect.fn("cloud.pinned_runtime.find_posix_launchers")(
+const findPosixLaunchers = Effect.fn("cloud.pinned_runtime.find_posix_launchers")(
   function* (input: { readonly launchedAs: string; readonly versionsDir: string }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;

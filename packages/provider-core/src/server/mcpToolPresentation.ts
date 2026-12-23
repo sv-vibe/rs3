@@ -4,13 +4,13 @@ import {
   resolveT3McpToolDefinition,
 } from "@t3tools/shared/t3McpToolPresentation";
 
-export function normalizeMcpText(value: unknown, maxLength = 160): string | undefined {
+function normalizeMcpText(value: unknown, maxLength = 160): string | undefined {
   if (typeof value !== "string") return undefined;
   const text = value.trim().replace(/\s+/gu, " ");
   return text.length > 0 && text.length <= maxLength ? text : undefined;
 }
 
-export function normalizeMcpHttpUrl(value: unknown): string | undefined {
+function normalizeMcpHttpUrl(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 4096) return undefined;
   try {
     const url = new URL(value);
@@ -71,36 +71,4 @@ export function mcpToolPresentation(input: {
       ...(icon ? { icon } : {}),
     },
   };
-}
-
-const STREAMED_TOOL_FIELD_PATTERN =
-  /(?:[{,]\s*)"(file_path|notebook_path|path|filename|fileName|command|cmd|script|pattern|glob|query|url)"\s*:\s*"((?:[^"\\]|\\.)*)"/gu;
-export const STREAMED_TOOL_JSON_SCAN_LIMIT = 2048;
-
-function isTopLevelJsonOffset(source: string, offset: number): boolean {
-  let depth = 0;
-  let inString = false;
-  for (let i = 0; i <= offset; i += 1) {
-    const ch = source[i];
-    if (inString) {
-      if (ch === "\\") i += 1;
-      else if (ch === '"') inString = false;
-    } else if (ch === '"') inString = true;
-    else if (ch === "{" || ch === "[") depth += 1;
-    else if (ch === "}" || ch === "]") depth -= 1;
-  }
-  return !inString && depth === 1;
-}
-
-export function extractStreamedToolField(partialJson: string): Record<string, string> | null {
-  for (const match of partialJson.matchAll(STREAMED_TOOL_FIELD_PATTERN)) {
-    if (!isTopLevelJsonOffset(partialJson, match.index)) continue;
-    try {
-      const value = JSON.parse(`"${match[2]}"`);
-      if (typeof value === "string" && value.trim().length > 0) return { [match[1]!]: value };
-    } catch {
-      // Incomplete escape; wait for the full tool frame.
-    }
-  }
-  return null;
 }

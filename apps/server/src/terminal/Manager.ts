@@ -2160,7 +2160,7 @@ interface ProviderInstanceTerminalEnvironment {
   readonly unset: ReadonlyArray<string>;
 }
 
-export const resolveProviderInstanceTerminalEnvironment = Effect.fn(
+const resolveProviderInstanceTerminalEnvironment = Effect.fn(
   "terminal.resolveProviderInstanceTerminalEnvironment",
 )(function* (input: {
   readonly deriveProviderInstanceConfigMap: typeof deriveProviderInstanceConfigMap;

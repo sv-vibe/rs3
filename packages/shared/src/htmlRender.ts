@@ -23,7 +23,6 @@ import {
   base as baseCss,
   bootstrap,
   escape,
-  nativeOpenImage,
   filePreviewScroll,
 } from "./htmlRender/assets.generated.ts";
 import { graphemeCutIndex } from "./String.ts";
@@ -504,12 +503,6 @@ function rootRule(theme: HtmlRenderTheme): string {
     .join("");
   return `:root{color-scheme:${theme.appearance};${declarations}}`;
 }
-
-/**
- * A native WebView loads the render as its top page, where the bootstrap's frame bridge stays off.
- * Inject this there and read its messages with `readHtmlRenderImageRequest`.
- */
-export const HTML_RENDER_NATIVE_OPEN_IMAGE_SCRIPT = `${nativeOpenImage}true;`;
 
 // The tag patterns below stop at the next `<` outside a quoted value, so matching stays linear in
 // the length of the document.

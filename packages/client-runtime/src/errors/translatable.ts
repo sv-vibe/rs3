@@ -4,7 +4,6 @@ import * as Schema from "effect/Schema";
 /** What `msg()` returns: plain text, or an object that carries the text's values or context. */
 export type Marked = string | Msg;
 export const Marked = Schema.Union([Schema.String, Schema.declare(isMsg)]);
-export const isMarked = Schema.is(Marked);
 
 /**
  * One or more `msg()` sentences shown together, joined by a space. Errors carry it beside
@@ -38,7 +37,7 @@ export function translatableMessage(...text: MarkedText): {
   return { message: markedTextEnglish(text), i18nMessage: text };
 }
 
-export function errorI18nMessage(error: unknown): MarkedText | undefined {
+function errorI18nMessage(error: unknown): MarkedText | undefined {
   if (typeof error !== "object" || error === null || !("i18nMessage" in error)) return undefined;
   const text = error.i18nMessage;
   return isMarkedText(text) ? text : undefined;

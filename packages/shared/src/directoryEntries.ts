@@ -1,10 +1,6 @@
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 
-/** Match the default string sort used by name-only directory listings. */
-export const compareEntryNames = (a: FileSystem.DirectoryEntry, b: FileSystem.DirectoryEntry) =>
-  a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
-
 /** For callers that probe a child path themselves. A link may lead to a directory. */
 export const directoryCandidateNames = (entries: ReadonlyArray<FileSystem.DirectoryEntry>) =>
   entries

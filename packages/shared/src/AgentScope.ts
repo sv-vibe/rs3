@@ -154,11 +154,6 @@ export const AgentScope = Context.Reference<AgentScopeShape>("@t3tools/shared/Ag
   }),
 });
 
-export const AgentScopeThreadId = Context.Reference<string | undefined>(
-  "@t3tools/shared/AgentScope/ThreadId",
-  { defaultValue: () => undefined },
-);
-
 // Above the user manager's default (200) so agents die before the session, but close
 // to it: jobs agents detach with `systemd-run --user` get that default, so a detached
 // job using most of memory dies before an agent does.

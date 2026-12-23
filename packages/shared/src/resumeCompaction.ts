@@ -1,6 +1,6 @@
 /** Adapter and client match these dialog strings; reword them only here. */
 export const RESUME_COMPACTION_NEVER_ANSWER = "Don't ask again";
-export const RESUME_COMPACTION_COMPACT_ANSWER = "Compact and continue";
+const RESUME_COMPACTION_COMPACT_ANSWER = "Compact and continue";
 
 export function formatResumeCompactionQuestion(input: {
   readonly ageMinutes: number;

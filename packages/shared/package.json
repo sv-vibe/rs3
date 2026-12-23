@@ -4,7 +4,6 @@
   "type": "module",
   "exports": {
     "./directoryEntries": "./src/directoryEntries.ts",
-    "./formatBytes": "./src/formatBytes.ts",
     "./messageTimestamp": "./src/messageTimestamp.ts",
     "./markdownFileIcon": "./src/markdownFileIcon.ts",
     "./png": "./src/png.ts",
@@ -145,7 +144,6 @@
     "./diffCutLines": "./src/diffCutLines.ts",
     "./gitPatchPath": "./src/gitPatchPath.ts",
     "./providerAuthReturnUrl": "./src/providerAuthReturnUrl.ts",
-    "./oauthCallback": "./src/oauthCallback.ts",
     "./codexArtifactTemplates": "./src/codexArtifactTemplates.ts",
     "./codexFileCitations": "./src/codexFileCitations.ts",
     "./codexMarkdownDirectives": "./src/codexMarkdownDirectives.ts",

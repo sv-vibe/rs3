@@ -1,21 +1,7 @@
 import { isCompactionCommandMessage, isDelegatedAppThread } from "@t3tools/contracts";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
-import { causeErrorTag } from "@t3tools/shared/observability";
-import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
-import type * as Scope from "effect/Scope";
 
 import type { ProviderAdapterTurnInput } from "./ProviderAdapter.ts";
-
-// A delivered steer has its own sender and attachments, with no inline history from the opening prompt.
-export function promptSuggestionSource(
-  turn: ProviderAdapterTurnInput,
-  steer: ProviderAdapterTurnInput["message"] | undefined,
-) {
-  if (steer === undefined) return turn;
-  const { appThread, threadId, runId } = turn;
-  return { appThread, threadId, runId, message: steer };
-}
 
 // Check the current send. Tasks inherit their author's identity and imports lose the original sender.
 export function canSuggestPrompt(turn: {
@@ -39,10 +25,6 @@ export function canSuggestPrompt(turn: {
     })
   );
 }
-
-/** Instruction for providers that predict the next prompt by sampling a throwaway turn. */
-export const PROMPT_SUGGESTION_INSTRUCTION =
-  "Predict the human user's next message in their own words, under 20 words. Never mimic automatic notifications. If there's no clear follow-up, reply with nothing. Output only the message. Do not use tools.";
 
 const ATTACHMENT_PLACEHOLDER_OPENING = ATTACHMENT_ONLY_BOOTSTRAP_PROMPT.slice(
   0,
@@ -86,29 +68,3 @@ export function offerablePromptSuggestion(
   }
   return text;
 }
-
-/**
- * Runs at most one prediction per thread in `scope`. A newer turn's prediction interrupts the
- * one it supersedes. Pass null to cancel it when the new turn needs no prediction.
- */
-export const makeLatestPromptSampler = (scope: Scope.Scope, failureLog: string) => {
-  const running = new Map<string, Fiber.Fiber<void>>();
-  return Effect.fnUntraced(function* <E>(threadId: string, sample: Effect.Effect<void, E> | null) {
-    const previous = running.get(threadId);
-    if (previous !== undefined) yield* Fiber.interrupt(previous).pipe(Effect.forkDetach);
-    if (sample === null) return;
-    const fiber: Fiber.Fiber<void> = yield* sample.pipe(
-      // Provider errors can carry response text, so only the tag is logged.
-      Effect.catchCause((cause) => Effect.logDebug(failureLog, { error: causeErrorTag(cause) })),
-      Effect.ensuring(
-        Effect.sync(() => {
-          if (running.get(threadId) === fiber) running.delete(threadId);
-        }),
-      ),
-      // Adapters start predictions while settling a turn, often inside uninterruptible regions.
-      Effect.interruptible,
-      Effect.forkIn(scope),
-    );
-    running.set(threadId, fiber);
-  });
-};

@@ -5,7 +5,7 @@ export interface T3CodeOrchestrationOptions {
   readonly themeRouting?: boolean;
 }
 
-export const t3CodeOrchestrationSections = (
+const t3CodeOrchestrationSections = (
   nativeSubagents = true,
   { themeRouting = false }: T3CodeOrchestrationOptions = {},
 ): ReadonlyArray<string> => [
@@ -42,7 +42,7 @@ ${themeRouting ? THEME_ROUTING : ""}- ${
 - Answer data with a trend or comparison with a chart and show any visual asked for here: pass an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.`,
 ];
 
-export const t3CodeOrchestrationInstructions = (options: T3CodeOrchestrationOptions = {}) => `
+const t3CodeOrchestrationInstructions = (options: T3CodeOrchestrationOptions = {}) => `
 
 ${t3CodeOrchestrationSections(true, options).join("\n\n")}
 `;
@@ -82,18 +82,8 @@ function isT3RuntimeBlock(text: string): boolean {
   );
 }
 
-/** Whether text opens like T3's prompt envelope, before its end has been seen. */
-export function startsWithT3PromptInstructions(text: string): boolean {
-  return T3_PROMPT_START.test(text);
-}
-
-/** The display cut can split the envelope or a trailing runtime block. */
-export function mayContainT3PromptInstructions(text: string): boolean {
-  return T3_PROMPT_START.test(text) || text.includes(T3_RUNTIME_START);
-}
-
 /** Where the user's text ends before a trailing runtime block, or -1 when the text ends otherwise. */
-export function t3RuntimeSuffixStart(text: string): number {
+function t3RuntimeSuffixStart(text: string): number {
   const start = text.lastIndexOf(T3_RUNTIME_START);
   if (start === -1 || !isT3RuntimeBlock(text.slice(start))) return -1;
   return text.slice(0, start).replace(/(?:^\s+|\r?\n)$/, "").length;

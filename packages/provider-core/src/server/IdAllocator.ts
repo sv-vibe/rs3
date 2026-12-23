@@ -285,9 +285,6 @@ const randomId =
 
 const DELEGATED_TASK_THREAD_PREFIX = joinId("thread", "delegated-task", "");
 
-export const isDelegatedTaskThread = (threadId: ThreadId): boolean =>
-  threadId.startsWith(DELEGATED_TASK_THREAD_PREFIX);
-
 const compactDigest = (key: string) =>
   NodeCrypto.createHash("sha256").update(key).digest("base64url").slice(0, 22);
 

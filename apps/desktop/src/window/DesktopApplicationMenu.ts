@@ -69,7 +69,7 @@ const runMainContentsCommand = Effect.fn("desktop.menu.runMainContentsCommand")(
   yield* desktopWindow.runMainContentsCommand(command);
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const electronMenu = yield* ElectronMenu.ElectronMenu;
   const frontend = yield* DesktopCustomFrontend.DesktopCustomFrontend;
   const settings = yield* DesktopAppSettings.DesktopAppSettings;

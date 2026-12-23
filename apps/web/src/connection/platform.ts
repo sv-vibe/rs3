@@ -180,7 +180,7 @@ const layerWakeups = Layer.effect(
   ),
 );
 
-export function currentClientMetadata() {
+function currentClientMetadata() {
   return clientPresentationMetadata({
     identity: {
       userAgent: navigator.userAgent,

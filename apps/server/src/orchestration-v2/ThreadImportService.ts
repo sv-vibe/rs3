@@ -95,7 +95,7 @@ export class ThreadImportService extends Context.Service<
 >()("t3/orchestration-v2/ThreadImportService") {}
 
 /** The thread an import of `source` creates here, the same on every retry. */
-export const importedThreadId = (
+const importedThreadId = (
   crypto: Digest.Digest["Service"],
   source: OrchestratorMcpThreadImportInput["source"],
 ) =>

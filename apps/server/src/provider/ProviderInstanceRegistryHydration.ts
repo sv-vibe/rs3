@@ -81,7 +81,7 @@ export const deriveProviderInstanceConfigMap = (
 
 const providerHostLayer = Layer.fresh(ProviderHostLive.layer);
 
-export const layerSettingsWatcher = (settingsChanges: Stream.Stream<ServerSettings>) =>
+const layerSettingsWatcher = (settingsChanges: Stream.Stream<ServerSettings>) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const mutator = yield* ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator;

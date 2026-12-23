@@ -218,9 +218,6 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeAuthAccess]: "auth",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
-/** Every RPC method name. A method tag outside this set is not a name from the code. */
-export const RPC_METHOD_NAMES: ReadonlySet<string> = new Set(Object.keys(RPC_AGGREGATES));
-
 /** RPCs that stream. Their duration is how long the stream stayed open, not how slow it was. */
 export const STREAMING_RPC_METHODS: ReadonlySet<string> = new Set(
   [...WsRpcGroup.requests.values()]

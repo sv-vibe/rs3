@@ -1,16 +1,12 @@
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type {
-  CommandId,
   EnvironmentId,
-  ProjectMutation,
-  ProjectTrackedFolder,
-  ProjectId,
   ServerConfig,
   ServerSettings,
   SourceControlDiscoveryResult,
   SourceControlRepositoryInfo,
 } from "@t3tools/contracts";
-import { FilesystemBrowseError, SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts";
 import {
   cloneUrlProtocol,
   cloneUrlRepositoryPath,
@@ -26,7 +22,6 @@ import {
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as Schema from "effect/Schema";
 
 import {
   appendBrowsePathSegment,
@@ -34,9 +29,6 @@ import {
   findProjectByPath,
   getBrowseParentPath,
   inferProjectTitleFromPath,
-  isExplicitRelativeProjectPath,
-  isUnsupportedWindowsProjectPath,
-  resolveProjectPathForDispatch,
 } from "../state/projects.ts";
 import type { EnvironmentProject } from "../state/models.ts";
 import { sourceControlClients } from "../sourceControlClients.ts";
@@ -69,21 +61,6 @@ export function resolveAddProjectEnvironment<
         (requestedEnvironmentId === null || environment.environmentId === requestedEnvironmentId) &&
         canCreateProjectInEnvironment(environment.connectionState),
     ) ?? null
-  );
-}
-
-const isFilesystemBrowseError = Schema.is(FilesystemBrowseError);
-
-/** Clone destinations may name folders that do not exist yet; cloning creates them. */
-export function isMissingCloneParentBrowseFailure(input: {
-  readonly cloning: boolean;
-  readonly failure: unknown;
-}): boolean {
-  return (
-    input.cloning &&
-    isFilesystemBrowseError(input.failure) &&
-    input.failure.failure === "read_directory_failed" &&
-    input.failure.pathMissing === true
   );
 }
 
@@ -145,19 +122,13 @@ export function addProjectRemoteSourceProvider(
   return source === "url" ? null : source;
 }
 
-export function parseAddProjectRemoteSource(
-  value: string | null | undefined,
-): AddProjectRemoteSource {
-  return (value ? sourceControlClients.find(value)?.kind : undefined) ?? "url";
-}
-
 const REPOSITORY_SHORTHAND = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]+(?:\.git)?$/;
 
 /**
  * The clone URL of `owner/name` on the public host of the host a repository reads as before it
  * reports one. Null when that host has no public host.
  */
-export function defaultHostCloneUrl(repository: string): string | null {
+function defaultHostCloneUrl(repository: string): string | null {
   const definition = sourceControlClients.get(undefined);
   if (definition.publicHost === null) return null;
   const path = repository.endsWith(".git") ? repository : `${repository}.git`;
@@ -410,36 +381,6 @@ export function getCloneDestinationForPickedFolder(input: {
   });
 }
 
-export function resolveAddProjectPath(
-  input: {
-    readonly rawPath: string;
-    readonly currentProjectCwd?: string | null;
-    readonly platform: string;
-  },
-  resolve: M = mSource,
-): { readonly ok: true; readonly path: string } | { readonly ok: false; readonly error: string } {
-  const rawPath = input.rawPath.trim();
-  if (rawPath.length === 0) {
-    return { ok: false, error: resolve(msg("Enter a project path.")) };
-  }
-  if (isUnsupportedWindowsProjectPath(rawPath, input.platform)) {
-    return {
-      ok: false,
-      error: resolve(msg("Windows-style paths are only supported on Windows environments.")),
-    };
-  }
-  if (isExplicitRelativeProjectPath(rawPath) && !input.currentProjectCwd) {
-    return {
-      ok: false,
-      error: resolve(msg("Relative paths require an active project in this environment.")),
-    };
-  }
-  const path = resolveProjectPathForDispatch(rawPath, input.currentProjectCwd, input.platform);
-  return path.length === 0
-    ? { ok: false, error: resolve(msg("Enter a project path.")) }
-    : { ok: true, path };
-}
-
 export function findExistingAddProject(input: {
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly environmentId: EnvironmentId;
@@ -451,24 +392,4 @@ export function findExistingAddProject(input: {
       input.path,
     ) ?? null
   );
-}
-
-export function buildProjectCreateCommand(input: {
-  readonly commandId: CommandId;
-  readonly projectId: ProjectId;
-  readonly workspaceRoot: string;
-  readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
-}): Extract<ProjectMutation, { type: "project.create" }> {
-  return {
-    type: "project.create",
-    commandId: input.commandId,
-    projectId: input.projectId,
-    title: inferProjectTitleFromPath(input.workspaceRoot),
-    workspaceRoot: input.workspaceRoot,
-    createWorkspaceRootIfMissing: true,
-    defaultModelSelection: null,
-    ...(input.trackedFolders === undefined || input.trackedFolders.length === 0
-      ? {}
-      : { trackedFolders: input.trackedFolders }),
-  };
 }

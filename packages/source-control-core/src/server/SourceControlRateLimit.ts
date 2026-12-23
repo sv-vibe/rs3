@@ -15,7 +15,7 @@ import {
 const FALLBACK_COOLDOWN = Duration.seconds(30);
 const MAX_FALLBACK_COOLDOWN = Duration.minutes(15);
 
-export const CredentialScope = Context.Reference<string>(
+const CredentialScope = Context.Reference<string>(
   "@t3tools/source-control-core/server/SourceControlRateLimit/CredentialScope",
   {
     defaultValue: () => "",

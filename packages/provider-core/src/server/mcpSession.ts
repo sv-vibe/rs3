@@ -17,7 +17,7 @@ import type * as Effect from "effect/Effect";
 export const MCP_TOOL_EXPOSURE_HEADER = "t3-tool-exposure";
 /** Retained for older direct-only MCP sessions so `tools/list` returns only its direct pair. */
 export const MCP_DIRECT_TOOLS_HEADER = "t3-direct-tools";
-export const DIRECT_ONLY_T3_TOOLS = ["t3_thread_wait", "delegate_task"] as const;
+const DIRECT_ONLY_T3_TOOLS = ["t3_thread_wait", "delegate_task"] as const;
 export const DIRECT_ONLY_T3_TOOL_SET: ReadonlySet<string> = new Set(DIRECT_ONLY_T3_TOOLS);
 
 export type McpToolExposureMode = "deferred" | "deferred-proxy";

@@ -320,10 +320,6 @@ export function reviewCommentContextId(commentId: string): ComposerContextId {
   return toKindScopedComposerContextId("review-comment", commentId);
 }
 
-export function previewAnnotationContextId(annotationId: string): ComposerContextId {
-  return toKindScopedComposerContextId("preview-annotation", annotationId);
-}
-
 export function reviewCommentContextReference(
   comment: ReviewCommentContext,
 ): ComposerContextReference {

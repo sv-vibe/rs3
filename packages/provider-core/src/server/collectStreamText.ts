@@ -27,7 +27,7 @@ interface CollectUint8StreamInput<E> {
   readonly maxBytes?: number | undefined;
 }
 
-export const collectUint8StreamChunks = <E>(input: CollectUint8StreamInput<E>) => {
+const collectUint8StreamChunks = <E>(input: CollectUint8StreamInput<E>) => {
   const maxBytes = input.maxBytes ?? Number.POSITIVE_INFINITY;
 
   return input.stream.pipe(

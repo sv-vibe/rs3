@@ -475,7 +475,7 @@ type CredentialsInteraction = Extract<ProviderAuthInteraction, { type: "credenti
  * interaction so a new request starts empty. `onSubmit` resolves true once the provider took
  * the values, which clears the form.
  */
-export function ProviderAuthCredentialsForm({
+function ProviderAuthCredentialsForm({
   fields,
   disabled,
   submitLabel,

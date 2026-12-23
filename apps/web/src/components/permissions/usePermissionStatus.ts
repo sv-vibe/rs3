@@ -1,7 +1,4 @@
 import { getMessages, msg } from "gt-react";
-import { useState, useSyncExternalStore } from "react";
-
-import { useStableCallback } from "~/hooks/useStableCallback";
 
 import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
 
@@ -58,29 +55,5 @@ export function createPermissionPoller<Id extends string>(
         stopActivity();
       };
     },
-  };
-}
-
-const noopSubscribe = () => () => {};
-
-/**
- * Each check calls the latest `check`, since callers close over props. `initialStatus` is
- * read once, when the component mounts, and the subscription only restarts when `enabled` flips.
- */
-export function usePermissionStatus<Id extends string>(
-  check: () => Promise<Record<Id, boolean>>,
-  initialStatus: Record<Id, boolean>,
-  enabled = true,
-) {
-  const checkLatest = useStableCallback(check);
-  const [poller] = useState(() => createPermissionPoller(checkLatest, initialStatus));
-  const { status, error } = useSyncExternalStore(
-    enabled ? poller.subscribe : noopSubscribe,
-    poller.getSnapshot,
-  );
-  return {
-    status,
-    error,
-    isReady: (required: readonly Id[]) => error === null && required.every((id) => status[id]),
   };
 }

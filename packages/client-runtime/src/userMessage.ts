@@ -153,10 +153,6 @@ export function resolveUserMessagePresentation(message: {
   };
 }
 
-type GroupableUserMessage = Parameters<typeof resolveUserMessagePresentation>[0] & {
-  readonly inputIntent?: OrchestrationV2UserMessageInputIntent;
-};
-
 function isSteerIntent(intent: OrchestrationV2UserMessageInputIntent | undefined) {
   return intent === "steer" || intent === "promoted_queued_to_steer";
 }
@@ -177,20 +173,4 @@ export function resolveUserMessageDelivery(input: {
   if (input.status === "cancelled") return { isSteer, state: "cancelled" };
   if (input.continuesSteer) return null;
   return { isSteer, state: input.status === "pending" ? "unread" : "delivered" };
-}
-
-export function resolveUserMessageGrouping(
-  message: GroupableUserMessage | undefined,
-  previous: GroupableUserMessage | undefined,
-  next: GroupableUserMessage | undefined,
-) {
-  const isOwnMessage = (value: GroupableUserMessage | undefined) =>
-    value?.role === "user" && resolveUserMessagePresentation(value).attribution === null;
-  const isSteer = (value: GroupableUserMessage | undefined) => isSteerIntent(value?.inputIntent);
-  const groupedWithPrevious = isOwnMessage(message) && isOwnMessage(previous);
-  return {
-    groupedWithPrevious,
-    groupedWithNext: isOwnMessage(message) && isOwnMessage(next),
-    continuesSteer: groupedWithPrevious && isSteer(message) && isSteer(previous),
-  };
 }

@@ -110,20 +110,6 @@ export function runtimePolicyEnvironmentKey(
   );
 }
 
-/**
- * Whose variables these are, by `Redacted` label: unchanged when an account's token is renewed.
- * Without a label the account is unknown, so any other value counts as another account.
- */
-export function runtimePolicyEnvironmentAccountKey(
-  policy: Pick<ProviderAdapterRuntimePolicy, "environment"> | null | undefined,
-): string {
-  return JSON.stringify(
-    Object.entries(policy?.environment ?? {})
-      .toSorted(([left], [right]) => left.localeCompare(right))
-      .map(([name, value]) => [name, value.label ?? secretDigest(value)]),
-  );
-}
-
 export const ProviderAdapterTurnMessage = Schema.Struct({
   messageId: MessageId,
   text: Schema.String,

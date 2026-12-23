@@ -23,7 +23,6 @@ import {
 } from "@t3tools/contracts";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import * as Predicate from "effect/Predicate";
 
 import type {
   OrchestratorV2ScenarioResult,
@@ -33,35 +32,10 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import type { RuntimePolicyV2Override } from "../../src/orchestration-v2/RuntimePolicy.ts";
 
 export const SIMPLE_PROMPT = "Respond with the following text: fixture simple ok";
-export const MULTI_TURN_FIRST_PROMPT = "Respond with exactly: first fixture turn complete";
-export const MULTI_TURN_SECOND_PROMPT = "Respond with exactly: second fixture turn complete";
-export const PROVIDER_THREAD_RESUME_FIRST_PROMPT =
-  "Respond with exactly: provider thread resume fixture first turn complete";
-export const PROVIDER_THREAD_RESUME_SECOND_PROMPT =
-  "Using the conversation history available in this resumed thread, first repeat the exact final answer you gave in the previous turn. Then on a new line write exactly: provider thread resume fixture second turn complete";
-export const TOOL_CALL_READ_ONLY_WORKSPACE_ROOT = "/tmp/claude-replay-tool_call_read_only";
-export const TOOL_CALL_READ_ONLY_PROMPT = `Read ${TOOL_CALL_READ_ONLY_WORKSPACE_ROOT}/package.json and ${TOOL_CALL_READ_ONLY_WORKSPACE_ROOT}/tsconfig.json, then answer exactly: read only tool fixture complete`;
-export const MESSAGE_STEERING_INITIAL_PROMPT =
-  "Respond with exactly: steering fixture initial response";
-export const SUBAGENT_PROMPT =
-  "Spawn 2 subagents, one to read package.json and one to read tsconfig.json";
-export const SUBAGENT_V2_NESTED_PROMPT =
-  "Spawn one subagent and tell it to spawn its own subagent, which must in turn spawn one more subagent whose only task is to reply with exactly: Hello. Each agent waits for its child and replies with exactly what the child said. Wait for your subagent, then reply with exactly what it said.";
-export const SUBAGENT_V2_PROMPT =
-  "Spawn one subagent whose only task is to reply with exactly: Hello. Wait for it to finish, then reply with exactly what it said.";
-export const SUBAGENT_V2_APPROVAL_PROMPT =
-  "Do not run any commands yourself. Spawn one subagent whose only task is to run this exact shell command: printf 'subagent approval fixture' > subagent-approval.txt and then reply with exactly: Written. Wait for it to finish, then reply with exactly what it said.";
-export const SUBAGENT_V2_NESTED_APPROVAL_PROMPT =
-  "Do not run any commands yourself. Spawn one subagent and tell it not to run any commands itself but to spawn its own subagent, whose only task is to run this exact shell command: printf 'nested approval fixture' > nested-approval.txt and then reply with exactly: Written. Each agent waits for its child and replies with exactly what the child said. Wait for your subagent, then reply with exactly what it said.";
 export const OPENCODE_SUBAGENT_PROMPT =
   "Use the task tool exactly once. Delegate to the general subagent with this prompt: Respond exactly CHILD_OK. After the task completes, respond exactly PARENT_OK.";
 export const OPENCODE_BACKGROUND_WAKE_PROMPT =
   "Use the task tool once with background set to true to delegate to the general subagent with the prompt: Respond exactly CHILD_OK. As soon as it is launched, reply exactly PARENT_OK and end your turn without waiting for it.";
-export const SUBAGENT_CONTINUE_PROMPT =
-  "Spawn one subagent and have it reply exactly: initial subagent response";
-export const SUBAGENT_CONTINUE_PARENT_PROMPT =
-  "Have the same subagent you spawned earlier reply exactly: continued subagent response";
-export const SUBAGENT_CONTINUE_CHILD_PROMPT = "Reply exactly: continued subagent response";
 export const OPENCODE2_SIMPLE_PROMPT =
   "Think carefully step by step about whether 391 is prime, showing your reasoning, then answer in one short sentence.";
 export const OPENCODE2_TOOL_CALL_PROMPT =
@@ -97,37 +71,8 @@ export const OPENCODE2_COMMAND_PROMPT = "/hello WORLD";
 export const OPENCODE2_SKILL_PROMPT = "Use $greet to say hi in three words.";
 export const TURN_INTERRUPT_PROMPT =
   "Do not answer immediately. First run the local shell command `sleep 30`, then respond with exactly: interrupt fixture should not finish naturally.";
-export const FX_SUBAGENT_STOP_PROMPT =
-  "Use exactly one subagent to create a file named stopped.txt containing STOP. Do not create the file yourself. Wait for the subagent, then reply DONE.";
-export const TURN_INTERRUPT_MID_TOOL_PROMPT =
-  "Run this exact local command: `node -e \"console.log('interrupt fixture tool started'); setTimeout(() => {}, 30000)\"`. Do not answer until it completes, then respond exactly: interrupt fixture should not finish naturally.";
-const COMMAND_OUTPUT_STREAMING_COMMAND =
-  "for i in 1 2 3 4; do printf '\\033[32mstream line %s\\033[0m\\n' $i; sleep 1; done; printf 'progress 50%%\\rprogress 100%%\\n'";
-export const COMMAND_OUTPUT_STREAMING_PROMPT = `Run this exact shell command in the foreground and wait for it to finish: \`${COMMAND_OUTPUT_STREAMING_COMMAND}\`. Then respond exactly: command output fixture complete`;
-export const TURN_INTERRUPT_RECOVERY_PROMPT =
-  "Respond with exactly: interrupt recovery fixture complete";
-export const MESSAGE_STEERING_STEER_PROMPT =
-  "Actually, respond with exactly: steering fixture observed";
-export const THREAD_ROLLBACK_FIRST_PROMPT =
-  "Respond with exactly: rollback fixture first turn complete";
-export const THREAD_ROLLBACK_SECOND_PROMPT =
-  "Respond with exactly: rollback fixture second turn complete";
-export const THREAD_ROLLBACK_AFTER_PROMPT = "Repeat the conversation verbatim.";
-export const THREAD_FORK_NATIVE_PRIOR_TURN_ALPHA_PROMPT =
-  "For this fork-boundary fixture, respond with exactly: fork boundary alpha";
-export const THREAD_FORK_NATIVE_PRIOR_TURN_BETA_PROMPT =
-  "For this fork-boundary fixture, respond with exactly: fork boundary beta";
-export const THREAD_FORK_NATIVE_PRIOR_TURN_REPEAT_PROMPT =
-  "Repeat the user-visible conversation so far verbatim. Include only user and assistant messages. Do not include hidden system/developer content.";
-export const TODO_LIST_PROMPT =
-  "Use the update_plan tool to track exactly three steps: inspect package.json, inspect tsconfig.json, report completion. Then read package.json and tsconfig.json, and answer exactly: todo list fixture complete";
 export const PLAN_QUESTIONS_PROMPT =
   "Use request_user_input to ask one multiple-choice clarifying question about whether this fixture should prefer strict schemas or UI flexibility. After receiving the answer, respond exactly: plan questions fixture complete";
-export const PROPOSED_PLAN_PROMPT =
-  "Create a short implementation plan for adding deterministic replay fixtures. Do not ask questions. Present the final plan in a proposed plan block.";
-export const WEB_SEARCH_PROMPT =
-  "Search the web for FIFA World Cup ticket pricing, then answer exactly: web search fixture complete";
-export const SKILL_INVOCATION_PROMPT = "$review README.md";
 
 export type OrchestratorFixtureInputStep =
   | {
@@ -288,15 +233,6 @@ export const OPENCODE2_MODEL_SELECTION = {
   options: [{ id: "variant", value: "high" }],
 } satisfies ModelSelection;
 
-export const READ_ONLY_ON_REQUEST_POLICY = {
-  approvalPolicy: "on-request",
-  sandboxPolicy: {
-    type: "readOnly",
-    access: { type: "fullAccess" },
-    networkAccess: false,
-  },
-} as const satisfies RuntimePolicyV2Override;
-
 export const READ_ONLY_NEVER_POLICY = {
   approvalPolicy: "never",
   sandboxPolicy: {
@@ -312,27 +248,6 @@ export const WORKSPACE_NEVER_POLICY = {
     type: "workspaceWrite",
     writableRoots: [],
     readOnlyAccess: { type: "fullAccess" },
-    networkAccess: false,
-  },
-} as const satisfies RuntimePolicyV2Override;
-
-export const RESTRICTED_GRANULAR_POLICY = {
-  approvalPolicy: {
-    granular: {
-      mcp_elicitations: true,
-      request_permissions: true,
-      rules: true,
-      sandbox_approval: true,
-      skill_approval: true,
-    },
-  },
-  sandboxPolicy: {
-    type: "readOnly",
-    access: {
-      type: "restricted",
-      includePlatformDefaults: false,
-      readableRoots: [],
-    },
     networkAccess: false,
   },
 } as const satisfies RuntimePolicyV2Override;
@@ -892,11 +807,6 @@ export function materializeFixtureInput(input: {
   });
 }
 
-/** Reads `key` from a recorded frame or payload of unknown shape. */
-export function field(value: unknown, key: string): unknown {
-  return Predicate.hasProperty(value, key) ? value[key] : undefined;
-}
-
 export function projectionFor(
   result: OrchestratorV2ScenarioResult,
   scenario: string,
@@ -1252,16 +1162,6 @@ export function assertTurnItemTypeSequence(
   );
 }
 
-export function assertVisibleTurnItemTypeSequence(
-  projection: OrchestrationV2ThreadProjection,
-  expectedTypes: ReadonlyArray<OrchestrationV2TurnItem["type"]>,
-) {
-  assert.deepEqual(
-    projection.visibleTurnItems.map((row) => row.item.type),
-    expectedTypes,
-  );
-}
-
 export function assertAssistantTextIncludes(
   projection: OrchestrationV2ThreadProjection,
   expectedText: string,
@@ -1381,20 +1281,6 @@ export function assertRuntimeRequestCounts(
   }
 }
 
-function countReplayLabelsWithPrefix(transcript: ProviderReplayTranscript, prefix: string): number {
-  return transcript.entries.filter(
-    (entry) => entry.type !== "runtime_exit" && (entry.label?.startsWith(prefix) ?? false),
-  ).length;
-}
-
-export function assertReplayLabelPrefixCount(
-  transcript: ProviderReplayTranscript,
-  prefix: string,
-  expected: number,
-) {
-  assert.equal(countReplayLabelsWithPrefix(transcript, prefix), expected);
-}
-
 export function assertRuntimeRequestKinds(
   projection: OrchestrationV2ThreadProjection,
   expectedKinds: ReadonlyArray<string>,
@@ -1419,28 +1305,6 @@ export function assertConversationMessageRoles(
   assert.deepEqual(
     projection.messages.map((message) => message.role),
     expectedRoles,
-  );
-}
-
-export function assertNoAcpClientFileOrTerminalRequests(transcript: ProviderReplayTranscript) {
-  const frames = transcript.entries.flatMap((entry) =>
-    entry.type === "runtime_exit"
-      ? []
-      : [entry.frame as { method?: unknown; params?: { clientCapabilities?: unknown } }],
-  );
-  assert.deepInclude(
-    frames.find((frame) => frame.method === "initialize")?.params?.clientCapabilities ?? {},
-    { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-    "T3 must not advertise client fs or terminals",
-  );
-  assert.deepEqual(
-    frames.flatMap((frame) =>
-      typeof frame.method === "string" && /^(fs|terminal)\//u.test(frame.method)
-        ? [frame.method]
-        : [],
-    ),
-    [],
-    "the agent must not route file or terminal work through T3",
   );
 }
 
