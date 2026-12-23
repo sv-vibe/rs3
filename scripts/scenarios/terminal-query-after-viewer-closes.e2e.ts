@@ -98,6 +98,8 @@ test(
       .poll(
         async () => {
           await first.focus();
+          // A shell that starts mid-typing keeps half a command; clear it before each try.
+          await browser.keyboard.press("Control+c");
           await browser.keyboard.type(`echo ready > '${project}/shell-ready'`);
           await browser.keyboard.press("Enter");
           return read("shell-ready");

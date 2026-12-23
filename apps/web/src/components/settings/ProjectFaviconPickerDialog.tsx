@@ -160,8 +160,9 @@ export function ProjectFaviconPickerDialog(props: {
               highlightedItemValue={activeItemValue}
               isActionsOnly={false}
               keybindings={keybindings}
-              onExecuteItem={(item) => {
-                if (item.kind !== "action" || result.isPending) return;
+              onExecuteItem={(item, fromPointer) => {
+                // While results load, the highlighted row may be stale, but a pointer picks an exact row.
+                if (item.kind !== "action" || (result.isPending && !fromPointer)) return;
                 props.onOpenChange(false);
                 void item.run();
               }}
