@@ -747,7 +747,9 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
             repository: cfg.crossRepo.repository,
             number: 9,
             title: cfg.crossRepo.previewTitle ?? "External OSS PR",
-            url: cfg.crossRepo.previewUrl ?? "https://gitlab.example.com/external/oss/-/merge_requests/9",
+            url:
+              cfg.crossRepo.previewUrl ??
+              "https://gitlab.example.com/external/oss/-/merge_requests/9",
           })
         : cfg.incrementObservedAtOnRead
           ? { ...cfg.preview, observedAt: (cfg.preview.observedAt ?? 0) + sim.counts.totalReads }

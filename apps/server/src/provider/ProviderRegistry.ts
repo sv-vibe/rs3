@@ -256,8 +256,10 @@ export function upsertProviderWorkspaceSnapshot(
 
 const shouldRetainMissingProviderModels = (provider: ServerProvider): boolean => {
   if (provider.driver !== "opencode") return !(provider.installed && provider.status === "ready");
-  return (provider.enabled && !provider.installed && provider.status === "warning") ||
-    (provider.installed && (provider.status === "error" || provider.status === "warning"));
+  return (
+    (provider.enabled && !provider.installed && provider.status === "warning") ||
+    (provider.installed && (provider.status === "error" || provider.status === "warning"))
+  );
 };
 
 const shouldRetainMissingOpenCodeMetadata = (provider: ServerProvider): boolean =>
@@ -374,12 +376,7 @@ export const mergeProviderSnapshot = (
   return {
     ...nextProvider,
     models,
-    ...(retainsReadyCatalog(
-      previousProvider,
-      nextProvider,
-      nextProvider.status,
-      models,
-    )
+    ...(retainsReadyCatalog(previousProvider, nextProvider, nextProvider.status, models)
       ? { modelsRetained: true }
       : {}),
     ...(workspaceSnapshots === undefined ? {} : { workspaceSnapshots }),
@@ -900,11 +897,7 @@ export const layer = Layer.effect(
       yield* refresh().pipe(Effect.catchCause(recoverRefreshFailure));
       const missing = yield* Effect.filter(instances, (instance) =>
         Effect.gen(function* () {
-          if (
-            !instance.enabled ||
-            !(yield* isCurrentInstance(instance))
-          )
-            return false;
+          if (!instance.enabled || !(yield* isCurrentInstance(instance))) return false;
           const snapshot = yield* instance.snapshot.getSnapshot;
           return !snapshot.installed;
         }),
@@ -1115,7 +1108,8 @@ export const layer = Layer.effect(
               if (
                 awaitingBootInstances.has(instance) &&
                 (yield* instance.snapshot.isAwaitingFirstCheck ?? Effect.succeed(false))
-              ) return;
+              )
+                return;
               yield* correlateSnapshotWithSource(source, provider).pipe(
                 Effect.flatMap(syncProvider),
               );

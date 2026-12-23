@@ -486,7 +486,10 @@ describe("workflowRunsAboutPullRequest", () => {
   const ref = { projectId: ProjectId.make("p1"), repository: "acme/app", number: 7 };
   it("names the host the pull request's address has when its reference names none", () => {
     expect(
-      workflowRunsAboutPullRequest({ ...ref, host: "" }, "https://git.acme.dev/acme/app/-/merge_requests/7"),
+      workflowRunsAboutPullRequest(
+        { ...ref, host: "" },
+        "https://git.acme.dev/acme/app/-/merge_requests/7",
+      ),
     ).toEqual({
       subject: "https://git.acme.dev/acme/app/-/merge_requests/7",
       pullRequest: { ...ref, host: "git.acme.dev" },

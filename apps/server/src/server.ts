@@ -21,10 +21,8 @@ import { EnvironmentHttpApi, type RepositoryIdentity } from "@t3tools/contracts"
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
-
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-
 
 import * as Ref from "effect/Ref";
 import * as Layer from "effect/Layer";
@@ -69,7 +67,6 @@ import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderL
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as OpenCodeRuntime from "@t3tools/provider-opencode/server/OpenCodeRuntime";
 import * as OpenCodeServerLedger from "@t3tools/provider-opencode/server/OpenCodeServerLedger";
-import * as ProviderHostLive from "./provider/ProviderHostLive.ts";
 import * as ProviderAutoUpdate from "./provider/ProviderAutoUpdate.ts";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
@@ -105,7 +102,6 @@ import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as NativeAppIconResolver from "./assets/NativeAppIconResolver.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
-import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
 import * as ProviderAdapterRegistry from "./orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as ProviderUsageLimitsIngestion from "./provider/ProviderUsageLimitsIngestion.ts";
@@ -182,7 +178,7 @@ import * as ProjectionMaintenance from "./orchestration-v2/ProjectionMaintenance
 import * as ProjectionStoreV2 from "./orchestration-v2/ProjectionStore.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { makePersistedServerRuntimeState } from "./serverRuntimeState.ts";
-import {closeNonPrivateNetworkConnections} from "./startupAccess.ts";
+import { closeNonPrivateNetworkConnections } from "./startupAccess.ts";
 import * as OrchestrationHttp from "./orchestration-v2/http.ts";
 import * as ProjectHttp from "./project/http.ts";
 import * as NetService from "@t3tools/shared/Net";
@@ -313,10 +309,7 @@ const layerHttpServer = Layer.unwrap(
           Layer.provideMerge(layerListen),
         )
       : layerListen;
-    return layerServe.pipe(
-      Layer.merge(SpawnWorker.layerServer),
-      Layer.merge(layerFileSystem),
-    );
+    return layerServe.pipe(Layer.merge(SpawnWorker.layerServer), Layer.merge(layerFileSystem));
   }),
 ).pipe(
   Layer.provide(ManagedPolicy.layer),
@@ -376,9 +369,7 @@ const layerPullRequestService = PullRequestService.layer.pipe(
 
 // Both read the one registry, so a standalone tracker connected in Settings is the same
 // instance the listing reads through.
-const layerIssueService = IssueService.layer.pipe(
-  Layer.provide(IssueTrackerRegistry.layer),
-);
+const layerIssueService = IssueService.layer.pipe(Layer.provide(IssueTrackerRegistry.layer));
 
 // One instance serves MCP link calls and refreshes snapshots on thread events.
 const layerThreadIssueService = ThreadIssueService.layer;
@@ -430,8 +421,6 @@ const layerVcs = Layer.empty.pipe(
   Layer.provideMerge(layerGitWorkflow),
   Layer.provideMerge(layerReview),
   Layer.provideMerge(layerSourceControlRepositoryService),
-  Layer.provideMerge(
-  ),
   Layer.provideMerge(layerProjectCloneTracker),
   Layer.provideMerge(
     VcsStatusBroadcaster.layer.pipe(
@@ -533,7 +522,10 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
   ),
 );
 
-const layerOrchestrationApplication = CheckpointDiffQuery.layer.pipe(Layer.provideMerge(layerCheckpointStore), Layer.provideMerge(layerOrchestrationV2Runtime));
+const layerOrchestrationApplication = CheckpointDiffQuery.layer.pipe(
+  Layer.provideMerge(layerCheckpointStore),
+  Layer.provideMerge(layerOrchestrationV2Runtime),
+);
 
 const layerThreadSettlementWorker = Layer.effectDiscard(
   ThreadSettlementService.make.pipe(Effect.flatMap((service) => service.start())),
@@ -554,7 +546,6 @@ const layerBackgroundCompactionWorker = Layer.effectDiscard(
 const layerThreadPullRequestWorker = Layer.effectDiscard(
   ThreadPullRequestService.make.pipe(Effect.flatMap((service) => service.start())),
 ).pipe(Layer.provide(layerPullRequestService));
-
 
 // The desktop app and the background service start the server again after it exits.
 const layerServerRestart = Layer.effect(
@@ -701,11 +692,8 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   Layer.provideMerge(layerRepositoryIdentityResolver),
   Layer.provideMerge(layerServerEnvironment),
   Layer.provideMerge(layerAuth),
-  Layer.provideMerge(
-    Layer.mergeAll(AssetSigner.layer, WorkspacePreviewRevisions.layer),
-  ),
+  Layer.provideMerge(Layer.mergeAll(AssetSigner.layer, WorkspacePreviewRevisions.layer)),
   Layer.provideMerge(ServerSecretStore.layer),
-
 );
 
 const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
@@ -719,11 +707,7 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   Layer.provideMerge(EventLoopMonitor.layer),
   Layer.provideMerge(layerExternalLauncher),
   Layer.provideMerge(RemoteOpenTargets.layer.pipe(Layer.provide(ProcessRunner.layer))),
-  Layer.provideMerge(
-    DirectEndpoints.layer.pipe(
-      Layer.provide(layerServerEnvironment),
-    ),
-  ),
+  Layer.provideMerge(DirectEndpoints.layer.pipe(Layer.provide(layerServerEnvironment))),
   Layer.provideMerge(ServerLifecycleEvents.layer),
   // GitVcsDriver.layer is memoized and some of its build sites live outside this file, so the
   // fetch interval goes in context here, before the first build captures it.
@@ -842,17 +826,20 @@ export const layerApplication = Layer.unwrap(
           serviceManaged: launcher.managed,
           managedPolicy: yield* ManagedPolicy.loadedPolicy(yield* ManagedPolicy.ManagedPolicy),
         });
-        yield* ownership.publish(state).pipe(Effect.catchCause(cause=>Effect.logWarning("Failed to persist server runtime state",{cause})));
+        yield* ownership
+          .publish(state)
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Failed to persist server runtime state", { cause }),
+            ),
+          );
       }),
     );
     const layerRuntimeServices = ServerRuntimeStartup.layerWithOptions({
       activate: Deferred.succeed(activation, undefined).pipe(Effect.asVoid),
       abort: (error) => Deferred.die(activation, error).pipe(Effect.asVoid),
       awaitAuxiliaryParked: Effect.all(
-        [
-          Deferred.await(runtimeStateParked),
-          Deferred.await(routesReady),
-        ],
+        [Deferred.await(runtimeStateParked), Deferred.await(routesReady)],
         { concurrency: "unbounded" },
       ).pipe(Effect.asVoid),
     }).pipe(Layer.provideMerge(layerRuntimeDependencies), Layer.provide(layerLauncher));

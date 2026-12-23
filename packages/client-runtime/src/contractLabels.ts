@@ -5,7 +5,6 @@
 import {
   isRuntimeModeAbove,
   managedCapabilityDenial as contractsManagedCapabilityDenial,
-  managedUpdatesDenial as contractsManagedUpdatesDenial,
   type ManagedPolicySummary,
   type ProjectCloneSnapshot,
   type ProjectCloneStage,
@@ -83,16 +82,6 @@ export function managedNightlyDeniedMessage(organization: string, resolve: M = m
   return resolve(
     msg`${{ organization }} manages T3 Code updates. Only stable releases can be installed.`,
   );
-}
-
-/** @public */
-export function managedUpdatesDenial(
-  summary: ManagedPolicySummary | undefined,
-  resolve: M = mSource,
-): string | undefined {
-  return summary !== undefined && contractsManagedUpdatesDenial(summary) !== undefined
-    ? managedUpdatesMessage(summary.organization, resolve)
-    : undefined;
 }
 
 /** @public */

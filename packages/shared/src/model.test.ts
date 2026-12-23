@@ -130,12 +130,8 @@ describe("applyPromptEffortPrefix", () => {
     expect(applyPromptEffortPrefix(" /review src/model.ts ", "ultrathink")).toBe(
       "/review src/model.ts",
     );
-    expect(applyPromptEffortPrefix("/security-review", "ultrathink")).toBe(
-      "/security-review",
-    );
-    expect(applyPromptEffortPrefix("/plugin:skill run", "ultrathink")).toBe(
-      "/plugin:skill run",
-    );
+    expect(applyPromptEffortPrefix("/security-review", "ultrathink")).toBe("/security-review");
+    expect(applyPromptEffortPrefix("/plugin:skill run", "ultrathink")).toBe("/plugin:skill run");
     expect(applyPromptEffortPrefix("/deploy.prod to staging", "ultrathink")).toBe(
       "/deploy.prod to staging",
     );

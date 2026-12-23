@@ -18,7 +18,7 @@ import {
 } from "@t3tools/shared/model";
 
 import type { DraftId } from "../../composerDraftStore";
-import { getProviderModelCapabilities, keepsUnavailableModelOptions } from "../../providerModels";
+import { getProviderModelCapabilities, hasRuntimeModelCatalog } from "../../providerModels";
 import {
   getReasoningTraitStep,
   type PromptUltrathink,
@@ -87,7 +87,7 @@ export function getComposerProviderState(input: ComposerProviderStateInput): Com
     promptInjectionState = "none",
     includePlanAgent,
   } = input;
-  if (keepsUnavailableModelOptions(provider, model)) {
+  if (hasRuntimeModelCatalog(provider)) {
     if (resolveSelectableModel(provider, model, models) === null) {
       const preservedOptions = modelOptions?.filter(
         (option) => includePlanAgent || option.id !== "agent" || option.value !== "plan",

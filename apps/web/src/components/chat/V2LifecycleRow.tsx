@@ -269,7 +269,6 @@ function isoOrNull(value: DateTime.Utc | null | undefined): string | null {
 function SubagentAvatar({
   driver,
   displayName,
-  iconUrl,
   accentColor,
   showBadge,
   anyInstanceBadge,
@@ -278,7 +277,6 @@ function SubagentAvatar({
 }: {
   driver?: ProviderDriverKind | undefined;
   displayName?: string | undefined;
-  iconUrl?: string | undefined;
   accentColor?: string | undefined;
   showBadge: boolean;
   anyInstanceBadge: boolean;
@@ -343,11 +341,7 @@ export function EnvironmentSubagentAvatar({
 }) {
   const providerEnvironmentId = remote?.environmentId ?? environmentId;
   const providersAtom = providersIgnoringCheckedAtAtom(providerEnvironmentId);
-  const settings = useAtomValue(serverEnvironment.settingsValueAtom(providerEnvironmentId));
-  const entries = (providers: ReadonlyArray<ServerProvider>) => {
-    const derived = deriveProviderInstanceEntries(providers);
-    return derived;
-  };
+  const entries = deriveProviderInstanceEntries;
   const providerDriver = useAtomValue(
     providersAtom,
     (providers) => providers.find((provider) => provider.instanceId === providerInstanceId)?.driver,
@@ -370,17 +364,11 @@ export function EnvironmentSubagentAvatar({
   const anyInstanceBadge = useAtomValue(providersAtom, (providers) =>
     hasInstanceBadge(entries(providers)),
   );
-  const iconUrl = useAtomValue(
-    providersAtom,
-    (providers) =>
-      providers.find((provider) => provider.instanceId === providerInstanceId)?.iconUrl,
-  );
   return (
     <SubagentAvatar
       {...props}
       driver={providerDriver ?? (remote === undefined ? driver : undefined)}
       displayName={displayName}
-      iconUrl={iconUrl}
       accentColor={accentColor}
       showBadge={showBadge}
       anyInstanceBadge={anyInstanceBadge}

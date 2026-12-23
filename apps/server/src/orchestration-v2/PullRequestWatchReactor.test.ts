@@ -423,7 +423,10 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         repository: "pingdotgg/t3code",
         number: 7,
         watching: true,
-        link: { url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/7", source: "agent" as const },
+        link: {
+          url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/7",
+          source: "agent" as const,
+        },
       };
       const watched = Effect.map(
         orchestrator.getThreadShell(threadId),

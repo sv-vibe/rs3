@@ -1,4 +1,3 @@
-
 @layer theme, base, components, utilities;
 @import "tailwindcss";
 /* The terminal surface builds its DOM with utility classes from the shared package. */

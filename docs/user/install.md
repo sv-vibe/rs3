@@ -76,9 +76,9 @@ Select a WSL distro in **Settings → Sharing & access** to run agents and proje
 
 Open **Settings → Providers** (web or desktop), select the environment, and configure your OpenCode instances. Installation and sign-in always happen on the **environment's machine**.
 
-| Provider         | Install and authenticate                                                                                                                | Guide                                     |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| **OpenCode**     | Install [OpenCode](https://opencode.ai) and run `opencode auth login`.                                                                  | [OpenCode](./providers-opencode.md)       |
+| Provider     | Install and authenticate                                               | Guide                               |
+| ------------ | ---------------------------------------------------------------------- | ----------------------------------- |
+| **OpenCode** | Install [OpenCode](https://opencode.ai) and run `opencode auth login`. | [OpenCode](./providers-opencode.md) |
 
 - **Binary path**: If a CLI isn't on the server's `PATH` (common with version managers), set **Binary path** in the provider's settings.
 - **Updates**: Click **Update now** on outdated provider cards (supports Homebrew, mise `latest`, npm/pnpm/Yarn/Bun/Volta/Vite+, or the CLI's own updater; update Nix, Chocolatey, or pinned mise installs manually).

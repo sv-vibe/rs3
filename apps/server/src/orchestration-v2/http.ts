@@ -220,7 +220,6 @@ export const layer = HttpApiBuilder.group(
           yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           return yield* answerShellSnapshot(args.query).pipe(
-            
             Effect.catch((cause) =>
               failEnvironmentInternal("orchestration_snapshot_failed", cause),
             ),
@@ -247,7 +246,6 @@ export const layer = HttpApiBuilder.group(
                 ),
               ),
             ),
-            
           );
           return HttpServerResponse.stream(body, { contentType: "application/json" });
         }),
@@ -259,7 +257,7 @@ export const layer = HttpApiBuilder.group(
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           return yield* threadManagement.getThreadTranscript(args.params.threadId).pipe(
             Effect.provideService(ServerEnvironment.ServerEnvironmentIdentity, environment),
-            
+
             Effect.catch(
               Effect.fnUntraced(function* (error) {
                 if (isThreadTranscriptTooLargeError(error)) {
@@ -382,7 +380,7 @@ export const layer = HttpApiBuilder.group(
                   ? { ...deduped, idTable: true as const }
                   : deduped;
               }),
-              
+
               Effect.catch(
                 Effect.fnUntraced(function* (cause) {
                   if (isThreadNotFound(cause))

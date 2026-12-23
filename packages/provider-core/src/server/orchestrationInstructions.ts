@@ -73,7 +73,9 @@ function isT3RuntimeBlock(text: string): boolean {
   if (rest === null) return false;
   return (
     skipSection(
-      rest.replace(/^(?:Use `t3_feedback`|`t3_feedback` reports are wanted)[^\n]*\n?/, "").trimStart(),
+      rest
+        .replace(/^(?:Use `t3_feedback`|`t3_feedback` reports are wanted)[^\n]*\n?/, "")
+        .trimStart(),
       "<workspace_folders>",
       "</workspace_folders>",
     ) === ""

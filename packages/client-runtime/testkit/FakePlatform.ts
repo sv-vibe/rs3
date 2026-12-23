@@ -375,7 +375,6 @@ export const makeInMemoryStorage = (): InMemoryStorage => {
         }),
       );
 
-
       const cacheStore = Layer.succeed(
         Persistence.EnvironmentCacheStore,
         Persistence.EnvironmentCacheStore.of({
@@ -519,7 +518,6 @@ export interface FakePlatform {
   readonly setPlatformRegistrations: (
     registrations: ReadonlyArray<PlatformConnectionRegistration>,
   ) => Effect.Effect<void>;
-  readonly setDeviceId: (deviceId: string | null) => void;
   readonly setPrimaryBearerToken: (token: string | null) => void;
   readonly appState: AppStateSource & { readonly set: (state: string) => void };
   readonly ssh: {
@@ -580,7 +578,6 @@ export const makeFakePlatform = Effect.fn("ClientTestkit.makeFakePlatform")(func
     ReadonlyArray<PlatformConnectionRegistration>
   >(options.initialPlatformRegistrations ?? []);
 
-  let deviceId: string | null = "device-1";
   let primaryBearerToken: string | null = null;
 
   let currentAppState = "active";
@@ -679,9 +676,6 @@ export const makeFakePlatform = Effect.fn("ClientTestkit.makeFakePlatform")(func
     emitWakeup: (wakeup) => PubSub.publish(wakeupsPubSub, wakeup),
     setPlatformRegistrations: (registrations) =>
       SubscriptionRef.set(platformRegistrationsRef, registrations),
-    setDeviceId: (next) => {
-      deviceId = next;
-    },
     setPrimaryBearerToken: (token) => {
       primaryBearerToken = token;
     },

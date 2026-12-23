@@ -323,7 +323,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
 it.layer(NodeServices.layer)("boot service install", (it) => {
   it.effect("refuses an incompatible runtime before stopping or replacing the service", () =>
     Effect.gen(function* () {
-      const {service,fs,baseDir,statePath}=yield* makeHarness();
+      const { service, fs, baseDir, statePath } = yield* makeHarness();
       yield* service.install();
       const state = yield* fs.readFileString(statePath);
       const path = yield* Path.Path;
@@ -747,7 +747,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
 
   it.effect("pauses only this home's running service for maintenance, even when it fails", () =>
     Effect.gen(function* () {
-      const {service,commands,control,makeService}=yield* makeHarness();
+      const { service, commands, control, makeService } = yield* makeHarness();
       yield* service.install();
       const failure = yield* service
         .withStopped(Effect.failSync(() => (control.active ? "running" : "repair failed")))
@@ -888,14 +888,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     "queues an in-service restart without stopping the caller, even on handoff failure",
     () =>
       Effect.gen(function* () {
-        const {
-          service,
-          fs,
-          statePath,
-          commands,
-          control,
-          makeService,
-        } = yield* makeHarness();
+        const { service, fs, statePath, commands, control, makeService } = yield* makeHarness();
         const plan = yield* service.install();
         const state = yield* fs.readFileString(statePath);
         const marker = `${plan.baseDir}/runtime/${SERVICE_RESTART_PENDING_FILE}`;
@@ -972,7 +965,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
 
   it.effect("installs, reports current state, and uninstalls on macOS", () =>
     Effect.gen(function* () {
-      const {service,fs,baseDir,statePath,commands,timeouts,control}=
+      const { service, fs, baseDir, statePath, commands, timeouts, control } =
         yield* makeHarness("darwin");
       const path = yield* Path.Path;
       const launcherDir = path.join(baseDir, "runtime", "launcher");
@@ -1220,14 +1213,8 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
 
   it.effect("hands an in-service install and restart to Task Scheduler on Windows", () =>
     Effect.gen(function* () {
-      const {
-        service,
-        fs,
-        statePath,
-        commands,
-        control,
-        makeService,
-      } = yield* makeHarness("win32");
+      const { service, fs, statePath, commands, control, makeService } =
+        yield* makeHarness("win32");
       const plan = yield* service.install();
       const inside = yield* makeService(undefined, "1.2.4", undefined, true);
       const handoff = [
@@ -1243,7 +1230,6 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       expect(
         yield* fs.readFileString(`${plan.baseDir}/runtime/${SERVICE_RESTART_PENDING_FILE}`),
       ).toBe("1.2.4\n");
-
 
       commands.length = 0;
       expect(yield* inside.restart).toBe("queued");

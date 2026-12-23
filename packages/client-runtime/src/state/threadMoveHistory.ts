@@ -1,7 +1,12 @@
 import type { OrchestrationV2ThreadShell, ScopedThreadRef } from "@t3tools/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
-import { lazyScopedThreadKeySet, parseScopedThreadKey, scopedThreadKey, scopeThreadRef } from "../environment/scoped.ts";
+import {
+  lazyScopedThreadKeySet,
+  parseScopedThreadKey,
+  scopedThreadKey,
+  scopeThreadRef,
+} from "../environment/scoped.ts";
 import { type EnvironmentCatalogState, environmentTurnedOff } from "./connections.ts";
 import type { EnvironmentThreadShell } from "./models.ts";
 
@@ -65,4 +70,3 @@ export const threadHandoffClosesComposer = (
   handoff: ThreadHandoff | null | undefined,
 ): handoff is Extract<ThreadHandoff, { state: "departing" | "departed" }> =>
   handoff?.state === "departing" || handoff?.state === "departed";
-

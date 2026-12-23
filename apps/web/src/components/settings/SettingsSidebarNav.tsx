@@ -1,12 +1,4 @@
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentType,
-  type KeyboardEvent,
-} from "react";
+import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import {
   CircleAlertIcon,
@@ -44,7 +36,6 @@ import { Kbd } from "../ui/kbd";
 import { PickerRowContent } from "../ui/picker-row-content";
 import {
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarMenu,
   SidebarMenuButton,

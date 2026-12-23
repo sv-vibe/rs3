@@ -1,14 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import type {
   EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
   ScopedProjectRef,
   ServerConfig,
   ServerProvider,
 } from "@t3tools/contracts";
 
-import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   isAtomCommandInterrupted,
@@ -17,31 +15,19 @@ import {
 import {
   AuthProvidersManageScope,
   AuthTerminalOperateScope,
-  CommandId,
-  AuthOrchestrationOperateScope,
   isManagedDriverAllowed,
   ProviderDriverKind,
   ThreadId,
-  withProviderUsageAccess,
 } from "@t3tools/contracts";
 import { Link, useBlocker } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  FolderSearchIcon,
-  PlusIcon,
-  SmartphoneIcon,
-  TerminalIcon,
-} from "lucide-react";
-import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
-import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
+import { TerminalIcon } from "lucide-react";
+import { T, useGT, useMessages, Var, plural, part } from "gt-react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
-import { MOBILE_APP_URL } from "../../branding";
 import { isElectron } from "../../env";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { usePersistEnvironmentProviderInstanceMutation } from "../../hooks/useSettings";
@@ -53,22 +39,15 @@ import { resolveOnboardingProviderLoginCommand } from "../../onboarding/provider
 import {
   groupWelcomeAgents,
   isBrokenVersion,
-  isFirstClassAgentDriver,
   turnedOnInstance,
   welcomeAgentState,
 } from "../../onboarding/welcomePage.logic";
-import { newProjectId, randomUUID } from "../../lib/utils";
-import { readProjects, useProjects, waitForProject } from "../../state/entities";
+import { randomUUID } from "../../lib/utils";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../../state/environments";
-import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
+import { useManagedPolicy } from "../../state/managedPolicy";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { projectEnvironment } from "../../state/projects";
 import { environmentProvidersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
-import {
-  readEnvironmentScope,
-  useEnvironmentScope,
-  useEnvironmentsWithScope,
-} from "../../state/session";
+import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { terminalEnvironment } from "../../state/terminal";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -76,35 +55,22 @@ import { getProviderSummary } from "../settings/providerStatus";
 import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog";
 import { useDesktopCliCommand } from "../settings/CliCommandSettingsRow";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
-import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { AgentRowLayout, ReadyMark, RowIcon } from "./WelcomeAgentSetup";
 import { Button, InlineButton } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { QRCodeSvg } from "../ui/qr-code";
-import { ScrollArea } from "../ui/scroll-area";
 import { SidebarInset } from "../ui/sidebar";
 import { toastManager } from "../ui/toast";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { cn } from "../../lib/utils";
-import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const AGENT_ONBOARDING_THREAD_ID = ThreadId.make("onboarding-agent-setup");
 export function WelcomePage({
   environmentId,
   onDone,
   onCancel,
-  reviewProjects = false,
-  setupInstanceId,
 }: {
   readonly environmentId: EnvironmentId;
   readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
-  // Leaves without importing or finishing setup, such as back to Settings.
+  // Leaves without finishing setup, such as back to Settings.
   readonly onCancel?: (() => void) | undefined;
-  readonly reviewProjects?: boolean;
-  // An agent to start setting up on arrival, such as from a chat banner's Set up button.
-  readonly setupInstanceId?: ProviderInstanceId | undefined;
 }) {
   const environments = useEnvironmentIdentities();
   const gt = useGT();
@@ -113,9 +79,7 @@ export function WelcomePage({
     gt`this computer`;
   const { readyCount } = useWelcomeAgents(environmentId);
   const agentReady = readyCount > 0;
-  // Projects and the phone wait for an agent, unless Settings opened the page to import projects.
-  const projectsOpen = agentReady || reviewProjects;
-  // The phone and `t3` on PATH belong to the primary computer, so only it offers them.
+  // `t3` on PATH belongs to the primary computer, so only it offers it.
   const isPrimary = usePrimaryEnvironmentId() === environmentId;
 
   const [isStarting, setIsStarting] = useState(false);
@@ -131,7 +95,7 @@ export function WelcomePage({
       });
       return true;
     },
-    // Electron cancels a quit silently when unload is blocked. A later visit resumes the import.
+    // Electron cancels a quit silently when unload is blocked.
     enableBeforeUnload: false,
   });
   const finishingPromiseRef = useRef<Promise<boolean> | null>(null);
@@ -206,19 +170,14 @@ export function WelcomePage({
         {isElectron ? <WorkspacePageHeader electron /> : null}
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
           <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-12 pb-8 sm:pt-20">
-            <AgentsSection
-              environmentId={environmentId}
-              label={label}
-              isPrimary={isPrimary}
-              setupInstanceId={setupInstanceId}
-            />
+            <AgentsSection environmentId={environmentId} label={label} isPrimary={isPrimary} />
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               <span />
               <div className="flex items-center gap-3">
                 {onCancel === undefined ? null : (
                   <InlineButton tone="muted" disabled={isStarting} onClick={onCancel}>
-                    <T context="verb, leaves without importing">Back</T>
+                    <T context="verb, leaves without finishing setup">Back</T>
                   </InlineButton>
                 )}
                 {agentReady ? null : (
@@ -238,7 +197,7 @@ export function WelcomePage({
   );
 }
 
-/** A bright first sentence and a muted second one, as on the phone's Welcome. */
+/** A bright first sentence and a muted second one. */
 function WelcomeHeadline({
   readyCount,
   label,
@@ -356,17 +315,14 @@ function AgentsSection({
   environmentId,
   label,
   isPrimary,
-  setupInstanceId,
 }: {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   readonly isPrimary: boolean;
-  readonly setupInstanceId: ProviderInstanceId | undefined;
 }) {
-  const { serverConfig, checking, readyCount, firstClass, found, available } =
+  const { serverConfig, readyCount, firstClass, found, available } =
     useWelcomeAgents(environmentId);
   const gt = useGT();
-  const m = useMessages();
   const managedPolicy = useManagedPolicy(environmentId);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,

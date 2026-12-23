@@ -152,6 +152,7 @@ function baseProps(): Omit<TimelineProps, "timelineEntries"> {
     routeThreadKey: `environment-local:thread-${Math.random().toString(36).slice(2)}`,
     onOpenThread: () => {},
     onForkFromRun: async () => {},
+    onReplyToResponse: () => true,
     supportsConversationRollback: false,
     onRevertToTurnCount: () => {},
     isRevertingCheckpoint: false,

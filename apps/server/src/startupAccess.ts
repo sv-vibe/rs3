@@ -311,9 +311,7 @@ export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (o
   readonly serviceManaged: boolean;
 }) {
   if (!options.serviceManaged) {
-    return formatHeadlessServeOutput(
-      yield* issueHeadlessServeAccessInfo(),
-    );
+    return formatHeadlessServeOutput(yield* issueHeadlessServeAccessInfo());
   }
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const pairCommand =

@@ -1,4 +1,3 @@
-import * as NodeURL from "node:url";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
@@ -18,11 +17,9 @@ import {
   type ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -68,7 +65,6 @@ const delegatedPrompt = "Inspect the delegated API boundary and return the resul
 const delegatedResult = "Delegated API boundary inspected.";
 const cancellationPrompt = "Remain active until the parent cancels this delegated task.";
 const queuedFollowupPrompt = "Complete the queued follow-up and return the final result.";
-const queuedFollowupResult = "Queued delegated follow-up completed.";
 const decodeThreadRead = Schema.decodeUnknownEffect(OrchestratorMcpThreadReadResult);
 const longFollowupResult = "Long delegated follow-up line. ".repeat(1_500);
 
@@ -116,7 +112,14 @@ describe("orchestrator MCP toolkit", () => {
       const result = longFollowupResult;
       const cwd = yield* checkpointWorkspace("delegated-task-status");
       const captured = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
-      const layerAdapterRegistry = ProviderAdapterRegistry.layerSingle(makeCapturingTestAdapter(captured, { modelSelection: opencodeSelection, response: text => text.includes(queuedFollowupPrompt) ? result : delegatedResult, holdTurn: Effect.never, shouldHold: text => text.includes(parentPrompt) || text.includes(cancellationPrompt) }));
+      const layerAdapterRegistry = ProviderAdapterRegistry.layerSingle(
+        makeCapturingTestAdapter(captured, {
+          modelSelection: opencodeSelection,
+          response: (text) => (text.includes(queuedFollowupPrompt) ? result : delegatedResult),
+          holdTurn: Effect.never,
+          shouldHold: (text) => text.includes(parentPrompt) || text.includes(cancellationPrompt),
+        }),
+      );
       const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
       const layerConfig = ServerConfig.layerTest(process.cwd(), {
         prefix: "t3-orchestrator-mcp-toolkit-",

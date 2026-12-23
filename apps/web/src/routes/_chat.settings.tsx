@@ -59,10 +59,9 @@ function SettingsScopeBoundary({ pathname, children }: { pathname: string; child
     select: (location) => (location.pathname === pathname ? location.hash : ""),
   });
   const searchTarget = getSettingsSearchTargetScope(hash);
-  const targetAvailability =
-    (searchTarget?.requiresThreadAutoSettlement
-      ? getThreadAutoSettlementSearchAvailability(environments, scope)
-      : null);
+  const targetAvailability = searchTarget?.requiresThreadAutoSettlement
+    ? getThreadAutoSettlementSearchAvailability(environments, scope)
+    : null;
   if (
     scope.kind !== "unavailable" &&
     !configPending &&
@@ -183,10 +182,7 @@ function SettingsRouteLayout() {
   return (
     <SettingsScopeProvider
       search={rawSearch}
-      singleEnvironment={
-        pathname === "/settings/providers" ||
-        pathname === "/settings/tools"
-      }
+      singleEnvironment={pathname === "/settings/providers" || pathname === "/settings/tools"}
       deviceOnly={SETTINGS_DEVICE_ONLY_PATHS.has(pathname)}
       onChange={(next) => {
         // Send every axis so retain middleware recognizes "all" as an explicit target.

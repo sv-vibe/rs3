@@ -471,8 +471,9 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
       accentColor: previous.accentColor ?? next.accentColor,
       environments,
       sourceLabel: environments.length > 0 ? null : (previous.sourceLabel ?? next.sourceLabel),
-      redeem:
-        (creditSource ? creditSource.redeem : (winner.redeem ?? previous.redeem ?? next.redeem)),
+      redeem: creditSource
+        ? creditSource.redeem
+        : (winner.redeem ?? previous.redeem ?? next.redeem),
       limits: {
         ...winner.limits,
         ...(creditSource?.limits.resetCredits
@@ -1164,7 +1165,7 @@ export function collectProviderUsageLimits(
     usage: { provider, limits },
     credits,
   } of native) {
-    const shownCredits=credits?.limits.resetCredits;
+    const shownCredits = credits?.limits.resetCredits;
     const orderedLimits = withOrderedWindows(provider.driver, limits);
     accounts.push({
       id: provider.instanceId,
@@ -1172,7 +1173,7 @@ export function collectProviderUsageLimits(
       label: `${provider.displayName?.trim() || String(provider.driver)} [${provider.instanceId}]`,
       ...(provider.auth.label ? { plan: provider.auth.label } : {}),
       instanceId: provider.instanceId,
-      resetCreditInput:{instanceId:credits?.provider.instanceId ?? provider.instanceId},
+      resetCreditInput: { instanceId: credits?.provider.instanceId ?? provider.instanceId },
       ...(provider.displayName ? { displayName: provider.displayName } : {}),
       ...(provider.accentColor ? { accentColor: provider.accentColor } : {}),
       ...(provider.auth.email ? { email: provider.auth.email } : {}),

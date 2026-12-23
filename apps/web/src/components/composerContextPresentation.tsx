@@ -404,10 +404,7 @@ function ComposerThreadContextChip(props: { record: ThreadContextRecord }) {
   return (
     <ThreadContextChip
       record={props.record}
-      unreadable={
-        environmentId !== null &&
-        props.record.environmentId !== environmentId
-      }
+      unreadable={environmentId !== null && props.record.environmentId !== environmentId}
     />
   );
 }

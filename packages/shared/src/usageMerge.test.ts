@@ -288,10 +288,7 @@ describe("mergeUsage", () => {
     const known = summary([bucket()], [{ provider: "claude", hostId: "mac", homePath: "/a" }]);
     const decoded = decodeSummary({
       ...known,
-      buckets: [
-        ...known.buckets,
-        { ...bucket(), provider: "future-provider" },
-      ],
+      buckets: [...known.buckets, { ...bucket(), provider: "future-provider" }],
       sources: [
         ...known.sources,
         {

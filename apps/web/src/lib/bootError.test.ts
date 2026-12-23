@@ -2,9 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { type BootErrorEnvironment, buildErrorReport } from "./bootError";
 
-
-
-
 const environment: BootErrorEnvironment = {
   version: "0.1.3-nightly.20261026.3707",
   channel: "nightly",

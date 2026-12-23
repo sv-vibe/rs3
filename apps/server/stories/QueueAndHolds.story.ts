@@ -5,7 +5,10 @@ import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 
 const codexModel = { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.4" };
 const altModel = { instanceId: ProviderInstanceId.make("codex_alt"), model: "gpt-5.5" };
-const claudeModel = { instanceId: ProviderInstanceId.make("alternate"), model: "claude-sonnet-4-6" };
+const claudeModel = {
+  instanceId: ProviderInstanceId.make("alternate"),
+  model: "claude-sonnet-4-6",
+};
 
 describe("Spec: Queue and Holds", () => {
   it.effect.each(["provider_error", "usage_limit"] as const)(

@@ -1,4 +1,3 @@
-
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -1759,18 +1758,15 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       (yield* launchdJobState) !== "unloaded"
     ) {
       const domainTarget = `gui/${uid}`;
-      yield* handOffToLaunchAgent(
-        [
-          "/bin/sh",
-          "-c",
-          LAUNCHD_RELOAD_SCRIPT,
-          "_",
-          `${domainTarget}/${BOOT_SERVICE_LAUNCHD_LABEL}`,
-          domainTarget,
-          unitPath,
-        ],
-
-      );
+      yield* handOffToLaunchAgent([
+        "/bin/sh",
+        "-c",
+        LAUNCHD_RELOAD_SCRIPT,
+        "_",
+        `${domainTarget}/${BOOT_SERVICE_LAUNCHD_LABEL}`,
+        domainTarget,
+        unitPath,
+      ]);
       return "queued" as const;
     }
     // Writes no state, and the launcher lets an update transition in flight

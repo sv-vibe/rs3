@@ -1626,7 +1626,6 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-
   const desktopBridge = window.desktopBridge;
   if (desktopBridge?.chooseCustomFrontend && desktopBridge.restoreBundledFrontend) {
     const { chooseCustomFrontend, restoreBundledFrontend } = desktopBridge;
@@ -1812,7 +1811,6 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
-
 
   if (activeThread !== null) {
     const thread = activeThread;
@@ -2005,7 +2003,6 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
-
 
   if (workflowsReachable) {
     actionItems.push({

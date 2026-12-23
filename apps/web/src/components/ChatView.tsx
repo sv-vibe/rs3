@@ -309,7 +309,12 @@ import {
   resolveProvidersForCwd,
 } from "@t3tools/client-runtime/providerSkills";
 import { chatGitStatusAtom, NO_CHAT_GIT_STATUS_ATOM, vcsEnvironment } from "../state/vcs";
-import { useEnvironmentLabel, useEnvironmentProvidersIgnoringCheckedAt, useEnvironments, usePrimaryEnvironment } from "../state/environments";
+import {
+  useEnvironmentLabel,
+  useEnvironmentProvidersIgnoringCheckedAt,
+  useEnvironments,
+  usePrimaryEnvironment,
+} from "../state/environments";
 import {
   resolveThreadDetailRef,
   useProject,
@@ -1823,8 +1828,7 @@ export default function ChatView(props: ChatViewProps) {
           plans: serverProjection.plans,
         }),
   };
-  const needsChatViewWorkEntries =
-    timelineAnchorMessageId !== null;
+  const needsChatViewWorkEntries = timelineAnchorMessageId !== null;
   // ThreadTimeline derives the full work log. ChatView only needs work rows for scroll
   // anchoring and feedback placement; otherwise keep user messages and question cards (for answer folding).
   const serverTimelineRows = serverVisibleTurnItems.filter(
@@ -3663,10 +3667,7 @@ export default function ChatView(props: ChatViewProps) {
     !activePendingUserInput;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- switches the draft to local mode, then resends the waiting message once sending is idle
   useEffect(() => {
-    if (
-      !workLocallyResendReady ||
-      sendInFlightRef.current
-    ) {
+    if (!workLocallyResendReady || sendInFlightRef.current) {
       return;
     }
     if (sendEnvMode !== "local") {
@@ -3678,7 +3679,6 @@ export default function ChatView(props: ChatViewProps) {
     composerDraftTarget,
     resendAfterWorkLocallyStable,
     sendInFlightRef,
-    routeThreadKey,
     sendEnvMode,
     setDraftThreadContext,
     workLocallyResendReady,
@@ -4293,11 +4293,11 @@ export default function ChatView(props: ChatViewProps) {
                                         ? gt`Preparing machine`
                                         : isRevertingCheckpoint
                                           ? gt`Rewinding conversation`
-                                            : threadDetailLoading
-                                              ? gt`Messages loading`
-                                              : worktreeSetupBlocksSend
-                                                ? gt`Preparing worktree`
-                                                : projectCloneSendBlockReason))
+                                          : threadDetailLoading
+                                            ? gt`Messages loading`
+                                            : worktreeSetupBlocksSend
+                                              ? gt`Preparing worktree`
+                                              : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}

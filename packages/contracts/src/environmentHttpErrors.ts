@@ -70,4 +70,3 @@ export class EnvironmentHttpInternalServerError extends Schema.TaggedError<Envir
     return HttpServerResponse.schemaJson(EnvironmentHttpInternalServerError)(this, { status: 500 });
   }
 }
-

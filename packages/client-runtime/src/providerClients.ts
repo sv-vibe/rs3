@@ -1,7 +1,4 @@
-import {
-  isProviderDriverKind,
-  ProviderDriverKind,
-} from "@t3tools/contracts";
+import { isProviderDriverKind, ProviderDriverKind } from "@t3tools/contracts";
 import { makeProviderClientRegistry, type ProviderIcon } from "@t3tools/provider-core/client";
 import { modelShortName } from "@t3tools/provider-core/modelShortName";
 import { openCodeClient } from "@t3tools/provider-opencode/client";
@@ -38,9 +35,7 @@ export const xaiIcon: ProviderIcon = {
   ],
 };
 
-export const providerClients = makeProviderClientRegistry([
-  openCodeClient,
-]);
+export const providerClients = makeProviderClientRegistry([openCodeClient]);
 
 export function getProviderClient(driver: string | null | undefined) {
   return isProviderDriverKind(driver) ? providerClients.get(driver) : undefined;

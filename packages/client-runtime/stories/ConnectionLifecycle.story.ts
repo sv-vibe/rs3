@@ -6,7 +6,6 @@ import * as Story from "../testkit/story/Story.ts";
 const { Auth, Connection } = Story;
 
 describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
-
   it.effect(
     "diagnoses direct-header WebSocket handshake failures via ws-ticket probe, stays idle while blocked, and recovers on network-changed",
     () => {

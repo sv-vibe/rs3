@@ -1,10 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import {
-  type EnvironmentMachineKind,
-  ExecutionEnvironmentDescriptor,
-} from "./environment.ts";
-import {ServerAuthDescriptor} from "./auth.ts";
+import { type EnvironmentMachineKind, ExecutionEnvironmentDescriptor } from "./environment.ts";
+import { ServerAuthDescriptor } from "./auth.ts";
 import {
   ForwardCompatibleArray,
   IsoDateTime,

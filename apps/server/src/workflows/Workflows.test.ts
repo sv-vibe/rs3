@@ -1627,7 +1627,13 @@ it.effect(
           // Asked three times on its issue's thread, the step touched the issue once.
           assert.deepStrictEqual(
             detail.references.map(({ key, steps, origin }) => ({ key, steps, origin })),
-            [{ key: "https://gitlab.main.test/me/app/-/issues/9", steps: ["write"], origin: "step" }],
+            [
+              {
+                key: "https://gitlab.main.test/me/app/-/issues/9",
+                steps: ["write"],
+                origin: "step",
+              },
+            ],
           );
           const [question] = yield* workflows.questions;
           // The agent whose work raised the question is one click from it.
@@ -2300,10 +2306,6 @@ it.effect("two agents run side by side, and one past its time limit is stopped",
     );
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
-
-
-
-
 
 it.effect("cancelling a run stops its agent, and a turn a person stopped is not tried again", () =>
   Effect.gen(function* () {

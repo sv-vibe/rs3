@@ -1,6 +1,5 @@
 import { AddProviderInstanceDialog } from "./AddProviderInstanceDialog";
-import { EnvironmentId, ProviderDriverKind } from "@t3tools/contracts";
-import { userEvent } from "vite-plus/test/browser";
+import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -39,14 +38,6 @@ vi.mock(import("../ui/toast"), async (original) => {
 });
 const remoteEnvironmentId = EnvironmentId.make("remote-device");
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
-
 const dialog = () => (
   <AddProviderInstanceDialog
     open
@@ -63,17 +54,6 @@ function button(label: string) {
   return found!;
 }
 const click = (label: string) => act(async () => button(label).click());
-const input = (selector: string) => {
-  const found = document.querySelector<HTMLInputElement>(selector);
-  expect(found, selector).not.toBeNull();
-  return found!;
-};
-async function type(selector: string, value: string) {
-  await userEvent.fill(input(selector), value);
-  await act(async () => input(selector).blur());
-}
-const signInStep = () => document.querySelector('[aria-label="Sign-in step"]');
-
 function setup() {
   actions.canManageProviders = true;
   actions.toast.mockReset();

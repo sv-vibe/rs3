@@ -113,5 +113,4 @@ describe("SidebarHostPressureWarning", () => {
     await screen.rerender(<SidebarProvider key="returned">{warning}</SidebarProvider>);
     await expect.element(trigger).toBeVisible();
   });
-
 });

@@ -6,7 +6,6 @@ import {
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import { msg } from "gt-i18n";
 
-
 export const FORK_UNAVAILABLE = msg("Cannot fork from the last response.");
 
 /** History can load after navigation or another edit. Only consume the original command. */

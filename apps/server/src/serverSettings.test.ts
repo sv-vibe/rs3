@@ -94,7 +94,6 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
-
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -298,8 +297,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           observability: { otlpTracesUrl: tracesUrl, otlpMetricsUrl: metricsUrl },
         });
 
-        const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
-        });
+        const client = ServerSettingsModule.redactServerSettingsForClient(saved, {});
         assert.notInclude(JSON.stringify(client), "otlp-password");
         assert.notInclude(JSON.stringify(client), "otlp-key");
         assert.equal(client.observability.otlpMetricsUrl, metricsUrl);
@@ -449,7 +447,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
       const next = yield* serverSettings.updateSettings({
         providerInstances: {
-          [ProviderInstanceId.make("opencode_work")]: {driver:ProviderDriverKind.make("opencode"),enabled:true},
+          [ProviderInstanceId.make("opencode_work")]: {
+            driver: ProviderDriverKind.make("opencode"),
+            enabled: true,
+          },
           [ProviderInstanceId.make("opencode")]: {
             driver: ProviderDriverKind.make("opencode"),
             enabled: false,
@@ -485,7 +486,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const settings = yield* serverSettings.getSettings;
 
       assert.deepEqual(settings.providerInstances, {
-        ...Object.fromEntries(["cursor","grok","opencode"].map(driver=>[driver,{driver:ProviderDriverKind.make(driver),enabled:false,config:{}}])),
+        ...Object.fromEntries(
+          ["cursor", "grok", "opencode"].map((driver) => [
+            driver,
+            { driver: ProviderDriverKind.make(driver), enabled: false, config: {} },
+          ]),
+        ),
         [ProviderInstanceId.make("codex")]: {
           driver: ProviderDriverKind.make("codex"),
           config: { binaryPath: "/opt/guard/bin/codex" },
@@ -656,8 +662,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         "serverPassword",
         "legacy-password",
       );
-      const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
-      });
+      const client = ServerSettingsModule.redactServerSettingsForClient(saved, {});
       for (const value of ["legacy-api-key", "legacy-password"]) {
         assert.notInclude(yield* fs.readFileString(config.settingsPath), value);
         assert.notInclude(JSON.stringify(client), value);
@@ -730,8 +735,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         const raw = yield* fileSystem.readFileString(serverConfig.settingsPath);
         assert.notInclude(raw, "env-token");
         assert.notInclude(raw, "project-token");
-        const forClient = ServerSettingsModule.redactServerSettingsForClient(saved, {
-        });
+        const forClient = ServerSettingsModule.redactServerSettingsForClient(saved, {});
         assert.deepEqual(envVars(forClient, "env"), [
           { name: "SUPABASE_ACCESS_TOKEN", value: "", sensitive: true, valueRedacted: true },
           { name: "READ_ONLY", value: "true", sensitive: false },
@@ -786,8 +790,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         yield* fileSystem.readFileString(serverConfig.settingsPath),
         "oauth-secret",
       );
-      const forClient = ServerSettingsModule.redactServerSettingsForClient(saved, {
-      });
+      const forClient = ServerSettingsModule.redactServerSettingsForClient(saved, {});
       assert.deepEqual(secretOf(forClient), { value: "", sensitive: true, valueRedacted: true });
 
       // Sending the redacted server back keeps the secret.
@@ -845,8 +848,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         `mcp-env-${Buffer.from(server).toString("base64url")}-env-${Buffer.from(variable).toString("base64url")}`;
       assert.isTrue(Option.isNone(yield* secrets.get(secretName("supabase", "SUPABASE_TOKEN"))));
       assert.isTrue(Option.isSome(yield* secrets.get(secretName("db", "SUPABASE_ACCESS_TOKEN"))));
-      const forClient = ServerSettingsModule.redactServerSettingsForClient(renamed, {
-      });
+      const forClient = ServerSettingsModule.redactServerSettingsForClient(renamed, {});
       const echoed = forClient.mcpServers.db?.transport;
       assert.notProperty(echoed?.type === "stdio" ? echoed.env[0] : {}, "storedAs");
     }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
@@ -978,8 +980,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.equal(yield* fileSystem.readFileString(serverConfig.settingsPath), file);
 
         // A client sees the header and client secret redacted; saving that view keeps their values.
-        const forClient = ServerSettingsModule.redactServerSettingsForClient(settings, {
-        });
+        const forClient = ServerSettingsModule.redactServerSettingsForClient(settings, {});
         const headers = (server: (typeof settings.mcpServers)[string] | undefined) =>
           server?.transport.type === "http" ? server.transport.headers : [];
         const clientSecret = (server: (typeof settings.mcpServers)[string] | undefined) =>
@@ -1009,16 +1010,19 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const config = yield* ServerConfig.ServerConfig;
       const fs = yield* FileSystem.FileSystem;
       const service = yield* ServerSettingsModule.ServerSettingsService;
-      yield* fs.writeFileString(config.settingsPath, JSON.stringify({
-        github: { tokens: { "github.com": "legacy" } },
-        bitbucket: { accessToken: "legacy" },
-        githubStarPromptDismissed: true,
-        sourceControlHosts: {
-          github: { tokens: { "github.com": "private" } },
-          gitlab: { hosts: {} },
-        },
-        defaultAutoPull: false,
-      }));
+      yield* fs.writeFileString(
+        config.settingsPath,
+        JSON.stringify({
+          github: { tokens: { "github.com": "legacy" } },
+          bitbucket: { accessToken: "legacy" },
+          githubStarPromptDismissed: true,
+          sourceControlHosts: {
+            github: { tokens: { "github.com": "private" } },
+            gitlab: { hosts: {} },
+          },
+          defaultAutoPull: false,
+        }),
+      );
       const loaded = yield* service.getSettings;
       assert.deepEqual(loaded.sourceControlHosts, { gitlab: { hosts: {} } });
       assert.isFalse(loaded.defaultAutoPull);
@@ -1430,10 +1434,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           })
           .pipe(Effect.flip);
         assert.equal(rejected.operation, "use-disallowed-provider");
-        assert.equal(
-          rejected.message,
-          "Example Corp's policy does not allow the cursor provider.",
-        );
+        assert.equal(rejected.message, "Example Corp's policy does not allow the cursor provider.");
         // Switching it on for one project is enabling it too.
         const perProject = yield* service
           .updateSettings({
@@ -1497,10 +1498,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           })
           .pipe(Effect.flip);
         assert.equal(lockedBinary.operation, "write-managed-setting");
-        assert.equal(
-          lockedBinary.managedSetting,
-          "providerInstances.opencode.config.binaryPath",
-        );
+        assert.equal(lockedBinary.managedSetting, "providerInstances.opencode.config.binaryPath");
         const lockedVariable = yield* service
           .updateProviderInstance({
             operation: "upsert",

@@ -6,15 +6,15 @@ See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL h
 
 ## Running and connecting
 
-| Command                  | Description                                                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `t3 [path]` / `t3 start` | Start a foreground server and open the web app (optionally in a project directory).                                              |
-| `t3 serve`               | Start the server without opening a browser (`--lan`, `--host`, `--port`, `--base-dir`).                                          |
-| `t3 app [path]`          | Open a directory as a project/thread in the running desktop app.                                                                 |
+| Command                  | Description                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `t3 [path]` / `t3 start` | Start a foreground server and open the web app (optionally in a project directory).                  |
+| `t3 serve`               | Start the server without opening a browser (`--lan`, `--host`, `--port`, `--base-dir`).              |
+| `t3 app [path]`          | Open a directory as a project/thread in the running desktop app.                                     |
 | `t3 up`                  | Interactive setup for remote access over LAN plus background service (`--lan`, `--no-lan`, `--yes`). |
-| `t3 status`              | Show how other devices can reach this host (`--json`).                                                                           |
-| `t3 pair`                | Generate a one-time pairing URL / QR code (`--scope <scope>`).                                                                   |
-| `t3 mcp url`             | Print the running host’s MCP endpoint (`--json`).                                                                                 |
+| `t3 status`              | Show how other devices can reach this host (`--json`).                                               |
+| `t3 pair`                | Generate a one-time pairing URL / QR code (`--scope <scope>`).                                       |
+| `t3 mcp url`             | Print the running host’s MCP endpoint (`--json`).                                                    |
 
 ## Background service
 
@@ -37,7 +37,7 @@ See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL h
 | Command          | Description                                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `t3 environment` | Name this environment on every device (`t3 environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
-| `t3 auth`        | Manage pairing codes and sessions (`pairing create`, `session list/revoke/issue`).                                |
+| `t3 auth`        | Manage pairing codes and sessions (`pairing create`, `session list/revoke/issue`).                                                                                                    |
 | `t3 theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                   |
 | `t3 policy`      | Validate, inspect, sign, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`, `sign`).                               |
 

@@ -4,8 +4,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, describe, expect, it } from "@effect/vitest";
-import { AgentScope } from "@t3tools/shared/AgentScope";
+import { describe, expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -231,7 +230,14 @@ const launchSharedAgent = (
   threadId: string,
   env?: NodeJS.ProcessEnv,
 ) =>
-  scope.wrap({ command: "agent", args: ["serve"], name: "shared", threadId, shared: true, ...(env ? {env} : {}) });
+  scope.wrap({
+    command: "agent",
+    args: ["serve"],
+    name: "shared",
+    threadId,
+    shared: true,
+    ...(env ? { env } : {}),
+  });
 
 describe("AgentScope service", () => {
   it.effect("labels a thread from its newest scope until its next session clears it", () =>
@@ -442,9 +448,9 @@ describe("AgentScope service", () => {
               NodeFS.readFileSync(NodePath.join(cgroupRoot, unitOf(agent), "cgroup.kill"), "utf8"),
             ).toBe("1");
             expect(yield* scope.kill("b")).toBe(false);
-            expect(NodeFS.existsSync(NodePath.join(cgroupRoot, unitOf(sharedAgent), "cgroup.kill"))).toBe(
-              false,
-            );
+            expect(
+              NodeFS.existsSync(NodePath.join(cgroupRoot, unitOf(sharedAgent), "cgroup.kill")),
+            ).toBe(false);
             expect(calls.filter(([, verb]) => verb === "kill")).toEqual([]);
           }),
         { oomPolicy },

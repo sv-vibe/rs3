@@ -1,5 +1,19 @@
 const agentMcpServersOffWriting = new Map<EnvironmentId, ReadonlyArray<string>>();
-import { type EnvironmentId, type ProjectId, SERVER_SETTINGS_DEFAULTS_DIGEST, type ServerConfig, applyWorkflowRunsUpdate, resolveProviderInstanceEnabled, shouldRecommendDatabaseCompaction, USAGE_CONTRACT_VERSION, UsageSummary, type UsageSummaryInput, type WorkflowRunsAboutInput, type WorkflowRunsSnapshot, WS_METHODS } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  SERVER_SETTINGS_DEFAULTS_DIGEST,
+  type ServerConfig,
+  applyWorkflowRunsUpdate,
+  resolveProviderInstanceEnabled,
+  shouldRecommendDatabaseCompaction,
+  USAGE_CONTRACT_VERSION,
+  UsageSummary,
+  type UsageSummaryInput,
+  type WorkflowRunsAboutInput,
+  type WorkflowRunsSnapshot,
+  WS_METHODS,
+} from "@t3tools/contracts";
 import {
   KEYBINDINGS_DEFAULTS_DIGEST,
   mergeWithDefaultKeybindings,
@@ -13,7 +27,14 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 
-import { createAtomCommandScheduler, createEnvironmentRpcCommand, createEnvironmentQueryAtomFamily, createEnvironmentRpcQueryAtomFamily, createEnvironmentRpcSubscriptionAtomFamily, createEnvironmentSubscriptionAtomFamily } from "./runtime.ts";
+import {
+  createAtomCommandScheduler,
+  createEnvironmentRpcCommand,
+  createEnvironmentQueryAtomFamily,
+  createEnvironmentRpcQueryAtomFamily,
+  createEnvironmentRpcSubscriptionAtomFamily,
+  createEnvironmentSubscriptionAtomFamily,
+} from "./runtime.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
@@ -27,7 +48,6 @@ import {
   workflowRunRefreshKey,
 } from "../workflows.ts";
 import { request, requestGuarded, subscribe, type EnvironmentRpcInput } from "../rpc/client.ts";
-import { select } from "gt-i18n";
 import { bumpMcpGatewayRevision, mcpGatewayRevision } from "./mcpGatewayRevision.ts";
 
 import * as EnvironmentServers from "./environmentServers.ts";

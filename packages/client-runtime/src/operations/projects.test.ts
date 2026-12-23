@@ -15,9 +15,7 @@ import type { EnvironmentProject } from "../state/models.ts";
 
 describe("add project shared logic", () => {
   it("routes owner/repository shorthand to GitLab over SSH", () => {
-    expect(normalizePastedCloneUrl("imputnet/helium")).toBe(
-      "git@gitlab.com:imputnet/helium.git",
-    );
+    expect(normalizePastedCloneUrl("imputnet/helium")).toBe("git@gitlab.com:imputnet/helium.git");
     expect(normalizePastedCloneUrl("  pingdotgg/t3code  ")).toBe(
       "git@gitlab.com:pingdotgg/t3code.git",
     );

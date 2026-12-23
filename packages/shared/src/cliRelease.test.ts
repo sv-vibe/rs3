@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { cliArchiveTarCommand, parseChecksums } from "./cliRelease.ts";
 
 describe("cliRelease", () => {
   it("parses sha256sum output including binary-mode markers", () => {
@@ -23,5 +24,4 @@ describe("cliRelease", () => {
     );
     expect(cliArchiveTarCommand("win32", {})).toBe("C:\\Windows\\System32\\tar.exe");
   });
-
 });

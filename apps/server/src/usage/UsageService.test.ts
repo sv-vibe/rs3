@@ -3,8 +3,6 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import * as NodeSqlite from "node:sqlite";
-import * as NodeZlib from "node:zlib";
 
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -17,7 +15,6 @@ import {
   type ProviderInstanceConfig,
   ProviderInstanceId,
   UsageDay,
-  type UsageSource,
   type UsageSummary,
   type UsageSummaryInput,
 } from "@t3tools/contracts";
@@ -26,25 +23,18 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Scheduler from "effect/Scheduler";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
-import * as SqlClient from "effect/sql/SqlClient";
-import * as Statement from "effect/sql/Statement";
 
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
 import * as ProviderHostLive from "../provider/ProviderHostLive.ts";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { totalTokens, type UsageRecord } from "@t3tools/provider-core/server/usage";
 import * as UsageService from "./UsageService.ts";
 import { SCAN_CACHE_FILE_NAME } from "./usageScanCache.ts";
 
@@ -111,37 +101,6 @@ function fixtureLine(
   })}\n`;
 }
 
-/** One content-block line of message `msg_1`; Claude Code writes several per message. */
-function fixtureCopy(usage: Readonly<Record<string, unknown>>): string {
-  return `${JSON.stringify({
-    type: "assistant",
-    timestamp: "2026-08-01T10:00:00Z",
-    requestId: "req_1",
-    sessionId: "session-1",
-    message: { id: "msg_1", model: "claude-fable-5", usage },
-  })}\n`;
-}
-
-// A subagent message: its stream-start copy, then its final copy.
-const PARTIAL_USAGE = {
-  input_tokens: 2,
-  cache_creation_input_tokens: 1097,
-  cache_read_input_tokens: 67934,
-  output_tokens: 3,
-};
-const COMPLETE_USAGE = {
-  ...PARTIAL_USAGE,
-  output_tokens: 264,
-  output_tokens_details: { thinking_tokens: 120 },
-};
-const COMPLETE_TOTALS = {
-  uncachedInputTokens: 2,
-  cachedInputTokens: 67934,
-  cacheCreationTokens: 1097,
-  outputTokens: 264,
-  reasoningTokens: 120,
-};
-
 const WINDOW: UsageSummaryInput = {
   timeZone: "UTC",
   sinceDay: UsageDay.make("2026-07-31"),
@@ -196,7 +155,6 @@ const setup = Effect.gen(function* () {
   };
 });
 
-// One Antigravity step with 100 input and 7 output tokens on 2026-08-01T10:00Z.
 // Usage reads only enabled instances the user allowed; most cases test reading, so they grant both.
 const grantUsageAccess = (
   settings: Parameters<typeof ServerSettings.layerTest>[0],
@@ -267,12 +225,10 @@ function totalOutputTokens(summary: { buckets: readonly { totals: { outputTokens
   return summary.buckets.reduce((sum, bucket) => sum + bucket.totals.outputTokens, 0);
 }
 
-const CURSOR_NOW = Date.parse("2026-08-02T12:00:00Z");
-const HOUR_MS = 60 * 60 * 1000;
 describe("UsageService", () => {
   it.effect("includes OpenCode history", () =>
     Effect.gen(function* () {
-      const { settings, home } = yield* setup;
+      const { home } = yield* setup;
       const root = NodePath.join(home, "opencode");
       const message = yield* encodeUnknownJson({
         id: "msg_1",

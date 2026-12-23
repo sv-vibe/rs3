@@ -72,7 +72,10 @@ export function formatProviderUpdateRequiredNotice(
     locale,
     resolve,
   );
-  const latestVersion = channelLatestVersionBelow(provider,minVersion);
-  if(latestVersion) return resolve(msg`Using ${{names}} requires ${{providerName}} ${{version}} or newer, but the newest this install can update to is ${{latestVersion:withV(latestVersion)}}. Install ${{providerName}} another way or wait for a newer release.`);
-  return resolve(msg`Update ${{providerName}} to ${{version}} or newer to use ${{names}}.`);
+  const latestVersion = channelLatestVersionBelow(provider, minVersion);
+  if (latestVersion)
+    return resolve(
+      msg`Using ${{ names }} requires ${{ providerName }} ${{ version }} or newer, but the newest this install can update to is ${{ latestVersion: withV(latestVersion) }}. Install ${{ providerName }} another way or wait for a newer release.`,
+    );
+  return resolve(msg`Update ${{ providerName }} to ${{ version }} or newer to use ${{ names }}.`);
 }

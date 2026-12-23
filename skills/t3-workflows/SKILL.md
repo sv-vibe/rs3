@@ -165,7 +165,7 @@ Call these directly in the workflow body with `yield*`. Every named primitive st
 | `runtimeMode`     | New thread | `"full-access" \| "auto" \| "auto-accept-edits" \| "approval-required"` (waits on thread approvals). Project default if omitted.                    |
 | `interactionMode` | New thread | `"default" \| "plan"`.                                                                                                                              |
 | `title`           | New thread | Thread title. Defaults to `<workflow>: <step>`.                                                                                                     |
-| `issue`           | Local only | `Issue` or `{ project, url }`. Links the thread to that issue.                                                 |
+| `issue`           | Local only | `Issue` or `{ project, url }`. Links the thread to that issue.                                                                                      |
 | `timeout`         | All        | Time limit for each attempt (e.g. `"2 hours"`); an automatic retry or a resume starts a new one. Past it, the turn is stopped and the step fails.   |
 | `quiet`           | All        | Idle grace period (e.g. `"45 minutes"`) for agents that wait across turns before submitting `returns`.                                              |
 
@@ -183,7 +183,6 @@ Effect.fn(function* () {
   if (fix.outcome === "failed") return yield* stop(`no fix: ${fix.reason}`);
 });
 ```
-
 
 ## Other workflows
 

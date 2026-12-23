@@ -42,11 +42,11 @@ const PIN_BYPASS_FIELDS: ReadonlyMap<
 ]);
 
 /** Drivers this build knows, by the names users see; a policy naming any other is refused. */
-const KNOWN_DRIVERS: ReadonlyMap<ProviderDriverKind, KnownDriver> = new Map([
-  ...PACKAGED_CLIENTS.map((client) =>
+const KNOWN_DRIVERS: ReadonlyMap<ProviderDriverKind, KnownDriver> = new Map(
+  PACKAGED_CLIENTS.map((client) =>
     known(client.driverKind, client.label, client.settingsSchema, client.hasDefaultInstance),
   ),
-]);
+);
 
 /** Each driver a policy may name, with the label users see. */
 export const knownDriverLabels = () =>

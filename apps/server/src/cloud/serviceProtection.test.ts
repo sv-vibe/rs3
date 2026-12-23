@@ -92,9 +92,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("renderPrivileg
       const undo = (uid: number) => plan(uid, ServiceProtection.REMOTE_ACCESS_UNITS);
       runScript(undo(1000), "undo");
       expect(["user-1000.slice", "user@1000.service"].some(exists)).toBe(false);
-      expect(
-        ["user.slice", "system.slice", "ssh.service"].every(exists),
-      ).toBe(true);
+      expect(["user.slice", "system.slice", "ssh.service"].every(exists)).toBe(true);
 
       runScript(undo(1001), "undo");
       for (const { path } of undo(1001).system) expect(NodeFS.existsSync(path)).toBe(false);

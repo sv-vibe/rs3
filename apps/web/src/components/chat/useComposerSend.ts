@@ -43,7 +43,6 @@ import {
   declinePendingApprovals,
   sendApprovalFeedback,
 } from "@t3tools/client-runtime/state/thread-requests";
-import {} from "@t3tools/client-runtime/state/threads";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -103,7 +102,7 @@ import {
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { startComposerTurn, threadEnvironment } from "../../state/threads";
+import { startComposerTurn } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";

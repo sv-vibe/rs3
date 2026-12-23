@@ -34,7 +34,6 @@ const watch = (overrides: Partial<ThreadPullRequestWatch> = {}): ThreadPullReque
   ...overrides,
 });
 
-
 const check = (name: string, status: PullRequestCheck["status"]): PullRequestCheck => ({
   name,
   status,
@@ -425,7 +424,11 @@ describe("evaluatePullRequestWatch", () => {
       { kind: "checks-passed", count: 1, required: false },
     ]);
 
-    const done = evaluatePullRequestWatch(missing.next, detail({ checks: [bot, check("CI", "success")] }), noRemarks);
+    const done = evaluatePullRequestWatch(
+      missing.next,
+      detail({ checks: [bot, check("CI", "success")] }),
+      noRemarks,
+    );
     assert.deepEqual(done.changes, [{ kind: "checks-passed", count: 2, required: false }]);
   });
 

@@ -183,7 +183,6 @@ import {
   useEnvironmentScope,
   useEnvironmentsWithScope,
 } from "../state/session";
-import { appAtomRegistry } from "../rpc/atomRegistry";
 import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
 import {
   buildThreadRouteParams,
@@ -3516,7 +3515,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }
           case "rename":
             startThreadRename(threadRef, thread.title);
-            return;
             return;
           case "move-workspace":
             openThreadWorkspaceDialog(threadRef, "project");

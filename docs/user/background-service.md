@@ -12,7 +12,7 @@ Install the `t3` CLI first ([Command line](./install.md#command-line)), then run
 | Check how other devices reach it        | `t3 status`                                               |
 | Install and start (or repair)           | `t3 service install`                                      |
 | Check status and log path               | `t3 service status`                                       |
-| Install a different release | Reinstall its CLI package, then run `t3 service install`. |
+| Install a different release             | Reinstall its CLI package, then run `t3 service install`. |
 | Restart                                 | `t3 service restart`                                      |
 | Stop and remove from startup            | `t3 service uninstall`                                    |
 | Remove service, launcher, and downloads | `t3 uninstall` (keeps `~/.t3/userdata` and `service.env`) |
@@ -20,7 +20,6 @@ Install the `t3` CLI first ([Command line](./install.md#command-line)), then run
 - Pairing codes are never written to logs; run `t3 pair` or `t3 up` on the host to connect a device.
 
 ## Local network access
-
 
 To pair devices over your LAN, run `t3 up --lan` (sets `T3CODE_LAN=true` in `service.env`), or `t3 up --no-lan` to stop. `T3CODE_HOST` overrides `T3CODE_LAN`.
 
@@ -41,7 +40,6 @@ T3CODE_HOST=127.0.0.1
 - **Linux**: Requires systemd user services with lingering enabled so T3 Code starts at boot and survives logout.
 - **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the `t3` path in `~/Library/LaunchAgents/com.t3tools.t3code.service.plist`. That path stays the same across updates, so the grant carries over; a service installed by an older version moves to it when reinstalled and needs the grant once more.
 - **Windows**: Runs windowless via Task Scheduler (`t3code-<domain>-<user>`) while signed in and auto-restarts on exit. Lock the screen instead of signing out for unattended access.
-
 
 ## Keep the server responsive under memory pressure (Linux)
 
@@ -83,7 +81,6 @@ Run `t3 service status` on the host to see the log path and health checks:
 | `user-manager-unavailable`             | Run `systemctl --user status` in a login session to verify systemd user support.                                                                |
 | `service-disabled` / `service-stopped` | Check the log and `systemctl --user status t3code.service`, then run `t3 service install`.                                                      |
 | `restart-pending`                      | Run `t3 service restart` to switch to the newly installed version.                                                                              |
-
 
 ## Reclaim database space
 

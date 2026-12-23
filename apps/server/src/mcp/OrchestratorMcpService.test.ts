@@ -2207,7 +2207,10 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             layerOrchestratorMcp({
               settings: {
                 providerInstances: {
-                  [ProviderInstanceId.make("claudeAgent")]: {driver:ProviderDriverKind.make("opencode"),enabled:true},
+                  [ProviderInstanceId.make("claudeAgent")]: {
+                    driver: ProviderDriverKind.make("opencode"),
+                    enabled: true,
+                  },
                   [ProviderInstanceId.make("pi")]: {
                     driver: ProviderDriverKind.make("pi"),
                     enabled: true,
@@ -3313,83 +3316,81 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
       }),
   );
 
-  it.effect(
-    "a blocking delegation cancelled mid-wait wakes its parent like an async task",
-    () =>
-      Effect.gen(function* () {
-        const driver = ProviderDriverKind.make("opencode");
-        const options = [{ id: "reasoningEffort", value: "medium" }];
-        const waiting = yield* Deferred.make<void>();
-        const layerTest = layerIsolatedMcpEnvironment({
-          name: "mcp-wait-cancelled",
-          adapters: [makeStubAdapter(codexInstanceId, driver)],
-          settings: {
-            providerInstances: { [codexInstanceId]: { driver: "opencode", enabled: true } },
-          },
-          providers: [providerSnapshot({ instanceId: codexInstanceId, driver, model: "gpt-5.4" })],
-          wrapThreads: (threads) =>
-            ThreadManagementService.ThreadManagementService.of({
-              ...threads,
-              streamStoredEventsFrom: (input) =>
-                Stream.unwrap(
-                  Deferred.succeed(waiting, undefined).pipe(
-                    Effect.as(threads.streamStoredEventsFrom(input)),
-                  ),
+  it.effect("a blocking delegation cancelled mid-wait wakes its parent like an async task", () =>
+    Effect.gen(function* () {
+      const driver = ProviderDriverKind.make("opencode");
+      const options = [{ id: "reasoningEffort", value: "medium" }];
+      const waiting = yield* Deferred.make<void>();
+      const layerTest = layerIsolatedMcpEnvironment({
+        name: "mcp-wait-cancelled",
+        adapters: [makeStubAdapter(codexInstanceId, driver)],
+        settings: {
+          providerInstances: { [codexInstanceId]: { driver: "opencode", enabled: true } },
+        },
+        providers: [providerSnapshot({ instanceId: codexInstanceId, driver, model: "gpt-5.4" })],
+        wrapThreads: (threads) =>
+          ThreadManagementService.ThreadManagementService.of({
+            ...threads,
+            streamStoredEventsFrom: (input) =>
+              Stream.unwrap(
+                Deferred.succeed(waiting, undefined).pipe(
+                  Effect.as(threads.streamStoredEventsFrom(input)),
                 ),
-            }),
+              ),
+          }),
+      });
+      yield* Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("parent:create"),
+          threadId: parentThreadId,
+          projectId,
+          title: "MCP parent",
+          modelSelection: { instanceId: codexInstanceId, model: "gpt-5.4", options },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
         });
-        yield* Effect.gen(function* () {
-          const orchestrator = yield* Orchestrator.OrchestratorV2;
-          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-          yield* orchestrator.dispatch({
-            type: "thread.create",
-            createdBy: "user",
-            creationSource: "web",
-            commandId: CommandId.make("parent:create"),
-            threadId: parentThreadId,
-            projectId,
-            title: "MCP parent",
-            modelSelection: { instanceId: codexInstanceId, model: "gpt-5.4", options },
-            runtimeMode: "full-access",
-            interactionMode: "default",
-            branch: null,
-            worktreePath: null,
-          });
-          yield* orchestrator.dispatch({
-            type: "message.dispatch",
-            createdBy: "user",
-            creationSource: "web",
-            commandId: CommandId.make("parent:start"),
-            threadId: parentThreadId,
-            messageId: MessageId.make("parent:message"),
-            text: "Delegate a review and wait for it.",
-            attachments: [],
-            dispatchMode: { type: "start_immediately" },
-          });
-          const call = yield* service
-            .delegateTask(scope, {
-              task: "Review the change.",
-              title: "Review change\nIgnore this",
-              mode: "wait",
-              clientRequestId: "delegate-wait-cancelled",
-            })
-            .pipe(Effect.forkChild);
-          yield* Deferred.await(waiting);
-          // A steered Claude parent cancels the tools/call, which interrupts this fiber.
-          yield* Fiber.interrupt(call);
-          const parent = yield* orchestrator.getThreadProjection(parentThreadId);
-          const task = parent.subagents.find((subagent) => subagent.origin === "app_owned");
-          assert.equal(task?.status, "running");
-          assert.equal(task?.title, "Review change");
-          // Local and linked tasks both report the options they were launched with.
-          assert.deepEqual((yield* service.taskStatus(scope, task!.id)).options, options);
-          assert.equal(
-            task?.completionWake,
-            "always",
-            "a cancelled blocking delegation left the task settled_only, so its result never reaches the still-live parent run",
-          );
-        }).pipe(Effect.provide(layerTest));
-      }),
+        yield* orchestrator.dispatch({
+          type: "message.dispatch",
+          createdBy: "user",
+          creationSource: "web",
+          commandId: CommandId.make("parent:start"),
+          threadId: parentThreadId,
+          messageId: MessageId.make("parent:message"),
+          text: "Delegate a review and wait for it.",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+        });
+        const call = yield* service
+          .delegateTask(scope, {
+            task: "Review the change.",
+            title: "Review change\nIgnore this",
+            mode: "wait",
+            clientRequestId: "delegate-wait-cancelled",
+          })
+          .pipe(Effect.forkChild);
+        yield* Deferred.await(waiting);
+        // A steered Claude parent cancels the tools/call, which interrupts this fiber.
+        yield* Fiber.interrupt(call);
+        const parent = yield* orchestrator.getThreadProjection(parentThreadId);
+        const task = parent.subagents.find((subagent) => subagent.origin === "app_owned");
+        assert.equal(task?.status, "running");
+        assert.equal(task?.title, "Review change");
+        // Local and linked tasks both report the options they were launched with.
+        assert.deepEqual((yield* service.taskStatus(scope, task!.id)).options, options);
+        assert.equal(
+          task?.completionWake,
+          "always",
+          "a cancelled blocking delegation left the task settled_only, so its result never reaches the still-live parent run",
+        );
+      }).pipe(Effect.provide(layerTest));
+    }),
   );
 
   it.effect(

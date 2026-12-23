@@ -10,58 +10,33 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
-import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import * as TestClock from "effect/testing/TestClock";
 import {
   EnvironmentId,
-  DEFAULT_SERVER_SETTINGS,
   ProviderDriverKind,
   ProviderInstanceId,
-  ServerSettings,
   ServerProvider,
-  type ServerProviderSlashCommand,
   type ServerProviderUpdateState,
-  type ServerSettings as ContractServerSettings,
 } from "@t3tools/contracts";
 import { HttpClient, HttpClientResponse } from "effect/http";
-import { ChildProcessSpawner } from "effect/process";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { WindowsShellEnvironment } from "@t3tools/shared/shell";
-import { deepMerge } from "@t3tools/shared/Struct";
 import { createModelCapabilities } from "@t3tools/shared/model";
-import { applyServerSettingsPatch } from "@t3tools/shared/serverSettings";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import { applyProviderCompatibility } from "./providerCompatibility.ts";
-import * as ResetCreditCoordinator from "./resetCreditCoordinator.ts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as OpenCodeRuntime from "@t3tools/provider-opencode/server/OpenCodeRuntime";
-import * as OpenCodeServerLedger from "@t3tools/provider-opencode/server/OpenCodeServerLedger";
-import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
-import * as ProviderInstanceRegistryHydration from "./ProviderInstanceRegistryHydration.ts";
-import * as PortScanner from "../ports/PortScanner.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettingsModule from "../serverSettings.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import {
-  readProviderStatusCache,
-  resolveProviderStatusCachePath,
-  writeProviderStatusCache,
-} from "./providerStatusCache.ts";
+import { readProviderStatusCache, resolveProviderStatusCachePath } from "./providerStatusCache.ts";
 import { COMPACT_SLASH_COMMAND } from "@t3tools/provider-core/server/snapshotProbe";
 import type {
-  AnyProviderDriver,
   ProviderInstance,
   ProviderWorkspaceSnapshot,
 } from "@t3tools/provider-core/server/driver";
@@ -69,29 +44,10 @@ import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
-import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
-import * as ProviderHostPathWatcher from "./ProviderHostPathWatcher.ts";
-import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
-import { providerHostEnvironment } from "../policy/managedProviders.ts";
 
 const decodeServerProvider = Schema.decodeSync(ServerProvider);
 const encodeServerProvider = Schema.encodeSync(ServerProvider);
-const decodeServerSettings = Schema.decodeSync(ServerSettings);
-const encodeServerSettings = Schema.encodeSync(ServerSettings);
-const encodedDefaultServerSettings = encodeServerSettings(DEFAULT_SERVER_SETTINGS);
-
-const disabledDefaultSlots = (
-  ...drivers: ReadonlyArray<string>
-): ContractServerSettings["providerInstances"] =>
-  Object.fromEntries(
-    drivers.map((driver) => [
-      ProviderInstanceId.make(driver),
-      { driver: ProviderDriverKind.make(driver), enabled: false },
-    ]),
-  );
-
-const encoder = new TextEncoder();
 const TEST_EPOCH = DateTime.makeUnsafe("1970-01-01T00:00:00.000Z");
 const withBundledCompatibility = (snapshot: ServerProvider) =>
   applyProviderCompatibility(
@@ -300,63 +256,6 @@ function booleanDescriptor(id: string, label: string) {
     label,
     type: "boolean" as const,
   };
-}
-
-const opencodeModelCapabilities = createModelCapabilities({
-  optionDescriptors: [
-    selectDescriptor("reasoningEffort", "Reasoning", [
-      { id: "high", label: "High", isDefault: true },
-      { id: "low", label: "Low" },
-    ]),
-    booleanDescriptor("fastMode", "Fast Mode"),
-  ],
-}) satisfies NonNullable<ServerProvider["models"][number]["capabilities"]>;
-
-function makeMutableServerSettingsService(
-  initial: ContractServerSettings = DEFAULT_SERVER_SETTINGS,
-) {
-  return Effect.gen(function* () {
-    const settingsRef = yield* Ref.make(initial);
-    const changes = yield* PubSub.unbounded<ContractServerSettings>();
-
-    return {
-      start: Effect.void,
-      ready: Effect.void,
-      getSettings: Ref.get(settingsRef),
-      updateSettings: (patch) =>
-        Effect.gen(function* () {
-          const current = yield* Ref.get(settingsRef);
-          const next = applyServerSettingsPatch(current, patch);
-          encodeServerSettings(next);
-          yield* Ref.set(settingsRef, next);
-          yield* PubSub.publish(changes, next);
-          return next;
-        }),
-      updateProviderInstance: (mutation, patch = {}) =>
-        Effect.gen(function* () {
-          const current = yield* Ref.get(settingsRef);
-          const next = ServerSettingsModule.applyProviderInstanceMutation(
-            applyServerSettingsPatch(current, patch),
-            mutation,
-          );
-          encodeServerSettings(next);
-          yield* Ref.set(settingsRef, next);
-          yield* PubSub.publish(changes, next);
-          return next;
-        }),
-      updateProjectMcpServer: () => Effect.die("Unexpected MCP server update"),
-      updateProjectSettingsOverrides: () => Effect.die("Unexpected project settings update"),
-      withSettingsSnapshot: (use) => Ref.get(settingsRef).pipe(Effect.flatMap(use)),
-      get streamChanges() {
-        return Stream.fromPubSub(changes);
-      },
-      get subscribeChanges() {
-        return PubSub.subscribe(changes).pipe(
-          Effect.map((subscription) => Stream.fromSubscription(subscription)),
-        );
-      },
-    } satisfies ServerSettingsModule.ServerSettingsService["Service"];
-  });
 }
 
 const awaitPersistedProvider = (
@@ -1194,7 +1093,10 @@ it.layer(
           const instance: ProviderInstance = {
             instanceId,
             driverKind: driver,
-            continuationIdentity: { driverKind: driver, continuationKey: "opencode:instance:opencode" },
+            continuationIdentity: {
+              driverKind: driver,
+              continuationKey: "opencode:instance:opencode",
+            },
             displayName: undefined,
             enabled: true,
             snapshot: {
@@ -1480,7 +1382,10 @@ it.layer(
         const instance: ProviderInstance = {
           instanceId,
           driverKind: driver,
-          continuationIdentity: { driverKind: driver, continuationKey: "opencode:instance:opencode" },
+          continuationIdentity: {
+            driverKind: driver,
+            continuationKey: "opencode:instance:opencode",
+          },
           displayName: undefined,
           enabled: true,
           snapshot: {
@@ -1597,7 +1502,10 @@ it.layer(
           {
             instanceId,
             driverKind: driver,
-            continuationIdentity: { driverKind: driver, continuationKey: "opencode:instance:opencode" },
+            continuationIdentity: {
+              driverKind: driver,
+              continuationKey: "opencode:instance:opencode",
+            },
             displayName: undefined,
             enabled: true,
             snapshot: {
@@ -2058,7 +1966,9 @@ it.layer(
         "a $status update result is retired: $retired when a refresh reports the provider $advisory",
         ({ status, advisory, retired }) =>
           Effect.gen(function* () {
-            const snapshot = yield* Ref.make<ServerProvider>(opencodeUpdateSnapshot("behind_latest"));
+            const snapshot = yield* Ref.make<ServerProvider>(
+              opencodeUpdateSnapshot("behind_latest"),
+            );
             const runtimeServices = yield* buildRegistryOverSnapshot(snapshot);
 
             yield* Effect.gen(function* () {
@@ -2210,5 +2120,4 @@ it.layer(
       }),
     );
   });
-
 });

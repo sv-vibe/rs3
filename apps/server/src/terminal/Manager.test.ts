@@ -1,4 +1,3 @@
-import { deriveProviderInstanceConfigMap } from "../provider/ProviderInstanceRegistryHydration.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -15,7 +14,6 @@ import {
   TerminalAttachStreamEvent,
   type TerminalEvent,
   type TerminalOpenInput,
-  ProviderDriverKind,
   ProviderInstanceId,
   retainedTerminalHistory,
   terminalSequenceEnd,
@@ -39,7 +37,6 @@ import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Ref from "effect/Ref";
 import * as Queue from "effect/Queue";
-import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
@@ -86,7 +83,6 @@ const POWERSHELL_ARGS = [
   "-Command",
   "[Console]::OutputEncoding = $OutputEncoding = [System.Text.UTF8Encoding]::new()",
 ];
-const encodeUnknownJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
 class FakePtyProcess implements PtyAdapter.PtyProcess {
   readonly writes: Array<string | Buffer> = [];

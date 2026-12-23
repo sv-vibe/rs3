@@ -1,4 +1,11 @@
-import {isProviderAvailable,type ProviderInstanceConfig,ProviderInstanceId,resolveProjectProviderInstanceEnabled,type ServerProvider,type ServerSettings} from "@t3tools/contracts";
+import {
+  isProviderAvailable,
+  type ProviderInstanceConfig,
+  ProviderInstanceId,
+  resolveProjectProviderInstanceEnabled,
+  type ServerProvider,
+  type ServerSettings,
+} from "@t3tools/contracts";
 
 import { getOnboardingProviderState } from "./providerReadiness.logic";
 
@@ -9,7 +16,6 @@ const FOUND_ORDER = { ready: 0, signIn: 1, attention: 2 } as const;
 type FoundState = keyof typeof FOUND_ORDER;
 
 const isFoundState = (state: string): state is FoundState => state in FOUND_ORDER;
-
 
 /**
  * An agent's state for new threads on this computer. The server also lists agents that only some
@@ -109,4 +115,3 @@ export function turnedOnInstance(instance: ProviderInstanceConfig): ProviderInst
 export function isBrokenVersion(provider: ServerProvider) {
   return provider.installed && provider.compatibilityAdvisory?.status === "broken";
 }
-

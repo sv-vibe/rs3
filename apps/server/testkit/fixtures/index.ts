@@ -41,7 +41,16 @@ import { assertSimpleOutput } from "./simple/output.ts";
 import { simpleInput } from "./simple/input.ts";
 import { assertTurnInterruptOutput } from "./turn_interrupt/output.ts";
 import { turnInterruptInput } from "./turn_interrupt/input.ts";
-import { assertPromptReply, OPENCODE_MODEL_SELECTION, OPENCODE2_COMMAND_PROMPT, OPENCODE2_MODEL_SELECTION, OPENCODE2_SKILL_PROMPT, READ_ONLY_NEVER_POLICY, type OrchestratorReplayFixture, WORKSPACE_NEVER_POLICY } from "./shared.ts";
+import {
+  assertPromptReply,
+  OPENCODE_MODEL_SELECTION,
+  OPENCODE2_COMMAND_PROMPT,
+  OPENCODE2_MODEL_SELECTION,
+  OPENCODE2_SKILL_PROMPT,
+  READ_ONLY_NEVER_POLICY,
+  type OrchestratorReplayFixture,
+  WORKSPACE_NEVER_POLICY,
+} from "./shared.ts";
 
 export const ORCHESTRATOR_REPLAY_FIXTURES: ReadonlyArray<OrchestratorReplayFixture> = [
   {

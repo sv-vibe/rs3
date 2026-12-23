@@ -264,9 +264,7 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
         ).pipe(Layer.provide(layerBaseThreadManagement));
 
   const layerBaseSecretRequests = SecretRequests.layer.pipe(
-    Layer.provide(
-      Layer.mergeAll(layerSecretStore, layerThreadManagement, layerNode),
-    ),
+    Layer.provide(Layer.mergeAll(layerSecretStore, layerThreadManagement, layerNode)),
   );
   const layerSecretRequests =
     options.decorateSecretRequests === undefined

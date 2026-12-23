@@ -21,13 +21,6 @@ export function hasRuntimeModelCatalog(provider: ProviderDriverKind): boolean {
   return RUNTIME_MODEL_CATALOG_DRIVERS.has(provider);
 }
 
-export function keepsUnavailableModelOptions(
-  provider: ProviderDriverKind,
-  model: string | null | undefined,
-): boolean {
-  return hasRuntimeModelCatalog(provider);
-}
-
 export function formatProviderDriverKindLabel(provider: ProviderDriverKind): string {
   return provider
     .replace(/([a-z])([A-Z])/g, "$1 $2")

@@ -192,5 +192,4 @@ export const make = Effect.gen(function* () {
   return TextGenerators.of({ runner, listModels });
 });
 
-export const layer = Layer.effect(TextGenerators, make).pipe(
-);
+export const layer = Layer.effect(TextGenerators, make);

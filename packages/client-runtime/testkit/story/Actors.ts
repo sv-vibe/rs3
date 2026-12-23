@@ -1,8 +1,4 @@
-import {
-  EnvironmentId,
-  type ExecutionEnvironmentDescriptor,
-  type ServerConfigStreamEvent,
-} from "@t3tools/contracts";
+import { EnvironmentId, type ServerConfigStreamEvent } from "@t3tools/contracts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -152,7 +148,6 @@ export const Host = {
   },
 };
 
-
 export const Network = {
   setStatus(status: NetworkStatus): StoryStep {
     return doStep(`network -> ${status}`, (state) => state.platform.setNetworkStatus(status));
@@ -234,7 +229,6 @@ export const Client = {
       }),
     );
   },
-
 
   pair(
     ref: HostRef,

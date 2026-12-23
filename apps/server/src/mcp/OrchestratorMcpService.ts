@@ -2,7 +2,6 @@ import { graphemePrefix } from "@t3tools/shared/graphemes";
 
 import {
   CommandId,
-  ProviderDriverKind,
   type RunId,
   idleCompactionOf,
   isProviderAvailable,
@@ -410,9 +409,7 @@ function listCapabilityModels(input: {
     return { listed, omitted: matches.length - listed.length };
   }
   const current = visible.filter((model) => !model.isLegacy);
-  const shown = new Set(
-    current.slice(0, LISTED_MODEL_LIMIT),
-  );
+  const shown = new Set(current.slice(0, LISTED_MODEL_LIMIT));
   const listed = visible.filter((model) => input.isPinned(model) || shown.has(model));
   return { listed, omitted: visible.length - listed.length };
 }
@@ -448,13 +445,11 @@ function capabilityModelOption(descriptor: ProviderOptionDescriptor): Orchestrat
   };
 }
 
-
 const advertisedModel = (provider: ServerProvider, model: string) =>
   provider.models.find((candidate) => candidate.slug === model) ??
   provider.models.find((candidate) =>
     candidate.aliases?.some((alias) => alias.toLowerCase() === model.toLowerCase()),
   );
-
 
 /** A folder's own provider config can add models that only its workspace snapshot lists. */
 export const withWorkspaceModels = (
@@ -471,7 +466,6 @@ export const withWorkspaceModels = (
       });
 
 const withV = (version: string) => (version.startsWith("v") ? version : `v${version}`);
-
 
 /** A provider that lists no models accepts any slug. */
 export const requireAdvertisedModel = (provider: ServerProvider, model: string) => {
@@ -2022,11 +2016,7 @@ const make = Effect.gen(function* () {
     }
     const advertised = advertisedModel(provider, model);
     const descriptors = advertised?.capabilities?.optionDescriptors;
-    const validatedOptions = validateModelOptions(
-      provider,
-      model,
-      input.target?.options,
-    );
+    const validatedOptions = validateModelOptions(provider, model, input.target?.options);
     // A retry only replays its accepted command; options it can no longer validate must not refuse it.
     const requestedOptions = yield* input.skipAgentModeRefusal === true
       ? validatedOptions.pipe(Effect.orElseSucceed(() => undefined))

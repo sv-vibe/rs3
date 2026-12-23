@@ -135,9 +135,7 @@ export interface RightPanelTabsProps {
   onCloseSurface: (surface: RightPanelSurface) => void;
   onCloseSelectedSurfaces: (surfaces: readonly RightPanelSurface[]) => void;
   /** Moves a subagent, side chat or linked thread tab to the main screen. */
-  onOpenInMainView?: (
-    surface: Extract<RightPanelSurface, { kind: "thread" }>,
-  ) => void;
+  onOpenInMainView?: (surface: Extract<RightPanelSurface, { kind: "thread" }>) => void;
   onCloseOtherSurfaces: (surface: RightPanelSurface) => void;
   onCloseSurfacesToRight: (surface: RightPanelSurface) => void;
   onCloseAllSurfaces: () => void;
@@ -1197,7 +1195,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     if (surfaceIndex < 0) return;
 
     const items: ContextMenuItem<TabContextMenuAction>[] = [];
-    if ((surface.kind === "thread") && props.onOpenInMainView) {
+    if (surface.kind === "thread" && props.onOpenInMainView) {
       items.push({ id: "open-in-main-view", label: gt`Open in main view` });
     }
     if (isPreviewFileSurface(surface) && props.onKeepFile) {

@@ -115,7 +115,6 @@ function isRepeatFailure(now: number) {
   }
 }
 
-
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   props: Partial<HTMLElementTagNameMap[K]> = {},

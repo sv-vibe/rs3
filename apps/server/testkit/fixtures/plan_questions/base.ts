@@ -1,4 +1,3 @@
-import { assert } from "@effect/vitest";
 import type { ProviderReplayTranscript } from "@t3tools/contracts";
 
 import type { OrchestratorV2ScenarioResult } from "../../OrchestratorScenario.ts";
@@ -36,4 +35,3 @@ export function assertPlanQuestionsOutputBase(
   assertUserMessagesInclude(projection, [PLAN_QUESTIONS_PROMPT]);
   assertAssistantTextIncludes(projection, "plan questions fixture complete");
 }
-

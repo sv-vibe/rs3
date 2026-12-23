@@ -10,7 +10,6 @@ import type {
 } from "@t3tools/contracts";
 
 import type { ToolCallDiffTarget } from "../diffPanelStore";
-import type { useNavigate } from "@tanstack/react-router";
 
 import { getClientSettings } from "../hooks/useSettings";
 import { isElementOfAnyWindow } from "./ownerWindow";

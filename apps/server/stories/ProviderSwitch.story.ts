@@ -324,7 +324,11 @@ describe("Spec: Provider Switch & Context Handoff", () => {
 
       // Once accepted, an unrelated question no longer carries it.
       Story.when(Thread.send(t1, "unrelated question")),
-      Story.call(alternate.startTurn, { threadId: t1, text: /unrelated question$/, attachments: [] }),
+      Story.call(alternate.startTurn, {
+        threadId: t1,
+        text: /unrelated question$/,
+        attachments: [],
+      }),
       Story.succeed(alternate.startTurn),
       Story.emit(Provider.turnRunning(t1)),
       Story.emit(Provider.turnCompleted(t1)),
@@ -478,7 +482,9 @@ describe("Spec: Provider Switch & Context Handoff", () => {
         Story.succeed(opencode.unloadThread),
         Story.call(opencode.unloadThread, { threadId: t1 }),
         Story.succeed(opencode.unloadThread),
-        Story.turnStarts(t1, /Fresh answer only[\s\S]*continue after fresh/, { provider: alternate }),
+        Story.turnStarts(t1, /Fresh answer only[\s\S]*continue after fresh/, {
+          provider: alternate,
+        }),
         Story.emit(Provider.turnCompleted(t1)),
         Story.projection(t1, (p) => {
           const handoff = p.contextHandoffs.at(-1);
@@ -641,7 +647,10 @@ describe("Spec: Turn Lifecycle, Runtime Requests & Provider Switch", () => {
       Story.succeed(opencode.unloadThread),
 
       // Specifically assert Claude (and NOT OpenCode) receives the new turn with handoff context.
-      Story.turnStarts(t1, /continue on alternate/, { provider: alternate, model: "claude-sonnet-4-6" }),
+      Story.turnStarts(t1, /continue on alternate/, {
+        provider: alternate,
+        model: "claude-sonnet-4-6",
+      }),
       Story.emit(Provider.turnCompleted(t1)),
       Story.runs(t1, ["completed", "completed"]),
     );
@@ -732,7 +741,9 @@ describe("Regressions: Provider Switch & Fork Recovery", () => {
         Story.when(Thread.send(t1, "continue on alternate")),
         Story.call(opencode.unloadThread, { threadId: t1 }),
         Story.succeed(opencode.unloadThread),
-        Story.turnStarts(t1, /CODEX_FIRST_ANSWER[\s\S]*continue on alternate/, { provider: alternate }),
+        Story.turnStarts(t1, /CODEX_FIRST_ANSWER[\s\S]*continue on alternate/, {
+          provider: alternate,
+        }),
         Story.emit(
           Provider.turnItem(t1, {
             id: "compaction-alternate",
@@ -779,7 +790,9 @@ describe("Regressions: Provider Switch & Fork Recovery", () => {
         Story.when(Thread.send(t1, "continue on alternate")),
         Story.call(opencode.unloadThread, { threadId: t1 }),
         Story.succeed(opencode.unloadThread),
-        Story.turnStarts(t1, /CODEX_FIRST_ANSWER[\s\S]*continue on alternate/, { provider: alternate }),
+        Story.turnStarts(t1, /CODEX_FIRST_ANSWER[\s\S]*continue on alternate/, {
+          provider: alternate,
+        }),
         Story.emit(Provider.assistantMessage(t1, "CLAUDE_ANSWER")),
         Story.emit(Provider.turnCompleted(t1)),
 

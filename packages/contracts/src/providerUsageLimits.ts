@@ -127,8 +127,8 @@ export const UsageLimitSourceSnapshots = ForwardCompatibleArray(UsageLimitSource
 export type UsageLimitSourceSnapshots = typeof UsageLimitSourceSnapshots.Type;
 
 export const ProviderConsumeResetCreditInput = Schema.Struct({
-    instanceId: ProviderInstanceId,
-    creditId: Schema.optional(TrimmedNonEmptyString),
+  instanceId: ProviderInstanceId,
+  creditId: Schema.optional(TrimmedNonEmptyString),
 });
 export type ProviderConsumeResetCreditInput = typeof ProviderConsumeResetCreditInput.Type;
 

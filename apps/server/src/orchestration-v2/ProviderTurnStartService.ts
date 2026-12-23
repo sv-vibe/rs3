@@ -291,7 +291,6 @@ function unsettledStoppedProviderTurn(
 }
 
 export const isProviderTurnStartError = Schema.is(ProviderTurnStartError);
-const isProviderAdapterProtocolError = Schema.is(ProviderAdapter.ProviderAdapterProtocolError);
 const isProviderAdapterTurnStartError = Schema.is(ProviderAdapter.ProviderAdapterTurnStartError);
 const isProviderAdapterOpenSessionError = Schema.is(
   ProviderAdapter.ProviderAdapterOpenSessionError,
@@ -300,7 +299,6 @@ const isProviderAdapterOpenSessionError = Schema.is(
 const refusedBeforePrompt = (error: unknown): boolean =>
   (isProviderAdapterTurnStartError(error) && error.refusedBeforePrompt === true) ||
   (Predicate.hasProperty(error, "cause") && refusedBeforePrompt(error.cause));
-
 
 /**
  * Whether a non-truncating provider's native session lost the conversation kept before `run`.
@@ -1832,8 +1830,7 @@ export const layer: Layer.Layer<
       let effectiveHandoffs = handoffs;
       let resumeFellBack = false;
       const slashCommand = isSlashCommandMessage(providerMessage);
-      const goalDriver =
-        session.providerSession.capabilities.turns.supportsNativeGoals === true;
+      const goalDriver = session.providerSession.capabilities.turns.supportsNativeGoals === true;
       const goalCommand = goalDriver && parseGoalCommand(providerMessage) !== null;
       const followUp = resumeSource ?? run;
       const opensThread =
@@ -2713,8 +2710,7 @@ export const layer: Layer.Layer<
           });
         }
         const resumed = yield* Effect.result(
-          uncertainDelivery ||
-            (nativeSessionLacksKeptTurns && !nativeSessionUnprompted)
+          uncertainDelivery || (nativeSessionLacksKeptTurns && !nativeSessionUnprompted)
             ? Effect.fail(
                 new ProviderAdapter.ProviderAdapterTurnStartError({
                   driver: session.driver,
@@ -2809,9 +2805,9 @@ export const layer: Layer.Layer<
             ? "uncertain_history_delivery"
             : nativeSessionLacksKeptTurns
               ? "native_session_lacks_kept_turns"
-                : resumed._tag === "Success"
-                  ? "handoff_budget_exhausted"
-                  : "resume_failed",
+              : resumed._tag === "Success"
+                ? "handoff_budget_exhausted"
+                : "resume_failed",
           errorTag: resumed._tag === "Failure" ? resumed.failure._tag : "ContextHandoffBudgetError",
         });
         // Until a replacement starts, a retry must not resume or prompt the abandoned native

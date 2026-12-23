@@ -421,7 +421,6 @@ export function uniquePastedSecretName(name: string, taken: ReadonlySet<string>)
   return candidate;
 }
 
-
 /** What the message carries in place of a stored key; the file path is all the agent needs. */
 export const pastedSecretReference = (name: string, file: string) =>
   `${name} (saved in \`${file}\`; read it inside commands and never print it)`;

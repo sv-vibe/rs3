@@ -1,6 +1,5 @@
 import {
   defaultInstanceIdForDriver,
-  ProviderDriverKind,
   ProviderInstanceId,
   providerInstanceConfigEnabledFlag,
   resolveProviderInstanceEnabled,
@@ -18,6 +17,7 @@ import type * as SqlClient from "effect/sql/SqlClient";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 
+import type * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ManagedProviders from "../policy/managedProviders.ts";
 import * as Settings from "../serverSettings.ts";
 import { BUILT_IN_DRIVERS, type BuiltInDriversEnv } from "./builtInDrivers.ts";
@@ -28,7 +28,6 @@ import * as ProviderHostLive from "./ProviderHostLive.ts";
 import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import type * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
-import type * as PortScanner from "../ports/PortScanner.ts";
 
 type ProviderInstanceRegistryHydrationEnv =
   | Exclude<
@@ -39,6 +38,7 @@ type ProviderInstanceRegistryHydrationEnv =
   | Settings.ServerSettingsService
   | BackgroundPolicy.BackgroundPolicy
   | ServerConfig.ServerConfig
+  | ServerSecretStore.ServerSecretStore
   | Path.Path
   | FileSystem.FileSystem
   | SecureRandom.SecureRandom
@@ -81,9 +81,7 @@ export const deriveProviderInstanceConfigMap = (
 
 const providerHostLayer = Layer.fresh(ProviderHostLive.layer);
 
-export const layerSettingsWatcher = (
-  settingsChanges: Stream.Stream<ServerSettings>,
-) =>
+export const layerSettingsWatcher = (settingsChanges: Stream.Stream<ServerSettings>) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const mutator = yield* ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator;
@@ -93,7 +91,9 @@ export const layerSettingsWatcher = (
           // The subscription predates the seed read, so a queued change can be
           // older than the seed. A failed current read must leave the registry intact.
           serverSettings.getSettings.pipe(
-            Effect.flatMap((current) => mutator.reconcile(deriveProviderInstanceConfigMap(current))),
+            Effect.flatMap((current) =>
+              mutator.reconcile(deriveProviderInstanceConfigMap(current)),
+            ),
             Effect.catchCause((cause) =>
               Effect.logError("ProviderInstanceRegistry reconcile failed", cause),
             ),
@@ -140,13 +140,6 @@ export const layer: Layer.Layer<
       Layer.provide(Layer.succeed(HostProcess.Environment, hostEnvironment)),
     );
 
-    return layerSettingsWatcher(settingsChanges).pipe(
-      Layer.provideMerge(layerMutable),
-    );
+    return layerSettingsWatcher(settingsChanges).pipe(Layer.provideMerge(layerMutable));
   }),
-) as Layer.Layer<
-  | ProviderInstanceRegistry.ProviderInstanceRegistry
-  | ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator,
-  never,
-  ProviderInstanceRegistryHydrationEnv
->;
+);

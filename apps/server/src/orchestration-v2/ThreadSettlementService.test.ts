@@ -104,9 +104,7 @@ describe("isAutoSettlementCandidate", () => {
     expect(
       ThreadSettlementService.isAutoSettlementCandidate(
         shell({
-          pendingBackgroundTasks: [
-            { taskId: "dev", kind: "command", description: "vp run dev" },
-          ],
+          pendingBackgroundTasks: [{ taskId: "dev", kind: "command", description: "vp run dev" }],
         }),
         NOW_MS,
       ),

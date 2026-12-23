@@ -56,20 +56,11 @@ import {
   formatTokens,
   makeWindow,
 } from "@t3tools/shared/usageFormat";
-import {
-  formatUsageContractMismatch,
-  usageSourceMessages,
-} from "@t3tools/shared/usageFormatCopy";
+import { formatUsageContractMismatch, usageSourceMessages } from "@t3tools/shared/usageFormatCopy";
 import { Button, InlineButton } from "../ui/button";
 import { ProjectPinButton } from "../ProjectPinButton";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import {
-  Menu,
-  MenuCheckboxItem,
-  MenuPopup,
-  MenuSeparator,
-  MenuTrigger,
-} from "../ui/menu";
+import { Menu, MenuCheckboxItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { ScrollArea } from "../ui/scroll-area";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
@@ -158,13 +149,7 @@ function UsageModelDialogHost({
       ? undefined
       : models.find((candidate) => `${candidate.provider}:${candidate.model}` === selectedKey);
   if (model === undefined) return null;
-  return (
-    <UsageModelDialog
-      {...dialogProps}
-      model={model}
-      onClose={() => selectUsageModel(null)}
-    />
-  );
+  return <UsageModelDialog {...dialogProps} model={model} onClose={() => selectUsageModel(null)} />;
 }
 
 export function UsagePage() {
@@ -215,9 +200,6 @@ export function UsagePage() {
   const refreshingUsage = isRefreshing && !showingLimits;
   const showingKept = shown !== null && shown.window !== window;
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
-  const presentationsWithProviders = useAtomValue(
-    environmentPresentations.presentationsWithProvidersAtom,
-  );
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
@@ -638,10 +620,7 @@ function UsageOverview({
   const breakdownPeriods: readonly (DailyTotals | HourlyTotals)[] = (
     shownHourly ? merged.hourly : merged.daily
   ).toReversed();
-  const breakdownPeak = merged.models.reduce(
-    (peak, model) => Math.max(peak, model.totalTokens),
-    0,
-  );
+  const breakdownPeak = merged.models.reduce((peak, model) => Math.max(peak, model.totalTokens), 0);
   const rankedProviders = rankProvidersByTokens(activeProviders, merged.providers);
 
   return (

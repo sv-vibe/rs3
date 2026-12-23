@@ -446,12 +446,7 @@ describe("Regressions: Run Execution", () => {
         Story.when(Thread.create(t1)),
         Story.when(Thread.send(t1, "set a long goal")),
         Story.call(Provider.startTurn, { threadId: t1 }),
-        Story.fail(
-          Provider.startTurn,
-          Provider.startError(
-            new Error(rejection),
-          ),
-        ),
+        Story.fail(Provider.startTurn, Provider.startError(new Error(rejection))),
         Story.runs(t1, ["failed"]),
         Story.projection(t1, (p) => {
           assert.isTrue(errorText(p).some((message) => message.includes(rejection)));
@@ -470,7 +465,10 @@ describe("Regressions: Run Execution", () => {
       const compactingStory = Story.make({
         name: "bg-compaction-usage",
         providers: { alternate: { driver: "testDriver", prepareCompaction: true } },
-        defaultModel: { instanceId: ProviderInstanceId.make("alternate"), model: "claude-opus-5-5" },
+        defaultModel: {
+          instanceId: ProviderInstanceId.make("alternate"),
+          model: "claude-opus-5-5",
+        },
         settings: { backgroundCompactionEnabled: true },
       });
       const last = from + count - 1;

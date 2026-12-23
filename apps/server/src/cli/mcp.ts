@@ -4,6 +4,7 @@ import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as References from "effect/References";
+import * as Schema from "effect/Schema";
 import { Command, Flag, GlobalFlag } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 import * as HttpClient from "effect/http/HttpClient";
@@ -11,6 +12,10 @@ import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+
+const encodeUrl = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Struct({ url: Schema.String, connect: Schema.Boolean })),
+);
 
 const mcpUrlCommand = Command.make("url", {
   ...projectLocationFlags,
@@ -57,7 +62,7 @@ const mcpUrlCommand = Command.make("url", {
         });
       }
       const url = endpoint.href;
-      yield* Console.log(flags.json ? JSON.stringify({ url, connect: false }) : url);
+      yield* Console.log(flags.json ? yield* encodeUrl({ url, connect: false }) : url);
     }),
   ),
 );

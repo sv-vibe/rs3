@@ -11,7 +11,6 @@ import {
   ClientSettingsSchema,
   DEFAULT_SERVER_SETTINGS,
   requiredScopesForProjectMutation,
-  resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
   resolveReportedProviderEnabled,

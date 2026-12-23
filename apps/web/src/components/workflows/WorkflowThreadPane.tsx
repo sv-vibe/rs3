@@ -19,7 +19,9 @@ import { BackgroundThreadContext } from "../chat/backgroundThread";
  * An agent step's thread beside its run: the same chat as anywhere, composer included, so a
  * person can read what the agent did and talk to it without leaving the run.
  */
-export default function WorkflowThreadPane({ threadRef }: {
+export default function WorkflowThreadPane({
+  threadRef,
+}: {
   readonly viaEnvironmentId: EnvironmentId;
   readonly threadRef: ScopedThreadRef;
 }) {
@@ -36,7 +38,8 @@ export default function WorkflowThreadPane({ threadRef }: {
     missing ? threadFamilies.familyAtom(threadRef.environmentId, threadRef.threadId) : null,
   );
   const poppedOut = useThreadPopout(threadRef) !== undefined;
-  const openFull = () => void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
+  const openFull = () =>
+    void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
   // The diff panel and the terminal drawer belong to the full thread view, so both lead there.
   const panel: SideChatParentPanel = {
     hostRef: threadRef,

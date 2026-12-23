@@ -53,7 +53,8 @@ const settingsFile = Effect.gen(function* () {
     savedNames: fs.readFileString(settingsPath).pipe(
       Effect.flatMap(decodeSettings),
       Effect.map((saved) => {
-        const config = (saved.providerInstances as Record<string, OpenCodeInstance>).opencode?.config;
+        const config = (saved.providerInstances as Record<string, OpenCodeInstance>).opencode
+          ?.config;
         const models = (config?.customModels ?? []) as ReadonlyArray<{ readonly name: string }>;
         return models.map((model) => model.name);
       }),

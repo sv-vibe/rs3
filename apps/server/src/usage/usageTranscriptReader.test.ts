@@ -171,7 +171,12 @@ describe("compressed transcripts", () => {
 
       const options =
         streamingThresholdBytes === undefined ? undefined : { streamingThresholdBytes };
-      const expected = await readTranscriptRecords(plain, TEST_FORMATS.stateful, undefined, options);
+      const expected = await readTranscriptRecords(
+        plain,
+        TEST_FORMATS.stateful,
+        undefined,
+        options,
+      );
       const actual = await readTranscriptRecords(
         compressed,
         TEST_FORMATS.stateful,
@@ -292,10 +297,7 @@ describe("readTranscriptRecords resume", () => {
 
   it("carries the stateful reducer state across the resume boundary", async () => {
     const path = NodePath.join(dir, "rollout.jsonl");
-    await NodeFSP.writeFile(
-      path,
-      statefulMetaLine() + statefulModelLine("gpt-5.2-stateful"),
-    );
+    await NodeFSP.writeFile(path, statefulMetaLine() + statefulModelLine("gpt-5.2-stateful"));
     const first = await readTranscriptRecords(path, TEST_FORMATS.stateful);
     assert.isNotNull(first);
     assert.strictEqual(first.records.length, 0);

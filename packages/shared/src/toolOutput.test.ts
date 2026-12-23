@@ -44,7 +44,6 @@ describe("compactDynamicToolOutput", () => {
     expect(compactT3McpToolOutput("other.send_to_user", output)).toBeUndefined();
   });
 
-
   it("keeps explicit envelope failure while dropping error text and arbitrary output", () => {
     for (const failure of [
       { isError: true },

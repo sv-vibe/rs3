@@ -35,7 +35,7 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
-import { getProviderModelCapabilities, keepsUnavailableModelOptions } from "../../providerModels";
+import { getProviderModelCapabilities, hasRuntimeModelCatalog } from "../../providerModels";
 import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
@@ -128,8 +128,7 @@ function getSelectedTraits(
 ) {
   const caps = getProviderModelCapabilities(models, model, provider, includePlanAgent);
   const modelIsUnavailable =
-    keepsUnavailableModelOptions(provider, model) &&
-    resolveSelectableModel(provider, model, models) === null;
+    hasRuntimeModelCatalog(provider) && resolveSelectableModel(provider, model, models) === null;
   const descriptors = modelIsUnavailable
     ? buildUnavailableModelOptionDescriptors(
         includePlanAgent

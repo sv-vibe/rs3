@@ -12,11 +12,13 @@ export function useRelatedThreadOpener(
 ): { readonly open: (intent: SideThreadOpenIntent) => void } | null {
   const navigate = useNavigate();
   const environmentLabel = useEnvironmentLabel(thread?.environmentId ?? null);
-  if (!thread || (thread.environmentId !== parent.environmentId && environmentLabel === null)) return null;
+  if (!thread || (thread.environmentId !== parent.environmentId && environmentLabel === null))
+    return null;
   return {
-    open: () => void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.threadId)),
-    }),
+    open: () =>
+      void navigate({
+        to: "/$environmentId/$threadId",
+        params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.threadId)),
+      }),
   };
 }

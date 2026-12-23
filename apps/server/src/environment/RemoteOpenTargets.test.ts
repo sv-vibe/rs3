@@ -24,35 +24,35 @@ const LINK_LOCAL_ADDRESS = "fe80::1";
 // Zscaler Client Connector's tunnel address on macOS.
 const VPN_TUNNEL_ADDRESS = "fc00::6440:1";
 
-const layerSpawner =
-  Layer.succeed(
-    ChildProcessSpawner.ChildProcessSpawner,
-    ChildProcessSpawner.make((command) => {
-      const args = ChildProcess.isStandardCommand(command) ? command.args : [];
-      const result = args[0] === "--get" && args[1] === "LocalHostName"
+const layerSpawner = Layer.succeed(
+  ChildProcessSpawner.ChildProcessSpawner,
+  ChildProcessSpawner.make((command) => {
+    const args = ChildProcess.isStandardCommand(command) ? command.args : [];
+    const result =
+      args[0] === "--get" && args[1] === "LocalHostName"
         ? { exitCode: 0, stdout: "studio\n" }
         : { exitCode: 1, stdout: "" };
-      return Effect.succeed(
-        ChildProcessSpawner.makeHandle({
-          pid: ChildProcessSpawner.ProcessId(1),
-          exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(result.exitCode)),
-          exitStatus: Effect.succeed({
-            _tag: "Exited",
-            code: ChildProcessSpawner.ExitCode(result.exitCode),
-          }),
-          isRunning: Effect.succeed(false),
-          kill: () => Effect.void,
-          unref: Effect.succeed(Effect.void),
-          stdin: Sink.drain,
-          stdout: Stream.make(encoder.encode(result.stdout)),
-          stderr: Stream.empty,
-          all: Stream.empty,
-          getInputFd: () => Sink.drain,
-          getOutputFd: () => Stream.empty,
+    return Effect.succeed(
+      ChildProcessSpawner.makeHandle({
+        pid: ChildProcessSpawner.ProcessId(1),
+        exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(result.exitCode)),
+        exitStatus: Effect.succeed({
+          _tag: "Exited",
+          code: ChildProcessSpawner.ExitCode(result.exitCode),
         }),
-      );
-    }),
-  );
+        isRunning: Effect.succeed(false),
+        kill: () => Effect.void,
+        unref: Effect.succeed(Effect.void),
+        stdin: Sink.drain,
+        stdout: Stream.make(encoder.encode(result.stdout)),
+        stderr: Stream.empty,
+        all: Stream.empty,
+        getInputFd: () => Sink.drain,
+        getOutputFd: () => Stream.empty,
+      }),
+    );
+  }),
+);
 
 const layerNet = (input: {
   readonly ipv4: boolean;

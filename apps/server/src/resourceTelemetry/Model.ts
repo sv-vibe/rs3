@@ -17,9 +17,7 @@ import * as Option from "effect/Option";
 export const MAX_DELTA_INTERVAL_MS = 30_000;
 const ELECTRON_IDENTITY_TOLERANCE_MS = 2_000;
 const SCRIPT_RUNTIME = /^(?:node|bun|deno)(?:\.exe)?$/;
-const PROVIDER_GROUPS = [
-  [/opencode/, "opencode"],
-] as const;
+const PROVIDER_GROUPS = [[/opencode/, "opencode"]] as const;
 
 function matchProviderGroup(label: string) {
   return PROVIDER_GROUPS.find(([pattern]) => pattern.test(label))?.[1];

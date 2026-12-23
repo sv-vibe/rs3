@@ -21,7 +21,6 @@ import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
-
 import { buildUnavailableProviderSnapshot } from "./unavailableProviderSnapshot.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
@@ -159,13 +158,7 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   never,
   R
 > {
-  const {
-    driversById,
-    parentScope,
-    instanceId,
-    rawInstanceId,
-    entry,
-  } = input;
+  const { driversById, parentScope, instanceId, rawInstanceId, entry } = input;
   const blocked = input.blockedReason(entry.driver);
   if (blocked !== undefined) {
     return {
@@ -220,10 +213,11 @@ const buildEntry = Effect.fn("ProviderInstanceRegistry.buildEntry")(function* <R
   const environment = (entry.environment ?? []).flatMap((variable) =>
     typeof variable.value === "string" ? [{ ...variable, value: variable.value }] : [],
   );
-  if (enabled && (
-    environment.length !== (entry.environment?.length ?? 0) ||
-    secretReferencesInSettings(driver.configSchema, entry.config).length > 0
-  )) {
+  if (
+    enabled &&
+    (environment.length !== (entry.environment?.length ?? 0) ||
+      secretReferencesInSettings(driver.configSchema, entry.config).length > 0)
+  ) {
     return {
       kind: "unavailable" as const,
       snapshot: yield* buildUnavailableProviderSnapshot({

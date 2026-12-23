@@ -1,5 +1,4 @@
 import { RouterProvider } from "@tanstack/react-router";
-import { isElectron } from "./env";
 import { useMessages } from "gt-react";
 import { useEffect } from "react";
 

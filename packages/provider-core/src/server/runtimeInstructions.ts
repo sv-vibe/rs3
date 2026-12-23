@@ -1,6 +1,4 @@
-
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
-
 
 /** Session-invariant; harnesses with a native system-prompt append can carry it once per session. */
 export const PULL_REQUEST_LINKING_INSTRUCTIONS = `<pull_request_linking>

@@ -47,9 +47,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import {
-  TestProviderCapabilities,
-} from "@t3tools/provider-testing/capabilities";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
@@ -494,7 +492,7 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
   return ProviderAdapter.ProviderAdapter.of({
     instanceId: ProviderInstanceId.make("opencode"),
     driver: OPENCODE_DRIVER,
-    viewedIdlePolicy: () => ({timeoutMs: 480000, invalidated: Effect.never}),
+    viewedIdlePolicy: () => ({ timeoutMs: 480000, invalidated: Effect.never }),
     requiresInstallationWhileRunning: true,
     getCapabilities: () => Effect.succeed(options.capabilities ?? OpenCodeCapabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),

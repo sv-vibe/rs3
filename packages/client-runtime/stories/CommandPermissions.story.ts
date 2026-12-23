@@ -68,7 +68,6 @@ describe("Spec: Command Permissions and Scope Enforcement", () => {
           Commands.grant(target, []),
           Commands.expectDenied(target, method),
         ]),
-
       );
     },
   );
@@ -199,7 +198,6 @@ describe("Spec: Command Permissions and Scope Enforcement", () => {
       );
     },
   );
-
 
   it.effect(
     "rejects direct requestGuarded and runStreamGuarded calls outside RpcPermissionGuard before socket",

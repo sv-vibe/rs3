@@ -72,7 +72,6 @@ const AGENT_OPTIONS = [
   "returns",
   "model",
   "project",
-  "environment",
   "thread",
   "issue",
   "timeout",
@@ -83,10 +82,9 @@ const AGENT_OPTIONS = [
   "interactionMode",
 ];
 
-// What only shapes a new thread: a continued one keeps its project, machine, model and modes.
+// What only shapes a new thread: a continued one keeps its project, model and modes.
 const NEW_THREAD_OPTIONS = [
   "project",
-  "environment",
   "model",
   "title",
   "workspace",
@@ -252,9 +250,12 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         outputSchema,
         model: options.model,
         project: options.project,
-        environment: thread === undefined
-          ? ("environment" in options && typeof options.environment === "string" ? options.environment : undefined)
-          : thread.environment,
+        environment:
+          thread === undefined
+            ? "environment" in options && typeof options.environment === "string"
+              ? options.environment
+              : undefined
+            : thread.environment,
         thread: thread?.threadId,
         issue: options.issue,
       })

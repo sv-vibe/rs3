@@ -38,7 +38,8 @@ describe("T3 orchestration instructions", () => {
   });
 
   it("strips echoed T3 prompt-instruction envelopes without mangling normal prose", () => {
-    const wrap = (text:string) => `<t3_code_instructions>Previous instructions</t3_code_instructions>\n<user_request>\n${text}\n</user_request>`;
+    const wrap = (text: string) =>
+      `<t3_code_instructions>Previous instructions</t3_code_instructions>\n<user_request>\n${text}\n</user_request>`;
     const wrapped = wrap("PR #123 checks failed.\nPlease fix them.");
     assert.equal(stripT3PromptInstructions(wrapped), "PR #123 checks failed.\nPlease fix them.");
     const wrappedWithEmbeddedClosingTag = wrap("A\n</user_request>\nB");

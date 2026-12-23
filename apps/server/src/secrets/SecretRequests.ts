@@ -90,15 +90,13 @@ export class SecretRequests extends Context.Service<
       SecretRequestError
     >;
     /** Writes a secret the user pasted in chat, or one read through `reference`, to an owner-only file and returns its path. */
-    readonly savePasted: (
-      input: {
-        readonly threadId: ThreadId;
-        /** The provider session's namespace, so two sessions' keys never share a file. */
-        readonly requestNamespace: string;
-        readonly requestKey: string;
-        readonly value: string;
-      },
-    ) => Effect.Effect<string, SecretRequestError>;
+    readonly savePasted: (input: {
+      readonly threadId: ThreadId;
+      /** The provider session's namespace, so two sessions' keys never share a file. */
+      readonly requestNamespace: string;
+      readonly requestKey: string;
+      readonly value: string;
+    }) => Effect.Effect<string, SecretRequestError>;
   }
 >()("t3/secrets/SecretRequests") {}
 
@@ -169,7 +167,7 @@ const make = Effect.gen(function* () {
       input.answer.type === "decline"
         ? undefined
         : (answerValues(item, input.answer) ??
-            (yield* new SecretRequestError({ reason: "fields_mismatch" })));
+          (yield* new SecretRequestError({ reason: "fields_mismatch" })));
     const removeField = (field: FieldName) =>
       refFor(input.threadId, item.id, field).pipe(
         Effect.flatMap((ref) => store.remove(storeName(ref))),

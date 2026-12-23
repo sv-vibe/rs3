@@ -20,12 +20,11 @@ https://server.example.test/new?pr=owner/name/123&prompt=Fix%20the%20failing%20c
 | ---------- | ----------------------------------------------------------------- |
 | `prompt`   | Draft text (up to 8,000 characters). Required unless `pr` is set. |
 | `repo`     | Repository: `owner/name` on GitLab, or a repository URL.          |
-| `provider` | OpenCode instance ID.                             |
+| `provider` | OpenCode instance ID.                                             |
 | `model`    | Model ID or name for that provider.                               |
 | `pr`       | Pull request: `owner/name/123` on GitLab, or a pull request URL.  |
 
 ## How links open
-
 
 - **No `repo`**: Opens a no-project draft on your last-used machine.
 - **`repo`**: Opens in your most recent project for that repo (or offers **Clone** / **Use without project**).

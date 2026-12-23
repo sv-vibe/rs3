@@ -107,7 +107,6 @@ const startBesideBootService = Effect.fn("test.startBesideBootService")(function
     Effect.provideService(HostProcess.Environment, input.environment ?? {}),
     Effect.provideService(ServiceLauncherHostProcess, {
       connected: input.connected ?? false,
-      send: () => false,
       on: () => undefined,
       off: () => undefined,
     }),

@@ -14,8 +14,11 @@ it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))(
         yield* runMigrations({ toMigrationInclusive: 102 });
         yield* sql`INSERT INTO issue_tracker_bindings VALUES ('web', 'linear', 'ENG', '2026-11-21')`;
         yield* runMigrations();
-        const rows = yield* sql`SELECT tracker, scope, additional_scopes FROM issue_tracker_bindings WHERE project_id = 'web'`;
-        assert.deepStrictEqual(rows, [{ tracker: "linear", scope: "ENG", additional_scopes: "[]" }]);
+        const rows =
+          yield* sql`SELECT tracker, scope, additional_scopes FROM issue_tracker_bindings WHERE project_id = 'web'`;
+        assert.deepStrictEqual(rows, [
+          { tracker: "linear", scope: "ENG", additional_scopes: "[]" },
+        ]);
       }),
     );
   },

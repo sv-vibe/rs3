@@ -5,8 +5,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 
-export type ProviderOrchestrationAdapterInfrastructure =
-  | IdAllocator.IdAllocatorV2;
+export type ProviderOrchestrationAdapterInfrastructure = IdAllocator.IdAllocatorV2;
 
 // Subagent threads created before short ids keep their stored id when an adapter resumes them.
 export const layerIdAllocator = Layer.unwrap(
@@ -26,9 +25,5 @@ export const layerIdAllocator = Layer.unwrap(
   }),
 );
 
-
 /** Reuse the continuation worker's exact layer reference so memoization shares one queue. */
-export const layer = Layer.mergeAll(
-  layerIdAllocator,
-  ProviderContinuationRequests.layer,
-);
+export const layer = Layer.mergeAll(layerIdAllocator, ProviderContinuationRequests.layer);

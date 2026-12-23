@@ -1,5 +1,4 @@
 import {
-  EnvironmentId,
   ProviderInstanceId,
   UsageDay,
   type ServerConfig,
@@ -38,9 +37,7 @@ const snapshotEvent = (config: ServerConfig): ServerConfigStreamEvent => ({
   config,
 });
 
-
 describe("server state projection", () => {
-
   it("prefers an active session config over cache until a live event arrives", () => {
     const config = (source: string, serverVersion: string) =>
       ({

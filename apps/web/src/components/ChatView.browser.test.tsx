@@ -1382,7 +1382,10 @@ async function openBootstrapThread(opencode: Record<string, unknown>) {
   const thread = { ...threadWithHistory("thread-bootstrap", 0), title: "New thread" };
   await using stack = new AsyncDisposableStack();
   stack.use(
-    installFakeEnvironment([thread], { providers: [opencode, CLAUDE_PROVIDER], acceptCommands: true }),
+    installFakeEnvironment([thread], {
+      providers: [opencode, CLAUDE_PROVIDER],
+      acceptCommands: true,
+    }),
   );
   stack.use(await openApp(`/${ENVIRONMENT_ID}/${thread.id}`));
   return stack.move();
@@ -1445,10 +1448,7 @@ it("folds large logs containing thread links in both focused and redirected past
   const log = "retrying build job\n".repeat(2_000);
   const pasteLog = (target: Element, environment: string) => {
     const clipboardData = new DataTransfer();
-    clipboardData.setData(
-      "text/plain",
-      `see t3code://threads/${environment}/${thread.id}\n${log}`,
-    );
+    clipboardData.setData("text/plain", `see t3code://threads/${environment}/${thread.id}\n${log}`);
     target.dispatchEvent(
       new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
     );

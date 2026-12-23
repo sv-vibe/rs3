@@ -370,4 +370,3 @@ it("filters scoped pull request refresh events, handles reconnect gaps, and surv
   expect(initialGapRefState.matchingRevision).toBe(2);
   expect(initialGapListState.matchingRevision).toBe(2);
 });
-

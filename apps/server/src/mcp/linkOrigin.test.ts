@@ -384,8 +384,6 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
     }),
   );
 
-
-
   it.effect("changes only that link's threads below full access", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;

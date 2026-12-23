@@ -199,7 +199,9 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
   const dispatchUserItemId = TurnItemId.make("bench-dispatch-user-item-1");
 
   const benchmarkInstances = input.initialProviders
-    .filter((provider) => provider.driver === OPENCODE_PROVIDER || provider.driver === WORK_PROVIDER)
+    .filter(
+      (provider) => provider.driver === OPENCODE_PROVIDER || provider.driver === WORK_PROVIDER,
+    )
     .map(makeBenchmarkProviderInstance);
 
   const stageRoot = Layer.mergeAll(
@@ -399,9 +401,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
         ),
         resolve: Effect.fn("wireBench.DirectEndpoints.resolve")(() =>
           Deferred.await(input.lateDirectEndpointsGate).pipe(
-            Effect.as([
-              { kind: "lan" as const, httpBaseUrl: "http://127.0.0.1:3773/" },
-            ]),
+            Effect.as([{ kind: "lan" as const, httpBaseUrl: "http://127.0.0.1:3773/" }]),
           ),
         ),
       }),

@@ -119,12 +119,7 @@ export function shouldRecedeThreadListRow(input: {
   readonly isActive: boolean;
   readonly isSelected: boolean;
 }): boolean {
-  if (
-    input.isActive ||
-    input.isSelected ||
-    input.status === "input" ||
-    input.status === "action"
-  ) {
+  if (input.isActive || input.isSelected || input.status === "input" || input.status === "action") {
     return false;
   }
   if (input.status === "preparing" || input.status === "working" || input.status === "waiting") {

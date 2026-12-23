@@ -4,7 +4,6 @@ import {
   NodeId,
   ProviderDriverKind,
   ProviderInstanceId,
-  ProviderSessionId,
   ProviderSetupError,
   ProviderThreadId,
   ProviderTurnId,
@@ -17,7 +16,6 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import {
-  knownProviderFailureMessage,
   makeProviderFailure,
   makeProviderFailureTurnItem,
   MAX_PROVIDER_FAILURE_MESSAGE_LENGTH,

@@ -1,7 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as Context from "effect/Context";
@@ -120,8 +119,6 @@ const layerHostPowerMonitor = Layer.succeed(
   }),
 );
 
-
-
 const layerRoot = Layer.mergeAll(
   NodeServices.layer,
   NodeCrypto.layer,
@@ -207,10 +204,9 @@ const layerSourceControl = Layer.mergeAll(
   ProjectEnrichmentService.layer,
 ).pipe(Layer.provideMerge(layerSourceControlDrivers));
 
-const layerRepos = Layer.mergeAll(
-  SourceControlRepositoryService.layer,
-  TextGeneration.layer,
-).pipe(Layer.provideMerge(layerSourceControl));
+const layerRepos = Layer.mergeAll(SourceControlRepositoryService.layer, TextGeneration.layer).pipe(
+  Layer.provideMerge(layerSourceControl),
+);
 
 const layerProjectsAndGit = Layer.mergeAll(
   ProjectCloneTracker.layer,
@@ -239,7 +235,6 @@ const layerVcsStatusAndTasks = Layer.mergeAll(
 
 const layerRuntime = RuntimeLayer.layerProduction.pipe(Layer.provideMerge(layerVcsStatusAndTasks));
 
-
 const layerAdvertisedTools = McpHttpServer.layerTools.pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
   Layer.provide(PullRequestSyncReactor.layer),
@@ -262,9 +257,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
               // No agent in a thread is offered these, so they cost no agent any context.
               .filter(({ annotations }) => {
                 const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
-                return (
-                  enabledWhen !== McpInvocationContext.hiddenFromThreads
-                );
+                return enabledWhen !== McpInvocationContext.hiddenFromThreads;
               })
               .map(({ tool }) => ({
                 name: tool.name,
@@ -275,10 +268,7 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
         ),
       };
 
-      expect(
-        measured,
-        "Set agentContextBudget.json to the measured values.",
-      ).toEqual(budget);
+      expect(measured, "Set agentContextBudget.json to the measured values.").toEqual(budget);
     }),
   );
 });

@@ -170,7 +170,8 @@ const make = Effect.gen(function* () {
     start: Effect.fn("WorkflowAgentThreads.start")(function* (input) {
       const id = yield* idOf(input.key);
       const environment = elsewhere(input.environment);
-      if (environment !== undefined) return yield* new WorkflowAgentError({ reason: "Run the step in this environment." });
+      if (environment !== undefined)
+        return yield* new WorkflowAgentError({ reason: "Run the step in this environment." });
       const commandId = CommandId.make(id);
       const messageId = MessageId.make(id);
       const outputSchema =
@@ -262,7 +263,8 @@ const make = Effect.gen(function* () {
     }),
     result: Effect.fn("WorkflowAgentThreads.result")(function* (turn, options) {
       const environment = elsewhere(turn.environment);
-      if (environment !== undefined) return { ending: "stopped" as const, detail: "The step ran on another server.", reply: "" };
+      if (environment !== undefined)
+        return { ending: "stopped" as const, detail: "The step ran on another server.", reply: "" };
       const threadId = ThreadId.make(turn.threadId);
       const shell = yield* threads
         .getThreadShell(threadId)

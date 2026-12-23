@@ -5645,7 +5645,10 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
           ...key,
           number,
           watching: true,
-          link: { url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${number}`, source: "agent" },
+          link: {
+            url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${number}`,
+            source: "agent",
+          },
         });
       }
       yield* orchestrator.dispatch({

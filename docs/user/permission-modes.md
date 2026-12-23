@@ -15,7 +15,6 @@ Permission modes never stop an agent from asking clarifying questions. Subagent 
 
 ## Remembering T3 Code tool approvals
 
-
 Open **Settings → Tools → T3 Code tools** to revoke an approval. On mobile, open **Settings → Threads → T3 Code tools**. **Reset all** clears the approvals shown by your current filters.
 
 ## Git push hooks below Full access
@@ -29,6 +28,5 @@ When an agent below **Full access** opens a PR using T3 Code's built-in pull req
 ## Provider differences
 
 Providers enforce permissions differently, and some read-only actions proceed even in **Supervised**:
-
 
 See the [provider guides](./install.md#providers) for provider-specific setup and limits.

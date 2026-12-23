@@ -122,7 +122,6 @@ export const JujutsuIcon: Icon = (props) => {
   );
 };
 
-
 export const CursorIcon: Icon = ({ className, ...props }) => (
   <svg
     {...props}

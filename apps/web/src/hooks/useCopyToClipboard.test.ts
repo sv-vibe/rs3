@@ -237,7 +237,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
     });
   });
 
-  it("copies side chat and linked thread references when open in the right panel", () => {
+  it("copies a side chat reference when open in the right panel", () => {
     expect(
       resolveActiveReferenceCopyTarget({
         activeSurface: {
@@ -253,26 +253,6 @@ describe("resolveActiveReferenceCopyTarget", () => {
       kind: "thread",
       value: "t3code://threads/env-1/side-1",
       description: "Side investigation",
-      successTitle: "Thread copied",
-    });
-
-    expect(
-      resolveActiveReferenceCopyTarget({
-        activeSurface: {
-          id: "linked-thread:env-1:env-2:remote-1",
-          kind: "linked-thread",
-          viaEnvironmentId: envId,
-          environmentId: EnvironmentId.make("env-2"),
-          threadId: ThreadId.make("remote-1"),
-          label: "Remote box",
-          title: "Remote thread",
-        },
-        thread,
-      }),
-    ).toMatchObject({
-      kind: "thread",
-      value: "t3code://threads/env-2/remote-1",
-      description: "Remote thread",
       successTitle: "Thread copied",
     });
   });

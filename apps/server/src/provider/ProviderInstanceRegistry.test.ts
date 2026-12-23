@@ -9,36 +9,27 @@ import {
   ServerSettings as SettingsSchema,
   EnvironmentId,
   ProviderDriverKind,
-  type ProviderInstanceConfig,
-  type ProviderInstanceConfigMap,
-  type ResolvedProviderInstanceEnvironment,
   ProviderInstanceId,
   ProviderSessionId,
   ThreadId,
-  SettingsSecretValue,
-  type SecretReference,
 } from "@t3tools/contracts";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
-import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import {OpenCodeDriver, type OpenCodeDriverEnv} from "@t3tools/provider-opencode/server/driver";
+import { OpenCodeDriver, type OpenCodeDriverEnv } from "@t3tools/provider-opencode/server/driver";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ResetCreditCoordinator from "./resetCreditCoordinator.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -49,7 +40,6 @@ import * as ProviderOrchestrationAdapterInfrastructure from "./ProviderOrchestra
 import * as PortScanner from "../ports/PortScanner.ts";
 import * as ProviderHostLive from "./ProviderHostLive.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
 
 const layerTestHttpClient = Layer.succeed(
   HttpClient.HttpClient,
@@ -58,8 +48,7 @@ const layerTestHttpClient = Layer.succeed(
   ),
 );
 
-// The mock CLIs from makeTildeProviderFixtures are scripts Windows cannot execute.
-const windowsHost = HostProcess.Platform.defaultValue() === "win32";
+const decodeSettings = Schema.decodeSync(SettingsSchema);
 
 const TEST_EPOCH = DateTime.makeUnsafe("1970-01-01T00:00:00.000Z");
 
@@ -93,7 +82,10 @@ const layerBackgroundPolicyAlwaysRun = Layer.succeed(
   }),
 );
 
-const makeOpenCodeConfig = (overrides: Record<string, unknown>) => ({ enabled: false, ...overrides });
+const makeOpenCodeConfig = (overrides: Record<string, unknown>) => ({
+  enabled: false,
+  ...overrides,
+});
 describe("ProviderInstanceRegistry — multi-instance opencode slice", () => {
   const layerBaseInfra = Layer.mergeAll(
     NodeServices.layer,
@@ -185,7 +177,8 @@ describe("ProviderInstanceRegistry — multi-instance opencode slice", () => {
                 ...entry,
                 config: makeOpenCodeConfig({
                   homePath,
-                  binaryPath: scenario === "creation failure" ? "creation-failure" : "unused-opencode",
+                  binaryPath:
+                    scenario === "creation failure" ? "creation-failure" : "unused-opencode",
                   customModels: [`revision-${index}`],
                 }),
               },
@@ -242,7 +235,13 @@ describe("ProviderInstanceRegistry — multi-instance opencode slice", () => {
     Effect.gen(function* () {
       const reader = ProviderInstanceId.make("reader");
       const writer = ProviderInstanceId.make("writer");
-      const readerDriver: typeof OpenCodeDriver = { ...OpenCodeDriver, create: input => OpenCodeDriver.create(input).pipe(Effect.map(instance => ({...instance, investigatesCheckout: true}))) };
+      const readerDriver: typeof OpenCodeDriver = {
+        ...OpenCodeDriver,
+        create: (input) =>
+          OpenCodeDriver.create(input).pipe(
+            Effect.map((instance) => ({ ...instance, investigatesCheckout: true })),
+          ),
+      };
       const writerDriver: typeof OpenCodeDriver = {
         ...OpenCodeDriver,
         driverKind: ProviderDriverKind.make("writerOnly"),
@@ -254,7 +253,11 @@ describe("ProviderInstanceRegistry — multi-instance opencode slice", () => {
       const { registry } = yield* makeProviderInstanceRegistry({
         drivers: [readerDriver, writerDriver],
         configMap: {
-          [reader]: { driver: OpenCodeDriver.driverKind, enabled: false, config: makeOpenCodeConfig({}) },
+          [reader]: {
+            driver: OpenCodeDriver.driverKind,
+            enabled: false,
+            config: makeOpenCodeConfig({}),
+          },
           [writer]: {
             driver: writerDriver.driverKind,
             enabled: false,
@@ -395,19 +398,21 @@ describe("ProviderInstanceRegistry — multi-instance opencode slice", () => {
         const opencodeId = ProviderInstanceId.make("opencode_main");
         const ghostId = ProviderInstanceId.make("ghost_main");
 
-        const configMap = Schema.decodeUnknownSync(SettingsSchema)({providerInstances:{
-          [opencodeId]: {
-            driver: ProviderDriverKind.make("opencode"),
-            enabled: false,
-            config: makeOpenCodeConfig({}),
+        const configMap = decodeSettings({
+          providerInstances: {
+            [opencodeId]: {
+              driver: ProviderDriverKind.make("opencode"),
+              enabled: false,
+              config: makeOpenCodeConfig({}),
+            },
+            [ghostId]: {
+              driver: ProviderDriverKind.make("codex"),
+              displayName: "Previous account",
+              enabled: false,
+              config: { arbitrary: "payload", preserved: true },
+            },
           },
-          [ghostId]: {
-            driver: ProviderDriverKind.make("codex"),
-            displayName: "Previous account",
-            enabled: false,
-            config: { arbitrary: "payload", preserved: true },
-          },
-        }}).providerInstances;
+        }).providerInstances;
 
         const { registry } = yield* makeProviderInstanceRegistry<OpenCodeDriverEnv>({
           drivers: [OpenCodeDriver],

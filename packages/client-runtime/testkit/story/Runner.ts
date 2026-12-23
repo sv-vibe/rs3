@@ -67,10 +67,7 @@ import {
   type FakePlatform,
   type InMemoryStorage,
 } from "../FakePlatform.ts";
-import {
-  makeFakeDpopSigner,
-  type FakeDpopSigner,
-} from "../FakeDpopSigner.ts";
+import { makeFakeDpopSigner, type FakeDpopSigner } from "../FakeDpopSigner.ts";
 
 export interface HostRef {
   readonly _tag: "HostRef";
@@ -194,7 +191,7 @@ const formatFailure = (
       `[ClientStory:${storyName}] failed at step "${failedStep}": ${detail}\n` +
       `Completed steps:\n${trace || "  (none)"}\n` +
       `Hosts:\n${hostSummary || "  (none)"}\n` +
-    cause,
+      cause,
   });
 };
 
@@ -248,9 +245,7 @@ const runStory = Effect.fn("ClientStory.run")(function* (
         return candidate.handleFetch(url, init ?? {});
       }
     }
-    return Promise.reject(
-      new Error(`ClientStory: no FakeHost registered for ${rawUrl}`),
-    );
+    return Promise.reject(new Error(`ClientStory: no FakeHost registered for ${rawUrl}`));
   };
 
   const webSocketConstructor: Socket.WebSocketConstructor["Service"] = (url, wsOptions) => {

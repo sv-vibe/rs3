@@ -244,10 +244,7 @@ export interface ThreadFeedStreamingTextSource {
 }
 
 type ThreadFeedEntryContent =
-  | Extract<
-      RawThreadFeedEntry,
-      { type: "message" | "html-render" | "sent-message" | "mcp-app" }
-    >
+  | Extract<RawThreadFeedEntry, { type: "message" | "html-render" | "sent-message" | "mcp-app" }>
   | {
       readonly type: "activity-group";
       readonly agentToggle?: {
@@ -508,7 +505,6 @@ export function isSecretRequestActivityGroup(entry: ThreadFeedActivityGroup): bo
     entry.activities[0]?.projectedItem.item.type === "secret_request"
   );
 }
-
 
 export function isHandoffRequestActivityGroup(entry: ThreadFeedActivityGroup): boolean {
   return (

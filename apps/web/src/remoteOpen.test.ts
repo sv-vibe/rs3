@@ -70,9 +70,7 @@ describe("resolveRemoteOpenState", () => {
       target: new SshConnectionTarget({ environmentId, label: "sol", connectionId: "ssh-1" }),
       routes: [sshRoute({ alias: "sol", username: null })],
       isDesktopRenderer: true,
-      remoteOpenTargets: [
-        { kind: "mdns", host: "sol.local", username: "server-user" },
-      ],
+      remoteOpenTargets: [{ kind: "mdns", host: "sol.local", username: "server-user" }],
       hostEnvironmentId: null,
     });
     expect(state).toEqual({ mode: "remote-links", host: { kind: "ssh-alias", host: "sol" } });
@@ -120,7 +118,11 @@ describe("resolveRemoteOpenState", () => {
     for (const remoteOpenTargets of [[], undefined] as const) {
       expect(
         resolveRemoteOpenState({
-          target: new BearerConnectionTarget({connectionId:"direct-test", environmentId, label: "sol" }),
+          target: new BearerConnectionTarget({
+            connectionId: "direct-test",
+            environmentId,
+            label: "sol",
+          }),
           routes: [],
           isDesktopRenderer: false,
           remoteOpenTargets,

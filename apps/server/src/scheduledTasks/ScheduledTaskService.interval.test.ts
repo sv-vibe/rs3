@@ -369,7 +369,10 @@ it.effect.each([
                 projectId: ProjectId.make(input.projectId),
                 title: "Gated thread",
                 providerInstanceId: ProviderInstanceId.make("opencode"),
-                modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.4" },
+                modelSelection: {
+                  instanceId: ProviderInstanceId.make("opencode"),
+                  model: "gpt-5.4",
+                },
                 runtimeMode: "full-access",
                 interactionMode: "default",
                 branch: null,

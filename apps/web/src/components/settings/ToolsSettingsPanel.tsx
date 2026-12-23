@@ -1,24 +1,17 @@
 import {
   AuthSettingsWriteScope,
   isManagedSettingPath,
-  mcpServerTransportSummary,
-  suggestMcpServerName,
   type AgentMcpServer,
-  type AgentMcpServerSource,
   type EnvironmentId,
   type McpGatewayServer,
   type McpServerConfig,
   type ProjectId,
-  type ServerSettings,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
-import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { BuildingIcon, CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { BuildingIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { resolveThreadOpenRoute } from "../../lib/sideChatPane";
@@ -33,7 +26,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
 import { McpSessionSignIn } from "../chat/McpSignInAction";
 import { useMcpSignInDialog } from "../chat/McpSignInDialog";
-import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { ManagedControl } from "../ManagedPolicy";
 import { McpServerIcon } from "../McpServerIcon";
 import {
@@ -46,7 +38,6 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button, InlineButton } from "../ui/button";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Switch } from "../ui/switch";
 import { Spinner } from "../ui/spinner";
@@ -55,16 +46,11 @@ import { useMcpServerDialog } from "./McpServerDialog";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
-  agentMcpServerList,
-  ALL_AGENTS,
   classifyMcpServerGroup,
   configOf,
-  formatAgentSourcesCompact,
-  formatAgentSourcesDetail,
   GATEWAY_OFF_MESSAGES,
   gatewayOffImpact,
   groupMcpServers,
-  isAgentMcpServerInT3,
   MCP_SERVER_GROUP_LABELS,
   mcpFailureKey,
   mcpFailureSettingPath,
@@ -87,8 +73,6 @@ const TOOLS_GRID_ACTIONS =
   "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_max-content_max-content]";
 const TOOLS_GRID_READONLY =
   "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_max-content]";
-const AGENT_GRID =
-  "@min-[42rem]/tools-table:grid @min-[42rem]/tools-table:grid-cols-[13rem_minmax(0,1fr)_minmax(9rem,11.5rem)_max-content]";
 const SUBGRID_ROW =
   "@min-[42rem]/tools-table:col-span-full @min-[42rem]/tools-table:grid-cols-subgrid @min-[42rem]/tools-table:gap-x-4";
 
@@ -116,7 +100,6 @@ export function ToolsSettingsPanel() {
 
 function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
-  const m = useMessages();
   const { scope, groups } = useSettingsScope();
   const navigate = useNavigate();
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
@@ -152,7 +135,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
     },
   });
   const canWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
-  const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
   const canChange = canManage && canWriteSettings && settings !== null;
   // The environment's servers are environment-wide, like the other settings a project can't change.
   const canEdit = canChange && !projectScoped;
@@ -171,9 +153,6 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
   const lockedReason = (name: string) =>
     isManagedSettingPath(policy, `mcpServers.${name}`) ? managed : undefined;
   const addLockedReason = policy?.lockedSettings.includes("mcpServers") ? managed : undefined;
-  const agentServersLockedReason = isManagedSettingPath(policy, "disabledAgentMcpServers")
-    ? managed
-    : undefined;
 
   return (
     <SettingsPageContainer>
@@ -1005,49 +984,6 @@ function McpServerTitle({
       >
         {name}
       </SharedTooltipTrigger>
-    </span>
-  );
-}
-
-/** The agents whose configs name a server, once each; their names follow in the text. */
-function AgentIcons({
-  sources,
-  dimmed = false,
-}: {
-  readonly sources: ReadonlyArray<AgentMcpServerSource>;
-  readonly dimmed?: boolean;
-}) {
-  const agents = [...new Map(sources.map((source) => [source.driver, source])).values()];
-  return (
-    <span
-      aria-hidden
-      className={cn("inline-flex shrink-0 items-center gap-1", dimmed && "opacity-60")}
-    >
-      {agents.map((source) => (
-        <ProviderInstanceIcon
-          key={source.driver}
-          driverKind={source.driver}
-          displayName={source.agent}
-          badgeContent="none"
-          iconClassName="size-3.5"
-        />
-      ))}
-    </span>
-  );
-}
-
-/** An agent with its logo, as the filter lists it. */
-function AgentOption({ source }: { readonly source: AgentMcpServerSource | undefined }) {
-  if (source === undefined) return null;
-  return (
-    <span className="inline-flex items-center gap-2">
-      <ProviderInstanceIcon
-        driverKind={source.driver}
-        displayName={source.agent}
-        badgeContent="none"
-        iconClassName="size-3.5"
-      />
-      {source.agent}
     </span>
   );
 }

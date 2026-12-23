@@ -1,6 +1,4 @@
-import type {
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+import type { SourceControlProviderKind } from "@t3tools/contracts";
 import type * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
@@ -25,7 +23,6 @@ export interface SourceControlMediaRequest {
   /** `owner/name` of the change request the media is in, else of the checkout it was shown in. */
   readonly repository?: string;
 }
-
 
 export interface SourceControlDriverInstance {
   readonly sourceControl: SourceControlProvider.SourceControlProvider["Service"];

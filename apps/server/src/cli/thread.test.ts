@@ -937,7 +937,10 @@ it.effect("configure sets the model, then prints what the thread now uses", () =
       },
       { threadId },
     ]);
-    assert.strictEqual((yield* TestConsole.logLines).at(-1), "opencode/gpt-5.5  reasoningEffort=high");
+    assert.strictEqual(
+      (yield* TestConsole.logLines).at(-1),
+      "opencode/gpt-5.5  reasoningEffort=high",
+    );
   }).pipe(
     Effect.scoped,
     Effect.provide(

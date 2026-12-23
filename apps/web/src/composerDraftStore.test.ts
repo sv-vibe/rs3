@@ -1811,12 +1811,12 @@ describe("composerDraftStore per-model sticky options", () => {
       { instanceId: OPENCODE_INSTANCE, model: "gpt-5.4", persistSticky: true },
     );
 
-    expect(useComposerDraftStore.getState().stickyOptionsByModelByProvider[OPENCODE_INSTANCE]).toEqual(
-      {
-        "gpt-5.3-codex": toSelections({ reasoningEffort: "xhigh" }),
-        "gpt-5.4": toSelections({ reasoningEffort: "high" }),
-      },
-    );
+    expect(
+      useComposerDraftStore.getState().stickyOptionsByModelByProvider[OPENCODE_INSTANCE],
+    ).toEqual({
+      "gpt-5.3-codex": toSelections({ reasoningEffort: "xhigh" }),
+      "gpt-5.4": toSelections({ reasoningEffort: "high" }),
+    });
   });
 });
 

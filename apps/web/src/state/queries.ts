@@ -620,12 +620,14 @@ export function useCheckpointDiff(
   return fullThreadTarget === null ? turn : fullThread;
 }
 
-export function useTurnItemDetail(target: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-  readonly itemId: TurnItemId;
-  readonly revision: string;
-} | null) {
+export function useTurnItemDetail(
+  target: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly itemId: TurnItemId;
+    readonly revision: string;
+  } | null,
+) {
   return useEnvironmentQuery<OrchestrationV2GetTurnItemResult, unknown>(
     target === null
       ? null

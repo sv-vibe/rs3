@@ -29,10 +29,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 
-import {
-  type CapturedTurn,
-  makeCapturingTestAdapter,
-} from "../../testkit/CapturingTestAdapter.ts";
+import { type CapturedTurn, makeCapturingTestAdapter } from "../../testkit/CapturingTestAdapter.ts";
 import { makeRun, makeThread } from "../../testkit/PersistenceFixtures.ts";
 import {
   makeScheduledTaskServiceLayer,

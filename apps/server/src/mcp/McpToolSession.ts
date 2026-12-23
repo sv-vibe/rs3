@@ -1,20 +1,11 @@
 // Relay JSON-RPC verbatim; schema decoding would reject foreign payloads.
 // oxlint-disable effecttsgo/global-json-in-effect
-import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as Result from "effect/Result";
-import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import { discardResponseBody, responsePayloads } from "@t3tools/shared/mcpResponsePayloads";
-
-import {
-  MCP_TOOL_EXPOSURE_HEADER,
-  type McpToolExposureMode,
-  parseMcpToolExposureMode,
-} from "@t3tools/provider-core/server/mcpSession";
 
 const JsonRpcError = Schema.Struct({ code: Schema.Number, message: Schema.String });
 
@@ -40,8 +31,6 @@ const bridgeError = (cause: unknown): McpToolSessionError =>
         cause,
       });
 
-const decodeJsonLine = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
-
 interface JsonRpcEnvelope {
   readonly id?: unknown;
   readonly method?: unknown;
@@ -63,46 +52,6 @@ function protocolVersionOf(entry: unknown): string | null {
       ? (result as { readonly protocolVersion?: unknown }).protocolVersion
       : undefined;
   return typeof version === "string" && version.length > 0 ? version : null;
-}
-
-/** 2026-07-28 requests name their protocol in `_meta` instead of negotiating it with `initialize`. */
-function protocolVersionClaimOf(envelope: JsonRpcEnvelope): string | null {
-  const params = envelope.params;
-  const meta =
-    typeof params === "object" && params !== null
-      ? (params as { readonly _meta?: unknown })._meta
-      : undefined;
-  const version =
-    typeof meta === "object" && meta !== null
-      ? (meta as Record<string, unknown>)["io.modelcontextprotocol/protocolVersion"]
-      : undefined;
-  return typeof version === "string" && version.length > 0 ? version : null;
-}
-
-const BASE64_HEADER_PREFIX = "=?base64?";
-const BASE64_HEADER_SUFFIX = "?=";
-
-// https://modelcontextprotocol.io/specification/2026-07-28/basic/transports#custom-headers-from-tool-parameters
-const routingHeaderValue = (value: string) =>
-  /^[\x20-\x7e]*$/.test(value) &&
-  value.trim() === value &&
-  !(value.startsWith(BASE64_HEADER_PREFIX) && value.endsWith(BASE64_HEADER_SUFFIX))
-    ? value
-    : `${BASE64_HEADER_PREFIX}${Buffer.from(value, "utf8").toString("base64")}${BASE64_HEADER_SUFFIX}`;
-
-/** The 2026-07-28 transport requires `Mcp-Method`, and `Mcp-Name` for named targets. */
-function routingHeadersOf(envelope: JsonRpcEnvelope): Record<string, string> {
-  const method = envelope.method;
-  if (typeof method !== "string") return {};
-  const params = envelope.params;
-  const target =
-    typeof params === "object" && params !== null
-      ? (params as Record<string, unknown>)[method === "resources/read" ? "uri" : "name"]
-      : undefined;
-  const named = method === "tools/call" || method === "prompts/get" || method === "resources/read";
-  return named && typeof target === "string"
-    ? { "mcp-method": method, "mcp-name": routingHeaderValue(target) }
-    : { "mcp-method": method };
 }
 
 function replyToServerRequest(envelope: JsonRpcEnvelope): unknown {

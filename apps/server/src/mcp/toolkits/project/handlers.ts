@@ -233,30 +233,28 @@ const NOTICE_WAIT_MS = 24 * 60 * 60 * 1000;
  * any error drops it. Stable ids make a launch retry's second notice a replay.
  */
 const notifyWhenLaunchEnds = Effect.fn("mcp.notifyWhenLaunchEnds")(
-  function* (
-    launched: {
-      readonly callerId: ThreadId;
-      readonly threadId: ThreadId;
-      readonly projectId: ProjectId;
-      readonly runId: RunId;
-      readonly link: string | undefined;
-    },
-  ) {
+  function* (launched: {
+    readonly callerId: ThreadId;
+    readonly threadId: ThreadId;
+    readonly projectId: ProjectId;
+    readonly runId: RunId;
+    readonly link: string | undefined;
+  }) {
     const { threads } = yield* loadCaller();
     const wait = { threadId: launched.threadId, runId: launched.runId };
     const status = yield* threads
-            .waitForThread({
-              ...wait,
-              projectId: launched.projectId,
-              timeoutMs: NOTICE_WAIT_MS,
-              untilDelegatedWorkSettled: true,
-            })
-            .pipe(
-              Effect.map((result) => {
-                const run = result.timedOut ? undefined : (result.resultRun ?? result.run);
-                return run == null ? undefined : runOutcome(run);
-              }),
-            );
+      .waitForThread({
+        ...wait,
+        projectId: launched.projectId,
+        timeoutMs: NOTICE_WAIT_MS,
+        untilDelegatedWorkSettled: true,
+      })
+      .pipe(
+        Effect.map((result) => {
+          const run = result.timedOut ? undefined : (result.resultRun ?? result.run);
+          return run == null ? undefined : runOutcome(run);
+        }),
+      );
     // An archived or deleted caller is not woken; loadCaller refuses a deleted one.
     const { caller } = yield* loadCaller();
     if (status === undefined || caller === undefined || caller.archivedAt !== null) return;
@@ -483,7 +481,7 @@ const launchesThread = McpToolAccess.startsThreads(
                 : undefined,
           });
           if (provider === undefined) return requestedSelection;
-            yield* OrchestrationMcp.requireAdvertisedModel(provider, model);
+          yield* OrchestrationMcp.requireAdvertisedModel(provider, model);
           const options = yield* OrchestrationMcp.validateModelOptions(
             provider,
             model,

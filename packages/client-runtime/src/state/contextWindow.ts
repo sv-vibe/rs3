@@ -268,8 +268,7 @@ export function hasDismissedResumeCompaction(
 
     return Object.entries(answers).some(
       ([question, answer]) =>
-        isResumeCompactionQuestion(question) &&
-        answer === RESUME_COMPACTION_NEVER_ANSWER,
+        isResumeCompactionQuestion(question) && answer === RESUME_COMPACTION_NEVER_ANSWER,
     );
   });
 }
@@ -280,10 +279,7 @@ export function resumeCompactionAvailableAtMs(input: {
   readonly updatedAt: string | null | undefined;
   readonly promptCacheTtlMs?: number | undefined;
 }): number | null {
-  if (
-    input.provider !== "opencode" ||
-    (input.usedTokens ?? 0) < COMPACTION_SUGGESTION_MIN_TOKENS
-  ) {
+  if (input.provider !== "opencode" || (input.usedTokens ?? 0) < COMPACTION_SUGGESTION_MIN_TOKENS) {
     return null;
   }
 

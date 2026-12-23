@@ -111,7 +111,8 @@ describe("provider update launch notification logic", () => {
   it("shows a newer success before falling back to an older failure", () => {
     const providers = [
       provider({
-        driver: driver("work"),instanceId:instanceId("work"),
+        driver: driver("work"),
+        instanceId: instanceId("work"),
         updateState: {
           status: "failed",
           startedAt: checkedAt,

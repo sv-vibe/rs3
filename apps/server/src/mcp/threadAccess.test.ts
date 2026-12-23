@@ -38,7 +38,6 @@ const client: McpInvocationContext.McpInvocationScope = {
   issuedAt: 1,
 };
 
-
 const makeThreadsLayer = () => {
   const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
   const layerOrchestrator = Layer.mergeAll(
@@ -90,9 +89,7 @@ it.effect("points a bare uuid at the mcp: thread it belongs to", () =>
     const error = yield* readBare([ThreadId.make(`mcp:${bareId}`)]);
 
     expect(error.code).toBe("thread_not_found");
-    expect(error.message).toBe(
-      `The thread was not found. Did you mean \`mcp:${bareId}\`?`,
-    );
+    expect(error.message).toBe(`The thread was not found. Did you mean \`mcp:${bareId}\`?`);
   }),
 );
 
@@ -101,9 +98,7 @@ it.effect("points an attached thread's thread_ context id at the thread it names
     const error = yield* readBare([bareId], client, ThreadId.make(`thread_${bareId}`));
 
     expect(error.code).toBe("thread_not_found");
-    expect(error.message).toBe(
-      `The thread was not found. Did you mean \`${bareId}\`?`,
-    );
+    expect(error.message).toBe(`The thread was not found. Did you mean \`${bareId}\`?`);
   }),
 );
 

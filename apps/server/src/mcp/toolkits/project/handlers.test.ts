@@ -1,4 +1,3 @@
-// oxlint-disable effecttsgo/node-builtin-import -- a directory junction needs no privilege on Windows.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
@@ -728,8 +727,6 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
   ),
 );
 
-
-
 it.effect("a launch into a new worktree creates nothing when its base ref has no commit", () =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -886,13 +883,14 @@ it.effect("a defaulted worktree launch stays shared only when Git says HEAD has 
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-
-
 it.effect("a client launches with the fallback for an exhausted default", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const launched: ThreadLaunch.ThreadLaunchInput[] = [];
-      const fallbackModel = { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-6.1-sol" };
+      const fallbackModel = {
+        instanceId: ProviderInstanceId.make("opencode"),
+        model: "gpt-6.1-sol",
+      };
       const providers: ServerProvider[] = ["claudeAgent", "opencode"].map((driver) => ({
         instanceId: ProviderInstanceId.make(driver),
         driver: ProviderDriverKind.make(driver),

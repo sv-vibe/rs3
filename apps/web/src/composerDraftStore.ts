@@ -67,10 +67,7 @@ import type {
 import { subscribeMovedThreadDrafts } from "@t3tools/client-runtime/state/threadMoveHistory";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
 import { getLocalStorageItem } from "./hooks/useLocalStorage";
-import {
-  resolveAppModelSelection,
-  resolveAppModelSelectionForInstance,
-} from "./modelSelection";
+import { resolveAppModelSelection, resolveAppModelSelectionForInstance } from "./modelSelection";
 import {
   DEFAULT_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
@@ -1456,13 +1453,9 @@ interface InstanceModel {
   readonly model: string | undefined;
 }
 
-export function isSameModel(
-  a: InstanceModel,
-  b: InstanceModel,
-): boolean {
+export function isSameModel(a: InstanceModel, b: InstanceModel): boolean {
   return (
-    a.model === b.model ||
-    normalizeCustomModelSlug(a.model) === normalizeCustomModelSlug(b.model)
+    a.model === b.model || normalizeCustomModelSlug(a.model) === normalizeCustomModelSlug(b.model)
   );
 }
 

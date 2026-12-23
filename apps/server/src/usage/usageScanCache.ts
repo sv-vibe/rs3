@@ -1,8 +1,5 @@
 import type { UsageProviderKind } from "@t3tools/contracts";
-import type {
-  TranscriptUsageFormat,
-  UsageRecord,
-} from "@t3tools/provider-core/server/usage";
+import type { TranscriptUsageFormat, UsageRecord } from "@t3tools/provider-core/server/usage";
 import * as Schema from "effect/Schema";
 
 import { mergeUsageCopies } from "./usageAggregation.ts";

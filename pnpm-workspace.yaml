@@ -1,6 +1,5 @@
 packages:
   - apps/*
-  - infra/*
   - oxlint-plugin-t3code
   - packages/*
   - scripts
@@ -26,22 +25,13 @@ allowBuilds:
 
 catalog:
   "@effect/atom-react": 4.2.0
-  "@effect/graphql-generator": 4.2.0
-  "@effect/openapi-generator": 4.2.0
-  "@effect/platform-bun": 4.2.0
   "@effect/platform-node": 4.2.0
   "@effect/platform-node-shared": 4.2.0
   "@effect/vitest": 4.2.0
-  "@formatjs/intl-displaynames": 6.8.13
-  "@formatjs/intl-getcanonicallocales": 2.5.6
-  "@formatjs/intl-locale": 4.2.13
-  "@formatjs/intl-pluralrules": 5.4.6
   "@legendapp/list": 3.9.0
   "@noble/curves": 1.9.1
   "@noble/hashes": 1.8.0
   "@pierre/diffs": 1.7.0-beta.4
-  "@pierre/highlights": 0.5.0
-  "@pierre/icons": 2.0.0-beta.6
   "@pierre/trees": 1.0.0
   "@tailwindcss/node": 4.3.3
   "@tailwindcss/oxide": 4.3.3
@@ -57,7 +47,6 @@ catalog:
   jszip: 3.10.1
   lightningcss: 1.33.0
   pele: ^1.8.0
-  pg: 8.23.1
   react: 19.3.0
   react-dom: 19.3.0
   tailwindcss: 4.3.3
@@ -109,7 +98,6 @@ overrides:
   # registry manifest, so the edge has to be cut here as well.
   "dbus-next>usocket": "-"
   "@effect/atom-react": "catalog:"
-  "@effect/platform-bun": "catalog:"
   "@effect/platform-node": "catalog:"
   "@effect/platform-node-shared": "catalog:"
   "@effect/vitest": "catalog:"
@@ -177,8 +165,6 @@ patchedDependencies:
   # The spawner takes an injected spawn function (and uses it for taskkill) so Windows launches
   # can run on worker threads: apps/server/src/process/SpawnWorker.ts.
   "@effect/platform-node-shared@4.2.0": patches/@effect__platform-node-shared@4.2.0.patch
-  # Preserve resume for runs saved before 1.5.4. Report startup phases and background
-  # shells to the host. Refresh model lists on a miss and clone marketplace caches sparsely.
   # The MCP Events extension (SEP-3415) on effect/ai, until Effect ships it.
   effect@4.2.0: patches/effect@4.2.0.patch
   # A browser test's first tester socket can close before opening on a busy runner; the
@@ -215,7 +201,6 @@ permissions:
   "@tanstack/router-plugin":
     skills: false
 
-
 minimumReleaseAgeExclude:
   - "@legendapp/list@3.9.0"
   - "@effect/tsgo-darwin-arm64@0.76.2"
@@ -227,11 +212,7 @@ minimumReleaseAgeExclude:
   - "@effect/tsgo-win32-x64@0.76.2"
   - "@effect/tsgo@0.76.2"
   - "@pierre/diffs@1.7.0-beta.4"
-  - "@pierre/highlights@0.5.0"
   - "@effect/atom-react@4.2.0"
-  - "@effect/graphql-generator@4.2.0"
-  - "@effect/openapi-generator@4.2.0"
-  - "@effect/platform-bun@4.2.0"
   - "@effect/platform-node-shared@4.2.0"
   - "@effect/platform-node@4.2.0"
   - "@effect/vitest@4.2.0"
@@ -251,15 +232,10 @@ minimumReleaseAgeExclude:
   - "@generaltranslation/compiler@12.0.0"
   - "@generaltranslation/format@12.0.0"
   - "@generaltranslation/icu@12.0.0"
-  - "@generaltranslation/python-extractor@12.0.0"
   - "@generaltranslation/react-core@12.0.0"
   - "@generaltranslation/supported-locales@12.0.0"
-  - "@generaltranslation/svelte-extractor@12.0.0"
-  - "@generaltranslation/vue-extractor@12.0.0"
   - "@generaltranslation/web@12.0.0"
   - generaltranslation@12.0.0
   - gt-i18n@12.0.0
   - gt-react@12.0.0
-  - gt-remark@12.0.0
-  - gt@12.0.0
   - knip@6.53.0

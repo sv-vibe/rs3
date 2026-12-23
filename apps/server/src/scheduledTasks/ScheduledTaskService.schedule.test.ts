@@ -26,10 +26,7 @@ import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import {
-  type CapturedTurn,
-  makeCapturingTestAdapter,
-} from "../../testkit/CapturingTestAdapter.ts";
+import { type CapturedTurn, makeCapturingTestAdapter } from "../../testkit/CapturingTestAdapter.ts";
 import {
   makeMessage,
   makeProviderThread,

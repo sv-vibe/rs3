@@ -46,7 +46,6 @@ export interface PullRequestWatchReport {
 const isFailedCheck = (check: PullRequestCheck) =>
   check.status === "failure" || check.status === "cancelled";
 
-
 const runningReview = Schema.Struct({
   status: Schema.Literal("running"),
   has_any_findings: Schema.NullOr(Schema.Literal(false)),
@@ -167,11 +166,7 @@ export function evaluatePullRequestWatch(
     };
     awaitingApproval = [
       ...awaitingNow,
-      ...awaitingApproval.filter(
-        (key) =>
-          !awaitingNow.has(key) &&
-          nameUnfinished(key),
-      ),
+      ...awaitingApproval.filter((key) => !awaitingNow.has(key) && nameUnfinished(key)),
     ];
   }
   const required = checks.filter((check) => check.required === true);

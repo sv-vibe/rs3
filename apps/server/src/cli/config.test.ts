@@ -687,7 +687,6 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
           }),
           Effect.provideService(ServiceLauncherHostProcess, {
             connected: input.connected,
-            send: () => false,
             on: () => undefined,
             off: () => undefined,
           }),

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { ComposerContextId } from "@t3tools/contracts";
 
-import { resolveUserMessageFileCards, resolveUserMessagePresentation } from "./userMessage.ts";
+import { resolveUserMessageFileCards } from "./userMessage.ts";
 
 describe("resolveUserMessageFileCards", () => {
   const file = {

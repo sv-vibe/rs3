@@ -131,7 +131,10 @@ export const makeCapturingTestAdapter = (
                   messageId: MessageId.make(
                     `message:${turnInput.threadId}:${turnInput.runOrdinal}:assistant`,
                   ),
-                  text: typeof options.response === "string" ? options.response : options.response(turnInput.message.text),
+                  text:
+                    typeof options.response === "string"
+                      ? options.response
+                      : options.response(turnInput.message.text),
                   streaming: false,
                 },
               },
@@ -190,7 +193,10 @@ export const makeCapturingTestAdapter = (
                   text: turnInput.message.text,
                 },
               ]);
-              if (options.holdTurn !== undefined && (options.shouldHold?.(turnInput.message.text) ?? true)) {
+              if (
+                options.holdTurn !== undefined &&
+                (options.shouldHold?.(turnInput.message.text) ?? true)
+              ) {
                 // Ends the turn later, as a live provider does; startTurn returns now.
                 // Until then the turn is running, so Stop and steering can target it.
                 yield* PubSub.publish(

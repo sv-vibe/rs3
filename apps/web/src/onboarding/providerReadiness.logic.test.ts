@@ -27,9 +27,9 @@ const readyOpenCode: ServerProvider = {
 
 describe("getOnboardingProviderState", () => {
   it("treats authenticated providers as ready only when their provider status is ready", () => {
-    expect(getOnboardingProviderState({ ...readyOpenCode, auth: { status: "authenticated" } })).toBe(
-      "ready",
-    );
+    expect(
+      getOnboardingProviderState({ ...readyOpenCode, auth: { status: "authenticated" } }),
+    ).toBe("ready");
     expect(
       getOnboardingProviderState({
         ...readyOpenCode,
@@ -59,9 +59,9 @@ describe("getOnboardingProviderState", () => {
   });
 
   it("offers installation only when an enabled provider is missing", () => {
-    expect(getOnboardingProviderState({ ...readyOpenCode, installed: false, status: "error" })).toBe(
-      "install",
-    );
+    expect(
+      getOnboardingProviderState({ ...readyOpenCode, installed: false, status: "error" }),
+    ).toBe("install");
   });
 });
 

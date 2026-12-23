@@ -310,7 +310,9 @@ describe("applyShellStreamEvents", () => {
     expect(batched.threads[0]?.itemCount).toBe(3);
     expect(batched.threads[0]?.visibleItemCount).toBe(3);
     expect(batched.threads[0]?.lastVisitedAt).toEqual(later);
-    expect(batched.threads[0]?.providerInstanceHistory).toEqual([ProviderInstanceId.make("opencode")]);
+    expect(batched.threads[0]?.providerInstanceHistory).toEqual([
+      ProviderInstanceId.make("opencode"),
+    ]);
   });
 
   it("flags missing active thread.patched targets without advancing snapshotSequence past them", () => {

@@ -69,7 +69,7 @@ export const prepareHome = Effect.fn("startApp.prepareHome")(function* (home: st
           {
             driver,
             enabled: false,
-            config: {binaryPath:noModel},
+            config: { binaryPath: noModel },
           },
         ]),
       ),

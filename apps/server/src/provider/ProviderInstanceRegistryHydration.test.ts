@@ -5,18 +5,8 @@ import {
   ProviderInstanceId,
   type ServerSettings,
 } from "@t3tools/contracts";
-import { it as effectIt } from "@effect/vitest";
-import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Queue from "effect/Queue";
-import * as Stream from "effect/Stream";
 import { describe, expect, it } from "vite-plus/test";
-import { ServerSettingsService } from "../serverSettings.ts";
-import {
-  deriveProviderInstanceConfigMap,
-  layerSettingsWatcher,
-} from "./ProviderInstanceRegistryHydration.ts";
-import { ProviderInstanceRegistryMutator } from "./ProviderInstanceRegistryMutator.ts";
+import { deriveProviderInstanceConfigMap } from "./ProviderInstanceRegistryHydration.ts";
 
 const projectId = ProjectId.make("project-a");
 const instanceId = ProviderInstanceId.make("opencode_work");
@@ -38,7 +28,10 @@ describe("deriveProviderInstanceConfigMap", () => {
 
     const merged = deriveProviderInstanceConfigMap(settings);
 
-    expect(merged[instanceId]).toEqual({ driver: ProviderDriverKind.make("opencode"), enabled: true });
+    expect(merged[instanceId]).toEqual({
+      driver: ProviderDriverKind.make("opencode"),
+      enabled: true,
+    });
   });
 
   it("ignores a project override that disables an instance, leaving the machine's config in charge", () => {

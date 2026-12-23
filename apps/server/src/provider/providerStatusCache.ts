@@ -27,9 +27,7 @@ const mergeProviderModels = (
   ];
 };
 
-const BUILT_IN_DRIVER_ORDER: ReadonlyArray<string> = [
-  "opencode",
-];
+const BUILT_IN_DRIVER_ORDER: ReadonlyArray<string> = ["opencode"];
 
 const driverRank = (driver: string): number => {
   const index = BUILT_IN_DRIVER_ORDER.indexOf(driver);

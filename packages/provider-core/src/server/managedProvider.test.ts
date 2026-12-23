@@ -348,7 +348,8 @@ describe("makeManagedServerProvider", () => {
           ...refreshedSnapshot,
           status: "error",
           auth: { status: "unknown" },
-          message: "OpenCode app-server provider probe failed: workspace routing discovery timed out.",
+          message:
+            "OpenCode app-server provider probe failed: workspace routing discovery timed out.",
         };
         const provider = yield* makeManagedServerProvider<TestSettings>({
           resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),

@@ -87,7 +87,10 @@ describe("resolveProjectSettings", () => {
 
   it("keeps the environment default model when the override's provider is disabled", () => {
     const envSelection = createModelSelection(ProviderInstanceId.make("opencode"), "gpt-5.6-mini");
-    const disabledSelection = createModelSelection(ProviderInstanceId.make("opencode_work"), "opus");
+    const disabledSelection = createModelSelection(
+      ProviderInstanceId.make("opencode_work"),
+      "opus",
+    );
     const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       sourceControlWriterModelSelection: envSelection,
       reviewGuideModelSelection: envSelection,
@@ -143,7 +146,12 @@ describe("resolveProjectSettings", () => {
     const opencode = ProviderInstanceId.make("opencode");
     const settings = {
       ...DEFAULT_SERVER_SETTINGS,
-      providerInstances: { [ProviderInstanceId.make("opencode_work")]: {driver: ProviderDriverKind.make("opencode"),enabled:true}},
+      providerInstances: {
+        [ProviderInstanceId.make("opencode_work")]: {
+          driver: ProviderDriverKind.make("opencode"),
+          enabled: true,
+        },
+      },
       textGenerationModelSelection: createModelSelection(opencode, "gpt-5"),
       projectSettingsOverrides: {
         [projectId]: { providerInstances: { [opencode]: { enabled: false } } },

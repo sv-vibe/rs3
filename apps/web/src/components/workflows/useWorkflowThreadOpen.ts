@@ -7,5 +7,8 @@ export function useWorkflowThreadOpen(
   environmentId: EnvironmentId,
 ): { readonly open: "direct" | "unavailable"; readonly label: string | null } {
   const label = useEnvironmentLabel(environmentId);
-  return { open: environmentId === hostEnvironmentId || label !== null ? "direct" : "unavailable", label };
+  return {
+    open: environmentId === hostEnvironmentId || label !== null ? "direct" : "unavailable",
+    label,
+  };
 }

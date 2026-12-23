@@ -1,5 +1,5 @@
 import { serviceTierSpeed } from "@t3tools/client-runtime/model-traits";
-import type { ProviderDriverKind, ProviderOptionDescriptor } from "@t3tools/contracts";
+import type { ProviderOptionDescriptor } from "@t3tools/contracts";
 import { getProviderOptionCurrentValue } from "@t3tools/shared/model";
 import { mSource, msg, T } from "gt-react";
 import { ZapIcon } from "lucide-react";
@@ -37,11 +37,9 @@ export function getTraitsSpeedDisplay(
 }
 
 export function TraitsSpeedIcon({
-  provider,
   speedIcon,
   size = "sm",
 }: {
-  provider: ProviderDriverKind;
   speedIcon: "fast" | "ultrafast";
   size?: ComposerControlSize;
 }) {
