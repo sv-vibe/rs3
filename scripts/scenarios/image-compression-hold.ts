@@ -23,6 +23,15 @@ declare global {
 /** Installs the hold before the app loads; call before `t3.open`. */
 export const holdImageCompression = (browser: Browser) =>
   browser.addInitScript(() => {
+    const WorkerConstructor = window.Worker;
+    window.Worker = class extends WorkerConstructor {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        if (String(url).includes("imageCompression.worker")) {
+          throw new DOMException("Use main-thread image preparation in this scenario");
+        }
+        super(url, options);
+      }
+    };
     const hold: CompressionHold = {
       release: () => {
         hold.released = true;

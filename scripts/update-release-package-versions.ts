@@ -27,7 +27,7 @@ export class ReleasePackageManifestError extends Schema.TaggedError<ReleasePacka
   }
 }
 
-export class ReleaseGitHubOutputConfigurationError extends Schema.TaggedError<ReleaseGitHubOutputConfigurationError>()(
+class ReleaseGitHubOutputConfigurationError extends Schema.TaggedError<ReleaseGitHubOutputConfigurationError>()(
   "ReleaseGitHubOutputConfigurationError",
   { cause: Schema.Defect() },
 ) {
@@ -36,7 +36,7 @@ export class ReleaseGitHubOutputConfigurationError extends Schema.TaggedError<Re
   }
 }
 
-export class ReleaseGitHubOutputWriteError extends Schema.TaggedError<ReleaseGitHubOutputWriteError>()(
+class ReleaseGitHubOutputWriteError extends Schema.TaggedError<ReleaseGitHubOutputWriteError>()(
   "ReleaseGitHubOutputWriteError",
   {
     filePath: Schema.String,
@@ -141,7 +141,7 @@ const writeGithubOutput = Effect.fn("writeGithubOutput")(function* (changed: boo
   );
 });
 
-export const updateReleasePackageVersionsCommand = Command.make(
+const updateReleasePackageVersionsCommand = Command.make(
   "update-release-package-versions",
   {
     version: Argument.String("version").pipe(

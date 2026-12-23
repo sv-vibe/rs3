@@ -15,13 +15,7 @@ test(
     await git("config", "user.email", "scenario@example.invalid");
     await git("config", "core.hooksPath", ".git/hooks");
     const input = { project, title: "Partial commit", messages: ["Start"] };
-    // Replay advertises only its default until discovery publishes the named recordings.
-    const thread = await t3.thread({ ...input, model: "default" }).catch((error: unknown) => {
-      if (!String(error).includes("Model default is not advertised by provider devReplay.")) {
-        throw error;
-      }
-      return t3.thread(input);
-    });
+    const thread = await t3.thread(input);
     await runPromise(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

@@ -27,7 +27,7 @@ const threadRuntimeSettings = Effect.gen(function* () {
 
 test("/compact sent while the agent works waits for the turn", WEB, async ({ t3, app, screen }) => {
   const project = await t3.project("demo");
-  // The showcase recording streams for several seconds, long enough to send into its turn.
+  // The showcase model streams for several seconds, long enough to send into its turn.
   const thread = await t3.thread({
     project,
     title: "Long work",

@@ -78,7 +78,10 @@ test(
             title: "Merged review",
             createdBy: "user",
             creationSource: "web",
-            modelSelection: { instanceId: ProviderInstanceId.make("devReplay"), model: "showcase" },
+            modelSelection: {
+              instanceId: ProviderInstanceId.make("opencode"),
+              model: "local/showcase",
+            },
             runtimeMode: "full-access",
             interactionMode: "default",
             branch,

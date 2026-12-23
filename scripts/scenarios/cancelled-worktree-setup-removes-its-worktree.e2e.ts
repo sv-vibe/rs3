@@ -65,14 +65,14 @@ test(
           "--worktree",
           "main",
           "--provider",
-          "devReplay",
+          "opencode",
           "--model",
-          "showcase",
+          "local/showcase",
           "--json",
           "--base-dir",
           T3_HOME,
         ],
-        { cwd: APP_DIR, env: { PATH: process.env.PATH, HOME: process.env.HOME } },
+        { cwd: APP_DIR, env: { PATH: process.env.PATH, HOME: T3_HOME } },
       ).pipe(Effect.flatMap(({ stdout }) => decodeLaunched(stdout))),
     );
 

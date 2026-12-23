@@ -5,7 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-export class DevRunnerStateDirInUseError extends Schema.TaggedError<DevRunnerStateDirInUseError>()(
+class DevRunnerStateDirInUseError extends Schema.TaggedError<DevRunnerStateDirInUseError>()(
   "DevRunnerStateDirInUseError",
   { stateDir: Schema.String, owner: Schema.String },
 ) {
@@ -14,10 +14,10 @@ export class DevRunnerStateDirInUseError extends Schema.TaggedError<DevRunnerSta
   }
 }
 
-export class DevRunnerLockError extends Schema.TaggedError<DevRunnerLockError>()(
-  "DevRunnerLockError",
-  { stateDir: Schema.String, cause: Schema.Defect() },
-) {
+class DevRunnerLockError extends Schema.TaggedError<DevRunnerLockError>()("DevRunnerLockError", {
+  stateDir: Schema.String,
+  cause: Schema.Defect(),
+}) {
   override get message(): string {
     return `Could not lock ${this.stateDir} for this dev runner.`;
   }

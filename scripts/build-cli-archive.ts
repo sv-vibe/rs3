@@ -65,7 +65,7 @@ const RepoRoot = Effect.service(Path.Path).pipe(
   Effect.flatMap((path) => path.fromFileUrl(new URL("..", import.meta.url))),
 );
 
-export class CliArchiveLinuxArm64PageError extends Schema.TaggedError<CliArchiveLinuxArm64PageError>()(
+class CliArchiveLinuxArm64PageError extends Schema.TaggedError<CliArchiveLinuxArm64PageError>()(
   "CliArchiveLinuxArm64PageError",
   { executablePath: Schema.String, cause: Schema.Defect() },
 ) {
@@ -74,7 +74,7 @@ export class CliArchiveLinuxArm64PageError extends Schema.TaggedError<CliArchive
   }
 }
 
-export class CliArchiveCommandFailedError extends Schema.TaggedError<CliArchiveCommandFailedError>()(
+class CliArchiveCommandFailedError extends Schema.TaggedError<CliArchiveCommandFailedError>()(
   "CliArchiveCommandFailedError",
   { command: Schema.String, exitCode: Schema.Int },
 ) {
@@ -83,7 +83,7 @@ export class CliArchiveCommandFailedError extends Schema.TaggedError<CliArchiveC
   }
 }
 
-export class CliArchiveInputMissingError extends Schema.TaggedError<CliArchiveInputMissingError>()(
+class CliArchiveInputMissingError extends Schema.TaggedError<CliArchiveInputMissingError>()(
   "CliArchiveInputMissingError",
   { inputPath: Schema.String, hint: Schema.String },
 ) {
@@ -92,16 +92,16 @@ export class CliArchiveInputMissingError extends Schema.TaggedError<CliArchiveIn
   }
 }
 
-export function cliArchivePlatformKey(platform: BuildPlatform, arch: BuildArch): string {
+function cliArchivePlatformKey(platform: BuildPlatform, arch: BuildArch): string {
   const nodePlatform = platform === "mac" ? "darwin" : platform === "win" ? "win32" : "linux";
   return `${nodePlatform}-${arch}`;
 }
 
-export function cliArchiveStem(version: string, platform: BuildPlatform, arch: BuildArch): string {
+function cliArchiveStem(version: string, platform: BuildPlatform, arch: BuildArch): string {
   return `t3-${version}-${cliArchivePlatformKey(platform, arch)}`;
 }
 
-export function cliArchiveFileName(version: string, platform: BuildPlatform, arch: BuildArch) {
+function cliArchiveFileName(version: string, platform: BuildPlatform, arch: BuildArch) {
   // Minimal hosts may lack xz, but tar and Node zlib handle gzip without it.
   return `${cliArchiveStem(version, platform, arch)}.${platform === "win" ? "zip" : "tar.gz"}`;
 }
@@ -343,7 +343,7 @@ const MacSigningConfig = Config.all({
   appleApiIssuer: Config.String("APPLE_API_ISSUER").pipe(Config.option),
 });
 
-export class CliArchiveNotarizationRejectedError extends Schema.TaggedError<CliArchiveNotarizationRejectedError>()(
+class CliArchiveNotarizationRejectedError extends Schema.TaggedError<CliArchiveNotarizationRejectedError>()(
   "CliArchiveNotarizationRejectedError",
   { submissionId: Schema.String, status: Schema.String },
 ) {

@@ -17,7 +17,7 @@ machine, which alternates them (A B, then B A) so drift lands on both sides.
 
 [`scripts/metrics/core`](../../scripts/metrics/core) is what the benchmarks share: the alternating
 rounds, the machine watcher that warns when other processes competed with a run, the bootstrap
-comparison and A/A noise floors, the fake GitHub, and the 40-file branch the web and mobile runs
+comparison and A/A noise floors, the fake GitLab, and the 40-file branch the web and mobile runs
 seed. A benchmark imports shared code from `core`, never from another benchmark.
 
 ## Wire and payload budgets
@@ -80,14 +80,13 @@ Anthropic API and the real `claude` CLI:
 
 ## Client switch metrics
 
-`report:client` builds the web app for production, seeds a server with replayed threads (no paid
-model), a large diff, a pull request on a fake GitHub and a local page, and drives headless Chromium
-like a person. `--help` lists the cases and groups `--cases` takes. It launches Playwright's
+`report:client` builds the web app for production, seeds a server with OpenCode threads using a local model, a large diff, and a pull request on a fake GitLab, and drives headless Chromium
+like a person. `--help` lists the cases and groups `--cases` takes. Set `T3CODE_TEST_BROWSER` to an installed Chrome executable. Otherwise it launches Playwright's
 Chromium headless shell, which installing dependencies does not download; install it once per
 machine for the pinned `playwright-core` with `node scripts/node_modules/playwright-core/cli.js
 install --only-shell chromium`.
 
-- The harness, seed and replay agent come from the script, so an older checkout works as A; a case
+- The harness, seed and local model come from the script, so an older checkout works as A; a case
   it cannot run is skipped and named. `compare` refuses files whose workload (cases, rounds, long
   thread length) differs, and takes each run's median as one sample: samples from one page are not
   independent, so it gates only with 2+ runs a side.
@@ -100,7 +99,7 @@ install --only-shell chromium`.
   `*.census.json` in the artifacts says what dominates it.
 - Memory (heap and DOM after GC) is sampled on load, after the first visits, and after every
   measured round has run, not per switch. Renderer CPU is sampled while the working thread streams
-  its replayed turn; a window the turn ended before or during is skipped and named. `--soak <n>` repeats every
+  its local turn; a window the turn ended before or during is skipped and named. `--soak <n>` repeats every
   case n times and fits heap, DOM and listener growth per iteration over the soak's later half. It
   runs in a second browser with V8's compiling tiers off: compiled code keeps growing for dozens of
   iterations as more functions get hot, which reads as a leak when it is only warm-up.
@@ -110,7 +109,7 @@ of not counted, with the top components and a cause per render (`mount`, `state#
 `props:<changed keys>`, `parent-same-props<-Parent`, `context`). It also counts them in the two
 streaming windows, where nothing is clicked or typed; their CPU then includes the probe, so
 `compare` leaves it out. Step and switch counts barely move between runs, so `compare` gates on
-them and they catch what timing noise hides. A window's count follows how many of the replay's
+them and they catch what timing noise hides. A window's count follows how many of the model's
 bursts it catches, which varies run to run; `compare` gates on it all the same, so trust it only
 across repeated runs or with `noise` floors.
 The probe slows commits, so compare renders runs with renders runs. Names need `--unminified`;

@@ -79,7 +79,10 @@ test("MCP reads a delegated thread copied with raw colons", WEB, async ({ t3, ap
           title: "Delegated read target",
           createdBy: "user",
           creationSource: "web",
-          modelSelection: { instanceId: ProviderInstanceId.make("devReplay"), model: "showcase" },
+          modelSelection: {
+            instanceId: ProviderInstanceId.make("opencode"),
+            model: "local/showcase",
+          },
           runtimeMode: "approval-required",
           interactionMode: "default",
           branch: null,

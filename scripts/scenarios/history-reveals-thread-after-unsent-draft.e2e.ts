@@ -24,8 +24,8 @@ test(
                   : [];
             return providers.some(
               (provider) =>
-                provider.instanceId === "devReplay" &&
-                provider.models.some((model) => model.slug === "multi-turn"),
+                provider.instanceId === "opencode" &&
+                provider.models.some((model) => model.slug === "local/multi-turn"),
             );
           }),
           Stream.runHead,

@@ -13,14 +13,15 @@ test("Find highlights a row with 200,000 matches", WEB, async ({ t3, app, screen
   await browser.keyboard.press("Control+f");
   const find = screen.getByRole("searchbox", "Find in thread");
   await expect(find).toBeVisible();
-  // A DOM fixture reaches the real highlight effect without a giant replay recording.
+  // A DOM fixture reaches the real highlight effect without a giant model response.
   await browser.evaluate(`(() => {
     const scope = [...document.querySelectorAll("[data-thread-find-text]")].find((element) =>
       element.textContent.includes("first fixture turn complete"),
     );
-    if (!scope) throw new Error("The replayed response is not mounted");
+    if (!scope) throw new Error("The model response is not mounted");
     scope.textContent = "e x".repeat(200_000);
-    Object.assign(scope.style, { maxHeight: "180px", overflow: "hidden" });
+    // Only nearby matches are painted. Keep the whole row within the paint area.
+    Object.assign(scope.style, {fontSize:"1px", lineHeight:"1px", maxHeight:"180px",overflow:"hidden"});
     return true;
   })()`);
   await find.fill("e");

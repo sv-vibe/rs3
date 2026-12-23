@@ -8,8 +8,7 @@ import { T3_HOME } from "../e2e.config.ts";
 import { runPromise, test, WEB } from "./t3.ts";
 
 // Windows Volta 2 writes `bin/<tool>` scripts that run `volta run`, not links to `volta-shim`.
-// The fake `volta` only reports a version, so nothing installs or reaches a model. The latest
-// version comes from npm's registry through the host's npm, which the server finds first on PATH.
+// Both the installed version and the npm registry response are local fixtures.
 const VOLTA_SCRIPT_SHIM = '#!/bin/bash\nvolta run "$(basename $0)" "$@"\n';
 const FAKE_VOLTA = '#!/bin/sh\n[ "$1 $3" = "run --version" ] && echo 2.1.2 && exit 0\nexit 1\n';
 
@@ -40,15 +39,30 @@ const installVoltaOpenCode = Effect.gen(function* () {
   yield* executable(path.join(T3_HOME, "bin", "volta"), FAKE_VOLTA);
 
   const settingsPath = path.join(T3_HOME, "userdata", "settings.json");
-  const settings = yield* decodeSettings(yield* fs.readFileString(settingsPath));
+  const npm = path.join(T3_HOME, "bin", "npm");
+  const original = yield* fs.readFileString(settingsPath);
+  const settings = yield* decodeSettings(original);
+  yield* executable(
+    npm,
+    `#!/bin/sh
+[ "$*" = "view --global --json @opencode/cli@latest version" ] || exit 1
+echo '"2.5.1"'
+`,
+  );
   const opencode = { driver: "opencode", enabled: true, config: { binaryPath: shim } };
   yield* fs.writeFileString(
     settingsPath,
     yield* encodeSettings({
       ...settings,
+      enableProviderUpdateChecks: true,
       providerInstances: { ...settings.providerInstances, opencode },
     }),
   );
+  return Effect.all([
+    fs.writeFileString(settingsPath, original),
+    fs.remove(npm),
+    fs.remove(path.join(T3_HOME, "bin", "volta")),
+  ]);
 });
 
 test(
@@ -57,23 +71,27 @@ test(
   async ({ t3, app, browser, screen }) => {
     await browser.emulateMedia({ colorScheme: "dark" });
     await t3.project("demo");
-    await runPromise(installVoltaOpenCode);
-    await t3.open("/settings/providers?instanceId=opencode");
+    const restore = await runPromise(installVoltaOpenCode);
+    try {
+      await t3.open("/settings/providers?instanceId=opencode");
 
-    // The list row and the detail header both carry the button; take the header's.
-    const details = screen.getByRole("button", /view details/).last();
-    await expect(details).toBeVisible({ timeout: 60_000 });
-    await details.tap();
-    await expect(screen.getByRole("dialog", "Update available")).toBeVisible();
-    // Capture the settled popover, not its fade-in.
-    await browser.evaluate(() => {
-      const popover = document.querySelector('[role="dialog"][aria-label="Update available"]');
-      for (const animation of popover?.getAnimations({ subtree: true }) ?? []) {
-        if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
-      }
-      return null;
-    });
-    await app.screenshot("update-details");
-    await expect(screen.getByText("volta install @opencode/cli@latest")).toBeVisible();
+      // The list row and the detail header both carry the button; take the header's.
+      const details = screen.getByRole("button", /view details/).last();
+      await expect(details).toBeVisible({ timeout: 60_000 });
+      await details.tap();
+      await expect(screen.getByRole("dialog", "Update available")).toBeVisible();
+      // Capture the settled popover, not its fade-in.
+      await browser.evaluate(() => {
+        const popover = document.querySelector('[role="dialog"][aria-label="Update available"]');
+        for (const animation of popover?.getAnimations({ subtree: true }) ?? []) {
+          if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
+        }
+        return null;
+      });
+      await app.screenshot("update-details");
+      await expect(screen.getByText("volta install @opencode/cli@latest")).toBeVisible();
+    } finally {
+      await runPromise(restore);
+    }
   },
 );

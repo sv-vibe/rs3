@@ -26,7 +26,7 @@ const shareThenArchive = Effect.fn("scenario.shareThenArchive")(
       commandId: CommandId.make(yield* uuid),
       projectId: ProjectId.make(archived.thread.projectId),
       title: "Active thread",
-      modelSelection: { instanceId: ProviderInstanceId.make("devReplay"), model },
+      modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model },
       runtimeMode: "full-access",
       interactionMode: "default",
       workspaceStrategy: { type: "existing_worktree", worktreePath },
@@ -61,19 +61,14 @@ test(
           "--worktree",
           "main",
           "--provider",
-          "devReplay",
+          "opencode",
           "--model",
           model,
           "--wait",
           "--json",
         ]),
       ).then((result) => ({ result, model }));
-    const started = await start("default").catch((error: unknown) => {
-      if (!String(error).includes("Model default is not advertised by provider devReplay.")) {
-        throw error;
-      }
-      return start("showcase");
-    });
+    const started = await start("local/showcase");
     const worktree = (await git("worktree", "list", "--porcelain"))
       .split("\n")
       .filter((line) => line.startsWith("worktree "))[1]

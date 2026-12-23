@@ -60,7 +60,7 @@ test(
             ? result.thread.model
             : null;
         })
-        .toBe("showcase");
+        .toBe("local/showcase");
       await app.screenshot("queued-model");
     } finally {
       await runPromise(settings.restore);

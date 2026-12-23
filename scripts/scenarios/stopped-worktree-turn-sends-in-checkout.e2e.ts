@@ -8,7 +8,7 @@ test(
   WEB,
   async ({ t3, app, browser, screen }) => {
     const project = await t3.project("demo");
-    // The question recording waits for an answer, so the turn is running in its new worktree.
+    // The question model waits for an answer, so the turn is running in its new worktree.
     const started = await runPromise(
       makeState(T3_HOME).cli(
         [
@@ -19,9 +19,9 @@ test(
           "--worktree",
           "main",
           "--provider",
-          "devReplay",
+          "opencode",
           "--model",
-          "question",
+          "local/question",
           "--wait",
           "--json",
         ],

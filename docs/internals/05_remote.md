@@ -1,6 +1,6 @@
 # Remote architecture
 
-Each connection joins a client to one environment over HTTP and WebSocket. Direct access,
+Each connection joins a client to one environment over HTTP and WebSocket. Direct access
 and SSH change how the client reaches the server; they do not introduce a different
 execution model.
 

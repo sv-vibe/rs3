@@ -14,8 +14,7 @@ clients read declared capabilities, never provider names.
 - **Package boundaries.** Providers live in `packages/provider-<name>` (see
   [OpenCode](../../packages/provider-opencode) as reference). Server code imports only
   `@t3tools/provider-core/server/*`, contracts, and shared, reaching host capabilities through
-  `ProviderHost` rather than `apps/server`. Client definitions (`./client`) must stay browser- and
-  React Native-safe.
+  `ProviderHost` rather than `apps/server`. Client definitions (`./client`) must stay browser-safe.
 
 A misleading permission guarantee in T3 is a T3 bug. Correct the shared behavior so the capability
 and permission claims match what the protocol can enforce.
@@ -64,7 +63,7 @@ Declare broken-version minimums in the manifest policy rather than as driver con
 and adapter semantics with synthetic model names so adding a model never requires duplicating config
 in tests.
 
-## Cross-provider traps and testing
+## Traps and testing
 
 Prove adapter behavior with replay fixtures recorded from the real provider and replayed through the
 real orchestrator, adapter, and projections. Hand-written protocol frames guess at wire behavior; use
@@ -72,7 +71,7 @@ unit tests for pure logic and failure paths a real provider cannot trigger on de
 adapter tests through `@t3tools/provider-testing/adapterHarness`, wire every `ProviderAdapter`
 into `@t3tools/provider-testing/adapterContract` for shared lifecycle and fault conformance.
 
-Traps that have broken multiple adapters:
+Traps that have broken adapters:
 
 - **Lazy config advertisement.** Providers often advertise options only after a session opens or a
   model runs. Wait for advertisement before applying settings, and skip unoffered stored options

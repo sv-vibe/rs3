@@ -8,7 +8,7 @@ test(
   WEB,
   async ({ t3, app, screen, browser }) => {
     const project = await t3.project("demo");
-    // The replay agent lists its recordings a moment after the server starts.
+    // OpenCode lists its models a moment after the server starts.
     await t3.open();
     const modelPicker = browser.locator("[data-chat-provider-model-picker-label]").first();
     await modelPicker.tap();
@@ -20,7 +20,7 @@ test(
       messages: ["Explain the plan"],
     });
     await t3.open(thread);
-    // The long stream recording keeps its turn running, so the next message can queue.
+    // The long stream model keeps its turn running, so the next message can queue.
     await modelPicker.tap();
     await browser.keyboard.type("Long stream");
     await browser.keyboard.press("Enter");

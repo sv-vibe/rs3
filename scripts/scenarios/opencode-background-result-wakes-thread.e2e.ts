@@ -181,12 +181,13 @@ test(
   "An OpenCode 1.x background task's result wakes its settled thread",
   WEB,
   async ({ t3, app, screen }) => {
+    const settingsPath = NodePath.join(T3_HOME, "userdata/settings.json");
+    const original = await NodeFSP.readFile(settingsPath, "utf8");
     const opencode = fakeOpenCode();
     await new Promise<void>((resolve) => opencode.server.listen(0, "127.0.0.1", resolve));
     try {
       const { port } = opencode.server.address() as NodeNet.AddressInfo;
-      const settingsPath = NodePath.join(T3_HOME, "userdata/settings.json");
-      const settings = JSON.parse(await NodeFSP.readFile(settingsPath, "utf8"));
+      const settings = JSON.parse(original);
       settings.providerInstances.opencode = {
         driver: "opencode",
         enabled: true,
@@ -244,6 +245,7 @@ test(
     } finally {
       opencode.server.closeAllConnections();
       opencode.server.close();
+      await NodeFSP.writeFile(settingsPath, original);
     }
   },
 );

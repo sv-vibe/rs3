@@ -35,11 +35,7 @@ test(
     );
 
     const input = { project, title: "Push work", messages: ["Start"] };
-    const thread = await t3.thread({ ...input, model: "default" }).catch((error: unknown) => {
-      if (!String(error).includes("Model default is not advertised by provider devReplay."))
-        throw error;
-      return t3.thread(input);
-    });
+    const thread = await t3.thread(input);
     await t3.open(thread, { threadDetailsItems: { gitActions: true } });
     await screen.getByRole("button", "Git action options").tap();
     await screen.getByRole("menuitem", "Push", { exact: true }).tap();

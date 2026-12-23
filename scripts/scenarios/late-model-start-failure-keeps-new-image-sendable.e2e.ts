@@ -35,7 +35,7 @@ test(
         if (
           request._tag !== "Request" ||
           request.tag !== "orchestration.launchThread" ||
-          payload?.modelSelection?.model !== "showcase"
+          payload?.modelSelection?.model !== "local/showcase"
         ) {
           return send.call(this, data);
         }
@@ -143,7 +143,7 @@ test(
     const warning =
       "The previous request may have started. Open its thread to check before sending again.";
     const retainedLaunch = screen
-      .getByRole("dialog", "Could not start showcase", { exact: true })
+      .getByRole("dialog", "Could not start local/showcase", { exact: true })
       .filter({ hasText: warning });
     await expect(retainedLaunch.getByRole("button", "Open thread", { exact: true })).toBeVisible();
   },

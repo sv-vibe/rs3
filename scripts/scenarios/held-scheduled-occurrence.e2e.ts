@@ -31,7 +31,7 @@ test(
   async ({ t3, app, screen }) => {
     const settings = await runPromise(threadRuntimeSettings);
     try {
-      // Supervised mode makes the approval recording wait for an answer, which holds its turn open.
+      // Supervised mode makes the approval model wait for an answer, which holds its turn open.
       await runPromise(settings.supervise);
       const project = await t3.project("scheduled-hold");
       await t3.thread({ project, title: "Earlier work", messages: ["Start"] });

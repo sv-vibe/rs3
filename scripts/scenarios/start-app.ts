@@ -18,16 +18,11 @@ import * as Stream from "effect/Stream";
 import { Argument, Command } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import { startModel } from "./model.ts";
 import { ScenarioError } from "./shell.ts";
 
 // The dev runner's web port is 5733 plus an offset. Mirror of BASE_WEB_PORT in dev-runner.ts.
 const BASE_WEB_PORT = 5733;
-// The replay agent `vp run dev` registers: free, recorded turns through the real adapter.
-const REPLAY = { instanceId: "devReplay", model: "showcase" };
-// Keep title generation offline in scenarios, including when a model falls back.
-// Mirror of TEXT_GENERATION_FALLBACK_DRIVERS in shared/serverSettings.
-const REAL_PROVIDERS = ["opencode"];
-
 /** Captures must not depend on, or show, the machine that made them. */
 export const SCENARIO_MACHINE_ENV = {
   T3CODE_ENVIRONMENT_LABEL: "Scenario",
@@ -36,7 +31,10 @@ export const SCENARIO_MACHINE_ENV = {
 
 const encodeSettings = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-export const prepareHome = Effect.fn("startApp.prepareHome")(function* (home: string) {
+export const prepareHome = Effect.fn("startApp.prepareHome")(function* (
+  home: string,
+  defaultRuntimeMode?: "approval-required",
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   yield* fs.remove(home, { recursive: true, force: true });
@@ -54,25 +52,12 @@ export const prepareHome = Effect.fn("startApp.prepareHome")(function* (home: st
       'renameSync(temp, new URL("../editor-args.txt", import.meta.url));',
     ].join("\n"),
   });
-  const noModel = writeFakeCli({
-    directory: path.join(home, "bin"),
-    name: "no-model",
-    source: 'process.stderr.write("scenarios run no model\\n");\nprocess.exit(1);',
-  });
   yield* fs.writeFileString(
     path.join(home, "userdata/settings.json"),
     yield* encodeSettings({
-      defaultModelSelection: REPLAY,
-      providerInstances: Object.fromEntries(
-        REAL_PROVIDERS.map((driver) => [
-          driver,
-          {
-            driver,
-            enabled: false,
-            config: { binaryPath: noModel },
-          },
-        ]),
-      ),
+      defaultRuntimeMode,
+      providerInstances: { opencode: { driver: "opencode", enabled: true, config: {} } },
+      defaultModelSelection: { instanceId: "opencode", model: "local/showcase" },
     }),
   );
 });
@@ -119,7 +104,11 @@ const startApp = Effect.fn("startApp")(function* (input: {
   const hostEnvironment = yield* HostProcess.Environment;
   yield* prepareHome(input.home);
   const env = {
-    ...hostEnvironment,
+    ...Object.fromEntries(
+      Object.entries(hostEnvironment).filter(([key]) => !key.startsWith("OPENCODE_")),
+    ),
+    npm_config_offline: "true",
+    ...(yield* startModel(input.home)),
     PATH: [path.join(input.home, "bin"), hostEnvironment.PATH ?? ""].join(
       (yield* HostProcess.Platform) === "win32" ? ";" : ":",
     ),

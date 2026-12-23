@@ -29,7 +29,7 @@ test(
           return previous;
         }).pipe(Effect.scoped),
       );
-    // Supervised mode makes the approval recording wait for an answer, which keeps the run queued.
+    // Supervised mode makes the approval model wait for an answer, which keeps the run queued.
     const previousMode = await setRuntimeMode("approval-required");
     try {
       const project = await t3.project("demo");

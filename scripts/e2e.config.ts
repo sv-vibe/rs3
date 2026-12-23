@@ -1,6 +1,8 @@
 // Scenarios: e2e tests that run against the real dev stack. See docs/internals/15_testing.md#scenarios.
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { web } from "@e2e-dev/web";
+import { chromium, type Browser } from "playwright-core";
+import * as NetService from "@t3tools/shared/Net";
+import { web, type BrowserProvider } from "@e2e-dev/web";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { E2EConfig } from "e2e";
 import * as Effect from "effect/Effect";
@@ -13,6 +15,7 @@ const resolved = await Effect.gen(function* () {
   const scripts = yield* path.fromFileUrl(new URL(".", import.meta.url));
   const home = path.resolve(scripts, "../.t3/scenarios");
   return {
+    browser: env.T3CODE_TEST_BROWSER,
     node: yield* HostProcess.ExecutablePath,
     scripts,
     /** The checkout whose app runs. `prove-scenario.ts` points it at a base or head worktree. */
@@ -38,12 +41,42 @@ const startApp = resolved.startApp;
  */
 const LOOPBACK = "127.0.0.1";
 
+function installedChrome(executablePath: string): BrowserProvider {
+  const browsers = new Map<string, Browser>();
+  return {
+    name: "installed-chrome",
+    async acquire() {
+      const port = await Effect.runPromise(
+        NetService.NetService.pipe(
+          Effect.flatMap((net) => net.reserveLoopbackPort()),
+          Effect.provide(NetService.layer),
+        ),
+      );
+      const browser = await chromium.launch({
+        executablePath,
+        chromiumSandbox: true,
+        args: [`--remote-debugging-port=${port}`],
+      });
+      const id = String(port);
+      browsers.set(id, browser);
+      return { id, cdpEndpoint: `http://127.0.0.1:${port}` };
+    },
+    async release({ id }) {
+      await browsers.get(id)?.close();
+      browsers.delete(id);
+    },
+  };
+}
+
 export default {
   tests: "scenarios/**/*.e2e.ts",
   targets: [
     {
       name: "web",
-      engine: web({ viewport: { width: 1280, height: 800 } }),
+      engine: web({
+        ...(resolved.browser ? { browser: installedChrome(resolved.browser) } : {}),
+        viewport: { width: 1280, height: 800 },
+      }),
       app: {
         url: `http://${LOOPBACK}:0`,
         // Lets a scenario put an image on the clipboard for a real keyboard paste.
@@ -65,7 +98,7 @@ export default {
   workers: 1,
   timeout: 300_000,
   assertionTimeout: 15_000,
-  video: "on",
+  video: resolved.browser ? "off" : "on",
   trace: "on",
   reporters: ["list", "markdown"],
 } satisfies E2EConfig;

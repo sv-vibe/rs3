@@ -1,7 +1,7 @@
 # Architecture
 
-T3 Code keeps execution in the environment that owns the workspace. Web, desktop, and mobile
-clients control it over authenticated RPC. A remote client must never substitute its own filesystem,
+T3 Code keeps execution in the environment that owns the workspace. Web and desktop clients
+control it over authenticated RPC. A remote client must never substitute its own filesystem,
 provider credentials, or machine state for the environment's. The desktop app bundles a server,
 but its renderer follows the same boundary.
 
@@ -10,7 +10,7 @@ but its renderer follows the same boundary.
 - **Server (`apps/server`).** Owns provider processes, terminals, Git, checkpoints, durable state,
   and project files.
 - **Client runtime (`packages/client-runtime`).** Owns shared connection management and domain
-  state across web, desktop, and mobile so reconnect and multi-environment behavior do not diverge.
+  state across web and desktop so reconnect and multi-environment behavior do not diverge.
   Clients supply platform services and UI. See [connection runtime](./09_connection-runtime.md) and
   [remote environments](./05_remote.md).
 - **Contracts (`packages/contracts`).** The typed wire boundary between independently versioned
@@ -77,7 +77,7 @@ from local clocks or PR caches.
 ## Desktop process isolation
 
 Native modules never load on the Electron main process startup path. Native capabilities that can
-crash or stall (such as accessibility or window-capture helpers) run in isolated child processes or
+crash or stall run in isolated child processes or
 workers with deadlines, never as top-level imports in main.
 
 See the [glossary](./00_glossary.md) for shared terms and the

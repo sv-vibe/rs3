@@ -27,9 +27,9 @@ test(
                 : event.type === "providerStatuses"
                   ? event.payload.providers
                   : [];
-            const replay = providers.find((provider) => provider.instanceId === "devReplay");
-            return ["multi-turn", "question"].every((slug) =>
-              replay?.models.some((model) => model.slug === slug),
+            const opencode = providers.find((provider) => provider.instanceId === "opencode");
+            return ["local/multi-turn", "local/question"].every((slug) =>
+              opencode?.models.some((model) => model.slug === slug),
             );
           }),
           Stream.runHead,

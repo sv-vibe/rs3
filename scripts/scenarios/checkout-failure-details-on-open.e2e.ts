@@ -26,8 +26,8 @@ test(
                   : [];
             return providers.some(
               (provider) =>
-                provider.instanceId === "devReplay" &&
-                provider.models.some((model) => model.slug === "showcase"),
+                provider.instanceId === "opencode" &&
+                provider.models.some((model) => model.slug === "local/showcase"),
             );
           }),
           Stream.runHead,
@@ -44,9 +44,9 @@ test(
           "--worktree",
           "main",
           "--provider",
-          "devReplay",
+          "opencode",
           "--model",
-          "showcase",
+          "local/showcase",
           "--wait",
           "--json",
         ],

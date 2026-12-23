@@ -6,11 +6,10 @@ import * as Path from "effect/Path";
 import { T3_HOME } from "../e2e.config.ts";
 import { runPromise, test, WEB } from "./t3.ts";
 
-const PREFIX = "OpenCode CLI command failed: ";
-const KEPT = `${PREFIX}${"The title model refused this request. ".repeat(10)}`.slice(0, 298);
+const KEPT = "The title model refused this request. ".repeat(10).slice(0, 298);
 // The emoji's two UTF-16 units straddle unit 299, where the server cuts the failure message.
 const FAKE_OPENCODE = `#!/bin/sh
-printf '%s\\n' '${KEPT.slice(PREFIX.length)}😀 and the rest of the error' >&2
+printf '%s\\n' '${KEPT}😀 and the rest of the error' >&2
 exit 1
 `;
 
@@ -29,6 +28,8 @@ test(
         };
       }),
     );
+    const project = await t3.project("demo");
+    const thread = await t3.thread({ project, title: "Earlier work", messages: ["first"] });
     const settings = JSON.parse(originalSettings);
     settings.providerInstances.opencode = {
       driver: "opencode",
@@ -46,8 +47,6 @@ test(
         }),
       );
 
-      const project = await t3.project("demo");
-      const thread = await t3.thread({ project, title: "Earlier work", messages: ["first"] });
       await t3.open(thread);
 
       await screen.getByRole("button", "Thread actions for Earlier work").tap();

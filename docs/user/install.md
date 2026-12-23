@@ -4,23 +4,45 @@ T3 Code runs coding agents on your computer (or server) and lets you control the
 
 ## Requirements
 
-Install OpenCode and sign in on the server before starting a thread. You can launch T3 Code first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
+Install OpenCode and sign in on the server before starting a thread. You can launch T3 Code first and set up OpenCode from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
+
+## Desktop app
+
+There is no download page. [Build the installer](../operations/00_development.md#desktop-artifacts) for your platform, or get it from whoever builds it for your network:
+
+| Platform | Installer                                                     |
+| -------- | ------------------------------------------------------------- |
+| macOS    | `.dmg`                                                        |
+| Windows  | `.exe`                                                        |
+| Linux    | `.AppImage` (make it executable and run it directly) or `.deb` |
+
+The app does not update itself. To update, install a newer build over the old one.
+
+### The `t3` command
+
+The desktop app bundles `t3` and sets it up on first launch (manage anytime under **Settings → About → t3 command**). Use **Add to PATH** if needed, then open a new terminal.
+
+- **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
 
 ## Command line
 
-Install the `t3` command to `~/.local/bin`:
+On a host without the desktop app, install the `t3` command from a release archive. The install scripts download from GitHub unless you point them to a mirror, so host the archives on your own network:
+
+1. [Build an archive](../operations/03_release.md#cli-archives) for each platform.
+2. Serve each archive and a `SHA256SUMS` file that lists it under `<mirror>/v<version>/`.
+3. Run the install script from this repository on the host. It installs to `~/.local/bin`.
 
 ```bash
 # macOS / Linux
-curl -fsSL https://t3.codes/install.sh | sh
+T3CODE_RELEASE_BASE_URL=https://files.example.com/t3 T3CODE_VERSION=<version> sh scripts/install.sh
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://t3.codes/install.ps1 | iex
+$env:T3CODE_RELEASE_BASE_URL = "https://files.example.com/t3"
+$env:T3CODE_VERSION = "<version>"
+./scripts/install.ps1
 ```
-
-Set `T3CODE_CHANNEL=nightly` for nightly builds or `T3CODE_VERSION=<ver>` to pin a version. To try once without installing, run `npx t3@latest` (requires Node.js; always runs the latest stable release).
 
 | Task                          | Command                                                                 |
 | ----------------------------- | ----------------------------------------------------------------------- |
@@ -35,53 +57,27 @@ If `t3` reports a server is already running, connect with `t3 pair` or pass a se
 
 ### Intel Macs
 
-There is no standalone `t3` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](https://github.com/pingdotgg/t3code/blob/main/docs/operations/00_development.md#first-checkout)):
+There is no standalone `t3` binary for Intel Macs. Use the desktop app, or build a server from a checkout ([development runbook](../operations/00_development.md#first-checkout)):
 
 ```bash
-git clone https://github.com/pingdotgg/t3code
-cd t3code && vp i && vp run build:desktop
+vp i && vp run build:desktop
 node apps/server/dist/bin.mjs
 ```
 
-## Desktop app
+## Windows Subsystem for Linux
 
-Choose your installer on the [download page](https://t3.codes/download) or install via a package manager:
-
-| Platform                | Command                                                          |
-| ----------------------- | ---------------------------------------------------------------- |
-| macOS                   | `brew install --cask t3-code`                                    |
-| Windows                 | `winget install T3Tools.T3Code` or `scoop install extras/t3code` |
-| Debian / Ubuntu         | `sudo apt install ./T3-Code-*.deb`                               |
-| Arch Linux              | `yay -S t3code-bin` (or `yay -S t3code-nightly-bin`)             |
-| Nix (flakes, Nix 2.30+) | `nix profile add github:NixOS/nixpkgs/nixos-unstable#t3code`     |
-
-If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
-
-- **Ubuntu and Debian**: Install the `.deb` package. T3 Code asks for your password when it installs an update.
-- **Linux AppImage**: Make the file executable and run it directly (`chmod +x ./T3-Code-*.AppImage && ./T3-Code-*.AppImage`). Extracted copies cannot update themselves. If you already extracted the app, point your shortcut to the original AppImage. On Ubuntu or Debian, you can also install the `.deb` and use its launcher.
-- **Arch Linux**: Update AUR packages with your AUR helper (`yay -Syu`).
-- **NixOS / Home Manager**: Add `pkgs.t3code` to `environment.systemPackages` or `home.packages` (`t3code-desktop` launches the app; `t3` is included). Reinstall through Nix to change versions.
-
-### The `t3` command
-
-The desktop app bundles `t3` and sets it up on first launch (manage anytime under **Settings → About → t3 command**). Use **Add to PATH** if needed, then open a new terminal.
-
-- **Open a folder in the running desktop app**: Run `t3 app` (or `t3 app ../my-project`) from a terminal, or drag folders from your file manager onto the desktop sidebar.
-
-### Windows Subsystem for Linux
-
-Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install provider CLIs inside that distro). T3 Code manages its own server runtime inside WSL automatically. With **WSL only** on, the `t3` command installs inside that distro, where it uses the same server and data as the app.
+Select a WSL distro in **Settings → Sharing & access** to run agents and projects inside WSL (install OpenCode inside that distro). T3 Code manages its own server runtime inside WSL automatically. With **WSL only** on, the `t3` command installs inside that distro, where it uses the same server and data as the app.
 
 ## Providers
 
-Open **Settings → Providers** (web or desktop), select the environment, and configure your OpenCode instances. Installation and sign-in always happen on the **environment's machine**.
+Open **Settings → Providers**, select the environment, and configure your OpenCode instances. Installation and sign-in always happen on the **environment's machine**.
 
 | Provider     | Install and authenticate                                               | Guide                               |
 | ------------ | ---------------------------------------------------------------------- | ----------------------------------- |
 | **OpenCode** | Install [OpenCode](https://opencode.ai) and run `opencode auth login`. | [OpenCode](./providers-opencode.md) |
 
 - **Binary path**: If a CLI isn't on the server's `PATH` (common with version managers), set **Binary path** in the provider's settings.
-- **Updates**: Click **Update now** on outdated provider cards (supports Homebrew, mise `latest`, npm/pnpm/Yarn/Bun/Volta/Vite+, or the CLI's own updater; update Nix, Chocolatey, or pinned mise installs manually).
+- **Updates**: With **Settings → Maintenance → Provider update checks** on, click **Update now** on an outdated card (needs access to the package registry; supports Homebrew, mise `latest`, npm/pnpm/Yarn/Bun/Volta/Vite+, or the CLI's own updater; update Nix, Chocolatey, or pinned mise installs manually).
 - **Multiple instances**: Add extra provider instances for separate accounts, API keys, or custom endpoints (mark secret env vars as sensitive).
 
 ### Provider check timeouts

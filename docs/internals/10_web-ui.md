@@ -129,8 +129,8 @@ The code runs in one window and the nodes live in another, so:
   in code both can show makes a key in the main window act on the pop-out's thread. Listen on the
   owner window. A pop-out is not a background thread (`BackgroundThreadContext`): it is in the
   front of its own window.
-- State that was one-per-app is one-per-window where a window acts on it: thread find, area focus
-  (`workspaceFocus`) and the preview action bus.
+- State that was one-per-app is one-per-window where a window acts on it: thread find and area focus
+  (`workspaceFocus`).
 - Every portal mounts in `usePortalContainer()`. The `components/ui` popups already do. A bare
   `createPortal(…, document.body)` opens in the main window.
 - Toasts draw in the last active window if that window also holds any anchor. Root dialogs

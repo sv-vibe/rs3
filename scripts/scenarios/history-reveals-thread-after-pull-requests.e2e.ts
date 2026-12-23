@@ -18,7 +18,10 @@ test(
     const threadRow = browser.locator(`[data-sidebar-row$=":${thread.threadId}"]`);
     await threadRow.waitFor({ timeout: 120_000 });
     await screen.getByRole("button", "Pull requests", { exact: true }).click();
-    await screen.getByRole("button", "Back", { exact: true }).waitFor();
+    // The page itself, not the shell around it: its route loads after the URL changes.
+    await screen
+      .getByRole("heading", "Pull requests", { exact: true })
+      .waitFor({ timeout: 30_000 });
 
     await screen.getByRole("combobox", "Projects", { exact: true }).click();
     await screen.getByRole("option", "other-project", { exact: true }).click();

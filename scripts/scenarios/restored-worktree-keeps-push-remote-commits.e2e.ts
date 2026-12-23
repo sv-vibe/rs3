@@ -41,8 +41,8 @@ test(
                   : [];
             return providers.some(
               (provider) =>
-                provider.instanceId === "devReplay" &&
-                provider.models.some(({ slug }) => slug === "multi-turn"),
+                provider.instanceId === "opencode" &&
+                provider.models.some(({ slug }) => slug === "local/multi-turn"),
             );
           }),
           Stream.runHead,
@@ -58,9 +58,9 @@ test(
         "--worktree",
         "main",
         "--provider",
-        "devReplay",
+        "opencode",
         "--model",
-        "multi-turn",
+        "local/multi-turn",
         "--wait",
         "--json",
       ]),

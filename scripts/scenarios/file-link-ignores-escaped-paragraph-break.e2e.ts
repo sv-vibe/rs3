@@ -13,7 +13,7 @@ test(
       "old/a.ts": "export const old = 1;\n",
       "new/a.ts": "export const current = 2;\n",
     });
-    // t3.thread starts a replay turn, so wait for its model to be available.
+    // t3.thread starts a turn, so wait for its model to be available.
     await runPromise(
       Effect.gen(function* () {
         const client = yield* rpcClient(T3_HOME, app.baseUrl!);
@@ -27,8 +27,8 @@ test(
                   : [];
             return providers.some(
               (provider) =>
-                provider.instanceId === "devReplay" &&
-                provider.models?.some((model) => model.slug === "multi-turn"),
+                provider.instanceId === "opencode" &&
+                provider.models?.some((model) => model.slug === "local/multi-turn"),
             );
           }),
           Stream.runHead,

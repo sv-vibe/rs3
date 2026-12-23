@@ -1,6 +1,6 @@
 # Connection runtime
 
-Web, desktop, and mobile share one connection owner per environment in `packages/client-runtime`.
+Web and desktop share one connection owner per environment in `packages/client-runtime`.
 Platform code supplies storage, credentials, network signals, and lifecycle events; React views
 consume the runtime. Keeping retry and session ownership here prevents competing reconnect loops.
 
@@ -16,14 +16,11 @@ consume the runtime. Keeping retry and session ownership here prevents competing
 - Foregrounding, network changes, explicit retries, offline reports, and a request the socket
   leaves unanswered probe the established session rather than blindly reconnecting (OS offline
   reports are often wrong, especially for loopback). Only a failed probe replaces the socket, with
-  one exception: a socket that died during suspension can give no close event. On mobile resume
-  or desktop system wake, a slow probe races a replacement connection. A successful probe keeps
+  one exception: a socket that died during suspension can give no close event. On desktop
+  system wake, a slow probe races a replacement connection. A successful probe keeps
   the existing subscriptions because the socket has delivered all earlier updates. Desktop uses
   Electron's resume event because the window can stay visible across sleep. Ordinary visibility
   changes still give a busy host time to answer.
-- Android stops JS timers while the app is in the background (iOS runs them only during its short
-  background grace). Pings, debounces, and periodic checks go quiet there, so anything that must
-  reach a host as the app backgrounds is sent from the AppState event, not behind a timer.
 - The [registry](../../packages/client-runtime/src/connection/registry.ts) scopes connections by
   environment. An involuntary disconnect keeps the registration and cached projections; explicit
   removal closes the scope and clears credentials, caches, and drafts.
@@ -63,8 +60,6 @@ active connections stay manageable without extending the credential's lifetime.
   `alwaysOn: false` machine that is connecting or retrying, as long as another machine is
   connected or can connect. Treat an absent value as always on. Blocked connections (sign-in,
   version), a device that is offline itself, and environments the user opened stay as they are.
-- Automatic update downloads do the opposite with an absent value: they run only on `true`,
-  because a wrong guess spends a traveler's data.
 
 ## Subscriptions, caching, and mutations
 

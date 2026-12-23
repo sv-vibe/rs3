@@ -2,12 +2,9 @@
 // Measures thread switching, right-panel cost and client memory/CPU in the real web app: a
 // production build served by a seeded server, driven by headless Chromium like a person. See
 // docs/internals/16_performance-regressions.md.
-// oxlint-disable effecttsgo/node-builtin-import -- NodeHttpServer takes a node:http server, and SourceMap has no Effect counterpart.
-import * as NodeHttp from "node:http";
 import * as NodeModule from "node:module";
 
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
-import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -25,7 +22,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { Argument, Command, Flag } from "effect/cli";
-import { HttpClient, HttpClientResponse, HttpServer, HttpServerResponse } from "effect/http";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { chromium, type Browser, type CDPSession, type Page } from "playwright-core";
 
@@ -61,6 +58,7 @@ import {
   Trace,
   type CallSite,
 } from "./trace.ts";
+import { startModel } from "../../scenarios/model.ts";
 import { prepareHome, SCENARIO_MACHINE_ENV } from "../../scenarios/start-app.ts";
 import { run } from "../../scenarios/shell.ts";
 import { DIFF_FILES, pullRequestDetail, sourceFile } from "../core/fixture.ts";
@@ -82,9 +80,6 @@ const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const decodeJson = <S extends Schema.Top>(schema: S) =>
   Schema.decodeUnknownEffect(Schema.fromJsonString(schema));
 const encodeMetrics = Schema.encodeEffect(fromJsonStringPretty(ClientMetrics));
-const JsonObject = Schema.Record(Schema.String, Schema.Unknown);
-const decodeObject = Schema.decodeUnknownEffect(JsonObject);
-const decodeSettings = decodeJson(JsonObject);
 const decodeLaunched = decodeJson(Schema.Struct({ threadId: Schema.String }));
 const decodeThreadShown = decodeJson(
   Schema.Struct({ thread: Schema.Struct({ status: Schema.String }) }),
@@ -94,8 +89,6 @@ const decodeMetrics = decodeJson(ClientMetrics);
 const decodeFloors = decodeJson(Floors);
 const encodeFloors = Schema.encodeEffect(fromJsonStringPretty(Floors));
 
-/** The harness's own replay agent, so an older checkout still plays the bench recordings. */
-const REPLAY_AGENT = new URL("../../../apps/server/scripts/dev-replay-agent.ts", import.meta.url);
 const VIEWPORT = { width: 1512, height: 900 };
 /** How long a switch is watched: probes read the frames and long frames in this window. */
 const SETTLE_MS = 1_600;
@@ -106,27 +99,6 @@ const browserPromise = <A>(what: string, evaluate: () => Promise<A>) =>
     try: evaluate,
     catch: (cause) => new MetricsError({ message: `${what}: ${describeFailure(cause)}` }),
   });
-
-const FIXTURE_PAGE = `<!doctype html>
-<title>Bench fixture</title>
-<body style="font: 16px/1.5 system-ui; margin: 2rem auto; max-width: 48rem">
-<h1>Bench fixture page</h1>
-${Array.from({ length: 30 }, (_, index) => `<h2>Section ${index + 1}</h2><p>${"A static page the server browser streams, with enough text to fill its viewport. ".repeat(6)}</p>`).join("\n")}
-</body>`;
-
-/** Serves the Browser case's page on loopback until the scope closes. */
-const serveFixturePage = Effect.gen(function* () {
-  const context = yield* Layer.build(
-    NodeHttpServer.layer(() => NodeHttp.createServer(), { port: 0, host: "127.0.0.1" }),
-  );
-  return yield* Effect.gen(function* () {
-    yield* HttpServer.serveEffect(
-      Effect.succeed(HttpServerResponse.text(FIXTURE_PAGE, { contentType: "text/html" })),
-    );
-    const { address } = yield* HttpServer.HttpServer;
-    return `http://127.0.0.1:${address._tag === "UnixPathAddress" ? 0 : address.port}/`;
-  }).pipe(Effect.provide(context));
-});
 
 /** Builds a checkout's web app for production, sourcemaps on; unminified keeps component names. */
 const buildWeb = Effect.fn("clientMetrics.buildWeb")(function* (checkout: string, minify: boolean) {
@@ -168,8 +140,7 @@ interface Seeded {
   readonly environmentId: string;
   readonly pairingUrl: string;
   readonly threads: Readonly<Record<ThreadName, string>>;
-  readonly fixtureUrl: string;
-  /** The working thread's status from the server, `running` while its replayed turn streams. */
+  /** The working thread's status from the server, `running` while its local turn streams. */
   readonly workingStatus: Effect.Effect<string, MetricsError>;
 }
 
@@ -192,32 +163,7 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   const serverDir = path.join(checkout, "apps/server");
   const home = yield* fs.makeTempDirectoryScoped({ directory: root, prefix: "run-" });
   const baseDir = path.join(home, "base");
-  yield* prepareHome(baseDir);
-  // Every run shares one headless-shell install, so only the first run downloads it.
-  yield* fs.makeDirectory(path.join(root, "tools"), { recursive: true });
-  yield* fs.symlink(path.join(root, "tools"), path.join(baseDir, "tools"));
-  const settingsFile = path.join(baseDir, "userdata/settings.json");
-  const settings = yield* fs.readFileString(settingsFile).pipe(Effect.flatMap(decodeSettings));
-  const providerInstances = yield* decodeObject(settings.providerInstances);
-  yield* fs.writeFileString(
-    settingsFile,
-    encodeJson({
-      ...settings,
-      providerInstances: {
-        ...providerInstances,
-        devReplay: {
-          displayName: "Replay (dev)",
-          driver: "acpRegistry",
-          config: {
-            source: "local",
-            commandPath: node,
-            commandArgs: [yield* path.fromFileUrl(REPLAY_AGENT)],
-          },
-        },
-      },
-    }),
-  );
-
+  yield* prepareHome(baseDir, "approval-required");
   const forge = yield* serveFakeGitLab({ detail: pullRequestDetail() });
   const project = path.join(home, "project");
   const git = (args: ReadonlyArray<string>) => run("git", args, { cwd: project });
@@ -246,20 +192,19 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   const env: Record<string, string> = {
     ...Object.fromEntries(
       Object.entries(hostEnvironment).filter(
-        (entry): entry is [string, string] => entry[1] !== undefined && !dropped.has(entry[0]),
+        (entry): entry is [string, string] =>
+          entry[1] !== undefined && !dropped.has(entry[0]) && !entry[0].startsWith("OPENCODE_"),
       ),
     ),
-    HOME: home,
+    ...(yield* startModel(baseDir)),
     USERPROFILE: home,
     PATH: [forge.bin, path.join(baseDir, "bin"), hostEnvironment.PATH ?? ""].join(":"),
+    npm_config_offline: "true",
     OTEL_SDK_DISABLED: "true",
     T3CODE_DEV_SEED: "0",
     T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
     ...SCENARIO_MACHINE_ENV,
     ...forge.env,
-    // The fake GitLab's proxy only tunnels its host; the Browser case's headless shell downloads direct.
-    NO_PROXY: `${forge.env.NO_PROXY},storage.googleapis.com`,
-    no_proxy: `${forge.env.no_proxy},storage.googleapis.com`,
   };
   const port = yield* freePort;
   const child = yield* spawner.spawn(
@@ -287,7 +232,7 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
   );
   yield* Effect.addFinalizer(() =>
     Effect.gen(function* () {
-      // Replay agents and the server's headless shell run below the server.
+      // OpenCode runs below the server.
       const spawned = yield* descendantsOf(pid).pipe(Effect.orElseSucceed(() => []));
       yield* child
         .kill({ killSignal: "SIGTERM", forceKillAfter: Duration.seconds(10) })
@@ -364,9 +309,9 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
         "--title",
         title,
         "--provider",
-        "devReplay",
+        "opencode",
         "--model",
-        model,
+        `local/${model}`,
         "--wait",
         "--json",
       ],
@@ -388,8 +333,6 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     ["medium", "bench-heavy", 3],
     ["diff", "bench-heavy", 3],
     ["pull-request", "bench-heavy", 3],
-    ["browser", "bench-heavy", 3],
-    ["device", "bench-heavy", 3],
   ];
   const ids = yield* Effect.forEach(
     plan,
@@ -404,9 +347,9 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     "--title",
     "Bench working",
     "--provider",
-    "devReplay",
+    "opencode",
     "--model",
-    "bench-stream",
+    "local/bench-stream",
     "--json",
   ]).pipe(Effect.flatMap(({ stdout }) => threadIdOf(stdout)));
   const threads = Object.fromEntries([...ids, ["working", working]]) as Record<ThreadName, string>;
@@ -435,7 +378,6 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     environmentId,
     pairingUrl,
     threads,
-    fixtureUrl: yield* serveFixturePage,
     workingStatus: cli(["thread", "show", working, "--messages", "0", "--json"]).pipe(
       Effect.flatMap(({ stdout }) => decodeThreadShown(stdout)),
       Effect.map(({ thread }) => thread.status),
@@ -1165,8 +1107,6 @@ const threadOf = (name: Case): ThreadName =>
 const PANEL_LAUNCHERS: Partial<Record<ThreadName, string>> = {
   diff: "Diff",
   "pull-request": "Pull request",
-  browser: "Browser",
-  device: "Device",
   surfaces: "Pull request",
 };
 
@@ -1206,13 +1146,6 @@ const openPanel = Effect.fn("clientMetrics.openPanel")(function* (
       hasText: new RegExp(`^${label}`),
     });
     await launcher.first().click({ timeout: 30_000 });
-    if (name === "browser") {
-      const address = page.getByRole("textbox", { name: "Search or enter URL" });
-      // Disabled until the server's headless shell is installed; the first run downloads it.
-      await address.fill(seeded.fixtureUrl, { timeout: 300_000 });
-      await address.press("Enter");
-      await page.getByText("Bench fixture").first().waitFor({ timeout: 240_000 });
-    }
     if (name === "surfaces") {
       await page.waitForTimeout(1_000);
       await page.getByRole("button", { name: "Add panel surface" }).click();
@@ -1374,10 +1307,12 @@ const measurePass = Effect.fn("clientMetrics.measurePass")(function* (options: M
   if (options.artifacts !== undefined) {
     yield* fs.makeDirectory(options.artifacts, { recursive: true });
   }
+  const executablePath = (yield* HostProcess.Environment).T3CODE_TEST_BROWSER;
   const browser = yield* Effect.acquireRelease(
     browserPromise("launch Chromium", () =>
       chromium.launch({
         headless: true,
+        ...(executablePath ? { executablePath, chromiumSandbox: true } : {}),
         args: [
           "--enable-gpu-rasterization",
           "--enable-precise-memory-info",
@@ -1586,7 +1521,7 @@ const measurePass = Effect.fn("clientMetrics.measurePass")(function* (options: M
 
   const idle: Idle[] = [];
   if (cases.includes("working") && !soaking) {
-    // Its replayed turn is finite; a window it did not stream through all along is dropped.
+    // Its local turn is finite; a window it did not stream through all along is dropped.
     for (const [thread, label] of [
       ["working", "on the working thread"],
       ["hub", "on an idle thread"],
@@ -1786,7 +1721,7 @@ const measureFlags = {
   renders: Flag.Boolean("renders").pipe(
     Flag.withDefault(false),
     Flag.withDescription(
-      "Count React commits and component renders per measured step and per window that samples renderer CPU while a thread streams, with their top components and causes. Step and switch counts are near-deterministic, so compare gates on them; a window's count varies with the replay's bursts. The probe slows commits a little, so compare like with like. Pair with --unminified for readable names.",
+      "Count React commits and component renders per measured step and per window that samples renderer CPU while a thread streams, with their top components and causes. Step and switch counts are near-deterministic, so compare gates on them; a window's count varies with the model's bursts. The probe slows commits a little, so compare like with like. Pair with --unminified for readable names.",
     ),
   ),
   slotDiff: Flag.String("slot-diff").pipe(
@@ -1907,7 +1842,7 @@ const runCommand = Command.make(
   }),
 ).pipe(
   Command.withDescription(
-    "Build a checkout's web app, seed a server with replayed threads, a large diff, a pull request on a fake GitLab and a local page, and measure thread switches, interactions, memory and renderer CPU in headless Chromium.",
+    "Build a checkout's web app, seed a server with local threads, a large diff, and a pull request on a fake GitLab, and measure thread switches, interactions, memory and renderer CPU in headless Chromium.",
   ),
 );
 
@@ -1999,7 +1934,7 @@ const abCommand = Command.make(
   }),
 ).pipe(
   Command.withDescription(
-    "Run two checkouts alternately (A B, then B A) on this machine and compare them. The harness, seed and replay agent come from this script, so an older checkout works too; a case it cannot run is skipped and named.",
+    "Run two checkouts alternately (A B, then B A) on this machine and compare them. The harness, seed and local model come from this script, so an older checkout works too; a case it cannot run is skipped and named.",
   ),
 );
 
@@ -2115,13 +2050,11 @@ Page loads (--loads; each from a blank tab, with an empty HTTP cache and then fr
 
 Thread switches (each its own thread, switched to from a small hub thread by a sidebar click):
   short, long     Panel closed; one turn, and many heavy turns: the timeline's cost.
-  working         A thread streaming a long replayed turn while it is switched to.
+  working         A thread streaming a long local turn while it is switched to.
   approval        A thread waiting on an approval.
   medium          Panel closed, the same timeline as the panel cases: their baseline.
   diff            Diff panel on a branch changing 40 files.
   pull-request    Pull request panel with a long body, files, commits and comments (fake GitLab).
-  browser         Browser surface on a local page.
-  device          Device surface; no device stream exists here, so it shows its empty state (light).
 
 Interactions (each a few measured steps inside one thread):
   type-short, type-long   Keys typed into the composer, each key to its next paint.

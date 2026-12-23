@@ -36,7 +36,7 @@ test(
         if (
           request._tag !== "Request" ||
           request.tag !== "orchestration.launchThread" ||
-          payload?.modelSelection?.model !== "showcase" ||
+          payload?.modelSelection?.model !== "local/showcase" ||
           payload.initialMessage?.text !== "First comparison"
         ) {
           return send.call(this, data);

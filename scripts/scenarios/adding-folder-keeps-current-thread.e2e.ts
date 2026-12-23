@@ -86,6 +86,9 @@ test(
     await reply.waitFor();
     t3.trackProject((await reply.getAttribute("data-scenario-create-project-id"))!);
     await browser.keyboard.press("Escape");
+    await palette.getByText("Local folder", { exact: true }).waitFor();
+    await browser.keyboard.press("Escape");
+    await browser.keyboard.press("Escape");
     await palette.waitFor({ state: "hidden" });
     await browser.keyboard.press("Control+k");
     await palette.getByRole("combobox").fill("Other work");

@@ -1,11 +1,11 @@
 # Dev container
 
-`.devcontainer/` provides a Linux development environment matching CI, with `vp` and Rust installed and workspace dependencies prepared before you attach. Open the repo in VS Code ("Reopen in Container") or create a GitHub Codespace.
+`.devcontainer/` provides a Linux development environment with `vp` and Rust installed and workspace dependencies prepared before you attach. Open the repo in VS Code ("Reopen in Container").
 
 ## What works
 
-- `vp run dev` (open the printed pairing URL through the forwarded web port; in browser Codespaces, pass the forwarded origin via `T3CODE_DEV_ALLOWED_ORIGINS` if rejected).
-- Linux CI checks: focused `vp test run <files>`, `vp run check <paths>`, `vp run build:desktop`, and the resource-monitor Cargo build and tests.
+- `vp run dev` (open the printed pairing URL through the forwarded web port; pass the forwarded origin via `T3CODE_DEV_ALLOWED_ORIGINS` if rejected).
+- Linux checks: focused `vp test run <files>`, `vp run check <paths>`, `vp run build:desktop`, and the resource-monitor Cargo build and tests.
 
 ## State and caching
 
@@ -13,11 +13,11 @@
 
 ## Out of scope
 
-- Windowed Electron development and mobile native builds (Xcode / Android SDK) are host-only; headless desktop bundles and static checks run in the container.
+- Windowed Electron development is host-only; headless desktop bundles and static checks run in the container.
 
 ## Prebuilds
 
-Codespaces prebuilds bake in `onCreateCommand` and `updateContentCommand` automatically. Note that prebuild snapshots exclude named caching volumes, so a prebuild-first workflow may prefer dropping the volume mounts. Outside Codespaces, push a prebuilt image with:
+Push a prebuilt image with:
 
 ```bash
 devcontainer build --workspace-folder . --push true --image-name <registry>/t3code-devcontainer:latest

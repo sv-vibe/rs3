@@ -8,7 +8,7 @@ Shared vocabulary across T3 Code. Architecture and lifecycle constraints belong 
 | Term           | Meaning                                                                                           |
 | -------------- | ------------------------------------------------------------------------------------------------- |
 | Environment    | One running server and the machine, credentials, workspace access, and state it owns.             |
-| Client         | A web, desktop, or mobile UI connected to an environment. The desktop app can also host a server. |
+| Client         | A web or desktop UI connected to an environment. The desktop app can also host a server. |
 | Project        | An environment-local workspace record rooted at a directory.                                      |
 | Workspace root | The project's base filesystem directory on the environment.                                       |
 | Worktree       | A separate Git checkout a thread can use instead of the project's main checkout.                  |
@@ -32,7 +32,7 @@ Shared vocabulary across T3 Code. Architecture and lifecycle constraints belong 
 
 | Term              | Meaning                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| Provider          | The agent runtime T3 Code controls, such as Codex or Claude Code.                                            |
+| Provider          | The agent runtime T3 Code controls. OpenCode is the only one.                                            |
 | Driver            | The integration for a provider kind.                                                                         |
 | Provider instance | One configured provider, with its own settings and lifecycle. Multiple instances can use the same driver.    |
 | Adapter           | The boundary translating a provider's native protocol into T3 Code operations and events.                    |

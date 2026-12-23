@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 
 const NonNegativeInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
-export const WireByteTotalsSchema = Schema.Struct({
+const WireByteTotalsSchema = Schema.Struct({
   rxWireBytes: NonNegativeInt,
   txWireBytes: NonNegativeInt,
   totalWireBytes: NonNegativeInt,
@@ -12,12 +12,12 @@ export const WireByteTotalsSchema = Schema.Struct({
 });
 export type WireByteTotals = typeof WireByteTotalsSchema.Type;
 
-export const WireMetricCeilingSchema = Schema.Struct({
+const WireMetricCeilingSchema = Schema.Struct({
   totalWireBytes: NonNegativeInt,
   totalDecodedBytes: NonNegativeInt,
 });
 
-export const WireScenarioSchema = Schema.Struct({
+const WireScenarioSchema = Schema.Struct({
   bucket: Schema.String,
   id: Schema.String,
   label: Schema.String,
@@ -34,7 +34,7 @@ export const WireScenarioSchema = Schema.Struct({
 });
 export type WireScenario = typeof WireScenarioSchema.Type;
 
-export const WireBucketSchema = Schema.Struct({
+const WireBucketSchema = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
   weight: NonNegativeInt,
@@ -43,7 +43,7 @@ export const WireBucketSchema = Schema.Struct({
   scenarios: Schema.Array(WireScenarioSchema).check(Schema.isMinLength(1)),
 });
 
-export const WireModeSummarySchema = Schema.Struct({
+const WireModeSummarySchema = Schema.Struct({
   mode: Schema.Literals(["remote", "uncompressed"]),
   buckets: Schema.Array(WireBucketSchema).check(Schema.isMinLength(1)),
   composite: Schema.Struct({
@@ -66,7 +66,7 @@ export const WireTransferBenchmarkSchema = Schema.Struct({
 });
 export type WireTransferBenchmark = typeof WireTransferBenchmarkSchema.Type;
 
-export const ClientWireMetricSchema = Schema.Struct({
+const ClientWireMetricSchema = Schema.Struct({
   id: Schema.String,
   label: Schema.String,
   unit: Schema.Literals(["count", "bytes"]),
@@ -192,21 +192,17 @@ export function normalizeWireSnapshot(raw: unknown): WireSnapshot | null {
   return null;
 }
 
-export function formatBytes(bytes: number): string {
+function formatBytes(bytes: number): string {
   if (bytes < 1_024) return `${bytes.toLocaleString("en-US")} B`;
   if (bytes >= 1_024 * 1_024) return `${(bytes / (1_024 * 1_024)).toFixed(2)} MiB`;
   return `${(bytes / 1_024).toFixed(1)} KiB`;
 }
 
-export function formatValue(value: number, unit: "count" | "bytes"): string {
+function formatValue(value: number, unit: "count" | "bytes"): string {
   return unit === "bytes" ? formatBytes(value) : value.toLocaleString("en-US");
 }
 
-export function formatDelta(
-  after: number,
-  before: number | undefined,
-  unit: "count" | "bytes",
-): string {
+function formatDelta(after: number, before: number | undefined, unit: "count" | "bytes"): string {
   if (before === undefined) return "—";
   const delta = after - before;
   const sign = delta > 0 ? "+" : delta < 0 ? "-" : "";

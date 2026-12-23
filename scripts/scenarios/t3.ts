@@ -45,8 +45,8 @@ export interface T3State {
     files?: Readonly<Record<string, string | Uint8Array>>,
   ) => Promise<string>;
   /**
-   * Starts a thread in a project and plays one replayed turn per message before returning.
-   * `model` is a dev replay recording: showcase, todo-list, approval, question, multi-turn,
+   * Starts a thread in a project and runs one OpenCode turn per message before returning.
+   * `model` is a local model: showcase, todo-list, approval, question, multi-turn,
    * command-output.
    */
   readonly thread: (input: {
@@ -112,7 +112,7 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
       ["apps/server/src/bin.ts", ...args, "--base-dir", home],
       {
         cwd: APP_DIR,
-        env: { PATH: hostEnvironment.PATH, HOME: hostEnvironment.HOME, ...env },
+        env: { PATH: hostEnvironment.PATH, HOME: home, ...env },
         allowExit,
       },
     );
@@ -209,20 +209,20 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
     const turn = (args: ReadonlyArray<string>) =>
       cli(["thread", ...args, "--wait", "--json"], [0, 2]);
     const [first = "Start", ...rest] = input.messages;
-    const replay = ["--provider", "devReplay", "--model", input.model ?? "multi-turn"];
-    // Until its first ACP probe finishes, the replay provider advertises only a placeholder model.
+    const selection = ["--provider", "opencode", "--model", `local/${input.model ?? "multi-turn"}`];
+    // OpenCode discovers the local models asynchronously.
     const started = yield* turn([
       "start",
       input.project,
       first,
       "--title",
       input.title,
-      ...replay,
+      ...selection,
     ]).pipe(
       Effect.retry({
         schedule: Schedule.spaced("250 millis"),
         times: 40,
-        while: (error) => error.message.includes("is not advertised by provider devReplay"),
+        while: (error) => error.message.includes("is not advertised by provider opencode"),
       }),
     );
     const { threadId } = yield* decodeLaunched(started.stdout);
