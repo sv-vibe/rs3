@@ -52,7 +52,7 @@ const layerTest = Layer.mergeAll(
   ProjectStore.layer,
 ).pipe(Layer.provideMerge(SqlitePersistence.layerMemory));
 
-const providerInstanceId = ProviderInstanceId.make("codex");
+const providerInstanceId = ProviderInstanceId.make("opencode");
 const at = (minute: number) => DateTime.makeUnsafe(Date.UTC(2026, 8, 27, 0, minute));
 
 const createProject = (projectId: ProjectId) =>
@@ -586,7 +586,7 @@ describe("V2 thread find", () => {
       const compaction: OrchestrationV2TurnItem = {
         ...item("compaction", 2, ""),
         type: "compaction",
-        driver: ProviderDriverKind.make("claudeAgent"),
+        driver: ProviderDriverKind.make("opencode"),
       };
       yield* putItems([prompt, compaction, item("reply", 3, "Done.")]);
       assert.equal(

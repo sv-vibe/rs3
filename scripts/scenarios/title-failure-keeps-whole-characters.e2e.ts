@@ -6,10 +6,10 @@ import * as Path from "effect/Path";
 import { T3_HOME } from "../e2e.config.ts";
 import { runPromise, test, WEB } from "./t3.ts";
 
-const PREFIX = "Codex CLI command failed: ";
+const PREFIX = "OpenCode CLI command failed: ";
 const KEPT = `${PREFIX}${"The title model refused this request. ".repeat(10)}`.slice(0, 298);
 // The emoji's two UTF-16 units straddle unit 299, where the server cuts the failure message.
-const FAKE_CODEX = `#!/bin/sh
+const FAKE_OPENCODE = `#!/bin/sh
 printf '%s\\n' '${KEPT.slice(PREFIX.length)}😀 and the rest of the error' >&2
 exit 1
 `;
@@ -18,30 +18,30 @@ test(
   "A long title regeneration failure ends without a broken character",
   WEB,
   async ({ t3, app, browser, screen }) => {
-    const { fakeCodex, settingsPath, originalSettings } = await runPromise(
+    const { fakeOpenCode, settingsPath, originalSettings } = await runPromise(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         return {
-          fakeCodex: path.join(T3_HOME, "bin/fake-codex"),
+          fakeOpenCode: path.join(T3_HOME, "bin/fake-opencode"),
           settingsPath: path.join(T3_HOME, "userdata/settings.json"),
           originalSettings: yield* fs.readFileString(path.join(T3_HOME, "userdata/settings.json")),
         };
       }),
     );
     const settings = JSON.parse(originalSettings);
-    settings.providerInstances.codex = {
-      driver: "codex",
+    settings.providerInstances.opencode = {
+      driver: "opencode",
       enabled: true,
-      config: { binaryPath: fakeCodex },
+      config: { binaryPath: fakeOpenCode },
     };
     const nextSettings = JSON.stringify(settings);
     try {
       await runPromise(
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
-          yield* fs.writeFileString(fakeCodex, FAKE_CODEX);
-          yield* fs.chmod(fakeCodex, 0o755);
+          yield* fs.writeFileString(fakeOpenCode, FAKE_OPENCODE);
+          yield* fs.chmod(fakeOpenCode, 0o755);
           yield* fs.writeFileString(settingsPath, nextSettings);
         }),
       );
@@ -62,7 +62,7 @@ test(
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           yield* fs.writeFileString(settingsPath, originalSettings);
-          yield* fs.remove(fakeCodex, { force: true });
+          yield* fs.remove(fakeOpenCode, { force: true });
         }),
       );
     }

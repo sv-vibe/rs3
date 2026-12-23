@@ -1,10 +1,8 @@
-import type { DesktopUpdateState } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import type { ServerClientSessionRecord } from "~/environments/primary";
 import {
   isServerNetworkAccessible,
   resolveCurrentOriginPairingUrl,
-  resolveLocalVersionStatusLabel,
   selectQrEndpointOption,
   sortDesktopClientSessions,
   summarizeAuthorizedClients,
@@ -22,10 +20,10 @@ describe("togglePairingScopeSelection", () => {
     },
     {
       label: "drops terminal:operate when terminal:read is cleared",
-      current: ["terminal:read", "terminal:operate", "relay:read"],
+      current: ["terminal:read", "terminal:operate", "filesystem:read"],
       scope: "terminal:read",
       checked: false,
-      expected: ["relay:read"],
+      expected: ["filesystem:read"],
     },
     {
       label: "toggles unrelated scopes on their own",
@@ -50,7 +48,7 @@ describe("resolveCurrentOriginPairingUrl", () => {
     ["http://[::ffff:0.0.0.0]:3773/settings", null],
     ["http://t3.localhost:3773/settings/connections", null],
     ["http://t3.localhost.:3773/settings", null],
-    ["https://host.example.ts.net/settings", "https://host.example.ts.net/pair#token=abc"],
+    ["https://host.example.com/settings", "https://host.example.com/pair#token=abc"],
   ])("from %s", (href, expected) => {
     expect(resolveCurrentOriginPairingUrl("abc", href)).toBe(expected);
   });
@@ -64,13 +62,13 @@ describe("selectQrEndpointOption", () => {
       qrShareable: false,
     },
     {
-      id: "tailscale-ip:http://100.84.12.7:4780",
-      preferenceKey: "tailscale:ip:http",
+      id: "desktop-lan:http://192.168.12.7:4780",
+      preferenceKey: "desktop-core:lan:http",
       qrShareable: true,
     },
     {
-      id: "tailscale-ip:http://100.84.12.8:4780",
-      preferenceKey: "tailscale:ip:http",
+      id: "desktop-lan:http://192.168.12.8:4780",
+      preferenceKey: "desktop-core:lan:http",
       qrShareable: true,
     },
     {
@@ -81,57 +79,20 @@ describe("selectQrEndpointOption", () => {
   ];
 
   it("skips non-QR-shareable options in the fallback so the panel never opens on loopback", () => {
-    expect(selectQrEndpointOption(options, "tailscale-ip:gone", "nope")?.id).toBe(
-      "tailscale-ip:http://100.84.12.7:4780",
+    expect(selectQrEndpointOption(options, "desktop-lan:gone", "nope")?.id).toBe(
+      "desktop-lan:http://192.168.12.7:4780",
     );
   });
 });
 
 describe("isServerNetworkAccessible", () => {
-  const served = [{ kind: "tailnet", httpBaseUrl: "https://host.example.ts.net:8443/" }] as const;
+  const served = [{ kind: "lan", httpBaseUrl: "https://host.example.com:8443/" }] as const;
   it.each([
     { authPolicy: "remote-reachable", directEndpoints: undefined, expected: true },
     { authPolicy: "loopback-browser", directEndpoints: undefined, expected: false },
     { authPolicy: "loopback-browser", directEndpoints: served, expected: true },
   ] as const)("$authPolicy with $directEndpoints.length endpoints", (row) => {
     expect(isServerNetworkAccessible(row)).toBe(row.expected);
-  });
-});
-
-describe("resolveLocalVersionStatusLabel", () => {
-  const baseState: DesktopUpdateState = {
-    enabled: true,
-    channel: "latest",
-    status: "up-to-date",
-    currentVersion: "0.1.16",
-    hostArch: "arm64",
-    appArch: "arm64",
-    runningUnderArm64Translation: false,
-    availableVersion: null,
-    downloadedVersion: null,
-    downloadPercent: null,
-    checkedAt: "2026-12-17T00:00:00.000Z",
-    message: null,
-    errorContext: null,
-    canRetry: false,
-    releaseNotes: [],
-    omittedReleaseCount: 0,
-  };
-
-  it.each([
-    { errorContext: "check", availableVersion: null, expected: "Could not check for updates" },
-    { errorContext: "download", availableVersion: null, expected: "Update failed" },
-    { errorContext: "download", availableVersion: "0.1.17", expected: "Update 0.1.17 available" },
-  ] as const)("labels a failed $errorContext with $availableVersion", (row) => {
-    expect(
-      resolveLocalVersionStatusLabel({
-        ...baseState,
-        status: "error",
-        errorContext: row.errorContext,
-        availableVersion: row.availableVersion,
-        canRetry: row.availableVersion !== null,
-      }),
-    ).toBe(row.expected);
   });
 });
 

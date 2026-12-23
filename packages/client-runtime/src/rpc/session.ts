@@ -47,7 +47,7 @@ import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as Socket from "effect/socket/Socket";
 
 import { makeWsRpcProtocolClient, PING_TIMEOUT, type WsRpcProtocolClient } from "./protocol.ts";
-import { NETWORK_BLOCKING_HINT, UNRESPONSIVE_HOST_HINT } from "../errors/network.ts";
+import { UNRESPONSIVE_HOST_HINT } from "../errors/network.ts";
 import type {
   ConnectionAttemptError,
   ConnectionTarget,
@@ -411,7 +411,7 @@ const PING_TIMEOUT_SECONDS = Duration.toSeconds(PING_TIMEOUT);
 
 function mapSessionRpcError(
   error: InitialConfigError | ProbeError | ServerConfigSubscriptionError | ConnectionAttemptError,
-  via: "relay" | "direct",
+  via: "direct",
   socketFailure: () => ConnectionTransientError,
 ): ConnectionAttemptError {
   switch (error._tag) {
@@ -444,9 +444,8 @@ function mapSessionRpcError(
   }
 }
 
-/** Over T3 Connect the relay already reached the host, so a socket that drops failed between this device and the tunnel. */
-function socketFailureLocation(via: "relay" | "direct") {
-  return { hop: via === "relay" ? "tunnel" : "server", via } as const;
+function socketFailureLocation(via: "direct") {
+  return { hop: "server", via } as const;
 }
 
 /** @public */
@@ -531,7 +530,7 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
           Effect.forkScoped({ startImmediately: true }),
         )
       : undefined;
-    const via = connection.target._tag === "RelayConnectionTarget" ? "relay" : "direct";
+    const via = "direct";
     yield* Effect.annotateCurrentSpan({
       "connection.environment.id": connection.environmentId,
     });
@@ -548,7 +547,6 @@ export const make = Effect.fn("RpcSessionFactory.make")(function* (
         ...(!Deferred.isDoneUnsafe(connected)
           ? translatableDetail(
               msg`${{ host: connection.label }} could not establish a WebSocket connection.`,
-              ...(via === "relay" ? [NETWORK_BLOCKING_HINT] : []),
             )
           : pingTimedOut
             ? translatableDetail(

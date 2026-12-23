@@ -34,7 +34,7 @@ test(
             pullRequest: {
               number,
               title: number === 42 ? "Update the release notes" : "Fix the status badge",
-              url: `https://github.com/example/demo/pull/${number}`,
+              url: `https://gitlab.com/example/demo/-/merge_requests/${number}`,
               baseBranch: "main",
               headBranch: `change-${number}`,
               state: "open",

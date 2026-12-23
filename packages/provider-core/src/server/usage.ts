@@ -9,22 +9,12 @@ import type {
 import type * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 
-export type UsageSpeed = "standard" | "fast" | "ultrafast";
-
 export interface UsageRecord {
   readonly provider: UsageProviderKind;
   readonly timestampMs: number;
   readonly model: string;
-  readonly rateModel?: string;
   readonly sessionId: string;
   readonly totals: UsageTokenTotals;
-  /** The part of `totals.cacheCreationTokens` written with a 1-hour TTL. */
-  readonly cacheCreation1hTokens?: number;
-  readonly reportedCostUsd: number | null;
-  readonly speed: UsageSpeed;
-  /** Number of underlying model requests summed into a turn summary when > 1. */
-  readonly modelCalls?: number;
-  readonly unresolvedServiceTierTurnId?: string;
   readonly dedupeKey: string | null;
 }
 
@@ -113,22 +103,11 @@ export interface ProviderUsageScanInput<Config> {
   readonly stateDir?: string;
 }
 
-interface ProviderUsageRateModel {
-  /**
-   * The rate-table name for a model ID this provider records with a separate `rateModel`, so
-   * usage mapped onto that ID prices like the provider's own records of it.
-   */
-  readonly rateModel?: (model: string) => string;
-}
-
 export type ProviderUsageReader<Config, R> =
-  | (ProviderUsageRateModel & {
+  | {
       readonly kind: "transcripts";
       readonly provider: UsageProviderKind;
       readonly format: TranscriptUsageFormat<unknown>;
-      readonly resolveServiceTiers?: (
-        records: readonly UsageRecord[],
-      ) => Effect.Effect<ReadonlyMap<UsageRecord, UsageSpeed>, never, R>;
       /** A `refreshing` entry is not scanned; it reports its source as still being located. */
       readonly directories: (
         instance: ProviderUsageInstance<Config>,
@@ -144,8 +123,8 @@ export type ProviderUsageReader<Config, R> =
         never,
         R
       >;
-    })
-  | (ProviderUsageRateModel & {
+    }
+  | {
       readonly kind: "scan";
       readonly provider: UsageProviderKind;
       /** Fails only when the whole usage read cannot go on; an unreadable source is a status. */
@@ -154,4 +133,4 @@ export type ProviderUsageReader<Config, R> =
       ) => Effect.Effect<ReadonlyArray<ProviderUsageScan>, UsageReadError, R>;
       /** Flushes any debounced disk cache associated with this scan reader. */
       readonly awaitPersisted?: (stateDir: string) => Effect.Effect<void, never, R>;
-    });
+    };

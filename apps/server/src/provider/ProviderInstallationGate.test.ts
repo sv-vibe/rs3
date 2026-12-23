@@ -15,7 +15,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import { fileInstallingMarker } from "./providerMaintenanceCommandCoordinator.ts";
 
-const INSTANCE_ID = ProviderInstanceId.make("codex");
+const INSTANCE_ID = ProviderInstanceId.make("opencode");
 const MISSING_CLI_ID = ProviderInstanceId.make("codexMissing");
 const OTHER_BUN_ID = ProviderInstanceId.make("codexOtherBun");
 const UNRELATED_ID = ProviderInstanceId.make("claudeAgent");

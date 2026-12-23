@@ -15,7 +15,7 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import { OrchestratorDispatchError } from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
@@ -27,7 +27,7 @@ import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 // imported history, which the orchestrator hands to the first run here. The run itself is
 // the orchestrator's; this covers what the import writes and that a retry writes nothing.
 
-const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" };
+const modelSelection = { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.4" };
 const source = {
   environmentId: EnvironmentId.make("environment:laptop"),
   threadId: ThreadId.make("thread:on-the-laptop"),
@@ -57,10 +57,10 @@ const request = {
   continuationPrompt: "Carry on from where you stopped on the laptop.",
 };
 
-const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
-  instanceId: ProviderInstanceId.make("codex"),
-  driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+const openCodeAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
+  instanceId: ProviderInstanceId.make("opencode"),
+  driver: ProviderDriverKind.make("opencode"),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("ThreadImportService test does not run the effect worker"),
 };
@@ -68,13 +68,13 @@ const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
 const layerFor = (dispatched: Ref.Ref<ReadonlyArray<CommandId>>, rejectContinuation = false) => {
   const baseRuntime = ProviderReplayHarness.layerWithRegistry(
     { name: "thread-import-service" },
-    ProviderAdapterRegistry.layerFromAdapters([codexAdapter]),
+    ProviderAdapterRegistry.layerFromAdapters([openCodeAdapter]),
     {
       databaseLayer: SqlitePersistence.layerMemory,
       runEffectWorker: false,
       settings: {
         providerInstances: {
-          [modelSelection.instanceId]: { driver: codexAdapter.driver, enabled: true },
+          [modelSelection.instanceId]: { driver: openCodeAdapter.driver, enabled: true },
         },
       },
     },

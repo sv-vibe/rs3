@@ -135,9 +135,7 @@ export function ThreadDetailsUsage({
     const weeklyLimits = limits.filter(
       ({ reading }) =>
         reading.window.kind === "weekly" &&
-        (accountLabel !== undefined ||
-          driver !== "claudeAgent" ||
-          reading.window.id === "seven_day"),
+        (accountLabel !== undefined || driver !== "opencode" || reading.window.id === "seven_day"),
     );
     return { key, group, limits, weeklyLimits };
   });

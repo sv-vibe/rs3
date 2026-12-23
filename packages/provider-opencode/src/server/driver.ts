@@ -290,7 +290,12 @@ export const OpenCodeDriver: ProviderDriver<
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const digest = yield* Digest.Digest;
     const host = yield* ProviderHost.ProviderHost;
-    const processEnv = yield* mergeProviderInstanceEnvironment(environment);
+    // OpenCode must not reach the internet on its own; the user's environment can turn both back on.
+    const processEnv: NodeJS.ProcessEnv = {
+      OPENCODE_DISABLE_AUTOUPDATE: "true",
+      OPENCODE_DISABLE_MODELS_FETCH: "true",
+      ...(yield* mergeProviderInstanceEnvironment(environment)),
+    };
     const continuationIdentity = defaultProviderContinuationIdentity({
       driverKind: DRIVER_KIND,
       instanceId,
@@ -306,7 +311,6 @@ export const OpenCodeDriver: ProviderDriver<
       ...config,
       enabled,
       binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
-      // The instance registry has already read a referenced password from its secret provider.
       serverPassword: settingsSecretLiteral(config.serverPassword),
     } satisfies OpenCodeSettings;
     const probeRuntime = (probeEnv: NodeJS.ProcessEnv) =>

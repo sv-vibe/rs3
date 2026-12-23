@@ -10,8 +10,6 @@ import {
   requiredScopesForServerSettingsPatch,
   requiredScopesForProjectMutation,
   ProjectMutation,
-  SecretRequestAnswerInput,
-  SecretStorePastedInput,
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
   AuthEnvironmentMaintainScope,
@@ -20,8 +18,6 @@ import {
   AuthDiagnosticsReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  AuthRelayReadScope,
-  AuthRelayWriteScope,
   AuthTerminalOperateScope,
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2Command,
@@ -45,7 +41,6 @@ export const RPC_REQUIRED_SCOPES = {
   ...CLIENT_GUARDED_RPC_SCOPES,
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: AuthOrchestrationReadScope,
-  [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.getTurnDiff]: AuthOrchestrationReadScope,
@@ -69,7 +64,6 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.projectsMutate]: AuthOrchestrationOperateScope,
   [WS_METHODS.serverProbe]: AuthOrchestrationReadScope,
   [WS_METHODS.serverGetConfig]: AuthOrchestrationReadScope,
-  [WS_METHODS.serverGetNpmRelease]: AuthOrchestrationReadScope,
   [WS_METHODS.serverRefreshProviders]: AuthOrchestrationReadScope,
   [WS_METHODS.serverUpdateProvider]: AuthProvidersManageScope,
   [WS_METHODS.providerAuthStart]: AuthProvidersManageScope,
@@ -82,21 +76,11 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.mcpGatewayServers]: AuthOrchestrationReadScope,
   [WS_METHODS.mcpServerIcons]: AuthOrchestrationReadScope,
   [WS_METHODS.providerMcpSignInComplete]: AuthProvidersManageScope,
-  [WS_METHODS.chatGptReconnectProfile]: AuthProvidersManageScope,
-  [WS_METHODS.chatGptImportProfile]: AuthProvidersManageScope,
-  [WS_METHODS.chatGptHandoffSubscribe]: AuthProvidersManageScope,
   [WS_METHODS.providerAuthRespond]: AuthProvidersManageScope,
   [WS_METHODS.providerAuthCancel]: AuthProvidersManageScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   [WS_METHODS.providerAuthLogout]: AuthProvidersManageScope,
   [WS_METHODS.providerAuthSubscribe]: AuthProvidersManageScope,
-  [WS_METHODS.providerInstallStart]: AuthProvidersManageScope,
-  [WS_METHODS.providerInstallCancel]: AuthProvidersManageScope,
-  [WS_METHODS.providerInstallSubscribe]: AuthOrchestrationReadScope,
-  [WS_METHODS.providerInstallRemove]: AuthProvidersManageScope,
-  [WS_METHODS.serverUpdateServer]: AuthEnvironmentMaintainScope,
-  [WS_METHODS.serverUpdateServerWithProgress]: AuthEnvironmentMaintainScope,
-  [WS_METHODS.serverCommitDesktopUpdate]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverUpsertKeybinding]: AuthSettingsWriteScope,
   [WS_METHODS.serverRemoveKeybinding]: AuthSettingsWriteScope,
   [WS_METHODS.serverGetStorageCleanupReport]: AuthOrchestrationReadScope,
@@ -104,32 +88,8 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverGetSettings]: AuthOrchestrationReadScope,
   [WS_METHODS.toolsList]: AuthOrchestrationReadScope,
   // Other agents' configs can name private URLs and commands; only someone who manages agents sees them.
-  [WS_METHODS.toolsAgentMcpServers]: AuthProvidersManageScope,
-  [WS_METHODS.peerLinksList]: AuthAccessReadScope,
-  // Names only, so a client that reads threads can open a linked environment's.
-  [WS_METHODS.peerLinksNames]: AuthOrchestrationReadScope,
-  // A linked environment's thread is read as this one's own are.
-  [WS_METHODS.peerLinksSubscribeThread]: AuthOrchestrationReadScope,
-  [WS_METHODS.peerLinksThreadHistoryPage]: AuthOrchestrationReadScope,
-  [WS_METHODS.peerLinksThreadItem]: AuthOrchestrationReadScope,
-  // Moving a thread drives the linked environment through this one's link.
-  [WS_METHODS.threadHandoffOptions]: AuthOrchestrationReadScope,
-  [WS_METHODS.threadHandoffStart]: AuthOrchestrationOperateScope,
-  [WS_METHODS.threadHandoffCancel]: AuthOrchestrationOperateScope,
-  [WS_METHODS.threadHandoffAdopt]: AuthOrchestrationOperateScope,
   [WS_METHODS.serverUpdateSettings]: AuthSettingsWriteScope,
-  [WS_METHODS.serverSearchAcpRegistry]: AuthOrchestrationReadScope,
-  [WS_METHODS.serverPrepareAcpRegistryAgent]: AuthProvidersManageScope,
-  [WS_METHODS.serverUninstallAcpRegistryManagedBinary]: AuthProvidersManageScope,
-  [WS_METHODS.serverAcceptAcpRegistryUrlAuth]: AuthProvidersManageScope,
-  [WS_METHODS.serverListAcpRegistrySessions]: AuthOrchestrationReadScope,
-  [WS_METHODS.serverImportAcpRegistrySession]: AuthOrchestrationOperateScope,
-  [WS_METHODS.serverDeleteAcpRegistrySession]: AuthOrchestrationOperateScope,
-  [WS_METHODS.serverListAcpRegistryProviders]: AuthOrchestrationReadScope,
   [WS_METHODS.serverGetProviderRuntimeModeLimits]: AuthOrchestrationReadScope,
-  [WS_METHODS.serverSetAcpRegistryProvider]: AuthProvidersManageScope,
-  [WS_METHODS.serverDisableAcpRegistryProvider]: AuthProvidersManageScope,
-  [WS_METHODS.serverLogoutAcpRegistry]: AuthProvidersManageScope,
   [WS_METHODS.serverDiscoverSourceControl]: AuthOrchestrationReadScope,
   [WS_METHODS.serverGetTraceDiagnostics]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverGetProcessDiagnostics]: AuthDiagnosticsReadScope,
@@ -139,12 +99,9 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverGetResourceTelemetryHistory]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverRetryResourceTelemetry]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverGetUsageSummary]: AuthDiagnosticsReadScope,
-  [WS_METHODS.serverRefreshUsageRates]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverSignalProcess]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverReportClientActivity]: AuthOrchestrationReadScope,
-  [WS_METHODS.serverReportClientError]: AuthOrchestrationReadScope,
   [WS_METHODS.scheduledTasksSubscribe]: AuthOrchestrationReadScope,
-  [WS_METHODS.homeWidgetsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsSubscribe]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsCounts]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsGet]: AuthOrchestrationReadScope,
@@ -152,12 +109,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.workflowsGetDefinition]: AuthFilesystemReadScope,
   [WS_METHODS.secretsAnswerRequest]: AuthOrchestrationOperateScope,
   [WS_METHODS.secretsStorePasted]: AuthOrchestrationOperateScope,
-  [WS_METHODS.agentFeedbackAnswerRequest]: AuthOrchestrationOperateScope,
   // Delivery logs hold request bodies, so they need the same scope as the URL.
   [WS_METHODS.scheduledTasksListWebhookDeliveries]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksGetWebhookDelivery]: AuthOrchestrationOperateScope,
-  [WS_METHODS.cloudGetRelayClientStatus]: AuthRelayReadScope,
-  [WS_METHODS.cloudInstallRelayClient]: AuthRelayWriteScope,
+
   [WS_METHODS.pullRequestsList]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsListStats]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsFilterOptions]: AuthOrchestrationReadScope,
@@ -174,9 +129,6 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.issuesTemplates]: AuthOrchestrationReadScope,
   [WS_METHODS.issuesCandidates]: AuthOrchestrationReadScope,
   [WS_METHODS.issuesLinkedThreads]: AuthOrchestrationReadScope,
-  [WS_METHODS.issueTrackersList]: AuthOrchestrationReadScope,
-  [WS_METHODS.issueTrackersConnect]: AuthSettingsWriteScope,
-  [WS_METHODS.issueTrackersBindProject]: AuthSettingsWriteScope,
   [WS_METHODS.pullRequestsPreview]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsChecks]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsActivity]: AuthOrchestrationReadScope,
@@ -194,8 +146,6 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.pullRequestsLabelCandidates]: AuthOrchestrationReadScope,
   [WS_METHODS.sourceControlLookupRepository]: AuthOrchestrationReadScope,
   [WS_METHODS.sourceControlPublishHost]: AuthOrchestrationReadScope,
-  [WS_METHODS.sourceControlAppAccess]: AuthOrchestrationReadScope,
-  [WS_METHODS.sourceControlStarred]: AuthOrchestrationReadScope,
   [WS_METHODS.subscribeProjectClones]: AuthOrchestrationReadScope,
   [WS_METHODS.projectsListEntries]: AuthFilesystemReadScope,
   [WS_METHODS.projectsListIgnoredFiles]: AuthFilesystemReadScope,
@@ -213,8 +163,6 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.workspaceScanFolders]: AuthFilesystemReadScope,
   [WS_METHODS.workspaceTaskFolder]: AuthFilesystemReadScope,
   [WS_METHODS.filesystemGetMetadata]: AuthFilesystemReadScope,
-  [WS_METHODS.agentSessionsScan]: AuthOrchestrationReadScope,
-  [WS_METHODS.agentSessionsImport]: AuthOrchestrationOperateScope,
   [WS_METHODS.assetsCreateUrl]: AuthOrchestrationReadScope,
   [WS_METHODS.assetsPersistChatAttachments]: AuthOrchestrationOperateScope,
   [WS_METHODS.attachmentsCreateUploadUrl]: AuthOrchestrationOperateScope,
@@ -287,8 +235,6 @@ const requiredScopesForSettingsUpdate = (payload: unknown) => {
 
 const decodeProjectMutation = Schema.decodeUnknownSync(ProjectMutation);
 const decodeAssetCreateUrlInput = Schema.decodeUnknownSync(AssetCreateUrlInput);
-const decodeSecretRequestAnswer = Schema.decodeUnknownSync(SecretRequestAnswerInput);
-const decodeSecretStorePasted = Schema.decodeUnknownSync(SecretStorePastedInput);
 
 /**
  * A queued edit that omits `attachments` keeps the queued ones, which a payload cannot show;
@@ -339,17 +285,6 @@ const requiredScopesForRpcCall = (
   if (method === WS_METHODS.serverListTextGeneratorModels && containsSecretReference(payload)) {
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
   }
-  // A reference answer has the server read a secret the caller names, as a saved reference does.
-  // Typed values can use any field names, so the answer's type decides, not its shape.
-  if (
-    method === WS_METHODS.secretsAnswerRequest &&
-    decodeSecretRequestAnswer(payload).answer.type === "reference"
-  ) {
-    return [AuthOrchestrationOperateScope, AuthProvidersManageScope];
-  }
-  if (method === WS_METHODS.secretsStorePasted && "reference" in decodeSecretStorePasted(payload)) {
-    return [AuthOrchestrationOperateScope, AuthProvidersManageScope];
-  }
   if (method === WS_METHODS.projectsMutate) {
     return requiredScopesForProjectMutation(decodeProjectMutation(payload));
   }
@@ -360,20 +295,9 @@ const requiredScopesForRpcCall = (
     : scopes;
 };
 
-/**
- * `onAuthorized` runs once after an authorized request succeeds; for a stream
- * RPC, that is when the stream completes. Every RPC passes through here, so it
- * is the one place to observe requests without wrapping each handler.
- */
-export const layer = (
-  scopes: ReadonlyArray<AuthEnvironmentScope>,
-  onAuthorized?: (method: string, payload: unknown) => Effect.Effect<void>,
-) =>
+export const layer = (scopes: ReadonlyArray<AuthEnvironmentScope>) =>
   Layer.succeed(RpcScopeAuthorization)((effect, { rpc, payload }) => {
     const requiredScopes = requiredScopesForRpcCall(rpc._tag, payload);
     const requiredScope = requiredScopes.find((scope) => !scopes.includes(scope));
-    if (requiredScope !== undefined) return Effect.fail(rpcAuthorizationError(requiredScope));
-    return onAuthorized === undefined
-      ? effect
-      : Effect.tap(effect, () => onAuthorized(rpc._tag, payload));
+    return requiredScope === undefined ? effect : Effect.fail(rpcAuthorizationError(requiredScope));
   });

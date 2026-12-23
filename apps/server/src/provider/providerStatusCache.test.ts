@@ -10,7 +10,7 @@ import { assert, it } from "@effect/vitest";
 import { hydrateCachedProvider } from "./providerStatusCache.ts";
 
 const emptyCapabilities = createModelCapabilities({ optionDescriptors: [] });
-const CODEX_DRIVER = ProviderDriverKind.make("codex");
+const OPENCODE_DRIVER = ProviderDriverKind.make("opencode");
 
 const makeProvider = (
   provider: ProviderDriverKind,
@@ -32,7 +32,7 @@ const makeProvider = (
 
 it.layer(NodeServices.layer)("providerStatusCache", (it) => {
   it("hydrates cached provider status while preserving current settings-derived models", () => {
-    const cachedCodex = makeProvider(CODEX_DRIVER, {
+    const cachedOpenCode = makeProvider(OPENCODE_DRIVER, {
       checkedAt: "2026-04-10T12:00:00.000Z",
       auth: { status: "authenticated", subscriptionSharing: true },
       models: [
@@ -54,7 +54,7 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
         },
       ],
     });
-    const fallbackCodex = makeProvider(CODEX_DRIVER, {
+    const fallbackOpenCode = makeProvider(OPENCODE_DRIVER, {
       auth: { status: "unknown", subscriptionSharing: true },
       models: [
         {
@@ -67,20 +67,20 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
       message: "Pending refresh",
     });
 
-    const cliCache = { ...cachedCodex, auth: { status: "authenticated" as const } };
+    const cliCache = { ...cachedOpenCode, auth: { status: "authenticated" as const } };
     assert.strictEqual(
-      hydrateCachedProvider({ cachedProvider: cliCache, fallbackProvider: fallbackCodex }),
-      fallbackCodex,
+      hydrateCachedProvider({ cachedProvider: cliCache, fallbackProvider: fallbackOpenCode }),
+      fallbackOpenCode,
     );
     assert.deepStrictEqual(
       hydrateCachedProvider({
-        cachedProvider: cachedCodex,
-        fallbackProvider: fallbackCodex,
+        cachedProvider: cachedOpenCode,
+        fallbackProvider: fallbackOpenCode,
       }),
       {
-        ...fallbackCodex,
+        ...fallbackOpenCode,
         models: [
-          ...fallbackCodex.models,
+          ...fallbackOpenCode.models,
           {
             slug: "gpt-5-mini",
             name: "GPT-5 Mini",
@@ -89,15 +89,15 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
             capabilities: emptyCapabilities,
           },
         ],
-        installed: cachedCodex.installed,
-        version: cachedCodex.version,
-        status: cachedCodex.status,
-        auth: cachedCodex.auth,
-        checkedAt: cachedCodex.checkedAt,
-        slashCommands: cachedCodex.slashCommands,
-        skills: cachedCodex.skills,
+        installed: cachedOpenCode.installed,
+        version: cachedOpenCode.version,
+        status: cachedOpenCode.status,
+        auth: cachedOpenCode.auth,
+        checkedAt: cachedOpenCode.checkedAt,
+        slashCommands: cachedOpenCode.slashCommands,
+        skills: cachedOpenCode.skills,
         modelsIncomplete: true,
-        message: cachedCodex.message,
+        message: cachedOpenCode.message,
       },
     );
   });

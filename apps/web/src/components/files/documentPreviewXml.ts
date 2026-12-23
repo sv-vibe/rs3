@@ -25,8 +25,7 @@ export const escape = (value: string) =>
   ESCAPE_TEST_RE.test(value) ? value.replace(ESCAPE_RE, (ch) => ESCAPE_MAP[ch]!) : value;
 
 export function parseXml(source: string): XmlNode {
-  // EPUB XHTML commonly declares an external DTD: discard it without resolving it. Any other
-  // declaration is rejected; CDATA, comments and processing instructions pass through untouched.
+  // Discard external DTDs without resolving them and reject other declarations.
   let declares = false;
   source = source.replaceAll(
     /<\?[\s\S]*?(?:\?>|$)|<!\[CDATA\[[\s\S]*?(?:]]>|$)|<!--[\s\S]*?(?:-->|$)|(<!DOCTYPE\s+[^<>[\]]*(?:\[\s*\]\s*)?>)|(<!\s*(?:DOCTYPE|ENTITY))/gi,
@@ -130,7 +129,6 @@ export function text(node: XmlNode): string {
   if (node.name === "text:s") return " ".repeat(repeat(node.attrs["text:c"], 100, 0));
   if (node.name === "text:tab") return "\t";
   if (node.name === "text:line-break") return "\n";
-  // An XHTML line break, as in an EPUB heading or contents label, also separates words.
   if (node.name === "br") return "\n";
   if (node.name === "ruby") return rubyText(node, text);
   if (node.name === "text:ruby-text") {
@@ -142,8 +140,8 @@ export function text(node: XmlNode): string {
   return node.children.map(text).join("");
 }
 // A plain-text title cannot place an XHTML ruby reading above its base, so keep it in
-// brackets, as an <rp> fallback would, unless the book already gives <rp> brackets.
-export function rubyText(node: XmlNode, part: (node: XmlNode) => string): string {
+// brackets, as an <rp> fallback would, unless the source already gives <rp> brackets.
+function rubyText(node: XmlNode, part: (node: XmlNode) => string): string {
   const parts = node.children.filter((child) => child.name !== "#text" || child.text.trim());
   return node.children
     .map((child) => {
@@ -176,7 +174,7 @@ export function archivePath(base: string, href: string): string | null {
   }
   return parts.join("/");
 }
-export function previewImageSize(bytes: Uint8Array) {
+function previewImageSize(bytes: Uint8Array) {
   const size = readImageDimensions(bytes);
   return size && size.width <= 16_777_216 / size.height ? size : null;
 }

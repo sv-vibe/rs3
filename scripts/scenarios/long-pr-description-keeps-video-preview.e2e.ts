@@ -41,7 +41,7 @@ test(
     await browser.route(video, (route) => route.fulfill({ contentType: "video/webm", body: clip }));
     const details = "This section describes how the release was verified.\n\n".repeat(320);
     const detail: PullRequestDetail = {
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       projectId: project.id,
       projectTitle: project.title,
       workspaceRoot: workspace,
@@ -49,7 +49,7 @@ test(
       number: 42,
       title: "Release verification",
       body: `${details}\t~~~\n\n${video}\n\nEnd of description.`,
-      url: "https://github.com/scenario/release/pull/42",
+      url: "https://gitlab.com/scenario/release/-/merge_requests/42",
       author: null,
       state: "closed",
       isDraft: false,

@@ -19,24 +19,24 @@ const linkItems = Effect.fn("scenario.linkItems")(
         type: "thread.issue.link",
         commandId: CommandId.make(yield* uuid),
         threadId,
-        tracker: IssueTrackerKind.make("github"),
-        host: "github.com",
+        tracker: IssueTrackerKind.make("gitlab"),
+        host: "gitlab.com",
         scope: "example/demo",
         key: String(index),
         projectId: ProjectId.make(thread.projectId),
-        url: `https://github.com/example/demo/issues/${index}`,
+        url: `https://gitlab.com/example/demo/-/issues/${index}`,
         displayKey: `#${index}`,
         title: `Linked issue ${index}`,
         source: "manual",
       });
     }
     for (let number = 101; number <= 108; number++) {
-      const key = { threadId, host: "github.com", repository: "example/demo", number };
+      const key = { threadId, host: "gitlab.com", repository: "example/demo", number };
       yield* client["orchestration.dispatchCommand"]({
         type: "thread.pull-request.link",
         commandId: CommandId.make(yield* uuid),
         ...key,
-        url: `https://github.com/example/demo/pull/${number}`,
+        url: `https://gitlab.com/example/demo/-/merge_requests/${number}`,
         source: "manual",
       });
       yield* client["orchestration.dispatchCommand"]({

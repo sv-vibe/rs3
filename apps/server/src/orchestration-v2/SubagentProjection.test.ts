@@ -27,7 +27,7 @@ import {
 import * as ProjectionStore from "./ProjectionStore.ts";
 
 const parentThreadId = ThreadId.make("thread:subagent-snoozed-parent");
-const parentProviderInstanceId = ProviderInstanceId.make("codex");
+const parentProviderInstanceId = ProviderInstanceId.make("opencode");
 const parentModelSelection = {
   instanceId: parentProviderInstanceId,
   model: "gpt-5.4",
@@ -103,12 +103,12 @@ it("starts a subagent child with none of the parent's issue links", () => {
     ...makeParentThread(),
     issues: [
       {
-        tracker: IssueTrackerKind.make("github"),
-        host: "github.com",
+        tracker: IssueTrackerKind.make("gitlab"),
+        host: "gitlab.com",
         scope: "acme/widgets",
         key: "42",
         projectId: ProjectId.make("project:subagent-snooze"),
-        url: "https://github.com/acme/widgets/issues/42",
+        url: "https://gitlab.com/acme/widgets/-/issues/42",
         source: "agent",
         linkedAt: "2026-07-24T09:01:00.000Z",
         displayKey: "#42",
@@ -445,12 +445,12 @@ it("orders a task's assistant messages by turn item, not by timestamps", () => {
   );
 });
 
-it("adds no model note when Antigravity reports the requested model with its thinking level", () => {
+it("adds no model note when test driver reports the requested model with its thinking level", () => {
   const { projection, run } = taskFixture();
-  const antigravityRun: OrchestrationV2Run = {
+  const testDriverRun: OrchestrationV2Run = {
     ...run,
-    providerInstanceId: ProviderInstanceId.make("antigravity"),
-    modelSelection: { instanceId: ProviderInstanceId.make("antigravity"), model: "gemini-4-neon" },
+    providerInstanceId: ProviderInstanceId.make("testDriver"),
+    modelSelection: { instanceId: ProviderInstanceId.make("testDriver"), model: "gemini-4-neon" },
   };
   const report = makeSubagentConversationArtifacts({
     messageId: MessageId.make("report"),
@@ -467,7 +467,7 @@ it("adds no model note when Antigravity reports the requested model with its thi
   });
   // agy's transcript names the model with its thinking level appended.
   const reported = {
-    runAttemptId: antigravityRun.activeAttemptId,
+    runAttemptId: testDriverRun.activeAttemptId,
     ordinal: 1,
     model: "gemini-4-neon-high",
   };
@@ -475,12 +475,12 @@ it("adds no model note when Antigravity reports the requested model with its thi
     subagentResultForRun(
       {
         ...projection,
-        runs: [antigravityRun],
-        messages: [{ ...report.message, runId: antigravityRun.id }],
-        turnItems: [{ ...report.turnItem, runId: antigravityRun.id }],
+        runs: [testDriverRun],
+        messages: [{ ...report.message, runId: testDriverRun.id }],
+        turnItems: [{ ...report.turnItem, runId: testDriverRun.id }],
         providerTurns: [reported as never],
       },
-      antigravityRun,
+      testDriverRun,
     ).text,
     "PONG",
   );

@@ -17,7 +17,7 @@ const createdAt = DateTime.makeUnsafe(0);
 const snapshot = (id: string, text: string, streaming: boolean) =>
   ({
     type: "message.updated",
-    driver: ProviderDriverKind.make("codex"),
+    driver: ProviderDriverKind.make("opencode"),
     message: {
       createdBy: "agent",
       creationSource: "provider",
@@ -36,7 +36,7 @@ const snapshot = (id: string, text: string, streaming: boolean) =>
 const reasoning = (id: string, text: string, streaming: boolean) =>
   ({
     type: "turn_item.updated",
-    driver: ProviderDriverKind.make("codex"),
+    driver: ProviderDriverKind.make("opencode"),
     turnItem: {
       id: TurnItemId.make(id),
       threadId: ThreadId.make("thread"),

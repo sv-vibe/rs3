@@ -9,7 +9,7 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /** Bump for incompatible UsageSummary changes; skipped unknown array variants need no bump. */
-export const USAGE_CONTRACT_VERSION = 6 as const;
+export const USAGE_CONTRACT_VERSION = 7 as const;
 
 export const USAGE_MERGE_COMPATIBLE_SINCE = 4 as const;
 
@@ -35,9 +35,6 @@ export type UsageDay = typeof UsageDay.Type;
 export const UsageResolution = Schema.Literals(["day", "hour"]);
 export type UsageResolution = typeof UsageResolution.Type;
 
-export const UsageCostSource = Schema.Literals(["providerReported", "modelPriced", "unpriced"]);
-export type UsageCostSource = typeof UsageCostSource.Type;
-
 /** Sum uncached input, cache reads, and cache writes for input totals; reasoning is already included in output. */
 export const UsageTokenTotals = Schema.Struct({
   uncachedInputTokens: NonNegativeInt,
@@ -48,14 +45,6 @@ export const UsageTokenTotals = Schema.Struct({
 });
 export type UsageTokenTotals = typeof UsageTokenTotals.Type;
 
-export const UsageCategoryCost = Schema.Struct({
-  input: Schema.Number,
-  cacheRead: Schema.Number,
-  cacheWrite: Schema.Number,
-  output: Schema.Number,
-});
-export type UsageCategoryCost = typeof UsageCategoryCost.Type;
-
 export const UsageBucket = Schema.Struct({
   day: UsageDay,
   hourStart: Schema.optional(TrimmedNonEmptyString),
@@ -63,19 +52,7 @@ export const UsageBucket = Schema.Struct({
   model: TrimmedNonEmptyString,
   sourcePath: Schema.optional(NonBlankString),
   totals: UsageTokenTotals,
-  costUsd: Schema.Number,
-  cacheSavingsUsd: Schema.Number,
-  /** Cached input with a known rate, even when the provider supplies the total. Absent on older servers. */
-  pricedCachedInputTokens: Schema.optional(NonNegativeInt),
-  categoryCostUsd: Schema.optional(UsageCategoryCost),
-  fastCostUsd: Schema.optional(Schema.Number),
-  ultrafastCostUsd: Schema.optional(Schema.Number),
-  speedPremiumUsd: Schema.optional(Schema.Number),
-  costSource: UsageCostSource,
   records: NonNegativeInt,
-  unpricedRecords: NonNegativeInt,
-  /** Absent from older servers; merges then estimate it from the unpriced record share. */
-  unpricedTokens: Schema.optional(NonNegativeInt),
   sessions: NonNegativeInt,
 });
 export type UsageBucket = typeof UsageBucket.Type;
@@ -112,17 +89,6 @@ export const UsageSource = Schema.Struct({
   refreshing: Schema.optionalKey(Schema.Literal(true)),
 });
 export type UsageSource = typeof UsageSource.Type;
-
-export const UsagePricingStatus = Schema.Literals(["fresh", "cached", "unavailable"]);
-export type UsagePricingStatus = typeof UsagePricingStatus.Type;
-
-export const UsagePricing = Schema.Struct({
-  status: UsagePricingStatus,
-  source: TrimmedNonEmptyString,
-  fetchedAt: Schema.NullOr(Schema.String),
-  knownModels: NonNegativeInt,
-});
-export type UsagePricing = typeof UsagePricing.Type;
 
 /**
  * Matches a provider's original model ID, before usage model aliases apply. Omit provider to
@@ -178,7 +144,6 @@ export const UsageSummary = Schema.Struct({
   untilDay: UsageDay,
   buckets: ForwardCompatibleArray(UsageBucket),
   sources: ForwardCompatibleArray(UsageSource),
-  pricing: UsagePricing,
   scanDurationMs: NonNegativeInt,
   /** The filter the server applied; absent means unfiltered, including servers that predate filters. */
   modelFilter: Schema.optional(UsageModelFilter),

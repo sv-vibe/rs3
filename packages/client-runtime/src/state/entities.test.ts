@@ -255,7 +255,7 @@ describe("V2 client presentation", () => {
       type: "subagent" as const,
       subagentId: NodeId.make("subagent-review"),
       origin: "provider_native" as const,
-      driver: ProviderDriverKind.make("codex"),
+      driver: ProviderDriverKind.make("opencode"),
       providerInstanceId: v2Projection.thread.providerInstanceId,
       childThreadId: null,
       prompt: "Review the changes",

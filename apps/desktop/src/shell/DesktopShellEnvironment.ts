@@ -96,11 +96,6 @@ export class DesktopShellEnvironment extends Context.Service<
     readonly awaitDiscovery: Effect.Effect<boolean>;
     /** Whether the user's own login shell, not a fallback, gave the PATH a new terminal gets. */
     readonly awaitUserShellDiscovery: Effect.Effect<boolean>;
-    /**
-     * Whether the user's own login shell answered, so its telemetry opt-outs are in this process,
-     * without waiting. Stays false through a cached PATH, a fallback shell, and failed retries.
-     */
-    readonly discoveryFinished: Effect.Effect<boolean>;
     readonly updates: Stream.Stream<DesktopShellEnvironmentSnapshot>;
   }
 >()("@t3tools/desktop/shell/DesktopShellEnvironment") {}
@@ -128,24 +123,17 @@ const LOGIN_SHELL_ENV_NAMES = [
   "SSL_CERT_FILE",
   "SSL_CERT_DIR",
   "NODE_EXTRA_CA_CERTS",
-  "T3CODE_TELEMETRY_ENABLED",
-  "T3CODE_TELEMETRY_TIER",
   "DO_NOT_TRACK",
-  "T3CODE_FEATURE_FLAGS",
   "T3CODE_RELEASE_BASE_URL",
   "__MISE_DIFF",
   "JAVA_HOME",
   "PNPM_HOME",
-  "AZURE_CONFIG_DIR",
-  "GH_CONFIG_DIR",
   "GLAB_CONFIG_DIR",
 ] as const;
 const WINDOWS_PROFILE_ENV_NAMES = [
   "PATH",
   "FNM_DIR",
   "FNM_MULTISHELL_PATH",
-  "T3CODE_TELEMETRY_ENABLED",
-  "T3CODE_TELEMETRY_TIER",
   "DO_NOT_TRACK",
 ] as const;
 const LOCALE_ENV_NAMES = ["LANG", "LC_ALL", "LC_CTYPE"] as const;
@@ -516,18 +504,12 @@ const installWindowsEnvironment = Effect.fn("desktop.shellEnvironment.installWin
     if (!config.env.FNM_MULTISHELL_PATH && profile.FNM_MULTISHELL_PATH) {
       config.env.FNM_MULTISHELL_PATH = profile.FNM_MULTISHELL_PATH;
     }
-    for (const name of [
-      "T3CODE_TELEMETRY_ENABLED",
-      "T3CODE_TELEMETRY_TIER",
-      "DO_NOT_TRACK",
-    ] as const) {
-      if (!config.env[name] && profile[name]) {
-        config.env[name] = profile[name];
-      }
+    if (!config.env.DO_NOT_TRACK && profile.DO_NOT_TRACK) {
+      config.env.DO_NOT_TRACK = profile.DO_NOT_TRACK;
     }
     const prepared = Boolean(noProfile.PATH && profile.PATH);
     const fromUserShell = prepared && !fromFallback;
-    return { prepared, fromUserShell, profileKnown: fromUserShell };
+    return { prepared, fromUserShell };
   },
 );
 
@@ -545,7 +527,6 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
     const fileSystem = yield* FileSystem.FileSystem;
     const shellEnvironment: EnvironmentPatch = {};
     const userShells = listUserShells(config.env);
-    const preferredShell = config.env.SHELL?.trim() || userShells[0];
 
     let answeredBy: string | undefined;
     let waitedForSlowShell = false;
@@ -625,13 +606,8 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
       "JAVA_HOME",
       "PNPM_HOME",
       // Source-control CLIs read their login and defaults from these.
-      "AZURE_CONFIG_DIR",
-      "GH_CONFIG_DIR",
       "GLAB_CONFIG_DIR",
-      "T3CODE_TELEMETRY_ENABLED",
-      "T3CODE_TELEMETRY_TIER",
       "DO_NOT_TRACK",
-      "T3CODE_FEATURE_FLAGS",
       "T3CODE_RELEASE_BASE_URL",
     ] as const) {
       if (!config.env[name] && shellEnvironment[name]) {
@@ -688,20 +664,12 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
     return {
       prepared,
       fromUserShell: prepared && answeredBy !== undefined && userShells.includes(answeredBy),
-      // SHELL is the user's choice for this session, so only it can rule out an opt-out in its
-      // profile. The account shell stands in when SHELL is unset, and any shell when neither exists.
-      profileKnown: prepared && (preferredShell === undefined || answeredBy === preferredShell),
     };
   },
 );
 
-/** `fromUserShell` is false when only a fallback shell answered, whose PATH and opt-outs can be incomplete. */
+/** `fromUserShell` is false when only a fallback shell answered, whose PATH can be incomplete. */
 interface ShellDiscovery {
-  /**
-   * The user's preferred shell answered, so its telemetry opt-outs are known. Narrower than
-   * `fromUserShell`: an account shell that only supplies PATH does not count.
-   */
-  readonly profileKnown: boolean;
   readonly prepared: boolean;
   readonly fromUserShell: boolean;
 }
@@ -719,7 +687,7 @@ const installShellEnvironment = (
   if (config.platform === "darwin" || config.platform === "linux") {
     return installPosixEnvironment(config);
   }
-  return Effect.succeed({ prepared: false, fromUserShell: false, profileKnown: false });
+  return Effect.succeed({ prepared: false, fromUserShell: false });
 };
 
 const ShellEnvironmentCache = Schema.fromJsonString(
@@ -747,11 +715,8 @@ const CACHED_ENV_NAMES = [
   "SSL_CERT_FILE",
   "SSL_CERT_DIR",
   "NODE_EXTRA_CA_CERTS",
-  "T3CODE_TELEMETRY_ENABLED",
-  "T3CODE_TELEMETRY_TIER",
   "DO_NOT_TRACK",
   // The server reads its flags once at start, before discovery can finish.
-  "T3CODE_FEATURE_FLAGS",
 ] as const;
 
 // A fallback's PATH replaces an untrusted cached PATH together with the mise metadata describing it.
@@ -792,7 +757,6 @@ export const make = Effect.gen(function* () {
   const changes = yield* PubSub.unbounded<DesktopShellEnvironmentSnapshot>();
   const latest = yield* Ref.make<Option.Option<DesktopShellEnvironmentSnapshot>>(Option.none());
   const discovered = yield* Deferred.make<ShellDiscovery>();
-  const settledDiscovery = yield* Deferred.make<void>();
   // The last environment from the user's own shell (or a cache of it), which a fallback must not erase.
   // `pathTrusted` is false for an unmarked older cache whose PATH a fallback may have written.
   const trusted = yield* Ref.make<
@@ -801,16 +765,12 @@ export const make = Effect.gen(function* () {
   const publish = Effect.fn("desktop.shellEnvironment.publish")(function* (
     patch: ShellEnvironmentPatch,
     discovered = false,
-    profileKnown = false,
   ) {
     applyShellEnvironment(env, patch, environment.platform);
-    // After the environment holds any profile opt-out, and before a subscriber sees the snapshot.
-    if (profileKnown) yield* Deferred.succeed(settledDiscovery, undefined);
     const message: DesktopShellEnvironmentSnapshot = {
       version: 1,
       type: "shellEnvironment",
       discovered,
-      ...(profileKnown ? { profileKnown } : {}),
       platform: environment.platform,
       environment: patch,
     };
@@ -855,9 +815,8 @@ export const make = Effect.gen(function* () {
           ...(Option.isSome(path) ? { PATH: path.value } : {}),
         };
       }
-      // A fallback can supply PATH while the user's shell still has a chance to opt out.
       if (prepared || Option.isNone(yield* Ref.get(latest))) {
-        yield* publish(next, final, discovery.profileKnown);
+        yield* publish(next, final);
       }
       if (prepared && (Option.isNone(kept) || !kept.value.pathTrusted)) {
         const cached = Object.fromEntries(
@@ -971,7 +930,6 @@ export const make = Effect.gen(function* () {
       Effect.andThen(Deferred.await(discovered)),
       Effect.map(({ fromUserShell }) => fromUserShell),
     ),
-    discoveryFinished: Deferred.isDone(settledDiscovery),
     updates,
   });
 });

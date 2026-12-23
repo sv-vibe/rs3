@@ -1,6 +1,6 @@
 // Generate endpoints return 403 on the free tier; use and remove a temporary prompt session.
 import { AbsolutePath, Location, Model, Provider, Session } from "@opencode/client/effect";
-import { TextGenerationError } from "@t3tools/contracts";
+import { DEFAULT_MODEL, TextGenerationError } from "@t3tools/contracts";
 import * as NodeURL from "node:url";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -71,7 +71,8 @@ const runOnServer = Effect.fn("Opencode2TextGeneration.runOnServer")(function* (
   const fileSystem = yield* FileSystem.FileSystem;
   const { client } = connection;
   const parsed = OpenCodeRuntime.parseOpenCodeModelSlug(input.modelSelection.model);
-  if (parsed === null) {
+  // Without a model OpenCode uses the one its own config picks.
+  if (parsed === null && input.modelSelection.model !== DEFAULT_MODEL) {
     return yield* new TextGenerationError({
       operation: input.operation,
       detail: "OpenCode model selection must use the 'provider/model' format.",
@@ -158,11 +159,15 @@ const runOnServer = Effect.fn("Opencode2TextGeneration.runOnServer")(function* (
     const session = yield* client.session.create({
       title: `T3 Code ${input.operation}`,
       location: Location.PublicRef.make({ directory: AbsolutePath.make(input.cwd) }),
-      model: Model.Ref.make({
-        providerID: Provider.ID.make(parsed.providerID),
-        id: Model.ID.make(parsed.modelID),
-        ...(variant === undefined ? {} : { variant: Model.VariantID.make(variant) }),
-      }),
+      ...(parsed === null
+        ? {}
+        : {
+            model: Model.Ref.make({
+              providerID: Provider.ID.make(parsed.providerID),
+              id: Model.ID.make(parsed.modelID),
+              ...(variant === undefined ? {} : { variant: Model.VariantID.make(variant) }),
+            }),
+          }),
       permissions: GENERATION_PERMISSIONS,
     });
     sessionId = session.id;

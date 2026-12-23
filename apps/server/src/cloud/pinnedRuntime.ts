@@ -29,14 +29,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
 
 import * as ProcessRunner from "../processRunner.ts";
-import { windowsPowerShellPath } from "@t3tools/shared/windowsSystem";
-import {
-  compareExactServiceVersions,
-  isExactServiceVersion,
-  parseServiceState,
-  SERVICE_LAUNCHER_CONTEXT_ENV,
-  SERVICE_STATE_FILE,
-} from "./serviceProtocol.ts";
+import { SERVICE_LAUNCHER_CONTEXT_ENV } from "./serviceProtocol.ts";
 
 const PINNED_RUNTIME_DIR = "runtime";
 const PINNED_RUNTIME_INSTALL_TIMEOUT = Duration.minutes(10);
@@ -703,13 +696,11 @@ export const ensurePinnedRuntimeInstalled = (input: PinnedRuntimeInstallInput) =
   pinnedRuntimeInstallLock.withPermit(installPinnedRuntime(input));
 
 const PINNED_RUNTIME_STAGING_PREFIX = ".staging-";
-const PINNED_RUNTIME_PRUNED_PREFIX = ".pruned-";
 /**
  * Another process may have just published a runtime it has not yet pointed anything at: an
  * update, a downgrade, or the install script between unpacking and linking. The install lock only
  * covers this process, so recently completed runtimes are left for a later prune.
  */
-const PINNED_RUNTIME_PRUNE_GRACE = Duration.hours(1);
 /**
  * One `t3` launcher path per line, appended by the install scripts and by any prune that finds a
  * launcher on PATH. A service does not see the installer's `T3CODE_INSTALL_BIN_DIR` or the
@@ -790,7 +781,7 @@ export const resolveLauncherPath = Effect.gen(function* () {
 });
 
 /**
- * `t3 update` repoints the launcher it was started through, which may be on neither PATH nor the
+ * The launcher may be on neither PATH nor the
  * default bin dir. Unrecorded, the next prune would remove the runtime it now points at.
  */
 export const recordPinnedRuntimeLauncher = Effect.fn("cloud.pinned_runtime.record_launcher")(
@@ -831,7 +822,7 @@ export function isVersionExecutable(
   );
 }
 
-/** The executable a `t3.cmd` shim written by the install script or `t3 update` runs. */
+/** The executable a `t3.cmd` shim written by the install script runs. */
 export const windowsShimTarget = (contents: string) => /^"([^"]+)"/m.exec(contents)?.[1];
 
 /** Like {@link windowsShimTarget}, but only for a shim exactly as written; never a user's wrapper. */
@@ -839,7 +830,7 @@ export const generatedWindowsShimTarget = (contents: string) =>
   /^@echo off\r?\n"([^"]+)" %\*\s*$/.exec(contents)?.[1];
 
 /**
- * The `t3` script the install scripts and `t3 update` write on macOS and Linux. Exec by absolute
+ * The `t3` script the install scripts write on macOS and Linux. Exec by absolute
  * path: through a symlink, argv0 is the link, and the Cursor SDK looks for its helpers beside it.
  */
 export const posixLauncherScript = (executable: string) =>
@@ -954,282 +945,3 @@ export const writePosixLauncher = Effect.fn("cloud.pinned_runtime.write_posix_la
   },
   Effect.scoped,
 );
-
-/** Where the `t3` launchers written by the install scripts and `t3 update` point. */
-const shellLauncherTargets = Effect.fn("cloud.pinned_runtime.shell_launcher_targets")(function* (
-  baseDir: string,
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const platform = yield* HostProcess.Platform;
-  const environment = yield* HostProcess.Environment;
-  const home = yield* HostProcess.HomeDirectory;
-  const launcherName = platform === "win32" ? "t3.cmd" : "t3";
-  const launchersFile = path.join(baseDir, PINNED_RUNTIME_DIR, PINNED_RUNTIME_LAUNCHERS_FILE);
-  const recorded = (yield* fs.readFileString(launchersFile).pipe(Effect.orElseSucceed(() => "")))
-    .split(/\r?\n/)
-    .filter((launcher) => launcher.trim().length > 0);
-  const found = [
-    environment["T3CODE_INSTALL_BIN_DIR"] || path.join(home, ".local", "bin"),
-    ...(environment["PATH"] ?? environment["Path"] ?? "").split(platform === "win32" ? ";" : ":"),
-  ]
-    .filter((directory) => path.isAbsolute(directory))
-    .map((directory) => path.join(directory, launcherName));
-  const versionsDir = pinnedRuntimeVersionsDir(path, baseDir);
-  const realVersionsDir = yield* fs
-    .realPath(versionsDir)
-    .pipe(Effect.orElseSucceed(() => versionsDir));
-  const inVersionsDir = (candidate: string) =>
-    launcherOwnsVersionsDir(path, versionsDir, candidate) ||
-    launcherOwnsVersionsDir(path, realVersionsDir, candidate);
-  const unrecorded: Array<string> = [];
-  const targets: Array<string> = [];
-  for (const launcher of [...recorded, ...found]) {
-    const resolved =
-      platform === "win32"
-        ? yield* fs.readFileString(launcher).pipe(
-            Effect.map(windowsShimTarget),
-            // The shim may name the T3 home through a junction; process lists name the real path.
-            Effect.flatMap((shimTarget) =>
-              shimTarget === undefined
-                ? Effect.undefined
-                : fs.realPath(shimTarget).pipe(Effect.orElseSucceed(() => shimTarget)),
-            ),
-            Effect.orElseSucceed(() => undefined),
-          )
-        : // Fully resolved, through chained links and a symlinked T3 home alike.
-          yield* fs.realPath(launcher).pipe(Effect.orElseSucceed(() => undefined));
-    if (resolved === undefined) continue;
-    const scriptTarget =
-      platform === "win32" ? undefined : yield* readPosixLauncherTarget(resolved);
-    const target =
-      scriptTarget === undefined
-        ? resolved
-        : yield* fs.realPath(scriptTarget).pipe(Effect.orElseSucceed(() => scriptTarget));
-    // A runtime's own entry, on the macOS service PATH or recorded by an earlier prune, is no launcher.
-    // It is named as `versions/<version>/t3`, and neither it nor its directory is a link.
-    const entryDir = path.dirname(path.resolve(launcher));
-    const parent = path.dirname(entryDir);
-    if (
-      platform !== "win32" &&
-      scriptTarget === undefined &&
-      (parent === versionsDir || parent === realVersionsDir) &&
-      target === path.join(realVersionsDir, path.basename(entryDir), path.basename(launcher))
-    ) {
-      continue;
-    }
-    targets.push(target);
-    if (inVersionsDir(target) && !recorded.includes(launcher) && !unrecorded.includes(launcher)) {
-      unrecorded.push(launcher);
-    }
-  }
-  if (unrecorded.length > 0) {
-    yield* fs
-      .writeFileString(launchersFile, launcherRecords(unrecorded), { flag: "a" })
-      .pipe(Effect.ignore);
-  }
-  return targets;
-});
-
-/**
- * Resolved executables rather than command lines: a server started through the `t3` symlink
- * shows up as `t3 serve`, possibly from another T3 home that runs this home's runtimes. Windows
- * has no symlink launcher, and its `t3.cmd` shim runs the absolute path, so command lines do there.
- */
-const runningExecutables = Effect.fn("cloud.pinned_runtime.running_executables")(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const runner = yield* ProcessRunner.ProcessRunner;
-  const platform = yield* HostProcess.Platform;
-  if (platform === "linux") {
-    const pids = yield* fs.readDirectory("/proc").pipe(Effect.option);
-    if (Option.isNone(pids)) return Option.none<string>();
-    const executables: Array<string> = [];
-    for (const pid of pids.value) {
-      if (!/^\d+$/.test(pid)) continue;
-      // Unreadable ones belong to other users or are this user's non-dumpable daemons (systemd
-      // --user, ssh-agent). Neither runs a t3 runtime, and bailing on them would never prune.
-      const executable = yield* fs.readLink(`/proc/${pid}/exe`).pipe(Effect.option);
-      if (Option.isSome(executable)) executables.push(executable.value);
-    }
-    return executables.length === 0 ? Option.none<string>() : Option.some(executables.join("\n"));
-  }
-  const result = yield* runner
-    .run({
-      ...(platform === "win32"
-        ? {
-            command: windowsPowerShellPath(yield* HostProcess.Environment),
-            args: [
-              "-NoProfile",
-              "-NonInteractive",
-              "-Command",
-              "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); Get-CimInstance Win32_Process | Select-Object -ExpandProperty CommandLine",
-            ],
-          }
-        : { command: "lsof", args: ["-nP", "-w", "-d", "txt", "-F", "n"] }),
-      timeout: Duration.seconds(10),
-      maxOutputBytes: 16 * 1024 * 1024,
-    })
-    .pipe(Effect.option);
-  return Option.isSome(result) && result.value.code === 0 && result.value.stdout.length > 0
-    ? Option.some(result.value.stdout)
-    : Option.none<string>();
-});
-
-const selectUnusedRuntimes = Effect.fn("cloud.pinned_runtime.select_unused")(function* (input: {
-  readonly baseDir: string;
-  readonly keep: ReadonlyArray<string>;
-  readonly preserveUpdateFor?: string;
-  readonly references: ReadonlyArray<string>;
-}) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const versionsDir = pinnedRuntimeVersionsDir(path, input.baseDir);
-  const entries = yield* fs.readDirectory(versionsDir).pipe(Effect.orElseSucceed(() => []));
-  // An interrupted prune has already renamed its runtime out of the way.
-  const pruned = new Set(
-    entries
-      .filter((entry) => entry.startsWith(PINNED_RUNTIME_PRUNED_PREFIX))
-      .map((entry) => path.join(versionsDir, entry)),
-  );
-
-  const settledBefore =
-    (yield* Clock.currentTimeMillis) - Duration.toMillis(PINNED_RUNTIME_PRUNE_GRACE);
-  const completed: Array<string> = [];
-  // A staged update has no launcher record until the user requests installation.
-  let newest = input.preserveUpdateFor;
-  for (const version of entries) {
-    if (version.startsWith(PINNED_RUNTIME_STAGING_PREFIX)) {
-      // A crashed or interrupted install leaves its staging directory behind.
-      const stagingDir = path.join(versionsDir, version);
-      const modifiedAt = yield* fs.stat(stagingDir).pipe(
-        Effect.map((info) => Option.getOrUndefined(info.mtime)?.getTime()),
-        Effect.orElseSucceed(() => undefined),
-      );
-      if (modifiedAt !== undefined && modifiedAt < settledBefore) pruned.add(stagingDir);
-      continue;
-    }
-    if (!isExactServiceVersion(version)) continue;
-    const versionDir = path.join(versionsDir, version);
-    const sentinelPath = path.join(versionDir, ".install-complete");
-    const isLink = yield* fs.readLink(versionDir).pipe(Effect.isSuccess);
-    const sentinel = yield* fs.readFileString(sentinelPath).pipe(Effect.option);
-    const completedAt = yield* fs.stat(sentinelPath).pipe(
-      Effect.map((info) => Option.getOrUndefined(info.mtime)?.getTime()),
-      Effect.orElseSucceed(() => undefined),
-    );
-    if (
-      !isLink &&
-      Option.isSome(sentinel) &&
-      sentinel.value.trim() === version &&
-      completedAt !== undefined
-    ) {
-      if (completedAt < settledBefore) completed.push(version);
-      if (
-        newest !== undefined &&
-        cliReleaseChannelOf(version) === cliReleaseChannelOf(newest) &&
-        compareExactServiceVersions(version, newest) > 0
-      ) {
-        newest = version;
-      }
-    }
-  }
-  if (completed.length === 0) return pruned;
-
-  const keep = new Set(input.keep);
-  if (newest !== undefined) keep.add(newest);
-  const stateText = yield* fs
-    .readFileString(path.join(input.baseDir, PINNED_RUNTIME_DIR, SERVICE_STATE_FILE))
-    .pipe(
-      Effect.asSome,
-      Effect.catch((error) =>
-        Effect.succeed(error.reason._tag === "NotFound" ? Option.none<string>() : undefined),
-      ),
-    );
-  // State this version cannot read may reference runtimes in ways it does not know.
-  if (stateText === undefined) return pruned;
-  if (Option.isSome(stateText)) {
-    const state = parseServiceState(stateText.value);
-    if (state === undefined) return pruned;
-    keep.add(state.activeVersion);
-    if (state.update !== undefined) {
-      // A committed update never returns to the runtime it replaced.
-      if (state.update.status !== "committed") keep.add(state.update.fromVersion);
-      keep.add(state.update.targetVersion);
-    }
-  }
-  const executables = yield* runningExecutables();
-  // Without a process list, a runtime in use would look unused.
-  if (Option.isNone(executables)) return pruned;
-  const platform = yield* HostProcess.Platform;
-  // Windows paths are case-insensitive, and shims and process lists need not agree on case.
-  const foldCase = (value: string) => (platform === "win32" ? value.toLowerCase() : value);
-  const references = [
-    executables.value,
-    ...(yield* shellLauncherTargets(input.baseDir)),
-    ...input.references,
-  ].map(foldCase);
-  // Process executables are resolved, so they name the real path of a symlinked T3 home.
-  const realVersionsDir = yield* fs
-    .realPath(versionsDir)
-    .pipe(Effect.orElseSucceed(() => versionsDir));
-
-  for (const version of completed) {
-    const versionDir = path.join(versionsDir, version);
-    const prefixes = [versionDir, path.join(realVersionsDir, version)].map((dir) =>
-      foldCase(dir + path.sep),
-    );
-    if (
-      keep.has(version) ||
-      references.some((reference) => prefixes.some((prefix) => reference.includes(prefix)))
-    ) {
-      continue;
-    }
-    const target = path.join(versionsDir, `${PINNED_RUNTIME_PRUNED_PREFIX}${version}`);
-    // Renaming first means an interrupted removal never leaves a partial tree that still carries
-    // its sentinel and would pass for a complete install.
-    yield* fs.remove(target, { recursive: true, force: true }).pipe(
-      Effect.andThen(fs.rename(versionDir, target)),
-      Effect.andThen(Effect.sync(() => pruned.add(target))),
-      Effect.catch((cause) =>
-        Effect.logWarning("Could not remove an unused t3 runtime.", { version, cause }),
-      ),
-    );
-  }
-  return pruned;
-});
-
-/**
- * Keep runtimes named by callers, service state, running processes, launchers, or references,
- * and anything published within an hour. Only prune completed runtimes and staging directories
- * untouched for an hour; leave symlinks and unexpected entries untouched.
- */
-export const prunePinnedRuntimes = Effect.fn("cloud.pinned_runtime.prune")(function* (input: {
-  readonly baseDir: string;
-  readonly keep: ReadonlyArray<string>;
-  readonly preserveUpdateFor?: string;
-  readonly references?: ReadonlyArray<string>;
-}) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  // Only selection and the renames race an install; deleting renamed trees can take a while.
-  const pruned = yield* pinnedRuntimeInstallLock.withPermit(
-    selectUnusedRuntimes({ ...input, references: input.references ?? [] }),
-  );
-  const removed: Array<string> = [];
-  for (const target of pruned) {
-    const name = path.basename(target);
-    yield* fs.remove(target, { recursive: true, force: true }).pipe(
-      Effect.andThen(
-        Effect.sync(() => {
-          if (name.startsWith(PINNED_RUNTIME_PRUNED_PREFIX)) {
-            removed.push(name.slice(PINNED_RUNTIME_PRUNED_PREFIX.length));
-          }
-        }),
-      ),
-      Effect.catch((cause) =>
-        Effect.logWarning("Could not remove an unused t3 runtime.", { target, cause }),
-      ),
-    );
-  }
-  return removed;
-});

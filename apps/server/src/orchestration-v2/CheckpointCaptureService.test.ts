@@ -127,8 +127,8 @@ const decoratedCheckpointServiceLayer = (
   );
 
 const projectId = ProjectId.make("project:checkpoint-capture-delegated");
-const providerInstanceId = ProviderInstanceId.make("codex");
-const driver = ProviderDriverKind.make("codex");
+const providerInstanceId = ProviderInstanceId.make("opencode");
+const driver = ProviderDriverKind.make("opencode");
 const modelSelection = {
   instanceId: providerInstanceId,
   model: "gpt-5.4",

@@ -39,20 +39,20 @@ import {
 import { pullRequestSurfaceId } from "~/rightPanelStore";
 import { pullRequestGroups } from "./pullRequestListGroups.logic";
 
-const VIEWERS = { "github.com": "Bilal" } as const;
+const VIEWERS = { "gitlab.com": "Bilal" } as const;
 
 function entry(
   overrides: Partial<EnvironmentPullRequestEntry> & Pick<PullRequestListEntry, "number">,
 ) {
   return {
     environmentId: "env-1",
-    provider: SourceControlProviderKind.make("github"),
-    host: "github.com",
+    provider: SourceControlProviderKind.make("gitlab"),
+    host: "gitlab.com",
     projectId: "project-1",
     projectTitle: "t3code",
     repository: "pingdotgg/t3code",
     title: "Add the pull requests page",
-    url: `https://github.com/pingdotgg/t3code/pull/${overrides.number}`,
+    url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${overrides.number}`,
     author: { login: "octocat", name: null, avatarUrl: null },
     headBranch: `feat/branch-${overrides.number}`,
     baseBranch: "main",
@@ -97,7 +97,7 @@ describe("visible pull request line-count targets", () => {
     );
     expect([...keys]).toEqual([secondKey]);
     expect(pullRequestStatsBatches(entriesByKey, keys)[0]?.input.refs).toEqual([
-      { projectId: "project-1", host: "github.com", repository: "pingdotgg/t3code", number: 2 },
+      { projectId: "project-1", host: "gitlab.com", repository: "pingdotgg/t3code", number: 2 },
     ]);
   });
 });
@@ -151,8 +151,8 @@ describe("ranking what a search found", () => {
       baseline: [theirs, unrelated, toaster, toast],
       providers: [
         {
-          host: "github.com",
-          kind: SourceControlProviderKind.make("github"),
+          host: "gitlab.com",
+          kind: SourceControlProviderKind.make("gitlab"),
           searchesOnHost: true,
           projectCount: 1,
           configured: true,
@@ -176,10 +176,10 @@ describe("ranking what a search found", () => {
   });
 
   it("matches whitespace-separated terms anywhere in a pull request", () => {
-    const pr = row({ number: 42, title: "Fix bitbucket pull request commit links" });
-    expect(matchesPullRequestQuery(pr, "bitbucket comm")).toBe(true);
+    const pr = row({ number: 42, title: "Fix internal pull request commit links" });
+    expect(matchesPullRequestQuery(pr, "internal comm")).toBe(true);
     expect(matchesPullRequestQuery(pr, "commit   octo")).toBe(true);
-    expect(matchesPullRequestQuery(pr, "bitbucket missing")).toBe(false);
+    expect(matchesPullRequestQuery(pr, "internal missing")).toBe(false);
   });
 });
 
@@ -348,11 +348,11 @@ describe("merging the environments' own listings", () => {
     overrides: Partial<Parameters<typeof mergePullRequestLists>[0][number][1]> = {},
   ) =>
     ({
-      viewers: { "github.com": "Bilal" },
+      viewers: { "gitlab.com": "Bilal" },
       providers: [
         {
-          host: "github.com",
-          kind: "github",
+          host: "gitlab.com",
+          kind: "gitlab",
           searchesOnHost: true,
           projectCount: 1,
           configured: true,
@@ -415,20 +415,20 @@ describe("merging the environments' own listings", () => {
   });
 
   it("tells a continuation answered with the cursors it asked with from one that moved on", () => {
-    const asked = { [ENV_1]: { "github.com acme/docs": "a", "github.com acme/web": "b" } };
+    const asked = { [ENV_1]: { "gitlab.com acme/docs": "a", "gitlab.com acme/web": "b" } };
 
     expect(
       samePullRequestListCursors(
-        { [ENV_1]: { "github.com acme/web": "b", "github.com acme/docs": "a" } },
+        { [ENV_1]: { "gitlab.com acme/web": "b", "gitlab.com acme/docs": "a" } },
         asked,
       ),
     ).toBe(true);
-    expect(samePullRequestListCursors({ [ENV_1]: { "github.com acme/docs": "a" } }, asked)).toBe(
+    expect(samePullRequestListCursors({ [ENV_1]: { "gitlab.com acme/docs": "a" } }, asked)).toBe(
       false,
     );
     expect(
       samePullRequestListCursors(
-        { [ENV_1]: { "github.com acme/docs": "a", "github.com acme/web": "c" } },
+        { [ENV_1]: { "gitlab.com acme/docs": "a", "gitlab.com acme/web": "c" } },
         asked,
       ),
     ).toBe(false);
@@ -437,11 +437,11 @@ describe("merging the environments' own listings", () => {
 
   it("keeps continuations from every project batch on the same environment", () => {
     const merged = mergePullRequestLists([
-      [ENV_1, answer({ truncated: true, nextCursors: { "github.com acme/first": "cursor-1" } })],
-      [ENV_1, answer({ truncated: true, nextCursors: { "github.com acme/second": "cursor-2" } })],
+      [ENV_1, answer({ truncated: true, nextCursors: { "gitlab.com acme/first": "cursor-1" } })],
+      [ENV_1, answer({ truncated: true, nextCursors: { "gitlab.com acme/second": "cursor-2" } })],
     ]);
     expect(merged?.nextCursors).toEqual({
-      [ENV_1]: { "github.com acme/first": "cursor-1", "github.com acme/second": "cursor-2" },
+      [ENV_1]: { "gitlab.com acme/first": "cursor-1", "gitlab.com acme/second": "cursor-2" },
     });
     expect(merged?.truncatedEnvironments).toEqual([ENV_1]);
   });
@@ -461,8 +461,8 @@ describe('who "I" am, per server', () => {
 
   it("does not let one server's account decide who authored another server's rows", () => {
     const merged = mergePullRequestLists([
-      [ENV_1, answer({ "github.com": "Bilal" }, [entry({ number: 1, author: byBilal })])],
-      [ENV_2, answer({ "github.com": "Octocat" }, [entry({ number: 2, author: byBilal })])],
+      [ENV_1, answer({ "gitlab.com": "Bilal" }, [entry({ number: 1, author: byBilal })])],
+      [ENV_2, answer({ "gitlab.com": "Octocat" }, [entry({ number: 2, author: byBilal })])],
     ])!;
 
     const groups = groupPullRequestsByInvolvement(merged.entries, merged.viewers);
@@ -560,7 +560,7 @@ describe("the priority groups against a paginated feed", () => {
 describe("pull request list overrides", () => {
   const entry = (number: number, state: "open" | "closed" | "merged") =>
     ({
-      host: "github.com",
+      host: "gitlab.com",
       repository: "pingdotgg/t3code",
       number,
       state,
@@ -622,20 +622,20 @@ describe("pull request quick actions", () => {
 
   it("offers what each host reports, and the host's own set when a server reports none", () => {
     const actionsOf = pullRequestHostActions([
-      summary("bitbucket.org", "bitbucket", ["merge", "close"]),
-      summary("github.com", "github"),
+      summary("gitlab.internal.test", "gitlab", ["merge", "close"]),
+      summary("gitlab.company.test", "gitlab", ["close", "ready"]),
       summary("gitlab.com", "gitlab"),
     ]);
-    const bitbucket = actionsOf({
-      host: "bitbucket.org",
-      provider: SourceControlProviderKind.make("bitbucket"),
+    const internal = actionsOf({
+      host: "gitlab.internal.test",
+      provider: SourceControlProviderKind.make("gitlab"),
     });
-    expect(pullRequestQuickActions({ state: "closed", isDraft: false }, bitbucket)).toEqual([]);
-    const github = actionsOf({
-      host: "github.com",
-      provider: SourceControlProviderKind.make("github"),
+    expect(pullRequestQuickActions({ state: "closed", isDraft: false }, internal)).toEqual([]);
+    const company = actionsOf({
+      host: "gitlab.company.test",
+      provider: SourceControlProviderKind.make("gitlab"),
     });
-    expect(pullRequestQuickActions({ state: "open", isDraft: true }, github)).toEqual([
+    expect(pullRequestQuickActions({ state: "open", isDraft: true }, company)).toEqual([
       "close",
       "ready",
     ]);
@@ -653,9 +653,9 @@ describe("findProjectForRepository", () => {
       id,
       environmentId,
       repositoryIdentity: {
-        canonicalKey: `github.com/${repository}`,
+        canonicalKey: `gitlab.com/${repository}`,
         locator: { source: "git-remote" as const, remoteName: "origin", remoteUrl: "" },
-        provider: SourceControlProviderKind.make("github"),
+        provider: SourceControlProviderKind.make("gitlab"),
         displayName: repository,
       },
     });

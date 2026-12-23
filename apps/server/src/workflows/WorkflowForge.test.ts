@@ -21,8 +21,6 @@ import * as Layer from "effect/Layer";
 import { makePullRequestServiceHarness } from "../../testkit/PullRequestServiceHarness.ts";
 import * as IssueService from "../issue/IssueService.ts";
 import * as IssueTrackerRegistry from "../issue/IssueTrackerRegistry.ts";
-import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { StepReferences } from "./runReferences.ts";
@@ -33,13 +31,13 @@ const projectId = ProjectId.make("project-1");
 const TIMESTAMP = "2026-07-01T00:00:00.000Z";
 
 const ME_APP: RepositoryIdentity = {
-  canonicalKey: "github.com/me/app",
+  canonicalKey: "gitlab.com/me/app",
   locator: {
     source: "git-remote",
     remoteName: "origin",
-    remoteUrl: "https://github.com/Me/App.git",
+    remoteUrl: "https://gitlab.com/Me/App.git",
   },
-  provider: SourceControlProviderKind.make("github"),
+  provider: SourceControlProviderKind.make("gitlab"),
   displayName: "Me/App",
   owner: "Me",
   name: "App",
@@ -59,7 +57,7 @@ const makeProject = (workspaceRoot: string): OrchestrationProjectShell => ({
 const changeRequestDetail: ProviderChangeRequestDetail = {
   number: 7,
   title: "Minutes wrap at the hour",
-  url: "https://github.com/Me/App/pull/7",
+  url: "https://gitlab.com/Me/App/-/merge_requests/7",
   author: null,
   body: "",
   baseBranch: "main",
@@ -93,7 +91,7 @@ const issueDetail = (key: string): TrackerIssueDetail => ({
   key,
   displayKey: `#${key}`,
   title: `Issue ${key}`,
-  url: `https://github.com/me/app/issues/${key}`,
+  url: `https://gitlab.com/me/app/-/issues/${key}`,
   author: null,
   state: { category: "open", name: "open" },
   createdAt: TIMESTAMP,
@@ -113,7 +111,7 @@ const issueDetail = (key: string): TrackerIssueDetail => ({
 });
 
 const fakeGithubTracker: IssueTrackerApi = {
-  kind: IssueTrackerKind.make("github"),
+  kind: IssueTrackerKind.make("gitlab"),
   capabilities: {
     create: true,
     edit: true,
@@ -144,7 +142,7 @@ const makeForge = (
       const prHarness = yield* makePullRequestServiceHarness({
         projects: [makeProject(workspaceRoot)],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             getChangeRequest: () => Effect.succeed(changeRequestDetail),
             runAction: () => Effect.void,
           }),
@@ -157,7 +155,6 @@ const makeForge = (
       const issueServiceLayer = IssueService.layer.pipe(
         Layer.provide(
           Layer.mergeAll(
-            IssueTrackerBindings.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
             Layer.succeed(
               IssueTrackerRegistry.IssueTrackerRegistry,
               IssueTrackerRegistry.fromTrackers([fakeGithubTracker]),
@@ -199,8 +196,8 @@ it.effect("what a step does through the forge is kept against it, one key per th
       });
       const issue = {
         projectId,
-        tracker: IssueTrackerKind.make("github"),
-        host: "github.com",
+        tracker: IssueTrackerKind.make("gitlab"),
+        host: "gitlab.com",
         scope: "me/app",
         key: "3",
       };
@@ -208,10 +205,10 @@ it.effect("what a step does through the forge is kept against it, one key per th
         Effect.all([
           // By its address, then as a listing names it: the same pull request either way.
           pullRequests.act(
-            { project: workspaceRoot, url: "https://github.com/Me/App/pull/7" },
+            { project: workspaceRoot, url: "https://gitlab.com/Me/App/-/merge_requests/7" },
             "merge",
           ),
-          pullRequests.read({ projectId, host: "github.com", repository: "me/app", number: 7 }),
+          pullRequests.read({ projectId, host: "gitlab.com", repository: "me/app", number: 7 }),
           issues.comment(issue, "Looking at it."),
         ]),
         inStep,
@@ -224,13 +221,13 @@ it.effect("what a step does through the forge is kept against it, one key per th
           { kind: "pullRequest", key: noted[1]!.key, title: "", state: undefined },
           {
             kind: "pullRequest",
-            key: '["github.com","me/app",7]',
+            key: '["gitlab.com","me/app",7]',
             title: "Minutes wrap at the hour",
             state: "merged",
           },
           {
             kind: "issue",
-            key: '["github","github.com","me/app","3"]',
+            key: '["gitlab","gitlab.com","me/app","3"]',
             title: "",
             state: undefined,
           },
@@ -238,7 +235,7 @@ it.effect("what a step does through the forge is kept against it, one key per th
       );
       assert.deepStrictEqual(noted[1]!.address, {
         projectId,
-        host: "github.com",
+        host: "gitlab.com",
         repository: "me/app",
         number: 7,
       });
@@ -251,13 +248,13 @@ const issueListResult = {
     {
       projectId,
       projectTitle: "App",
-      tracker: IssueTrackerKind.make("github"),
-      host: "github.com",
+      tracker: IssueTrackerKind.make("gitlab"),
+      host: "gitlab.com",
       scope: "me/app",
       key: "3",
       displayKey: "#3",
       title: "Issue 3",
-      url: "https://github.com/me/app/issues/3",
+      url: "https://gitlab.com/me/app/-/issues/3",
       author: null,
       state: { category: "open" as const, name: "open" },
       createdAt: TIMESTAMP,
@@ -272,10 +269,10 @@ const issueListResult = {
     {
       projectId,
       projectTitle: "App",
-      tracker: IssueTrackerKind.make("linear"),
-      host: "linear.app",
-      scope: "ENG",
-      message: "Linear unavailable",
+      tracker: IssueTrackerKind.make("gitlab"),
+      host: "gitlab.other.test",
+      scope: "acme/eng",
+      message: "Repository unavailable",
     },
   ],
   trackers: [],

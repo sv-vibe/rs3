@@ -9,7 +9,6 @@ import {
 } from "@t3tools/provider-core/server/driver";
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
 import { fromRunner } from "@t3tools/provider-core/server/textGenerationOperations";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import { assert, it } from "@effect/vitest";
 import {
   AuthAccessReadScope,
@@ -97,8 +96,6 @@ import {
 } from "../../../packages/client-runtime/src/state/shellReducer.ts";
 import * as Statement from "effect/sql/Statement";
 
-import { layerTestAnalytics, makeTestAnalytics } from "../testkit/AnalyticsFixtures.ts";
-import { AnalyticsService } from "./telemetry/AnalyticsService.ts";
 import {
   applyThreadStreamItem,
   initialThreadStreamState,
@@ -120,11 +117,10 @@ import * as Keybindings from "./keybindings.ts";
 import * as EventLoopMonitor from "./observability/EventLoopMonitor.ts";
 import * as RpcInstrumentation from "./observability/RpcInstrumentation.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
-import * as SecretResolver from "./secrets/SecretResolver.ts";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import * as ServerSettings from "./serverSettings.ts";
 
-import { CodexProviderCapabilities } from "./orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as CommandOutputHub from "./orchestration-v2/CommandOutputHub.ts";
 import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as ThreadViewers from "./orchestration-v2/ThreadViewers.ts";
@@ -154,8 +150,8 @@ import {
 
 it("sameProvidersIgnoringCheckedAt ignores volatile check stamps but catches real and legacy snapshot changes", () => {
   const base: ServerProvider = {
-    instanceId: ProviderInstanceId.make("codex"),
-    driver: ProviderDriverKind.make("codex"),
+    instanceId: ProviderInstanceId.make("opencode"),
+    driver: ProviderDriverKind.make("opencode"),
     enabled: true,
     installed: true,
     version: "1.0.0",
@@ -240,7 +236,7 @@ const TEST_DEFAULT_DATE = DateTime.makeUnsafe(TEST_DEFAULT_ISO);
 const makeTestThreadShell = (
   overrides: Partial<OrchestrationV2ThreadShell> & { readonly id: ThreadId },
 ): OrchestrationV2ThreadShell => {
-  const instanceId = overrides.providerInstanceId ?? ProviderInstanceId.make("codex");
+  const instanceId = overrides.providerInstanceId ?? ProviderInstanceId.make("opencode");
   return {
     createdBy: "user",
     creationSource: "web",
@@ -312,8 +308,8 @@ const makeEmptyThreadProjection = (
 });
 
 const makeTestServerProvider = (overrides: Partial<ServerProvider> = {}): ServerProvider => ({
-  instanceId: ProviderInstanceId.make("codex"),
-  driver: ProviderDriverKind.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
+  driver: ProviderDriverKind.make("opencode"),
   enabled: true,
   installed: true,
   version: "1.0.0",
@@ -327,8 +323,8 @@ const makeTestServerProvider = (overrides: Partial<ServerProvider> = {}): Server
 });
 
 const makeTestProviderInstance = (overrides: Partial<ProviderInstance> = {}): ProviderInstance => {
-  const instanceId = overrides.instanceId ?? ProviderInstanceId.make("codex");
-  const driverKind = overrides.driverKind ?? ProviderDriverKind.make("codex");
+  const instanceId = overrides.instanceId ?? ProviderInstanceId.make("opencode");
+  const driverKind = overrides.driverKind ?? ProviderDriverKind.make("opencode");
   const provider = makeTestServerProvider({ instanceId, driver: driverKind });
   return {
     instanceId,
@@ -352,7 +348,7 @@ const makeTestProviderInstance = (overrides: Partial<ProviderInstance> = {}): Pr
     orchestrationAdapter: {
       instanceId,
       driver: driverKind,
-      getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+      getCapabilities: () => Effect.succeed(TestProviderCapabilities),
       planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
       openSession: () => Effect.die("openSession is not exercised by ws tests"),
     },
@@ -399,7 +395,7 @@ const makeServerConfigRpcLayer = (id: string, scopes: ReadonlyArray<AuthEnvironm
       method: "browser-session-cookie",
       scopes: [...scopes],
     },
-    settingsClient: { secretReferences: true },
+    settingsClient: {},
   });
 
 const makeLayerConfigSources = () => {
@@ -407,7 +403,6 @@ const makeLayerConfigSources = () => {
     Layer.provideMerge(makeMcpTestBaseLayer({ prefix: "t3-ws-config-" })),
   );
   const platform = Layer.mergeAll(
-    FeatureFlags.layer,
     McpProviderSessions.layer,
     EventLoopMonitor.layer,
     Keybindings.layer,
@@ -438,7 +433,6 @@ const makeLayerConfigSources = () => {
         current: Effect.succeed([]),
         streamChanges: Stream.make([]),
         refresh: Effect.void,
-        consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
       }),
     ),
     Layer.succeed(
@@ -457,7 +451,6 @@ const makeLayerConfigSources = () => {
     ),
   ).pipe(Layer.provideMerge(base));
   return Layer.mergeAll(
-    SecretResolver.layer,
     EnvironmentAuth.layer,
     overrideService(ExternalLauncher.ExternalLauncher, {
       resolveAvailableEditors: () => Effect.succeed([]),
@@ -475,9 +468,8 @@ const makeLayerConfigSources = () => {
 
 const layerConfigSources = makeLayerConfigSources();
 
-const layerServerConfigRpcServices = (id: string, analytics = makeTestAnalytics()) =>
+const layerServerConfigRpcServices = (id: string) =>
   Layer.mergeAll(
-    Layer.succeed(AnalyticsService, analytics),
     Layer.succeed(
       ServerEnvironment.ServerEnvironment,
       ServerEnvironment.ServerEnvironment.of({
@@ -1626,7 +1618,6 @@ it.live.each([
         markDisconnected: () => Effect.void,
         awaitInvalidation: () => Effect.never,
       }),
-      layerTestAnalytics,
     ).pipe(Layer.provide(Layer.fresh(layerConfigSources)));
     const route = Ws.makeWsRoute(() => RpcServer.make(RpcGroup.make(), WS_RPC_SERVER_OPTIONS));
     const context = yield* Layer.build(
@@ -1705,9 +1696,9 @@ it.effect.each([
         ...bound,
         { kind: "lan" as const, httpBaseUrl: "http://192.168.1.20:3773/" },
       ];
-      const tailnet = { kind: "tailnet" as const, httpBaseUrl: "https://test.ts.net/" };
-      const endpoints = [...bound, tailnet];
-      const mergedEndpoints = [...fresherBound, tailnet];
+      const httpsEndpoint = { kind: "lan" as const, httpBaseUrl: "https://test.example.com/" };
+      const endpoints = [...bound, httpsEndpoint];
+      const mergedEndpoints = [...fresherBound, httpsEndpoint];
       const directStarted = yield* Deferred.make<void>();
       const finishDirect = yield* Deferred.make<void>();
       const directStopped = yield* Deferred.make<void>();
@@ -1870,7 +1861,7 @@ it.effect.each([
         command: "terminal.split",
       });
       const expectedSettings = [duringDiscovery, latestSettings].map((value) =>
-        ServerSettings.redactServerSettingsForClient(value, { secretReferences: true }),
+        ServerSettings.redactServerSettingsForClient(value, {}),
       );
       const expectedKeybindings = omitKeybindings
         ? []
@@ -1901,7 +1892,7 @@ it.effect.each([
         assert.deepEqual(resolved.config.remoteOpenTargets, targets);
         assert.deepEqual(
           resolved.config.settings,
-          ServerSettings.redactServerSettingsForClient(latestSettings, { secretReferences: true }),
+          ServerSettings.redactServerSettingsForClient(latestSettings, {}),
         );
         assert.deepEqual(resolved.config.keybindings, latestKeybindings.keybindings);
         yield* acknowledge;
@@ -1916,9 +1907,7 @@ it.effect.each([
           assert.deepEqual(resolved.config.directEndpoints, endpoints);
           assert.deepEqual(
             resolved.config.settings,
-            ServerSettings.redactServerSettingsForClient(latestSettings, {
-              secretReferences: true,
-            }),
+            ServerSettings.redactServerSettingsForClient(latestSettings, {}),
           );
           assert.deepEqual(resolved.config.keybindings, latestKeybindings.keybindings);
           yield* acknowledge;
@@ -1959,15 +1948,11 @@ it.effect(
       const bound = [{ kind: "lan" as const, httpBaseUrl: "http://192.168.1.10:3773/" }];
       const endpoints = [
         ...bound,
-        { kind: "tailnet" as const, httpBaseUrl: "https://test.ts.net/" },
+        { kind: "lan" as const, httpBaseUrl: "https://test.example.com/" },
       ];
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
-      const off = { configuredTier: "off", effectiveTier: "off" } as const;
       const configRpcServices = Layer.mergeAll(
-        layerServerConfigRpcServices("config-delta-test", {
-          ...makeTestAnalytics(),
-          statusChanges: Stream.make(off),
-        }),
+        layerServerConfigRpcServices("config-delta-test"),
         overrideService(ExternalLauncher.ExternalLauncher, {
           resolveAvailableEditors: () =>
             Deferred.await(finishEditors).pipe(Effect.as(["file-manager"] as const)),
@@ -2031,11 +2016,6 @@ it.effect(
       const snapshotBytes = JSON.stringify(snapshot).length;
       yield* acknowledge;
 
-      const change = yield* Queue.take(responses);
-      if (change.type !== "settingsUpdated") return yield* Effect.die("Expected a settings update");
-      assert.deepEqual(change.payload.telemetry, off);
-      yield* acknowledge;
-
       yield* Deferred.succeed(finishRemote, undefined);
       const remoteEvent = yield* Queue.take(responses);
       assert.deepEqual(remoteEvent, {
@@ -2074,8 +2054,6 @@ it.effect(
       const recovered = yield* Queue.take(responses);
       if (recovered.type !== "snapshot") return yield* Effect.die("Expected a config snapshot");
       assert.equal(recovered.config.scratchWorkspaceRoot, "/t3/scratch");
-      assert.deepEqual(recovered.config.observability.telemetry, off);
-      assert.isFalse(recovered.config.observability.relayTracingAllowed);
       yield* acknowledge;
 
       yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
@@ -2115,14 +2093,12 @@ it.effect("access changes made while the snapshot loads reach the client after i
           Layer.merge(
             RpcInstrumentation.makeRpcInstrumentationLayer({
               userAgent: undefined,
-              surface: undefined,
             }),
           ),
           Layer.provide(
             Layer.mergeAll(
               overrideService(EnvironmentAuth.EnvironmentAuth, {
                 listPairingLinks: () => Effect.succeed([]),
-                listConnectDevices: () => Effect.succeed([]),
                 // Another client revokes a session after the snapshot read it.
                 listClientSessions: () =>
                   PubSub.publish(sessionChanges, {
@@ -2168,14 +2144,6 @@ it.effect("access changes made while the snapshot loads reach the client after i
     assert.equal((yield* Queue.take(responses)).type, "pairingLinkRemoved");
     yield* server.write(0, { _tag: "Ack", requestId });
 
-    // Device trust has no incremental event, so a change re-sends the whole snapshot.
-    yield* PubSub.publish(pairingChanges, { type: "connectDevicesChanged" });
-    assert.deepEqual(yield* Queue.take(responses), {
-      version: 1,
-      revision: 4,
-      type: "snapshot",
-      payload: { pairingLinks: [], clientSessions: [], connectDevices: [] },
-    });
     yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
   }).pipe(Effect.provide(Layer.fresh(layerConfigSources))),
 );
@@ -2243,7 +2211,6 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
           current: Effect.succeed([]),
           streamChanges: Stream.make([]),
           refresh: Effect.void,
-          consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
         }),
       ),
     );
@@ -2601,7 +2568,7 @@ it.effect(
         accounts: [
           {
             id: "acc-1",
-            driver: ProviderDriverKind.make("codex"),
+            driver: ProviderDriverKind.make("opencode"),
             email: "first@example.com",
             plan: "Pro",
             models: Array.from({ length: 50 }, (_, index) => `gpt-model-${index}`),
@@ -2655,7 +2622,6 @@ it.effect(
               ),
             ),
             refresh: Effect.void,
-            consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
           }),
         ),
       );
@@ -2970,7 +2936,7 @@ it.effect("thread resume replays a deleted thread's deletion and nothing recorde
       makeThread(threadId, DateTime.makeUnsafe(now), {
         projectId: ProjectId.make("project:deleted-resume"),
         title: "Deleted",
-        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "default" },
+        modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "default" },
         runtimeMode: "approval-required",
         deletedAt: DateTime.makeUnsafe(now),
       }),
@@ -3764,7 +3730,6 @@ const makeOmittableShellWireCaller = Effect.fn("test.makeOmittableShellWireCalle
         RpcAuthorization.layer(scopes),
         RpcInstrumentation.makeRpcInstrumentationLayer({
           userAgent: undefined,
-          surface: undefined,
         }),
       ),
     ),
@@ -3990,7 +3955,7 @@ it.effect(
           label: "Reasoning effort",
           type: "select",
           currentValue: "medium",
-          description: "Controls Codex reasoning token budget.",
+          description: "Controls OpenCode reasoning token budget.",
           options: [
             { id: "low", label: "Low" },
             { id: "medium", label: "Medium", isDefault: true },
@@ -4046,7 +4011,7 @@ it.effect(
 
       const initialProviders: ReadonlyArray<ServerProvider> = [
         makeProvider("claudeAgent", "claudeAgent", 10, claudeOptions),
-        makeProvider("codex", "codex", 8, codexOptions),
+        makeProvider("opencode", "opencode", 8, codexOptions),
         makeProvider("antigravity", "antigravity", 8, antigravityOptions),
       ];
       let currentProviders = initialProviders;

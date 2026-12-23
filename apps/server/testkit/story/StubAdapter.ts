@@ -18,7 +18,7 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
-import { CodexProviderCapabilities } from "../../src/orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import type { Calls } from "./Calls.ts";
 import { makeProviderSession, makeProviderThread } from "../PersistenceFixtures.ts";
 
@@ -73,11 +73,11 @@ export interface StubTurn {
 }
 
 const capabilitiesOf = (config: StoryProviderConfig): OrchestrationV2ProviderCapabilities => ({
-  ...CodexProviderCapabilities,
+  ...TestProviderCapabilities,
   ...config.capabilities,
-  sessions: { ...CodexProviderCapabilities.sessions, ...config.capabilities?.sessions },
-  threads: { ...CodexProviderCapabilities.threads, ...config.capabilities?.threads },
-  turns: { ...CodexProviderCapabilities.turns, ...config.capabilities?.turns },
+  sessions: { ...TestProviderCapabilities.sessions, ...config.capabilities?.sessions },
+  threads: { ...TestProviderCapabilities.threads, ...config.capabilities?.threads },
+  turns: { ...TestProviderCapabilities.turns, ...config.capabilities?.turns },
 });
 
 /** A provider whose every operation parks as a pending call until the story answers it. */
@@ -182,7 +182,7 @@ export const make = (input: {
           capabilities,
         }),
         prefersMessageReferences: input.config.prefersMessageReferences === true,
-        supportsRestartSteerReceipts: () => driver === "codex",
+        supportsRestartSteerReceipts: () => driver === "opencode",
         reportsSteerAcceptance: input.config.reportsSteerAcceptance === true,
         ...(input.config.backgroundTasksEndWithProcess === true
           ? { backgroundTasksEndWithProcess: true as const }

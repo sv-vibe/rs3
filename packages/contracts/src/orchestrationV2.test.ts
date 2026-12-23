@@ -13,7 +13,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
   TurnItemId,
-} from "./index.ts";
+} from "./baseSchemas.ts";
 import { ThreadTurnRepositoryDiff } from "./checkpointDiff.ts";
 import {
   latestProviderTurnForAttempt,
@@ -122,6 +122,14 @@ describe("orchestration V2 contracts", () => {
     });
     const known = item("item-known", "system_notice", { message: "Hello" });
     const future = item("item-future", "hologram", { beam: "ref-1" });
+    const oldFeedback = item("item-feedback", "feedback_request", {
+      feedbackStatus: "pending",
+      preview: { kind: "bug", subject: "Old report" },
+    });
+    const parsedFeedback = decodeOrchestrationV2TurnItemJson(oldFeedback);
+    expect(parsedFeedback.type).toBe("feedback_request");
+    expect(parsedFeedback).not.toHaveProperty("preview");
+
     const projected = (position: number, turnItem: { readonly id: string }) => ({
       position,
       visibility: "local",
@@ -136,8 +144,8 @@ describe("orchestration V2 contracts", () => {
         id: "thread-1",
         projectId: "project-1",
         title: "Thread",
-        providerInstanceId: "codex",
-        modelSelection: { instanceId: "codex", model: "gpt-5-codex" },
+        providerInstanceId: "opencode",
+        modelSelection: { instanceId: "opencode", model: "gpt-5-codex" },
         runtimeMode: "full-access",
         interactionMode: "default",
         branch: null,
@@ -616,7 +624,7 @@ describe("background work kinds from older or newer servers", () => {
 });
 
 describe("latestProviderTurnForAttempt", () => {
-  it("returns the attempt's highest-ordinal turn, as a Codex goal run spans several", () => {
+  it("returns the attempt's highest-ordinal turn, as a OpenCode goal run spans several", () => {
     const turns = [
       { id: "first", runAttemptId: RunAttemptId.make("goal-attempt"), ordinal: 3 },
       { id: "other", runAttemptId: RunAttemptId.make("other-attempt"), ordinal: 9 },

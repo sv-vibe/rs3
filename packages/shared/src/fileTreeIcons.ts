@@ -9,7 +9,6 @@ const DOCUMENT_ICON_COLORS: Readonly<Record<string, string>> = {
   "t3-file-icon-word": "light-dark(#1a85d4, #69b1ff)",
   "t3-file-icon-spreadsheet": "light-dark(#199f43, #5ecc71)",
   "t3-file-icon-slides": "light-dark(#d47628, #ffa359)",
-  "t3-file-icon-epub": "light-dark(#693acf, #9d6afb)",
 };
 
 export const T3_FILE_ICON_SPRITE = `
@@ -70,12 +69,6 @@ export const T3_FILE_ICON_SPRITE = `
       <path d="M2 3h20" />
       <path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3" />
       <path d="m7 21 5-5 5 5" />
-    </g>
-  </symbol>
-  <symbol id="t3-file-icon-epub" viewBox="0 0 24 24">
-    <g fill="none" style="stroke: var(--document-icon-stroke, ${DOCUMENT_ICON_COLORS["t3-file-icon-epub"]})" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 7v14" />
-      <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
     </g>
   </symbol>
   <!-- Language logos from Simple Icons, CC0. -->
@@ -202,7 +195,6 @@ export const T3_PIERRE_ICONS = {
     ppt: "t3-file-icon-slides",
     pptx: "t3-file-icon-slides",
     odp: "t3-file-icon-slides",
-    epub: "t3-file-icon-epub",
     cs: "t3-file-icon-csharp",
     csx: "t3-file-icon-csharp",
     dart: "t3-file-icon-dart",

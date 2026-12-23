@@ -13,10 +13,8 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
-import { ClaudeProviderCapabilities } from "./Adapters/ClaudeAdapter.ts";
-import { CursorProviderCapabilities } from "@t3tools/provider-cursor/testing";
 import * as CommandPolicy from "./CommandPolicy.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 
 const commandId = CommandId.make("command-policy-test");
 const threadId = ThreadId.make("command-policy-thread");
@@ -24,7 +22,7 @@ const activeRunId = RunId.make("command-policy-active-run");
 const activeAttemptId = RunAttemptId.make("command-policy-active-attempt");
 const userMessageId = MessageId.make("command-policy-user-message");
 
-const baseCapabilities: OrchestrationV2ProviderCapabilities = CodexProviderCapabilities;
+const baseCapabilities: OrchestrationV2ProviderCapabilities = TestProviderCapabilities;
 
 function capabilities(
   override: (current: OrchestrationV2ProviderCapabilities) => OrchestrationV2ProviderCapabilities,
@@ -265,15 +263,18 @@ it.each(["/compact"])("queues a steer sent while %s runs", (text) => {
 const layer = it.layer(CommandPolicy.layer);
 
 layer("CommandPolicyV2", (it) => {
-  it.effect("falls back to portable context when Cursor cannot fork natively", () =>
+  it.effect("falls back to portable context when an adapter cannot fork natively", () =>
     Effect.gen(function* () {
       const policy = yield* CommandPolicy.CommandPolicyV2;
 
       const result = yield* policy.decideForkExecution({
         commandId,
         threadId,
-        providerInstanceId: ProviderInstanceId.make("cursor"),
-        capabilities: CursorProviderCapabilities,
+        providerInstanceId: ProviderInstanceId.make("opencode"),
+        capabilities: {
+          ...TestProviderCapabilities,
+          threads: { ...TestProviderCapabilities.threads, canForkThread: false },
+        },
         sameProvider: true,
         hasStrongNativeSource: true,
         hasNativeTurnBoundary: false,
@@ -288,29 +289,32 @@ layer("CommandPolicyV2", (it) => {
 
   it.effect.each([
     {
-      provider: "codex",
-      capabilities: CodexProviderCapabilities,
+      provider: "opencode",
+      capabilities: TestProviderCapabilities,
       hasNativeTurnBoundary: true,
       busyStrategy: "native_fork",
     },
     {
-      provider: "codex without busy forks",
+      provider: "opencode without busy forks",
       capabilities: {
-        ...CodexProviderCapabilities,
-        threads: { ...CodexProviderCapabilities.threads, canForkWhileSourceRunning: undefined },
+        ...TestProviderCapabilities,
+        threads: { ...TestProviderCapabilities.threads, canForkWhileSourceRunning: undefined },
       },
       hasNativeTurnBoundary: true,
       busyStrategy: "portable_context",
     },
     {
-      provider: "codex",
-      capabilities: CodexProviderCapabilities,
+      provider: "opencode",
+      capabilities: TestProviderCapabilities,
       hasNativeTurnBoundary: false,
       busyStrategy: "portable_context",
     },
     {
-      provider: "claudeAgent",
-      capabilities: ClaudeProviderCapabilities,
+      provider: "provider without native turn IDs",
+      capabilities: {
+        ...TestProviderCapabilities,
+        turns: { ...TestProviderCapabilities.turns, exposesNativeTurnId: false },
+      },
       hasNativeTurnBoundary: false,
       busyStrategy: "native_fork",
     },

@@ -40,8 +40,8 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
       const portableStory = Story.make({
         name: "portable-fork",
         providers: {
-          codex: {
-            driver: "codex",
+          opencode: {
+            driver: "opencode",
             capabilities: {
               threads: { canForkThread: false, canForkFromTurn: false },
             },
@@ -318,11 +318,11 @@ describe("Spec: Thread Fork, Side Chats & Merge Back", () => {
 });
 
 describe("Regressions: Fork Recovery", () => {
-  const codexModel = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" };
+  const codexModel = { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.4" };
   const story = Story.make({
     name: "fork-regressions",
     defaultModel: codexModel,
-    providers: { codex: { driver: "codex" } },
+    providers: { opencode: { driver: "opencode" } },
   });
 
   it.effect(

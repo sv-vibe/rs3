@@ -4,23 +4,18 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import { desktopDownloadPage } from "@t3tools/shared/cliRelease";
-import type { DesktopUpdateChannel } from "@t3tools/contracts";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
-import * as ElectronApp from "../electron/ElectronApp.ts";
-import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronMenu from "../electron/ElectronMenu.ts";
 import * as DesktopCustomFrontend from "../app/DesktopCustomFrontend.ts";
+import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
-import { applyLanguage, m, onLocaleChange } from "../i18n/messages.ts";
+import { m } from "../i18n/messages.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
-import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
-import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
 import { pickCustomFrontend } from "./DesktopFrontendPicker.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 
@@ -44,14 +39,11 @@ export class DesktopApplicationMenu extends Context.Service<
 >()("@t3tools/desktop/window/DesktopApplicationMenu") {}
 
 type DesktopApplicationMenuRuntimeServices =
-  | DesktopUpdates.DesktopUpdates
   | DesktopWindow.DesktopWindow
-  | ElectronShell.ElectronShell
   | DesktopEnvironment.DesktopEnvironment
   | ElectronWindow.ElectronWindow
-  | ElectronDialog.ElectronDialog;
-
-const { logInfo: logUpdaterInfo } = makeComponentLogger("desktop-updater");
+  | ElectronDialog.ElectronDialog
+  | ElectronShell.ElectronShell;
 
 const { logError: logMenuError } = makeComponentLogger("desktop-menu");
 
@@ -78,135 +70,11 @@ const runMainContentsCommand = Effect.fn("desktop.menu.runMainContentsCommand")(
   yield* desktopWindow.runMainContentsCommand(command);
 });
 
-const trackLabel = (channel: DesktopUpdateChannel) =>
-  channel === "nightly"
-    ? m(msg({ context: "release track" })`Nightly`)
-    : m(msg({ context: "release track" })`Stable`);
-
-const checkForUpdatesFromMenu = Effect.gen(function* () {
-  const updates = yield* DesktopUpdates.DesktopUpdates;
-  const electronDialog = yield* ElectronDialog.ElectronDialog;
-  let updateState = (yield* updates.check("menu")).state;
-  while (updateState.status === "downloaded") {
-    const version = updateState.downloadedVersion ?? updateState.availableVersion;
-    const { response } = yield* electronDialog.showMessageBox({
-      type: "info",
-      title: m(msg("Update ready")),
-      message:
-        version === null
-          ? m(msg("A new version of T3 Code is ready to install."))
-          : m(msg`T3 Code ${{ version }} is ready to install.`),
-      detail: m(msg("T3 Code will restart to install it. Any running tasks will be interrupted.")),
-      buttons: [m(msg({ context: "button, restarts the app" })`Restart`), m(msg("Later"))],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (response !== 0) return;
-    if (version === null) return yield* updates.install.pipe(Effect.asVoid);
-    const result = yield* updates.installPrepared(version);
-    if (result.accepted || result.state.downloadedVersion === version) return;
-    updateState = result.state;
-  }
-
-  if (updateState.status === "up-to-date") {
-    yield* electronDialog.showMessageBox({
-      type: "info",
-      title: m(msg("You're up to date!")),
-      message: m(
-        msg`T3 Code ${{ version: updateState.currentVersion }} is currently the newest version available.`,
-      ),
-      buttons: [m(msg("OK"))],
-    });
-  } else if (updateState.status === "manual" && updateState.availableVersion) {
-    const { response } = yield* electronDialog.showMessageBox({
-      type: "info",
-      title: m(msg("Manual update required")),
-      message: m(msg`T3 Code ${{ version: updateState.availableVersion }} is available.`),
-      detail: m(
-        msg(
-          "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
-        ),
-      ),
-      buttons: [m(msg("Open downloads")), m(msg("Later"))],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (response === 0) {
-      const shell = yield* ElectronShell.ElectronShell;
-      yield* shell.openExternal(desktopDownloadPage(updateState.channel));
-    }
-  } else if (updateState.status === "available") {
-    const { response } = yield* electronDialog.showMessageBox({
-      type: "info",
-      title: m(msg("Update available")),
-      message:
-        updateState.availableVersion === null
-          ? m(msg("A new version of T3 Code is available."))
-          : m(msg`T3 Code ${{ version: updateState.availableVersion }} is available.`),
-      detail: m(msg`You're running T3 Code ${{ version: updateState.currentVersion }}.`),
-      buttons: [m(msg({ context: "button, downloads an app update" })`Download`), m(msg("Later"))],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (response === 0) yield* updates.download;
-  } else if (updateState.status === "downloading") {
-    yield* electronDialog.showMessageBox({
-      type: "info",
-      title: m(msg("Update downloading")),
-      message:
-        updateState.availableVersion === null
-          ? m(msg("A new version of T3 Code is already downloading."))
-          : m(msg`T3 Code ${{ version: updateState.availableVersion }} is already downloading.`),
-      buttons: [m(msg("OK"))],
-    });
-  } else if (updateState.status === "error") {
-    yield* electronDialog.showMessageBox({
-      type: "warning",
-      title: m(msg("Update check failed")),
-      message: m(msg("Could not check for updates.")),
-      detail:
-        updateState.trackMismatch !== undefined
-          ? m(
-              msg`This ${{ build: trackLabel(updateState.trackMismatch.buildChannel) }} build can't update from the ${{ saved: trackLabel(updateState.channel) }} track on its own. Switch the update track back to ${{ build: trackLabel(updateState.trackMismatch.buildChannel) }}, or use Review beside Update track to retry the switch to ${{ saved: trackLabel(updateState.channel) }}.`,
-            )
-          : (updateState.message ?? m(msg("An unknown error occurred. Please try again later."))),
-      buttons: [m(msg("OK"))],
-    });
-  }
-}).pipe(Effect.withSpan("desktop.menu.checkForUpdates"));
-
-const handleCheckForUpdatesMenuClick = Effect.gen(function* () {
-  const updates = yield* DesktopUpdates.DesktopUpdates;
-  const electronDialog = yield* ElectronDialog.ElectronDialog;
-  const disabledReason = yield* updates.disabledReason;
-  if (Option.isSome(disabledReason)) {
-    yield* logUpdaterInfo("manual update check requested, but updates are disabled", {
-      disabledReason: disabledReason.value,
-    });
-    yield* electronDialog.showMessageBox({
-      type: "info",
-      title: m(msg("Updates unavailable")),
-      message: m(msg("Automatic updates are not available right now.")),
-      detail: disabledReason.value,
-      buttons: [m(msg("OK"))],
-    });
-    return;
-  }
-
-  // Opening a window before backend confirmation can strand it on failed auth bootstrap.
-  const desktopWindow = yield* DesktopWindow.DesktopWindow;
-  yield* desktopWindow.activate;
-  yield* checkForUpdatesFromMenu;
-}).pipe(Effect.withSpan("desktop.menu.handleCheckForUpdatesClick"));
-
-/** @public */
 export const make = Effect.gen(function* () {
   const electronMenu = yield* ElectronMenu.ElectronMenu;
   const frontend = yield* DesktopCustomFrontend.DesktopCustomFrontend;
   const settings = yield* DesktopAppSettings.DesktopAppSettings;
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
-  const electronApp = yield* ElectronApp.ElectronApp;
-  const clientSettings = yield* Effect.serviceOption(DesktopClientSettings.DesktopClientSettings);
   const context = yield* Effect.context<DesktopApplicationMenuRuntimeServices>();
   const runPromise = Effect.runPromiseWith(context);
   const runFork = Effect.runForkWith(context);
@@ -237,9 +105,6 @@ export const make = Effect.gen(function* () {
       frontend.choose,
     );
 
-    const checkForUpdatesClick = () => {
-      runMenuEffect("check-for-updates", handleCheckForUpdatesMenuClick);
-    };
     const settingsClick = () => {
       runMenuEffect("open-settings", dispatchMenuAction("open-settings"));
     };
@@ -271,10 +136,6 @@ export const make = Effect.gen(function* () {
         label: environment.displayName,
         submenu: [
           { role: "about", label: m(msg`About ${{ appName: environment.displayName }}`) },
-          {
-            label: m(msg("Check for Updates...")),
-            click: checkForUpdatesClick,
-          },
           { type: "separator" },
           {
             label: m(msg("Settings...")),
@@ -469,46 +330,13 @@ export const make = Effect.gen(function* () {
             : []),
         ],
       },
-      {
-        role: "help",
-        label: m(msg({ context: "menu bar title" })`Help`),
-        submenu: [
-          {
-            label: m(msg("Check for Updates...")),
-            click: checkForUpdatesClick,
-          },
-        ],
-      },
     );
 
     yield* electronMenu.setApplicationMenu(template);
   }).pipe(Effect.withSpan("desktop.menu.configure"));
 
-  // Load the saved language before the first build so the menu never starts in English.
-  const applySavedLanguage = Effect.gen(function* () {
-    if (Option.isNone(clientSettings)) return;
-    const saved = yield* clientSettings.value.get.pipe(Effect.orElseSucceed(() => Option.none()));
-    if (Option.isSome(saved)) {
-      yield* applyLanguage(saved.value.language).pipe(
-        Effect.provideService(ElectronApp.ElectronApp, electronApp),
-      );
-    }
-  });
-
   yield* frontend.onChange(() => runFork(configure));
-  let rebuildsOnLocaleChange = false;
-  return DesktopApplicationMenu.of({
-    configure: applySavedLanguage.pipe(
-      Effect.andThen(configure),
-      Effect.tap(() =>
-        Effect.sync(() => {
-          if (rebuildsOnLocaleChange) return;
-          rebuildsOnLocaleChange = true;
-          onLocaleChange(() => runFork(configure));
-        }),
-      ),
-    ),
-  });
+  return DesktopApplicationMenu.of({ configure });
 });
 
 export const layer = Layer.effect(DesktopApplicationMenu, make);

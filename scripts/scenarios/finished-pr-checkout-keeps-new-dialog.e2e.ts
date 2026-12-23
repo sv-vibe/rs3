@@ -19,7 +19,7 @@ test(
       ["destination", destination],
     ] as const) {
       await runPromise(
-        run("git", ["remote", "add", "origin", `https://github.com/example/${name}.git`], { cwd }),
+        run("git", ["remote", "add", "origin", `https://gitlab.com/example/${name}.git`], { cwd }),
       );
     }
     const previous = await t3.thread({
@@ -48,8 +48,8 @@ test(
             number: first ? 42 : 43,
             title: first ? "Source changes" : "Destination changes",
             url: first
-              ? "https://github.com/example/source/pull/42"
-              : "https://github.com/example/destination/pull/43",
+              ? "https://gitlab.com/example/source/-/merge_requests/42"
+              : "https://gitlab.com/example/destination/-/merge_requests/43",
             baseBranch: "main",
             headBranch: first ? "change-42" : "change-43",
             state: "open",

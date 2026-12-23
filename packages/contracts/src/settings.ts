@@ -16,7 +16,6 @@ import {
   ForwardCompatibleNullable,
   CliArgsString,
   ForwardCompatibleOptional,
-  IsoDateTime,
   OmittedWhenNull,
   ProjectId,
   ThreadId,
@@ -26,7 +25,6 @@ import {
 import { canonicalJsonDigest } from "./canonicalDigest.ts";
 import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { UsageModelFilter } from "./usage.ts";
-import { SecretProviderId, SecretProviderSlug } from "./secretReference.ts";
 import { containsSecretReference, SettingsSecretValue } from "./settingsSecretValue.ts";
 import {
   EnvironmentMachineKind,
@@ -292,43 +290,11 @@ export type ModelPreferences = {
   readonly providerModelPreferences: typeof ProviderModelPreferences.Type;
 };
 
-export const TelemetryTier = Schema.Literals(["off", "minimal", "full"]);
-export type TelemetryTier = typeof TelemetryTier.Type;
-export const isTelemetryTier = Schema.is(TelemetryTier);
-export const DEFAULT_TELEMETRY_TIER: TelemetryTier = "minimal";
-
-const TELEMETRY_TIER_RANK = { off: 0, minimal: 1, full: 2 } as const satisfies Record<
-  TelemetryTier,
-  number
->;
-/** The tier that collects less. */
-export const lowerTelemetryTier = (a: TelemetryTier, b: TelemetryTier): TelemetryTier =>
-  TELEMETRY_TIER_RANK[a] <= TELEMETRY_TIER_RANK[b] ? a : b;
-export const isTelemetryTierBelow = (a: TelemetryTier, b: TelemetryTier): boolean =>
-  TELEMETRY_TIER_RANK[a] < TELEMETRY_TIER_RANK[b];
-
-/**
- * A saved tier. Only a missing key reads the default. A value this build cannot read may be a
- * newer or hand-edited opt-out, so it decodes as `off`.
- */
-const SavedTelemetryTier = Schema.Unknown.pipe(
-  Schema.decodeTo(
-    TelemetryTier,
-    SchemaTransformation.transform({
-      decode: (value): TelemetryTier => (isTelemetryTier(value) ? value : "off"),
-      encode: (tier) => tier,
-    }),
-  ),
-  Schema.withDecodingDefault(Effect.succeed(DEFAULT_TELEMETRY_TIER)),
-);
-
 export const ClientSettingsSchema = Schema.Struct({
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
   ),
-  hostRequestNotificationsEnabled: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(true)),
-  ),
+
   inAppNotificationsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   notificationsOnlyWhenNeeded: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
@@ -390,8 +356,6 @@ export const ClientSettingsSchema = Schema.Struct({
   onboardingCompletedAt: Schema.NullOr(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
-  // Mirrors ServerSettings.githubStarPromptDismissed; synced directly rather than via UnifiedSettings.
-  githubStarPromptDismissed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   labsWarningAccepted: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   persistComposerContextStrip: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
@@ -478,45 +442,18 @@ export const ClientSettingsSchema = Schema.Struct({
   timestampFormat: TimestampFormat.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_TIMESTAMP_FORMAT)),
   ),
-  // A locale code or "system". Open string so new locales and downgrades need no migration.
-  language: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed("en"))),
 
   wordWrap: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   broadcastMode: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
   // KaTeX out of the render path entirely.
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** This device's telemetry choice. Unreadable values decode as `off`, never as the default. */
-  telemetryTier: SavedTelemetryTier,
-  /** When the user made the choice, so a newer choice on a host is not lowered by an older one. */
-  telemetryTierUpdatedAt: Schema.optionalKey(IsoDateTime),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
-/** Labs toggles saved on the client. Full telemetry reports the names of those that are on. */
-export const CLIENT_LABS_SETTING_KEYS = [
-  "boringSidebarEnabled",
-  "boringSidebarMultilineRows",
-  "sidebarThreadGroupTint",
-  "threadPopoutWindowsEnabled",
-] as const satisfies ReadonlyArray<keyof ClientSettings>;
 export type ClientSettingsPatch = Partial<ClientSettings>;
 
 export const DEFAULT_CLIENT_SETTINGS: ClientSettings = Schema.decodeSync(ClientSettingsSchema)({});
-
-const UsageModelTokenPrice = Schema.Number.check(
-  Schema.isFinite(),
-  Schema.isGreaterThanOrEqualTo(0),
-);
-
-/** Omitted cache rates use the input rate. */
-export const UsageModelPriceOverride = Schema.Struct({
-  inputCostPerMillionTokens: UsageModelTokenPrice,
-  outputCostPerMillionTokens: UsageModelTokenPrice,
-  cacheReadCostPerMillionTokens: Schema.optionalKey(UsageModelTokenPrice),
-  cacheWriteCostPerMillionTokens: Schema.optionalKey(UsageModelTokenPrice),
-});
-export type UsageModelPriceOverride = typeof UsageModelPriceOverride.Type;
 
 export const makeBinaryPathSetting = (fallback: string) =>
   TrimmedString.pipe(
@@ -568,7 +505,7 @@ declare module "effect/Schema" {
     interface Annotations {
       /** Store this credential separately and expose only whether it is configured to clients. */
       readonly settingsSecret?: boolean | undefined;
-      /** Set by `SettingsSecretValue`: the credential may name a secret provider reference. */
+      /** Marks a field that can decode a saved credential reference. */
       readonly settingsSecretReference?: boolean | undefined;
       readonly providerSettingsForm?: ProviderSettingsFormAnnotation | undefined;
       readonly providerSettingsFormSchema?: ProviderSettingsFormSchemaAnnotation | undefined;
@@ -608,65 +545,6 @@ export function makeProviderSettingsSchema<const Fields extends Schema.Struct.Fi
   );
 }
 
-export const CodexSettings = makeProviderSettingsSchema(
-  {
-    setupMode: Schema.optionalKey(Schema.Literals(["managed", "existing"])).pipe(
-      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-    ),
-    enabled: Schema.Boolean.pipe(
-      Schema.withDecodingDefault(Effect.succeed(true)),
-      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-    ),
-    binaryPath: makeBinaryPathSetting("codex").pipe(
-      Schema.annotateKey({
-        title: "Binary path",
-        description: "Path to the Codex binary used by this instance.",
-        providerSettingsForm: { placeholder: "codex", clearWhenEmpty: "omit" },
-      }),
-    ),
-    homePath: TrimmedString.pipe(
-      Schema.withDecodingDefault(Effect.succeed("")),
-      Schema.annotateKey({
-        title: "CODEX_HOME path",
-        description: "Custom Codex home and config directory.",
-        providerSettingsForm: {
-          placeholder: "~/.codex",
-          clearWhenEmpty: "omit",
-        },
-      }),
-    ),
-    shadowHomePath: TrimmedString.pipe(
-      Schema.withDecodingDefault(Effect.succeed("")),
-      Schema.annotateKey({
-        title: "Shadow home path",
-        description:
-          "Account-specific Codex home. Keeps auth.json separate while sharing state from CODEX_HOME.",
-        providerSettingsForm: {
-          placeholder: "~/.codex-t3/personal",
-          clearWhenEmpty: "omit",
-        },
-      }),
-    ),
-    launchArgs: CliArgsString.pipe(
-      Schema.withDecodingDefault(Effect.succeed("")),
-      Schema.annotateKey({
-        title: "Launch arguments",
-        description: "Additional CLI arguments passed to codex app-server on session start.",
-      }),
-    ),
-    customModels: Schema.Array(CustomModelSetting).pipe(
-      Schema.withDecodingDefault(Effect.succeed([])),
-      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-    ),
-  },
-  {
-    order: ["binaryPath", "homePath", "shadowHomePath", "launchArgs"],
-  },
-);
-export type CodexSettings = typeof CodexSettings.Type;
-
-const CLAUDE_AUTO_COMPACT_WINDOW_PATTERN = /^(?:|[1-9]\d{5}|1000000)$/;
-
 export const IDLE_COMPACTION_MODES = [
   { value: "onReturn", label: "When you return" },
   { value: "beforeCacheExpires", label: "Before the cache expires (beta)" },
@@ -686,167 +564,6 @@ const INSTANCE_IDLE_COMPACTION_MODES = [
 const InstanceIdleCompaction = Schema.Literals(
   INSTANCE_IDLE_COMPACTION_MODES.map((mode) => mode.value),
 );
-
-export const ClaudeSettings = makeProviderSettingsSchema(
-  {
-    enabled: Schema.Boolean.pipe(
-      Schema.withDecodingDefault(Effect.succeed(true)),
-      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-    ),
-    binaryPath: makeBinaryPathSetting("claude").pipe(
-      Schema.annotateKey({
-        title: "Binary path",
-        description: "Path to the Claude binary used by this instance.",
-        providerSettingsForm: { placeholder: "claude", clearWhenEmpty: "omit" },
-      }),
-    ),
-    homePath: TrimmedString.pipe(
-      Schema.withDecodingDefault(Effect.succeed("")),
-      Schema.annotateKey({
-        title: "CLAUDE_CONFIG_DIR path",
-        description:
-          "Custom Claude home and config directory. Keeps .claude.json and .claude separate.",
-        providerSettingsForm: { placeholder: "~/.claude", clearWhenEmpty: "omit" },
-      }),
-    ),
-    customModels: Schema.Array(CustomModelSetting).pipe(
-      Schema.withDecodingDefault(Effect.succeed([])),
-      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-    ),
-    launchArgs: Schema.String.pipe(
-      Schema.withDecodingDefault(Effect.succeed("")),
-      Schema.annotateKey({
-        title: "Launch arguments",
-        description: "Additional CLI arguments passed on session start.",
-        providerSettingsForm: {
-          placeholder: "e.g. --chrome",
-          clearWhenEmpty: "omit",
-        },
-      }),
-    ),
-    autoCompactWindow: TrimmedString.check(
-      Schema.isPattern(CLAUDE_AUTO_COMPACT_WINDOW_PATTERN),
-    ).pipe(
-      Schema.withDecodingDefault(Effect.succeed("")),
-      Schema.annotateKey({
-        title: "Auto-compact after",
-        description:
-          "Compact after 100,000 to 1,000,000 tokens. Leave empty to use Claude's default.",
-        providerSettingsForm: {
-          placeholder: "e.g. 300000",
-          clearWhenEmpty: "omit",
-        },
-      }),
-    ),
-    idleCompaction: InstanceIdleCompaction.pipe(
-      Schema.withDecodingDefault(Effect.succeed("default" as const)),
-      Schema.annotateKey({
-        title: "Compact idle threads",
-        description:
-          "When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Overrides the default in Providers > Advanced.",
-        providerSettingsForm: {
-          control: "select",
-          options: INSTANCE_IDLE_COMPACTION_MODES,
-          clearWhenEmpty: "omit",
-        },
-      }),
-    ),
-  },
-  {
-    order: ["binaryPath", "homePath", "autoCompactWindow", "idleCompaction", "launchArgs"],
-  },
-);
-export type ClaudeSettings = typeof ClaudeSettings.Type;
-
-export const ANTIGRAVITY_AUTH_METHODS = [
-  { value: "oauth-personal", label: "Google account" },
-  { value: "oauth-business", label: "Gemini Enterprise" },
-  { value: "gemini-api-key", label: "Gemini API key" },
-  { value: "agent-platform", label: "Agent Platform (Vertex AI)" },
-] as const satisfies ReadonlyArray<ProviderSettingsFormOption>;
-export const AntigravityAuthMethod = Schema.Literals(
-  ANTIGRAVITY_AUTH_METHODS.map((method) => method.value),
-);
-export type AntigravityAuthMethod = typeof AntigravityAuthMethod.Type;
-const antigravityGcpFieldVisibility = {
-  field: "authMethod",
-  values: ["oauth-business", "agent-platform"],
-} satisfies ProviderSettingsFormAnnotation["visibleWhen"];
-
-export const AntigravitySettings = makeProviderSettingsSchema(
-  {
-    enabled: Schema.Boolean.pipe(
-      Schema.withDecodingDefault(Effect.succeed(false)),
-      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-    ),
-    authMethod: AntigravityAuthMethod.pipe(
-      Schema.withDecodingDefault(Effect.succeed("oauth-personal" as const)),
-      Schema.annotateKey({
-        title: "Sign-in method",
-        description:
-          "Google account and Gemini Enterprise use your existing plan. Gemini API key and Agent Platform charge per use to your key or Google Cloud project.",
-        providerSettingsForm: {
-          control: "select",
-          options: ANTIGRAVITY_AUTH_METHODS,
-          clearWhenEmpty: "omit",
-        },
-      }),
-    ),
-    apiKey: SettingsSecretValue.pipe(
-      secretSetting,
-      Schema.withDecodingDefault(Effect.succeed("")),
-      Schema.annotateKey({
-        title: "API key",
-        description: "Gemini or Vertex AI express key. Stored separately on the host.",
-        providerSettingsForm: {
-          control: "password",
-          placeholder: "Optional",
-          clearWhenEmpty: "omit",
-          visibleWhen: { field: "authMethod", values: ["gemini-api-key", "agent-platform"] },
-        },
-      }),
-    ),
-    gcpProject: TrimmedString.pipe(
-      Schema.withDecodingDefault(Effect.succeed("")),
-      Schema.annotateKey({
-        title: "GCP project",
-        description:
-          "Required for Gemini Enterprise. Agent Platform uses it when no API key is set.",
-        providerSettingsForm: {
-          placeholder: "my-project-id",
-          clearWhenEmpty: "omit",
-          visibleWhen: antigravityGcpFieldVisibility,
-        },
-      }),
-    ),
-    gcpLocation: TrimmedString.pipe(
-      Schema.withDecodingDefault(Effect.succeed("")),
-      Schema.annotateKey({
-        title: "GCP location",
-        description: "Region for Gemini Enterprise or Agent Platform.",
-        providerSettingsForm: {
-          placeholder: "us-central1",
-          clearWhenEmpty: "omit",
-          visibleWhen: antigravityGcpFieldVisibility,
-        },
-      }),
-    ),
-    binaryPath: TrimmedString.pipe(
-      Schema.withDecodingDefault(Effect.succeed("")),
-      Schema.annotateKey({
-        title: "Binary path",
-        description: "Custom ACP executable. Leave empty to select automatically.",
-        providerSettingsForm: { placeholder: "Automatic", clearWhenEmpty: "persist" },
-      }),
-    ),
-    customModels: Schema.Array(CustomModelSetting).pipe(
-      Schema.withDecodingDefault(Effect.succeed([])),
-      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-    ),
-  },
-  { order: ["authMethod", "apiKey", "gcpProject", "gcpLocation", "binaryPath"] },
-);
-export type AntigravitySettings = typeof AntigravitySettings.Type;
 
 export const UsageLimitSourceConfig = Schema.Struct({
   kind: Schema.Literals(["cliproxy", "http"]),
@@ -932,26 +649,6 @@ export class TextGeneratorError extends Schema.TaggedError<TextGeneratorError>()
     return this.detail;
   }
 }
-
-export const SecretProviderKind = SecretProviderSlug.pipe(Schema.brand("SecretProviderKind"));
-export type SecretProviderKind = typeof SecretProviderKind.Type;
-
-export const SecretProviderLabel = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
-
-/** Kinds decode their own config; unknown-kind envelopes round-trip verbatim across versions. */
-export const SecretProviderConfig = Schema.Struct({
-  kind: SecretProviderKind,
-  label: TrimmedNonEmptyString,
-  config: Schema.optionalKey(Schema.Unknown),
-});
-export type SecretProviderConfig = typeof SecretProviderConfig.Type;
-
-// Limits that may change later are enforced on writes only, never on the stored envelope. The
-// server also checks the kind and its config against the secret providers it has loaded.
-const SecretProviderConfigWrite = Schema.Struct({
-  ...SecretProviderConfig.fields,
-  label: SecretProviderLabel,
-});
 
 export const SourceControlHostSettings = Schema.Record(Schema.String, Schema.Unknown);
 export type SourceControlHostSettings = typeof SourceControlHostSettings.Type;
@@ -1056,8 +753,6 @@ export const ResponseStreamingMode = Schema.Literals(["turn", "paragraph"]);
 export type ResponseStreamingMode = typeof ResponseStreamingMode.Type;
 
 /** `on-request`: agents report only when the user asks. `auto`: they also report on their own. */
-export const AgentFeedbackMode = Schema.Literals(["off", "on-request", "auto"]);
-export type AgentFeedbackMode = typeof AgentFeedbackMode.Type;
 
 const StorageRetentionDays = Schema.NullOr(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3650 })),
@@ -1281,18 +976,6 @@ const UsageHistoryRetentionDays = Schema.Union([
   Schema.Literal("unlimited"),
 ]);
 
-export const CodexMcpToolApproval = Schema.Struct({
-  projectId: ProjectId,
-  instanceId: ProviderInstanceId,
-  server: Schema.Literals(["t3-code", "t3-code-direct"]),
-  tool: TrimmedNonEmptyString,
-});
-export type CodexMcpToolApproval = typeof CodexMcpToolApproval.Type;
-
-export function codexMcpToolApprovalKey(approval: CodexMcpToolApproval): string {
-  return JSON.stringify([approval.projectId, approval.instanceId, approval.server, approval.tool]);
-}
-
 export const ServerSettings = Schema.Struct({
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1316,14 +999,6 @@ export const ServerSettings = Schema.Struct({
   responseStreamingMode: ResponseStreamingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("paragraph" as const)),
   ),
-  agentFeedback: Schema.Struct({
-    mode: AgentFeedbackMode.pipe(
-      Schema.withDecodingDefaultKey(Effect.succeed("on-request" as const)),
-    ),
-  }).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
-  /** This host's telemetry choice. Set it through `server.setTelemetryTier`, which checks locks. */
-  telemetryTier: SavedTelemetryTier,
-  telemetryTierUpdatedAt: Schema.optionalKey(IsoDateTime),
   enableProviderUpdateChecks: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   autoUpdateProviders: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   continueThreadsAfterServerUpdate: Schema.Boolean.pipe(
@@ -1331,10 +1006,6 @@ export const ServerSettings = Schema.Struct({
   ),
   /** Holds an OS sleep inhibitor while any run is active; closing a laptop lid still sleeps it. */
   keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** New T3 Connect device keys wait for approval from someone already trusted here. */
-  requireConnectDeviceApproval: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
-  ),
 
   /** Lets clients reach this machine's loopback ports over `/api/preview/tunnel`. */
   enablePreviewTunnel: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
@@ -1364,11 +1035,6 @@ export const ServerSettings = Schema.Struct({
   ).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
   /** Fold once so restarts cannot undo later UI resets. */
   projectSettingsFolded: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** Rename old default provider names once so users can choose them again. */
-  providerDisplayNamesMigrated: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
-  ),
-  githubStarPromptDismissed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarAutoSettleAfterDays: Schema.NullOr(SidebarAutoSettleAfterDays).pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS)),
   ),
@@ -1393,8 +1059,6 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   hideTaggedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** Beta: guest links for this machine's threads. Off refuses new links and pauses existing ones. */
-  guestSharingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /**
    * Beta: thread groups, for this machine's threads on every client and for its agents. Off hides
    * groups and refuses agent edits; threads keep their group.
@@ -1406,13 +1070,10 @@ export const ServerSettings = Schema.Struct({
   workflowSkippedRunsKept: WorkflowSkippedRunsKept.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT)),
   ),
-  /** Claude and Codex predict the next prompt after completed turns. On unless stored false; see `ServerSettingsFullWire`. Codex follows a change at once; open Claude threads after they restart. */
   promptSuggestionsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** Beta: harnesses compact a thread's context beside the turn. Codex threads follow a change at their next turn. */
   backgroundCompactionEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
-  /** Labs: T3 handles HTTP sign-in and starts known Claude command servers on demand. */
   mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   eagerMcpServers: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** MCP servers whose sign-in notice the user turned off; new threads no longer show it. */
@@ -1480,14 +1141,8 @@ export const ServerSettings = Schema.Struct({
   textGenerationModelSelection: ModelSelection.pipe(
     Schema.withDecodingDefault(
       Effect.succeed({
-        instanceId: ProviderInstanceId.make("codex"),
+        instanceId: ProviderInstanceId.make("opencode"),
         model: DEFAULT_TEXT_GENERATION_MODEL,
-        options: [
-          {
-            id: "reasoningEffort",
-            value: DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
-          },
-        ],
       }),
     ),
   ),
@@ -1533,16 +1188,9 @@ export const ServerSettings = Schema.Struct({
   textGenerators: Schema.Record(ProviderInstanceId, TextGeneratorConfig).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
-  secretProviders: Schema.Record(SecretProviderId, SecretProviderConfig).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-  ),
 
   usageHistoryRetentionDays: UsageHistoryRetentionDays.pipe(
     Schema.withDecodingDefault(Effect.succeed(92)),
-  ),
-
-  usagePriceOverrides: Schema.Record(TrimmedNonEmptyString, UsageModelPriceOverride).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
   ),
 
   usageModelAliases: Schema.Record(TrimmedNonEmptyString, TrimmedNonEmptyString).pipe(
@@ -1553,9 +1201,6 @@ export const ServerSettings = Schema.Struct({
   usageModelFilter: ForwardCompatibleOptional(UsageModelFilter),
   /** MCP servers T3 adds to every provider session, keyed by server name. */
   mcpServers: McpServers.pipe(Schema.withDecodingDefault(Effect.succeed({}))),
-  codexMcpToolApprovals: Schema.Array(CodexMcpToolApproval).pipe(
-    Schema.withDecodingDefault(Effect.succeed([])),
-  ),
   /** Skill names hidden from every agent on this environment. */
   disabledSkills: DisabledSkills.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
 });
@@ -1590,7 +1235,6 @@ const ENCODED_DEFAULT_SERVER_SETTINGS = encodeServerSettingsJson(
 
 const SPARSE_NESTED_SETTINGS_KEYS: ReadonlySet<string> = new Set([
   "storageCleanup",
-  "agentFeedback",
   "observability",
   "sourceControlWritingStyle",
 ]);
@@ -1811,31 +1455,21 @@ export const providerInstanceConfigEnabledFlag = (config: unknown): boolean | un
 };
 
 // Must match each driver's enabled decoding default.
-const DEFAULT_DISABLED_PROVIDER_DRIVERS: ReadonlySet<ProviderDriverKind> = new Set(
-  ["cursor", "fx", "kiro", "muse", "pi", "opencode", "antigravity"].map((driver) =>
-    ProviderDriverKind.make(driver),
-  ),
-);
-
 const DEFAULT_ENABLED_DEFAULT_INSTANCES: ReadonlySet<ProviderInstanceId> = new Set(
-  ["codex", "claudeAgent"].map((instanceId) => ProviderInstanceId.make(instanceId)),
+  ["opencode"].map((instanceId) => ProviderInstanceId.make(instanceId)),
 );
 
 const isUnconfiguredDefaultInstanceEnabled = (instanceId: ProviderInstanceId): boolean =>
   DEFAULT_ENABLED_DEFAULT_INSTANCES.has(instanceId);
 
-const defaultEnabledForDriver = (driver: ProviderDriverKind): boolean =>
-  !DEFAULT_DISABLED_PROVIDER_DRIVERS.has(driver);
-
 export const resolveProviderInstanceEnabled = (
   instance: Pick<ProviderInstanceConfig, "driver" | "enabled" | "config">,
 ): boolean => {
-  if (instance.driver === "grok") return false;
   const configEnabled = providerInstanceConfigEnabledFlag(instance.config);
   if (instance.enabled === false || configEnabled === false) {
     return false;
   }
-  return instance.enabled ?? configEnabled ?? defaultEnabledForDriver(instance.driver);
+  return instance.enabled ?? configEnabled ?? true;
 };
 
 export const resolveProjectProviderInstanceEnabled = (
@@ -1846,7 +1480,7 @@ export const resolveProjectProviderInstanceEnabled = (
   const instanceConfig = Object.hasOwn(settings.providerInstances, instanceId)
     ? settings.providerInstances[instanceId]
     : undefined;
-  if (instanceConfig?.driver === "grok") return false;
+
   const override =
     projectId === null
       ? undefined
@@ -1870,40 +1504,11 @@ export interface ReportedProvider {
   readonly auth: { readonly status: string };
 }
 
-/**
- * This client retires the legacy Grok driver. An older server can still have it
- * signed in and ready. That snapshot outranks the retirement.
- */
-const reportedLegacyGrokStillRuns = (provider: ReportedProvider): boolean =>
-  provider.driver === "grok" &&
-  provider.enabled &&
-  provider.installed &&
-  provider.availability !== "unavailable" &&
-  // Older Grok drivers report "unknown" when the CLI authenticates through its own config.
-  provider.auth.status !== "unauthenticated";
-
-/** Settings enablement, except a live legacy Grok snapshot stays selectable. */
 export const resolveReportedProviderEnabled = (
   settings: Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">,
   projectId: ProjectId | null,
   provider: ReportedProvider,
-): boolean => {
-  if (!reportedLegacyGrokStillRuns(provider)) {
-    return resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId);
-  }
-  const override =
-    projectId === null
-      ? undefined
-      : settings.projectSettingsOverrides[projectId]?.providerInstances?.[provider.instanceId]
-          ?.enabled;
-  if (override !== undefined) return override;
-  const instance = Object.hasOwn(settings.providerInstances, provider.instanceId)
-    ? settings.providerInstances[provider.instanceId]
-    : undefined;
-  return (
-    instance?.enabled !== false && providerInstanceConfigEnabledFlag(instance?.config) !== false
-  );
-};
+): boolean => resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId);
 
 /** The text generator a selection names, if any; it takes precedence over a provider instance. */
 export const textGeneratorForSelection = (
@@ -1925,8 +1530,6 @@ export const resolveTextGenerationSelectionEnabled = (
 ): boolean =>
   textGeneratorForSelection(settings, instanceId)?.enabled ??
   resolveProjectProviderInstanceEnabled(settings, projectId, instanceId);
-
-const decodeClaudeSettings = Schema.decodeUnknownOption(ClaudeSettings);
 
 type IdleCompactionSettings = Pick<ServerSettings, "compactIdleThreads" | "idleCompaction">;
 
@@ -1962,18 +1565,9 @@ export const idleCompactionPatch = (settings: IdleCompactionSettings, mode: Idle
       : { compactIdleThreads: mode === "beforeCacheExpires" };
 
 export const resolveIdleCompaction = (
-  settings: Pick<ServerSettings, "providerInstances" | "compactIdleThreads" | "idleCompaction">,
-  instanceId: ProviderInstanceId,
-): IdleCompactionMode => {
-  const instance = Object.hasOwn(settings.providerInstances, instanceId)
-    ? settings.providerInstances[instanceId]
-    : undefined;
-  const override = decodeClaudeSettings(instance?.config ?? {}).pipe(
-    Option.map((config) => config.idleCompaction),
-    Option.getOrElse(() => "default" as const),
-  );
-  return override === "default" ? globalIdleCompaction(settings) : override;
-};
+  settings: IdleCompactionSettings,
+  _instanceId: ProviderInstanceId,
+): IdleCompactionMode => globalIdleCompaction(settings);
 
 export const ServerSettingsOperation = Schema.Literals([
   "normalize",
@@ -1986,7 +1580,6 @@ export const ServerSettingsOperation = Schema.Literals([
   "remove-secret",
   "remove-stale-secret",
   "write-secret",
-  "write-secret-provider",
   "write-file",
   "prepare-directory",
   "write-managed-setting",
@@ -2046,8 +1639,6 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
-  rememberCodexMcpToolApproval: Schema.optionalKey(CodexMcpToolApproval),
-  revokeCodexMcpToolApprovals: Schema.optionalKey(Schema.Array(CodexMcpToolApproval)),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),
@@ -2099,14 +1690,11 @@ export const ServerSettingsPatch = Schema.Struct({
   fastWorktreeCheckout: Schema.optionalKey(Schema.Boolean),
   deleteOldToolCalls: Schema.optionalKey(Schema.Boolean),
   responseStreamingMode: Schema.optionalKey(ResponseStreamingMode),
-  agentFeedback: Schema.optionalKey(Schema.Struct({ mode: AgentFeedbackMode })),
-  telemetryTier: Schema.optionalKey(TelemetryTier),
-  telemetryTierUpdatedAt: Schema.optionalKey(IsoDateTime),
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
   autoUpdateProviders: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
-  requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
+
   enablePreviewTunnel: Schema.optionalKey(Schema.Boolean),
   defaultAutoPull: Schema.optionalKey(Schema.Boolean),
   defaultProjectScripts: Schema.optionalKey(Schema.Array(ProjectScript)),
@@ -2133,7 +1721,6 @@ export const ServerSettingsPatch = Schema.Struct({
       ),
     ),
   ),
-  githubStarPromptDismissed: Schema.optionalKey(Schema.Boolean),
   sidebarAutoSettleAfterDays: Schema.optionalKey(Schema.NullOr(SidebarAutoSettleAfterDays)),
   compactIdleThreads: Schema.optionalKey(LegacyCompactIdleThreads),
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
@@ -2144,7 +1731,6 @@ export const ServerSettingsPatch = Schema.Struct({
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),
   hideTaggedThreads: Schema.optionalKey(Schema.Boolean),
-  guestSharingEnabled: Schema.optionalKey(Schema.Boolean),
   threadGroupsEnabled: Schema.optionalKey(Schema.Boolean),
   workflowsEnabled: Schema.optionalKey(Schema.Boolean),
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
@@ -2227,15 +1813,8 @@ export const ServerSettingsPatch = Schema.Struct({
       Schema.NullOr(Schema.Union([TextGeneratorConfig, TextGeneratorUpdate])),
     ),
   ),
-  secretProviders: Schema.optionalKey(
-    Schema.Record(SecretProviderId, Schema.NullOr(SecretProviderConfigWrite)),
-  ),
 
   usageHistoryRetentionDays: Schema.optionalKey(UsageHistoryRetentionDays),
-
-  usagePriceOverrides: Schema.optionalKey(
-    Schema.Record(TrimmedNonEmptyString, Schema.NullOr(UsageModelPriceOverride)),
-  ),
 
   usageModelAliases: Schema.optionalKey(
     Schema.Record(TrimmedNonEmptyString, Schema.NullOr(TrimmedNonEmptyString)),
@@ -2255,13 +1834,10 @@ export type ServerSettingsPatch = typeof ServerSettingsPatch.Type;
 
 /**
  * Clients choose approvals through the request that offered them. Theme tools validate their
- * defaults. Only server.setTelemetryTier checks locks and clears the queue.
+ * defaults.
  */
 export const ClientServerSettingsPatch = ServerSettingsPatch.mapFields(
   Struct.omit([
-    "rememberCodexMcpToolApproval",
-    "telemetryTier",
-    "telemetryTierUpdatedAt",
     "defaultTheme",
     "defaultThemeSetAt",
     "defaultAppearance",
@@ -2290,14 +1866,13 @@ export function requiredScopesForServerSettingsPatch(
   let changesAccess = false;
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue;
-    if (key === "requireConnectDeviceApproval" || key === "enablePreviewTunnel") {
+    if (key === "enablePreviewTunnel") {
       changesAccess = true;
     } else if (
       key === "providers" ||
       key === "providerInstances" ||
       key === "usageLimitSources" ||
       key === "textGenerators" ||
-      key === "secretProviders" ||
       key === "autoUpdateProviders" ||
       // A server is a command T3 runs for every agent, like a provider binary.
       key === "mcpServers"
@@ -2307,12 +1882,7 @@ export function requiredScopesForServerSettingsPatch(
       changesSettings = true;
     }
   }
-  // A reference can name any secret the store holds; choosing where one goes is provider authority.
   if (containsSecretReference(patch)) changesProviders = true;
-  // Removing a secret provider also clears the settings fields that read from it.
-  if (Object.values(patch.secretProviders ?? {}).some((entry) => entry === null)) {
-    changesSettings = true;
-  }
   // A project's own server is a command too. Switching an inherited one on or off is a setting.
   if (
     Object.values(patch.projectSettingsOverrides ?? {}).some((entry) =>

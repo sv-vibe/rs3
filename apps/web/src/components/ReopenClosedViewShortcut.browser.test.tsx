@@ -162,11 +162,11 @@ describe("root reopen shortcut", () => {
       kind: "panel-tab",
       threadRef: PULL_REQUESTS_PANEL_REF,
       surface: {
-        id: "pull-request:remote:project-1:github.com:pingdotgg/t3code#42",
+        id: "pull-request:remote:project-1:gitlab.com:pingdotgg/t3code#42",
         kind: "pull-request",
         environmentId: "remote",
         projectId: "project-1",
-        host: "github.com",
+        host: "gitlab.com",
         repository: "pingdotgg/t3code",
         number: 42,
       },
@@ -174,7 +174,7 @@ describe("root reopen shortcut", () => {
 
     const history = createMemoryHistory({
       initialEntries: [
-        "/issues?who=assigned&status=closed&q=login&host=linear.app&tracker=linear&scope=ENG&key=ENG-12",
+        "/issues?who=assigned&status=closed&q=login&host=gitlab.com&tracker=gitlab&scope=acme%2Feng&key=12",
       ],
     });
     const root = createRootRoute({
@@ -207,7 +207,7 @@ describe("root reopen shortcut", () => {
       repository: "pingdotgg/t3code",
       number: 42,
       selectedProjectId: "project-1",
-      selectedHost: "github.com",
+      selectedHost: "gitlab.com",
       selectedEnvironmentId: "remote",
     });
   });

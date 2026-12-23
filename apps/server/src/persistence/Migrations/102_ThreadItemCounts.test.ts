@@ -29,7 +29,7 @@ layer("102_ThreadItemCounts", (it) => {
         VALUES (
           ${runId}, ${threadId},
           (SELECT COUNT(*) FROM orchestration_v2_projection_runs WHERE thread_id = ${threadId}),
-          'codex', 'completed', '2026-11-19T00:00:00.000Z', '{}'
+          'opencode', 'completed', '2026-11-19T00:00:00.000Z', '{}'
         )
       `;
       const totals = () => sql<{ readonly thread_id: string; readonly item_count: number }>`

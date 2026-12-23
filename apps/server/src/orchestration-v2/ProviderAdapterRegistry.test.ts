@@ -17,9 +17,9 @@ import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
-const driver = ProviderDriverKind.make("codex");
-const personalId = ProviderInstanceId.make("codex_personal");
-const workId = ProviderInstanceId.make("codex_work");
+const driver = ProviderDriverKind.make("opencode");
+const personalId = ProviderInstanceId.make("opencode_personal");
+const workId = ProviderInstanceId.make("opencode_work");
 
 const makeAdapter = (instanceId: ProviderInstanceId): ProviderAdapter.ProviderAdapter["Service"] =>
   ({
@@ -40,7 +40,7 @@ const makeInstance = (
   driverKind: driver,
   continuationIdentity: {
     driverKind: driver,
-    continuationKey: `codex:test:${instanceId}`,
+    continuationKey: `opencode:test:${instanceId}`,
   },
   displayName: String(instanceId),
   enabled: true,
@@ -94,7 +94,7 @@ it.effect("refuses a session only when a fresh probe still rates the version bro
     assert.include(JSON.stringify(refused), "0.100.0 does not work with this T3 Code release");
     // Updated since the last probe.
     assert.isTrue(
-      Exit.isSuccess(yield* openOn(makeInstance(personalId, opened, "0.100.0", "0.200.0"))),
+      Exit.isSuccess(yield* openOn(makeInstance(personalId, opened, "0.100.0", "2.0.18"))),
     );
     // An adapter that rates the handshake version is not judged on the probe.
     const handshake = { ...opened, checksVersionAtHandshake: true };

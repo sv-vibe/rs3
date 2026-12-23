@@ -6,11 +6,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
-import {
-  type OtlpEndpointSource,
-  type ServerTelemetryStatus,
-  type TelemetryTier,
-} from "@t3tools/contracts";
+import type { OtlpEndpointSource } from "@t3tools/contracts";
 
 import { OtlpHeadersFromString, OtlpProtocol, type SignalExport } from "./observability.ts";
 
@@ -322,19 +318,6 @@ export const load: Effect.Effect<OtelEnvironment> = Config.all({
   }),
   Effect.orDie,
 );
-
-/** rs3 sends no analytics, and no setting, policy or variable can turn it on. */
-export const ANALYTICS_REMOVED_STATUS: ServerTelemetryStatus = {
-  effectiveTier: "off",
-  configuredTier: "off",
-  lockedBy: "environment",
-};
-
-/** Relay traces went to T3's own collector, so they are off with the rest of analytics. */
-export const isRelayTracingEnabled = (
-  _env: Readonly<Record<string, string | undefined>>,
-  _telemetry?: { readonly configuredTier?: TelemetryTier | undefined },
-) => false;
 
 export type SignalName = "traces" | "metrics" | "logs";
 

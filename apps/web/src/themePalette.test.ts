@@ -4,12 +4,11 @@ import {
   getThemeColorsForMode,
   getThemeModes,
   getCustomThemes,
-  getStoredCustomThemeCollection,
+  getThemeDefinition,
   invalidateCustomThemes,
   installCustomTheme,
   parseThemeFile,
   removeCustomTheme,
-  replaceCustomThemeCollection,
   resolveDesktopTheme,
   resolveThemeAppearance,
   serializeThemeFile,
@@ -190,98 +189,31 @@ describe("theme files", () => {
     });
   });
 
-  it("atomically replaces an imported collection and removes stale variants", () => {
+  it("loads saved marketplace themes by their original IDs", () => {
     const collection = { id: "open-vsx:demo.theme", label: "Demo Theme" };
-    const personalTheme = {
-      id: "personal",
-      label: "Personal",
+    const theme = {
+      id: "ovx-theme-cbce167f8481",
+      label: "Demo Dark",
       appearance: "dark",
-      colors: { canvas: "#111111", futureRole: "hsl(10 20% 30%)" },
-      futureMetadata: { version: 2 },
+      colors: { canvas: "#000000" },
+      collection,
     };
-    const stored = new Map<string, string>([
-      [
-        CUSTOM_THEMES_STORAGE_KEY,
-        JSON.stringify([
-          personalTheme,
-          {
-            id: "old-light",
-            label: "Old Light",
-            appearance: "light",
-            colors: { canvas: "#ffffff" },
-            collection,
-          },
-          {
-            id: "removed-dark",
-            label: "Removed Dark",
-            appearance: "dark",
-            colors: { canvas: "#000000" },
-            collection,
-          },
-        ]),
-      ],
-    ]);
-    const setItem = vi.fn((key: string, value: string) => stored.set(key, value));
     vi.stubGlobal("window", {
       localStorage: {
-        getItem: (key: string) => stored.get(key) ?? null,
-        setItem,
+        getItem: (key: string) =>
+          key === CUSTOM_THEMES_STORAGE_KEY ? JSON.stringify([theme]) : null,
       },
     });
 
-    invalidateCustomThemes();
-    const expectedCollection = getStoredCustomThemeCollection(collection.id);
-    getCustomThemes();
-    const concurrentlyAddedTheme = {
-      id: "other-tab",
-      label: "Other Tab",
-      appearance: "dark",
-      colors: { canvas: "#222222" },
-    };
-    stored.set(
-      CUSTOM_THEMES_STORAGE_KEY,
-      JSON.stringify([
-        ...JSON.parse(stored.get(CUSTOM_THEMES_STORAGE_KEY) ?? "[]"),
-        concurrentlyAddedTheme,
-      ]),
-    );
-    const replacement = [
-      {
-        ...parseThemeFile({
-          version: THEME_FILE_VERSION,
-          id: "old-light",
-          name: "New Light",
-          appearance: "light",
-          colors: { canvas: "#fafafa" },
-        }),
-        collection,
-      },
-      {
-        ...parseThemeFile({
-          version: THEME_FILE_VERSION,
-          id: "new-dark",
-          name: "New Dark",
-          appearance: "dark",
-          colors: { canvas: "#101010" },
-        }),
-        collection,
-      },
-    ];
-
-    expect(
-      replaceCustomThemeCollection(collection.id, replacement, { expectedCollection }),
-    ).toEqual(replacement);
-    expect(getCustomThemes().map((theme) => theme.id)).toEqual([
-      "personal",
-      "old-light",
-      "new-dark",
-      "other-tab",
-    ]);
-    expect(setItem).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(stored.get(CUSTOM_THEMES_STORAGE_KEY) ?? "[]")[0]).toEqual(personalTheme);
-
-    vi.unstubAllGlobals();
-    invalidateCustomThemes();
+    try {
+      invalidateCustomThemes();
+      expect(getCustomThemes()).toMatchObject([{ id: theme.id, collection }]);
+      expect(getThemeDefinition(theme.id)).toMatchObject({ id: theme.id, collection });
+      expect(resolveThemeAppearance(theme.id, false)).toBe("dark");
+    } finally {
+      vi.unstubAllGlobals();
+      invalidateCustomThemes();
+    }
   });
 
   it("canonicalizes explicit writes without migrating untouched themes", () => {

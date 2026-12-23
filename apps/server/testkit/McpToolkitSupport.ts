@@ -12,7 +12,6 @@ import {
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
@@ -37,14 +36,6 @@ import * as ThreadImportService from "../src/orchestration-v2/ThreadImportServic
 import * as ThreadLaunch from "../src/orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../src/orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../src/orchestration-v2/ThreadSearch.ts";
-import * as HandoffGit from "../src/peer/handoff/HandoffGit.ts";
-import * as HandoffImport from "../src/peer/handoff/HandoffImport.ts";
-import * as ThreadHandoff from "../src/peer/handoff/ThreadHandoff.ts";
-import * as PeerForwarding from "../src/peer/PeerForwarding.ts";
-import * as PeerLinkRequests from "../src/peer/PeerLinkRequests.ts";
-import * as PeerLinks from "../src/peer/PeerLinks.ts";
-import * as PeerMcpClient from "../src/peer/PeerMcpClient.ts";
-import * as RemoteDelegation from "../src/peer/RemoteDelegation.ts";
 import * as SqlitePersistence from "../src/persistence/Sqlite.ts";
 import * as ManagedPolicy from "../src/policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../src/processRunner.ts";
@@ -63,7 +54,6 @@ import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../src/scheduledTasks/ScheduledTaskService.ts";
 import * as Scheduler from "../src/scheduling/Scheduler.ts";
 import * as SecretRequests from "../src/secrets/SecretRequests.ts";
-import * as SecretResolver from "../src/secrets/SecretResolver.ts";
 import * as ServerSettings from "../src/serverSettings.ts";
 import * as SourceControlBuiltInDrivers from "../src/sourceControl/builtInDrivers.ts";
 import * as SourceControlProviderRegistry from "../src/sourceControl/SourceControlProviderRegistry.ts";
@@ -93,7 +83,6 @@ const layerTerminalManager = Layer.effect(
 
 const layerFoundation = Layer.mergeAll(
   ManagedPolicy.layerTest(),
-  FeatureFlags.layer,
   ProcessRunner.layer,
   VcsProcess.layer,
   VcsProjectConfig.layer,
@@ -111,7 +100,6 @@ const layerFoundation = Layer.mergeAll(
   PendingUploadOwners.layer,
   ThreadSearch.layer,
   ThreadImportService.layer,
-  SecretResolver.layer,
   Scheduler.layer,
 );
 
@@ -127,10 +115,7 @@ const layerVcsDerived = Layer.mergeAll(
   RepositoryIdentityResolver.layer,
   ProjectFaviconResolver.layer,
   layerTerminalManager,
-  Layer.fresh(HandoffGit.layer),
   SecretRequests.layer,
-  Layer.fresh(PeerForwarding.layer),
-  Layer.fresh(PeerLinkRequests.layer),
 ).pipe(Layer.provideMerge(layerSourceControlDrivers));
 
 const layerProjectAndGit = Layer.mergeAll(
@@ -139,7 +124,6 @@ const layerProjectAndGit = Layer.mergeAll(
   ProjectEnrichmentService.layer,
   SourceControlProviderRegistry.layer,
   ProviderInstallationGate.layer,
-  Layer.fresh(HandoffImport.layer),
 ).pipe(Layer.provideMerge(layerVcsDerived));
 
 const layerWorkspaceServices = Layer.mergeAll(
@@ -152,8 +136,6 @@ const layerWorkspaceServices = Layer.mergeAll(
 const layerProjectOrchestration = Layer.mergeAll(
   ProjectCloneTracker.layer,
   ProjectSetupScriptRunner.layer,
-  Layer.fresh(RemoteDelegation.layer),
-  Layer.fresh(ThreadHandoff.layer),
 ).pipe(
   Layer.provideMerge(ManagedProjectFolders.layer.pipe(Layer.provideMerge(layerWorkspaceServices))),
 );
@@ -240,12 +222,7 @@ export const makeMcpTestBaseLayer = (options?: {
       getDescriptor: Effect.succeed(descriptor),
     }),
   );
-  const layerPeerLinks = PeerMcpClient.layer.pipe(
-    Layer.provideMerge(PeerLinks.layer),
-    Layer.provide(FetchHttpClient.layer),
-  );
   const layerBase = layerMcpToolkitSupport.pipe(
-    Layer.provideMerge(layerPeerLinks),
     Layer.provideMerge(layerEnv),
     Layer.provideMerge(layerThreads),
     Layer.provide(FetchHttpClient.layer),

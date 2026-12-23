@@ -92,7 +92,7 @@ test(
       await screen.getByRole("button", "More actions for Scenario").waitFor({ timeout: 60_000 });
 
       await t3.open(
-        `/issues?selectedEnvironmentId=${localEnvironmentId}&selectedProjectId=${localProjectId}&tracker=github&scope=example/demo&key=42`,
+        `/issues?selectedEnvironmentId=${localEnvironmentId}&selectedProjectId=${localProjectId}&tracker=gitlab&scope=example/demo&key=42`,
       );
       await screen.getByText("Publish the release notes", { exact: true }).waitFor();
       await screen.getByRole("button", "Link to thread", { exact: true }).tap();

@@ -44,20 +44,20 @@ const noSourceControl: PromptLinkSourceControl = {
 describe("parseNewThreadLink", () => {
   it("reads a shared prompt with its optional model", () => {
     expect(
-      parseNewThreadLink("?prompt=Rate+me&provider=Codex&model=gpt-5", noSourceControl),
+      parseNewThreadLink("?prompt=Rate+me&provider=OpenCode&model=gpt-5", noSourceControl),
     ).toEqual({
       ok: true,
       value: {
         kind: "new",
         prompt: { text: "Rate me", hiddenCharacters: 0 },
         repository: null,
-        provider: "codex",
+        provider: "opencode",
         model: "gpt-5",
       },
     });
   });
 
-  it("expands GitHub short forms and reads full URLs as written", () => {
+  it("expands GitLab short forms and reads full URLs as written", () => {
     const seen: Array<string> = [];
     const recording: PromptLinkSourceControl = {
       repository: (url) => (seen.push(url), null),
@@ -75,12 +75,12 @@ describe("parseNewThreadLink", () => {
       parseNewThreadLink(search, recording);
     }
     expect(seen).toEqual([
-      "https://github.com/octocat/Hello-World",
-      "https://github.com/mona_acme/tool",
+      "https://gitlab.com/octocat/Hello-World",
+      "https://gitlab.com/mona_acme/tool",
       "https://bitbucket.org/a/b",
-      "https://github.com/octocat/Hello-World/pull/4",
-      "https://github.com/octocat/Hello-World/pull/4",
-      "https://github.com/mona_acme/tool/pull/42",
+      "https://gitlab.com/octocat/Hello-World/-/merge_requests/4",
+      "https://gitlab.com/octocat/Hello-World/-/merge_requests/4",
+      "https://gitlab.com/mona_acme/tool/-/merge_requests/42",
       "https://bitbucket.org/a/b/pull-requests/4",
     ]);
   });
@@ -94,7 +94,7 @@ describe("parseNewThreadLink", () => {
     expect(parseNewThreadLink(`?prompt=${"x".repeat(8_001)}`, noSourceControl).ok).toBe(false);
     const acceptAll: PromptLinkSourceControl = {
       ...noSourceControl,
-      repository: (url) => ({ host: "github.com", path: "a/b", url }),
+      repository: (url) => ({ host: "gitlab.com", path: "a/b", url }),
     };
     for (const owner of ["_foo", "foo_", "a".repeat(40)]) {
       expect(parseNewThreadLink(`?prompt=x&repo=${owner}/tool`, acceptAll).ok, owner).toBe(false);
@@ -103,9 +103,9 @@ describe("parseNewThreadLink", () => {
 });
 
 describe("promptLinkRepositoryName", () => {
-  it("names a repository off GitHub with its host", () => {
+  it("names a repository off GitLab with its host", () => {
     const repository = (host: string) => ({ host, path: "a/b", url: `https://${host}/a/b` });
-    expect(promptLinkRepositoryName(repository("github.com"))).toBe("a/b");
+    expect(promptLinkRepositoryName(repository("gitlab.com"))).toBe("a/b");
     expect(promptLinkRepositoryName(repository("bitbucket.org"))).toBe("bitbucket.org/a/b");
   });
 });
@@ -134,7 +134,7 @@ describe("link round trips", () => {
       model: "opus",
     });
     const path = promptLinkAppPath(link);
-    expect(path).toBe(new URL(link).pathname + new URL(link).search);
+    expect(path).toBe("/new" + new URL(link).search);
     expect(new URL(link).searchParams.get("repo")).toBe("https://bitbucket.org/pingdotgg/t3code");
     const parsed = parseNewThreadLink(new URL(link).search, {
       ...noSourceControl,
@@ -160,19 +160,40 @@ describe("link round trips", () => {
   it("maps app scheme and hosted links to in-app paths, and nothing else", () => {
     expect(promptLinkAppPath("t3code://new?prompt=hi")).toBe("/new?prompt=hi");
     expect(promptLinkAppPath("t3code-dev://threads/env-1/thread-1")).toBe("/env-1/thread-1");
-    expect(promptLinkAppPath("https://app.t3.codes/env-1/thread-1?prompt=go")).toBe(
-      "/env-1/thread-1?prompt=go",
-    );
-    expect(promptLinkAppPath("https://app.t3.codes/threads/env-1/thread-1")).toBe(
-      "/env-1/thread-1",
-    );
-    expect(promptLinkAppPath("https://app.t3.codes/threads/env-1/thread-1?prompt=go")).toBe(
-      "/env-1/thread-1?prompt=go",
-    );
+    expect(
+      promptLinkAppPath(
+        "https://server.example.test/env-1/thread-1?prompt=go",
+        "https://server.example.test",
+      ),
+    ).toBe("/env-1/thread-1?prompt=go");
+    expect(
+      promptLinkAppPath(
+        "https://server.example.test/threads/env-1/thread-1",
+        "https://server.example.test",
+      ),
+    ).toBe("/env-1/thread-1");
+    expect(
+      promptLinkAppPath(
+        "https://server.example.test/threads/env-1/thread-1?prompt=go",
+        "https://server.example.test",
+      ),
+    ).toBe("/env-1/thread-1?prompt=go");
     // The web app's own thread route, reloaded, is no link.
-    expect(promptLinkAppPath("https://app.t3.codes/env-1/thread-1")).toBeNull();
-    expect(promptLinkAppPath("https://app.t3.codes/threads/env-1")).toBeNull();
-    expect(promptLinkAppPath("https://app.t3.codes/settings/general")).toBeNull();
+    expect(
+      promptLinkAppPath(
+        "https://server.example.test/env-1/thread-1",
+        "https://server.example.test",
+      ),
+    ).toBeNull();
+    expect(
+      promptLinkAppPath("https://server.example.test/threads/env-1", "https://server.example.test"),
+    ).toBeNull();
+    expect(
+      promptLinkAppPath(
+        "https://server.example.test/settings/general",
+        "https://server.example.test",
+      ),
+    ).toBeNull();
     expect(promptLinkAppPath("https://evil.test/new?prompt=hi")).toBeNull();
     expect(promptLinkAppPath("t3code://app/index.html")).toBeNull();
   });
@@ -181,8 +202,15 @@ describe("link round trips", () => {
     const canParse = URL.canParse;
     Reflect.deleteProperty(URL, "canParse");
     try {
-      expect(promptLinkAppPath("https://app.t3.codes/new?prompt=hi")).toBe("/new?prompt=hi");
-      expect(promptLinkAppPath("https://app.t3.codes/")).toBeNull();
+      expect(
+        promptLinkAppPath(
+          "https://server.example.test/new?prompt=hi",
+          "https://server.example.test",
+        ),
+      ).toBe("/new?prompt=hi");
+      expect(
+        promptLinkAppPath("https://server.example.test/", "https://server.example.test"),
+      ).toBeNull();
       expect(promptLinkAppPath("not a url")).toBeNull();
     } finally {
       URL.canParse = canParse;

@@ -18,14 +18,14 @@ function entry(
   labels: ReadonlyArray<string> = [],
 ): PullRequestListEntry {
   return {
-    provider: SourceControlProviderKind.make("github"),
-    host: "github.com",
+    provider: SourceControlProviderKind.make("gitlab"),
+    host: "gitlab.com",
     projectId: ProjectId.make("project"),
     projectTitle: "code",
     repository: "t3/code",
     number,
     title: `PR ${number}`,
-    url: `https://github.com/t3/code/pull/${number}`,
+    url: `https://gitlab.com/t3/code/-/merge_requests/${number}`,
     author: null,
     headBranch: "feature",
     baseBranch: "main",

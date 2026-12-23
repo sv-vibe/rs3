@@ -126,31 +126,11 @@ export type UsageLimitSourceSnapshot = typeof UsageLimitSourceSnapshot.Type;
 export const UsageLimitSourceSnapshots = ForwardCompatibleArray(UsageLimitSourceSnapshot);
 export type UsageLimitSourceSnapshots = typeof UsageLimitSourceSnapshots.Type;
 
-export const UsageLimitSourceConsumeResetCreditInput = Schema.Struct({
-  sourceId: UsageLimitSourceId,
-  accountId: TrimmedNonEmptyString,
-  creditId: TrimmedNonEmptyString,
-});
-export type UsageLimitSourceConsumeResetCreditInput =
-  typeof UsageLimitSourceConsumeResetCreditInput.Type;
-
-export const ProviderConsumeResetCreditInput = Schema.Union([
-  Schema.Struct({
+export const ProviderConsumeResetCreditInput = Schema.Struct({
     instanceId: ProviderInstanceId,
     creditId: Schema.optional(TrimmedNonEmptyString),
-  }),
-  UsageLimitSourceConsumeResetCreditInput,
-]);
+});
 export type ProviderConsumeResetCreditInput = typeof ProviderConsumeResetCreditInput.Type;
-
-export class UsageLimitSourceError extends Schema.TaggedError<UsageLimitSourceError>()(
-  "UsageLimitSourceError",
-  { detail: Schema.String },
-) {
-  override get message(): string {
-    return this.detail;
-  }
-}
 
 export const ProviderConsumeResetCreditOutcome = Schema.Literals([
   "reset",

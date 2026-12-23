@@ -88,7 +88,6 @@ const DOCUMENT_CHIP_KINDS: Readonly<Record<string, ContextChipAccentKind>> = {
   "t3-file-icon-word": "doc-word",
   "t3-file-icon-spreadsheet": "doc-spreadsheet",
   "t3-file-icon-slides": "doc-slides",
-  "t3-file-icon-epub": "doc-epub",
 };
 
 export function documentChipKindForFileName(fileName: string) {

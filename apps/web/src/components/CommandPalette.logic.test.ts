@@ -57,7 +57,7 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
     environmentId: LOCAL_ENVIRONMENT_ID,
     projectId: PROJECT_ID,
     title: "Thread",
-    modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+    modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
     runtimeMode: "full-access",
     interactionMode: "default",
     runtime: null,
@@ -352,7 +352,7 @@ describe("buildThreadActionItems", () => {
   });
 });
 
-it.each(["#10839", "https://github.com/pingdotgg/t3code/pull/10839"])(
+it.each(["#10839", "https://gitlab.com/pingdotgg/t3code/-/merge_requests/10839"])(
   "finds linked threads from PR query %s",
   (query) => {
     const items = buildThreadActionItems({
@@ -361,10 +361,10 @@ it.each(["#10839", "https://github.com/pingdotgg/t3code/pull/10839"])(
           title: "Implementation",
           pullRequests: [
             {
-              host: "github.com",
+              host: "gitlab.com",
               repository: "pingdotgg/t3code",
               number: 10839,
-              url: "https://github.com/pingdotgg/t3code/pull/10839",
+              url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/10839",
               source: "manual",
               linkedAt: "2026-09-08T00:00:00Z",
               snapshot: null,

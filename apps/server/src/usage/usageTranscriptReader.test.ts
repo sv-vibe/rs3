@@ -27,7 +27,7 @@ afterEach(async () => {
   await NodeFSP.rm(dir, { recursive: true, force: true });
 });
 
-function claudeLine(id: number, outputTokens: number): string {
+function simpleLine(id: number, outputTokens: number): string {
   return `${JSON.stringify({
     type: "assistant",
     timestamp: "2026-08-01T10:00:00Z",
@@ -41,15 +41,15 @@ function claudeLine(id: number, outputTokens: number): string {
   })}\n`;
 }
 
-function codexMetaLine(): string {
+function statefulMetaLine(): string {
   return `${JSON.stringify({
     type: "session_meta",
     timestamp: "2026-08-01T10:00:00Z",
-    payload: { type: "session_meta", id: "codex-session-1" },
+    payload: { type: "session_meta", id: "stateful-session-1" },
   })}\n`;
 }
 
-function codexModelLine(model: string): string {
+function statefulModelLine(model: string): string {
   return `${JSON.stringify({
     type: "turn_context",
     timestamp: "2026-08-01T10:00:01Z",
@@ -57,15 +57,7 @@ function codexModelLine(model: string): string {
   })}\n`;
 }
 
-function codexTierLine(serviceTier: string): string {
-  return `${JSON.stringify({
-    type: "event_msg",
-    timestamp: "2026-08-01T10:00:01Z",
-    payload: { type: "thread_settings_applied", thread_settings: { service_tier: serviceTier } },
-  })}\n`;
-}
-
-function codexUsageLine(outputTokens: number, secondsOffset: number): string {
+function statefulUsageLine(outputTokens: number, secondsOffset: number): string {
   return `${JSON.stringify({
     type: "event_msg",
     timestamp: `2026-08-01T10:00:${String(secondsOffset).padStart(2, "0")}Z`,
@@ -83,9 +75,9 @@ describe("compressed transcripts", () => {
     const plain = NodePath.join(dir, "active.jsonl");
     const compressed = NodePath.join(nested, "archived.jsonl.zst");
     const old = NodePath.join(nested, "old.jsonl.zst");
-    await NodeFSP.writeFile(plain, claudeLine(1, 5));
-    await NodeFSP.writeFile(compressed, NodeZlib.zstdCompressSync(claudeLine(2, 7)));
-    await NodeFSP.writeFile(old, NodeZlib.zstdCompressSync(claudeLine(3, 11)));
+    await NodeFSP.writeFile(plain, simpleLine(1, 5));
+    await NodeFSP.writeFile(compressed, NodeZlib.zstdCompressSync(simpleLine(2, 7)));
+    await NodeFSP.writeFile(old, NodeZlib.zstdCompressSync(simpleLine(3, 11)));
     await NodeFSP.writeFile(NodePath.join(nested, "unrelated.zst"), "ignored");
     await NodeFSP.writeFile(NodePath.join(nested, "partial.jsonl.zst.tmp"), "ignored");
     await NodeFSP.utimes(old, 1, 1);
@@ -105,8 +97,8 @@ describe("compressed transcripts", () => {
     await NodeFSP.mkdir(NodePath.join(root, "-real-project"), { recursive: true });
     await NodeFSP.mkdir(moved, { recursive: true });
     const real = NodePath.join(root, "-real-project", "a.jsonl");
-    await NodeFSP.writeFile(real, claudeLine(1, 5));
-    await NodeFSP.writeFile(NodePath.join(moved, "b.jsonl"), claudeLine(2, 7));
+    await NodeFSP.writeFile(real, simpleLine(1, 5));
+    await NodeFSP.writeFile(NodePath.join(moved, "b.jsonl"), simpleLine(2, 7));
     await NodeFSP.symlink(moved, NodePath.join(root, "-moved-project"), "dir");
 
     const listed = await listTranscriptFiles([root], 0);
@@ -121,7 +113,7 @@ describe("compressed transcripts", () => {
     const moved = NodePath.join(dir, "elsewhere", "-moved-project");
     await NodeFSP.mkdir(root, { recursive: true });
     await NodeFSP.mkdir(moved, { recursive: true });
-    await NodeFSP.writeFile(NodePath.join(moved, "b.jsonl"), claudeLine(2, 7));
+    await NodeFSP.writeFile(NodePath.join(moved, "b.jsonl"), simpleLine(2, 7));
     await NodeFSP.symlink(moved, NodePath.join(root, "-a"), "dir");
     await NodeFSP.symlink(moved, NodePath.join(root, "-b"), "dir");
     await NodeFSP.symlink(root, NodePath.join(moved, "loop"), "dir");
@@ -139,7 +131,7 @@ describe("compressed transcripts", () => {
     const archived = NodePath.join(dir, "archived_sessions");
     await NodeFSP.mkdir(sessions, { recursive: true });
     await NodeFSP.mkdir(archived, { recursive: true });
-    await NodeFSP.writeFile(NodePath.join(archived, "one.jsonl"), claudeLine(1, 5));
+    await NodeFSP.writeFile(NodePath.join(archived, "one.jsonl"), simpleLine(1, 5));
     await NodeFSP.symlink(archived, NodePath.join(sessions, "archive"), "dir");
 
     const listed = await listTranscriptFiles([sessions, archived], 0);
@@ -150,21 +142,20 @@ describe("compressed transcripts", () => {
   });
 
   it.each([{ parser: "native", streamingThresholdBytes: undefined }])(
-    "matches plain Codex records and unfinished tails through long lines ($parser)",
+    "matches plain stateful records and unfinished tails through long lines ($parser)",
     async ({ streamingThresholdBytes }) => {
       const plain = NodePath.join(dir, "rollout.jsonl");
       const compressed = plain + ".zst";
-      const large = codexUsageLine(9, 5).replace(
+      const large = statefulUsageLine(9, 5).replace(
         '"payload":',
         '"padding":' + JSON.stringify("日本語 é".repeat(128 * 1024)) + ',"payload":',
       );
       const content =
-        codexMetaLine() +
-        codexModelLine("gpt-6-astra") +
-        codexTierLine("ultrafast") +
+        statefulMetaLine() +
+        statefulModelLine("gpt-6-astra") +
         large +
-        codexUsageLine(13, 6).replace('"output_tokens":13', '"output_tokens":"invalid"') +
-        codexUsageLine(21, 8).trimEnd();
+        statefulUsageLine(13, 6).replace('"output_tokens":13', '"output_tokens":"invalid"') +
+        statefulUsageLine(21, 8).trimEnd();
       await NodeFSP.writeFile(plain, content);
       // Two data frames around a skippable one, as an appending writer leaves them.
       const split = content.indexOf(large) + 1024;
@@ -180,10 +171,10 @@ describe("compressed transcripts", () => {
 
       const options =
         streamingThresholdBytes === undefined ? undefined : { streamingThresholdBytes };
-      const expected = await readTranscriptRecords(plain, TEST_FORMATS.codex, undefined, options);
+      const expected = await readTranscriptRecords(plain, TEST_FORMATS.stateful, undefined, options);
       const actual = await readTranscriptRecords(
         compressed,
-        TEST_FORMATS.codex,
+        TEST_FORMATS.stateful,
         undefined,
         options,
       );
@@ -195,7 +186,6 @@ describe("compressed transcripts", () => {
       assert.deepStrictEqual(actual.tailRecords, expected.tailRecords);
       assert.strictEqual(expected.malformedRecords.length, 1);
       assert.deepStrictEqual(actual.malformedRecords, expected.malformedRecords);
-      assert.strictEqual(actual.records[0]?.speed, "ultrafast");
       assert.isFalse(actual.resumed);
       assert.strictEqual(actual.position.resumeOffset, 0);
     },
@@ -203,12 +193,12 @@ describe("compressed transcripts", () => {
 });
 
 describe("incomplete compressed transcripts", () => {
-  const first = NodeZlib.zstdCompressSync(claudeLine(1, 5));
+  const first = NodeZlib.zstdCompressSync(simpleLine(1, 5));
   // Random padding keeps the frame large enough to decode output before a late cut.
   const second = NodeZlib.zstdCompressSync(
     JSON.stringify({ padding: NodeCrypto.randomBytes(256 * 1024).toString("base64") }) +
       "\n" +
-      claudeLine(2, 7),
+      simpleLine(2, 7),
   );
   const archive = Buffer.concat([first, second]);
 
@@ -227,14 +217,14 @@ describe("incomplete compressed transcripts", () => {
     const filePath = NodePath.join(dir, "archived.jsonl.zst");
     await NodeFSP.writeFile(filePath, bytes);
 
-    assert.isNull(await readTranscriptRecords(filePath, TEST_FORMATS.claude));
+    assert.isNull(await readTranscriptRecords(filePath, TEST_FORMATS.simple));
   });
 
   it("reads a complete frame of empty content as no usage", async () => {
     const filePath = NodePath.join(dir, "archived.jsonl.zst");
     await NodeFSP.writeFile(filePath, NodeZlib.zstdCompressSync(Buffer.alloc(0)));
 
-    const result = await readTranscriptRecords(filePath, TEST_FORMATS.claude);
+    const result = await readTranscriptRecords(filePath, TEST_FORMATS.simple);
     assert.deepStrictEqual(result?.records, []);
     assert.deepStrictEqual(result?.tailRecords, []);
   });
@@ -242,7 +232,7 @@ describe("incomplete compressed transcripts", () => {
 
 describe("usage marker gate", () => {
   it("admits exactly the lines holding a marker across gate branches", async () => {
-    const markers = TEST_FORMATS.codex.usageMarkers;
+    const markers = TEST_FORMATS.stateful.usageMarkers;
     const dense = JSON.stringify({ output: '{"a":"b","c":"d"}'.repeat(64) });
     const lines = [
       Buffer.from(dense),
@@ -255,14 +245,14 @@ describe("usage marker gate", () => {
       Buffer.concat([Buffer.from(`${dense}日本語`), Buffer.from([0xff, 0xc3]), Buffer.from('"_')]),
       Buffer.from('short "token_count"'),
       Buffer.from('short "token_coun'),
-      Buffer.from(codexUsageLine(9, 5).trimEnd().replace("{", `{"pad":${dense},`)),
+      Buffer.from(statefulUsageLine(9, 5).trimEnd().replace("{", `{"pad":${dense},`)),
     ];
     const admitted: string[] = [];
     const format = {
-      ...TEST_FORMATS.codex,
+      ...TEST_FORMATS.stateful,
       parseLine: (line: string, state: unknown) => {
         admitted.push(line);
-        return TEST_FORMATS.codex.parseLine(line, state);
+        return TEST_FORMATS.stateful.parseLine(line, state);
       },
     };
     const path = NodePath.join(dir, "gate.jsonl");
@@ -281,58 +271,57 @@ describe("usage marker gate", () => {
 describe("readTranscriptRecords resume", () => {
   it("parses only appended lines when resuming a grown file", async () => {
     const path = NodePath.join(dir, "claude.jsonl");
-    await NodeFSP.writeFile(path, claudeLine(1, 5) + claudeLine(2, 7));
-    const first = await readTranscriptRecords(path, TEST_FORMATS.claude);
+    await NodeFSP.writeFile(path, simpleLine(1, 5) + simpleLine(2, 7));
+    const first = await readTranscriptRecords(path, TEST_FORMATS.simple);
     assert.isNotNull(first);
     assert.strictEqual(first.records.length, 2);
     assert.isFalse(first.resumed);
     assert.deepStrictEqual(first.malformedRecords, []);
 
-    await NodeFSP.appendFile(path, claudeLine(3, 11));
-    const second = await readTranscriptRecords(path, TEST_FORMATS.claude, first.position);
+    await NodeFSP.appendFile(path, simpleLine(3, 11));
+    const second = await readTranscriptRecords(path, TEST_FORMATS.simple, first.position);
     assert.isNotNull(second);
     assert.isTrue(second.resumed);
     assert.strictEqual(second.records.length, 1);
     assert.strictEqual(second.records[0]?.totals.outputTokens, 11);
 
-    const full = await readTranscriptRecords(path, TEST_FORMATS.claude);
+    const full = await readTranscriptRecords(path, TEST_FORMATS.simple);
     assert.isNotNull(full);
     assert.deepStrictEqual([...first.records, ...second.records], [...full.records]);
   });
 
-  it("carries the Codex reducer state across the resume boundary", async () => {
+  it("carries the stateful reducer state across the resume boundary", async () => {
     const path = NodePath.join(dir, "rollout.jsonl");
     await NodeFSP.writeFile(
       path,
-      codexMetaLine() + codexModelLine("gpt-5.2-codex") + codexTierLine("ultrafast"),
+      statefulMetaLine() + statefulModelLine("gpt-5.2-stateful"),
     );
-    const first = await readTranscriptRecords(path, TEST_FORMATS.codex);
+    const first = await readTranscriptRecords(path, TEST_FORMATS.stateful);
     assert.isNotNull(first);
     assert.strictEqual(first.records.length, 0);
 
-    await NodeFSP.appendFile(path, codexUsageLine(9, 5));
-    const second = await readTranscriptRecords(path, TEST_FORMATS.codex, first.position);
+    await NodeFSP.appendFile(path, statefulUsageLine(9, 5));
+    const second = await readTranscriptRecords(path, TEST_FORMATS.stateful, first.position);
     assert.isNotNull(second);
     assert.isTrue(second.resumed);
     assert.strictEqual(second.records.length, 1);
-    assert.strictEqual(second.records[0]?.model, "gpt-5.2-codex");
-    assert.strictEqual(second.records[0]?.speed, "ultrafast");
-    assert.strictEqual(second.records[0]?.sessionId, "codex-session-1");
+    assert.strictEqual(second.records[0]?.model, "gpt-5.2-stateful");
+    assert.strictEqual(second.records[0]?.sessionId, "stateful-session-1");
   });
 
-  it("suppresses a Codex duplicate usage event that straddles the boundary", async () => {
+  it("suppresses a stateful duplicate usage event that straddles the boundary", async () => {
     const path = NodePath.join(dir, "rollout.jsonl");
     await NodeFSP.writeFile(
       path,
-      codexMetaLine() + codexModelLine("gpt-5.2-codex") + codexUsageLine(9, 5),
+      statefulMetaLine() + statefulModelLine("gpt-5.2-stateful") + statefulUsageLine(9, 5),
     );
-    const first = await readTranscriptRecords(path, TEST_FORMATS.codex);
+    const first = await readTranscriptRecords(path, TEST_FORMATS.stateful);
     assert.isNotNull(first);
     assert.strictEqual(first.records.length, 1);
 
-    // Codex duplicates token_count at stream boundaries, including after resume points.
-    await NodeFSP.appendFile(path, codexUsageLine(9, 5) + codexUsageLine(21, 8));
-    const second = await readTranscriptRecords(path, TEST_FORMATS.codex, first.position);
+    // stateful duplicates token_count at stream boundaries, including after resume points.
+    await NodeFSP.appendFile(path, statefulUsageLine(9, 5) + statefulUsageLine(21, 8));
+    const second = await readTranscriptRecords(path, TEST_FORMATS.stateful, first.position);
     assert.isNotNull(second);
     assert.isTrue(second.resumed);
     assert.deepStrictEqual(
@@ -343,16 +332,16 @@ describe("readTranscriptRecords resume", () => {
 
   it("defers an unterminated trailing line to tailRecords, then consumes it once terminated", async () => {
     const path = NodePath.join(dir, "claude.jsonl");
-    const unterminated = claudeLine(2, 7).trimEnd();
-    await NodeFSP.writeFile(path, claudeLine(1, 5) + unterminated);
-    const first = await readTranscriptRecords(path, TEST_FORMATS.claude);
+    const unterminated = simpleLine(2, 7).trimEnd();
+    await NodeFSP.writeFile(path, simpleLine(1, 5) + unterminated);
+    const first = await readTranscriptRecords(path, TEST_FORMATS.simple);
     assert.isNotNull(first);
     assert.strictEqual(first.records.length, 1);
     assert.strictEqual(first.tailRecords.length, 1);
     assert.strictEqual(first.tailRecords[0]?.totals.outputTokens, 7);
 
-    await NodeFSP.appendFile(path, `\n${claudeLine(3, 11)}`);
-    const second = await readTranscriptRecords(path, TEST_FORMATS.claude, first.position);
+    await NodeFSP.appendFile(path, `\n${simpleLine(3, 11)}`);
+    const second = await readTranscriptRecords(path, TEST_FORMATS.simple, first.position);
     assert.isNotNull(second);
     assert.isTrue(second.resumed);
     assert.deepStrictEqual(
@@ -364,12 +353,12 @@ describe("readTranscriptRecords resume", () => {
 
   it("re-parses from the start when the guard bytes no longer match", async () => {
     const path = NodePath.join(dir, "claude.jsonl");
-    await NodeFSP.writeFile(path, claudeLine(1, 5));
-    const first = await readTranscriptRecords(path, TEST_FORMATS.claude);
+    await NodeFSP.writeFile(path, simpleLine(1, 5));
+    const first = await readTranscriptRecords(path, TEST_FORMATS.simple);
     assert.isNotNull(first);
 
-    await NodeFSP.writeFile(path, claudeLine(4, 13) + claudeLine(5, 17));
-    const second = await readTranscriptRecords(path, TEST_FORMATS.claude, first.position);
+    await NodeFSP.writeFile(path, simpleLine(4, 13) + simpleLine(5, 17));
+    const second = await readTranscriptRecords(path, TEST_FORMATS.simple, first.position);
     assert.isNotNull(second);
     assert.isFalse(second.resumed);
     assert.deepStrictEqual(
@@ -392,9 +381,9 @@ describe("readTranscriptRecords resume", () => {
         usage: { input_tokens: 10, output_tokens: 42 },
       },
     })}\n`;
-    await NodeFSP.writeFile(path, bigLine + claudeLine(2, 7));
+    await NodeFSP.writeFile(path, bigLine + simpleLine(2, 7));
 
-    const parsed = await readTranscriptRecords(path, TEST_FORMATS.claude);
+    const parsed = await readTranscriptRecords(path, TEST_FORMATS.simple);
     assert.isNotNull(parsed);
     assert.deepStrictEqual(
       parsed.records.map((record) => record.totals.outputTokens),

@@ -129,12 +129,12 @@ const LOCAL_ORIGIN_HOST = Host.define("local-origin", {
 
 const ACTION_REFERENCE: PullRequestRef = {
   projectId: ProjectId.make("project-1"),
-  host: "github.example.com",
+  host: "gitlab.example.com",
   repository: "acme/web",
   number: 1,
 };
 
-const GITHUB_PROVIDER = SourceControlProviderKind.make("github");
+const GITLAB_PROVIDER = SourceControlProviderKind.make("gitlab");
 const DEFAULT_ACTIONS = ["merge", "close", "reopen", "ready", "draft"] as const;
 const DEFAULT_VERDICTS = ["comment", "approve", "request-changes"] as const;
 const BASE_PR_FIELDS = {
@@ -142,13 +142,13 @@ const BASE_PR_FIELDS = {
   repository: ACTION_REFERENCE.repository,
   number: ACTION_REFERENCE.number,
   title: "Ship it",
-  url: "https://github.example.com/acme/web/pull/1",
+  url: "https://gitlab.example.com/acme/web/-/merge_requests/1",
   state: "open" as const,
   isDraft: false,
   updatedAt: "2026-10-27T09:00:00Z",
   observedAt: 100,
 };
-const BASE_BRANCHES = { provider: GITHUB_PROVIDER, headBranch: "feature", baseBranch: "main" };
+const BASE_BRANCHES = { provider: GITLAB_PROVIDER, headBranch: "feature", baseBranch: "main" };
 
 const makeSummary = (overrides: Partial<PullRequestSummary> = {}): PullRequestSummary => ({
   ...BASE_BRANCHES,
@@ -206,7 +206,7 @@ const makePreview = (overrides: Partial<PullRequestPreview> = {}): PullRequestPr
 const makeListEntry = (overrides: Partial<PullRequestListEntry> = {}): PullRequestListEntry => ({
   ...BASE_BRANCHES,
   ...BASE_PR_FIELDS,
-  host: ACTION_REFERENCE.host ?? "github.example.com",
+  host: ACTION_REFERENCE.host ?? "gitlab.example.com",
   projectTitle: "Web",
   author: null,
   mergeability: "unknown",
@@ -221,7 +221,7 @@ const makeListEntry = (overrides: Partial<PullRequestListEntry> = {}): PullReque
 const makeStack = (overrides: Partial<PullRequestStack> = {}): PullRequestStack => ({
   id: "stack-1",
   number: 1,
-  url: "https://github.example.com/acme/web/pull/1",
+  url: "https://gitlab.example.com/acme/web/-/merge_requests/1",
   base: "main",
   layers: [{ number: 1, headBranch: "feature", state: "open" }],
   ...overrides,
@@ -300,8 +300,8 @@ const awaitSubCount = (
 
 const defaultHostConfig = (traceLabel: string) => {
   const routingIdentity: PullRequestRoutingIdentityResult = {
-    host: "github.com",
-    provider: GITHUB_PROVIDER,
+    host: "gitlab.com",
+    provider: GITLAB_PROVIDER,
     viewer: "maria-rcks",
     accountId: "123",
   };
@@ -747,7 +747,7 @@ const installHostHandlers = (host: FakeHost, sim: HostSim, trace: StoryTrace) =>
             repository: cfg.crossRepo.repository,
             number: 9,
             title: cfg.crossRepo.previewTitle ?? "External OSS PR",
-            url: cfg.crossRepo.previewUrl ?? "https://github.example.com/external/oss/pull/9",
+            url: cfg.crossRepo.previewUrl ?? "https://gitlab.example.com/external/oss/-/merge_requests/9",
           })
         : cfg.incrementObservedAtOnRead
           ? { ...cfg.preview, observedAt: (cfg.preview.observedAt ?? 0) + sim.counts.totalReads }

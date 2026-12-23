@@ -66,7 +66,6 @@ import type {
 } from "@t3tools/client-runtime/connection";
 import {
   executeAtomQuery,
-  isAtomCommandInterrupted,
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
@@ -80,8 +79,6 @@ import {
   detectPastedSecrets,
   pastedSecretReference,
   pastedSecretReferenceFiles,
-  secretRequestFailureMessage,
-  type PastedSecretSource,
 } from "@t3tools/client-runtime/secret-request";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isTriggerAtPromptStart, serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
@@ -93,7 +90,7 @@ import {
 } from "./folderDrop";
 import { wslImagePasteReader } from "./composerFocusRedirect";
 import { splitTransferredFiles } from "./workspaceFileDrop";
-import { createModelSelection, normalizeModelSlug } from "@t3tools/shared/model";
+import { createModelSelection } from "@t3tools/shared/model";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import {
   lazy,
@@ -124,7 +121,7 @@ import {
   replaceTextRange,
 } from "../../composer-logic";
 import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
-import { deriveComposerSendState, getAntigravitySendBlockReason } from "../ChatView.logic";
+import { deriveComposerSendState } from "../ChatView.logic";
 import { threadHasStarted } from "../../lib/chatThreadActions";
 import {
   dataTransferHasComposerMention,
@@ -237,7 +234,6 @@ import { rememberCopiedComposerAttachments } from "~/lib/copiedComposerAttachmen
 import { useThreadContextDrop, threadContextDropTargetProps } from "./threadContextDrag";
 import { droppedThreadContextRecord } from "./threadContextDrop.logic";
 import { readThreadShell } from "~/state/entities";
-import { useLinkedEnvironments } from "~/state/peerLinks";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import type {
   ComposerContextRecord,
@@ -317,7 +313,6 @@ import {
   type ComposerDispatchMode,
   type ForkLatest,
 } from "@t3tools/client-runtime/state/composer-dispatch";
-import { parseCodexFeedbackCommand } from "@t3tools/client-runtime/state/threads";
 import {
   providerSkillHasFile,
   providerSkillInstructions,
@@ -1213,19 +1208,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? undefined
       : clampManagedRuntimeMode(managedPolicy, compatibleRuntimeMode, compatibleRuntimeModes);
 
-  const providerSendBlockReason = getAntigravitySendBlockReason(
-    selectedProviderEntry?.snapshot,
-    selectedModel,
-    m,
-  );
   const sendDisabledReason =
     externalSendDisabledReason ??
     (multipleModelSelections?.length === 0 ? gt`Select at least one model.` : null) ??
     (activePendingProgress
       ? attachmentBlockReason
-      : (attachmentBlockReason ??
-        runtimeModeCeilingDenial ??
-        (multipleModelSelections === null ? providerSendBlockReason : null)));
+      : (attachmentBlockReason ?? runtimeModeCeilingDenial ?? null));
   const isSendDisabled = sendDisabledReason !== null;
   const selectedProviderStatus = selectedProviderEntry?.snapshot ?? null;
   const selectedProviderSkills = selectedProviderStatus
@@ -1262,13 +1250,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ),
     );
   }
-
-  const selectedModelForPickerWithCustomFallback = (() => {
-    const currentOptions = modelOptionsByInstance.get(selectedInstanceId) ?? [];
-    return currentOptions.some((option) => option.slug === selectedModelForPicker)
-      ? selectedModelForPicker
-      : (normalizeModelSlug(selectedModelForPicker, selectedProvider) ?? selectedModelForPicker);
-  })();
 
   const [composerCursor, setComposerCursor] = useState(() => {
     const value = isLiteralPendingAnswer ? (activePendingProgress?.customAnswer ?? prompt) : prompt;
@@ -1418,7 +1399,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerDraft.persistedAttachments.length === 0 &&
     composerTerminalContexts.length === 0 &&
     composerReviewComments.length === 0;
-  const linkedEnvironments = useLinkedEnvironments(environmentId);
   const {
     items: composerMenuItems,
     isLoading: isComposerMenuLoading,
@@ -1426,7 +1406,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   } = useComposerMenuItems({
     composerTrigger,
     environmentId,
-    linkedEnvironments,
     gitCwd,
     activeThreadId,
     pullRequestProjectId,
@@ -1448,7 +1427,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedProviderSlashCommands,
     showSkillsInSlashMenu: settings.showSkillsInSlashMenu,
     workspaceSkillsScanning,
-    questionAttachmentTarget,
     modelMentions: { instanceEntries: providerInstanceEntries, modelOptionsByInstance },
   });
 
@@ -1671,7 +1649,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     importContextFragmentStable,
   } = useComposerContextImport({
     environmentId,
-    linkedEnvironments,
     activeThread,
     activeThreadId,
     composerDraftTarget,
@@ -2849,7 +2826,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     toggleStashMenuStable,
   } = useComposerStash({
     environmentId,
-    linkedEnvironments,
     composerDraftTarget,
     promptRef,
     readAttachmentDraft: () => ({
@@ -2963,7 +2939,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         selectedModelSelection={selectedModelSelection}
         onProviderModelSelect={onProviderModelSelect}
         activeThreadModelSelection={activeThreadModelSelection}
-        selectedModelForPickerWithCustomFallback={selectedModelForPickerWithCustomFallback}
+        selectedModelForPickerWithCustomFallback={selectedModelForPicker}
         lockedProvider={lockedProvider}
         lockedContinuationGroupKey={lockedContinuationGroupKey}
         providerInstanceEntries={providerInstanceEntries}
@@ -2987,7 +2963,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerReviewComments.length === 0 &&
     composerThreadContexts.length === 0 &&
     composerEnvironmentContexts.length === 0;
-  const codexFeedbackOffered = selectedProvider === "codex" && multipleModelSelections === null;
   const commandRunsLocally = composerRunsDraftLocally({
     text: prompt,
     commandText: composerSendState.trimmedPrompt,
@@ -2995,7 +2970,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     sideChat: props.sideChatAvailable === true || (props.sideChatDisabledReason ?? null) !== null,
     usageLimits:
       props.onUsageLimitsCommand !== undefined && !composerDraftHasNonPromptContent(composerDraft),
-    codexFeedback: codexFeedbackOffered,
     fork:
       !isEditingQueuedMessage &&
       pendingApprovals.length === 0 &&
@@ -3003,12 +2977,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       !composerDraftHasNonPromptContent(composerDraft),
     freshSession: props.onFreshSession !== undefined,
   });
-  // `/feedback` runs with a pending reply too, which then stays in the bar.
-  const feedbackRunsLocally =
-    codexFeedbackOffered &&
-    holdsNoAttachedContext &&
-    parseCodexFeedbackCommand(composerSendState.trimmedPrompt) !== null;
-  const draftRunsLocally = commandRunsLocally || feedbackRunsLocally;
+  const draftRunsLocally = commandRunsLocally;
   const replyBannerItems: readonly ComposerBannerStackItem[] = replyTo
     ? [
         {
@@ -3584,10 +3553,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         const threadId = activeThreadId ?? routeThreadRef.threadId;
         const result = await storeKey({
           environmentId,
-          input:
-            key.reference === undefined
-              ? { threadId, value: key.value }
-              : { threadId, reference: key.reference },
+          input: { threadId, value: key.value },
         });
         if (
           !composerMountedRef.current ||
@@ -3602,10 +3568,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           toastManager.add({
             type: "error",
             title: gt`Could not secure all keys. Try again.`,
-            // A provider read can fail for a reason the user can fix, like a locked vault.
-            ...(key.reference !== undefined && !isAtomCommandInterrupted(result)
-              ? { description: secretRequestFailureMessage(squashAtomCommandFailure(result), m) }
-              : {}),
           });
           break;
         }
@@ -3660,17 +3622,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     startAddingSecret(readLiveComposerSelection().start),
   );
   // An explicitly added key is secured right away, with any keys already waiting beside it.
-  const addSecret = (name: string, secret: PastedSecretSource) => {
+  const addSecret = (name: string, value: string) => {
     const insertAt = addingSecret?.insertAt;
-    const key =
-      "value" in secret
-        ? { name, value: secret.value, text: secret.value }
-        : {
-            name,
-            value: secret.reference.reference,
-            text: secret.reference.reference,
-            reference: secret.reference,
-          };
+    const key = { name, value, text: value };
     setPendingKeys((current) => appendPendingKeys(current, [key]));
     secureKeys(getPendingKeys(attachmentTargetKey), insertAt);
   };
@@ -3903,9 +3857,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   useThreadContextDrop(composerFormRef, environmentId, attachmentTargetKey, (refs, isActive) => {
     const records = refs.flatMap((ref) => {
-      // The agent reads a linked machine's thread itself, like the `@` picker's; any other
-      // machine's comes in as its transcript.
-      if (ref.environmentId !== environmentId && !linkedEnvironments.has(ref.environmentId)) {
+      // A thread from another environment is attached as a transcript.
+      if (ref.environmentId !== environmentId) {
         void importDroppedThread(
           ref,
           () => isActive() && attachmentTargetKeyRef.current === attachmentTargetKey,
@@ -4293,9 +4246,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   : selection,
               )
             : null,
-        providerAvailable:
-          multipleModelSelections !== null ||
-          (!noProviderAvailable && providerSendBlockReason === null),
+        providerAvailable: multipleModelSelections !== null || !noProviderAvailable,
         selectedProvider,
         selectedModel,
         selectedProviderModels,
@@ -4379,7 +4330,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       setMultipleModelSelections,
       routeKind,
       noProviderAvailable,
-      providerSendBlockReason,
       selectedPromptEffort,
       selectedProvider,
       selectedProviderModels,
@@ -4994,7 +4944,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       {composerForm}
       {addingSecret ? (
         <AddSecretDialog
-          environmentId={environmentId}
           takenNames={addingSecret.takenNames}
           onAdd={addSecret}
           close={() => setAddingSecret(null)}

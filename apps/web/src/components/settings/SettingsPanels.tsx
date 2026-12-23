@@ -1,6 +1,3 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-
-import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
 import { SidebarNavigationSettings } from "./SidebarNavigationSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
@@ -11,12 +8,10 @@ import {
 } from "../../hooks/useResizeImageAttachments";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { CheckIcon } from "lucide-react";
-import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import {
-  AgentFeedbackMode,
-  type DesktopUpdateChannel,
   IDLE_COMPACTION_MODES,
   type IdleCompactionMode,
   globalIdleCompaction,
@@ -35,31 +30,16 @@ import {
   ScreenReaderAnnouncements,
   ToolCallVisibility,
 } from "@t3tools/contracts/settings";
-import {
-  managedUpdatesDenial,
-  managedUpdatesMessage,
-} from "@t3tools/client-runtime/contract-labels";
-import { desktopDownloadPage, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
-import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
-import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
-import {
-  canCheckForUpdate,
-  getDesktopUpdateButtonTooltip,
-  getDesktopUpdateDisabledReason,
-  isDesktopUpdateButtonDisabled,
-  manualUpdateGuidance,
-  resolveDesktopUpdateButtonAction,
-} from "../../components/desktopUpdate.logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { isElectron } from "../../env";
-import { buildHostedChannelSelectionUrl, type HostedAppChannel } from "../../hostedPairing";
+
 import {
   readAppearanceModePreference,
   readThemeHalves,
@@ -78,7 +58,6 @@ import { scopedIdleCompaction } from "./scopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
-import { useDesktopUpdateState } from "../../state/desktopUpdate";
 import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {
   getTextGenerationModelOptionsByInstance,
@@ -98,7 +77,6 @@ import {
 import { isMacPlatform } from "../../lib/utils";
 import {
   useEnvironmentProvidersIgnoringCheckedAt,
-  useEnvironments,
   usePrimaryEnvironmentId,
 } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
@@ -109,7 +87,6 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Switch } from "../ui/switch";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   autoSettleDaysField,
   cancelAutoSettleDaysField,
@@ -132,20 +109,9 @@ import {
   SettingsSection,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
-import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { StorageCleanupSections } from "./StorageSettings";
-import { UpdateTrackSwitchDialog } from "./UpdateTrackSwitchDialog";
-import { environmentIdsKey } from "~/state/environmentAtomList";
-import { environmentSessionStatesAtom } from "~/state/session";
-import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
-import { canUpdateServer } from "../ServerUpdateAction";
-import { confirmAndInstallLocalUpdate, downloadLocalUpdate } from "../sidebar/SidebarUpdatePill";
-import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
-import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
-import { isHostedByThisApp } from "../sidebar/useUpdateEverything";
 
 const RESPONSE_STREAMING_MODE_LABELS: Record<ResponseStreamingMode, string> = {
   turn: msg("Wait for the full response"),
@@ -181,291 +147,7 @@ const QUIT_CONFIRMATION_MODE_LABELS: Record<QuitConfirmationMode, string> = {
   "double-click": msg("Double press"),
 };
 
-const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
-function AboutVersionSection() {
-  const setting = useSearchableSetting();
-  const gt = useGT();
-  const messages = useMessages();
-  const updateState = useDesktopUpdateState();
-  const [switchChannel, setSwitchChannel] = useState<DesktopUpdateChannel | null>(null);
-  const [isUpdateActionPending, setIsUpdateActionPending] = useState(false);
-  const { environments } = useEnvironments();
-  const sessionStates = useAtomValue(
-    environmentSessionStatesAtom(
-      environmentIdsKey(environments.map(({ environmentId }) => environmentId)),
-    ),
-  );
-  // A second run would replace the first run's progress and local download.
-  const updateRun = useUpdateEverythingRun();
-  const checkProviderUpdates = useCheckProviderUpdates();
-
-  const hasDesktopBridge = typeof window !== "undefined" && Boolean(window.desktopBridge);
-  const selectedUpdateChannel = updateState?.channel ?? "latest";
-  // The desktop updates this machine, whose policy the primary environment reports.
-  const primaryPolicy = usePrimaryManagedPolicy();
-  const updatesDenial = hasDesktopBridge
-    ? managedUpdatesDenial(primaryPolicy, messages)
-    : undefined;
-  const nightlyDeniedBy =
-    hasDesktopBridge && primaryPolicy?.limits?.updates?.allowNightly === false
-      ? primaryPolicy.organization
-      : undefined;
-  const selectedHostedAppChannel = hasDesktopBridge ? null : HOSTED_APP_CHANNEL;
-  // A switch that failed part way leaves this app or a server on the other track.
-  // With its updater off, a switch cannot move this app, so it is not counted.
-  const appOffTrack =
-    updateState?.enabled !== false && desktopUpdateChannelOf(APP_VERSION) !== selectedUpdateChannel;
-  const unswitchedMachines =
-    (appOffTrack ? 1 : 0) +
-    environments.filter(
-      (environment, index) =>
-        environment.connection.phase === "connected" &&
-        canUpdateServer(sessionStates[index]!) &&
-        awaitsTrackSwitch(
-          {
-            serverConfig: environment.serverConfig,
-            hostedByThisApp: isHostedByThisApp(environment),
-          },
-          selectedUpdateChannel,
-          messages,
-        ),
-    ).length;
-
-  const handleButtonClick = async () => {
-    const bridge = window.desktopBridge;
-    if (!bridge) return;
-
-    const action = updateState ? resolveDesktopUpdateButtonAction(updateState) : "none";
-
-    if (action === "download") {
-      void downloadLocalUpdate(bridge, { notifyDownloaded: false });
-      return;
-    }
-
-    if (action === "install" && updateState) {
-      if (isUpdateActionPending) return;
-      setIsUpdateActionPending(true);
-      void confirmAndInstallLocalUpdate(bridge, updateState).finally(() =>
-        setIsUpdateActionPending(false),
-      );
-      return;
-    }
-
-    if (typeof bridge.checkForUpdate !== "function") return;
-    void checkProviderUpdates();
-    void bridge
-      .checkForUpdate()
-      .then((result) => {
-        if (!result.checked) {
-          toastManager.add(
-            stackedThreadToast({
-              type: "error",
-              title: gt`Could not check for updates`,
-              description:
-                updatesDenial ??
-                result.state.message ??
-                gt`Automatic updates are not available in this build.`,
-            }),
-          );
-        }
-      })
-      .catch((error: unknown) => {
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: gt`Could not check for updates`,
-            description:
-              error instanceof Error
-                ? (thrownErrorMessage(error, messages) ?? error.message)
-                : gt`Update check failed.`,
-          }),
-        );
-      });
-  };
-
-  const action = updateState ? resolveDesktopUpdateButtonAction(updateState) : "none";
-  const disabledReason = getDesktopUpdateDisabledReason(updateState, updatesDenial, messages);
-  const buttonTooltip =
-    action === "none" && disabledReason !== null
-      ? null
-      : updateState
-        ? getDesktopUpdateButtonTooltip(updateState, messages)
-        : null;
-  const buttonDisabled =
-    action === "none"
-      ? !canCheckForUpdate(updateState)
-      : isDesktopUpdateButtonDisabled(updateState);
-
-  const actionLabel: Record<string, string> = { download: gt`Download`, install: gt`Install` };
-  const statusLabel: Record<string, string> = {
-    checking: gt`Checking…`,
-    downloading: gt`Downloading…`,
-    // Off its track, "up to date" only means no switch is pending; Review moves it.
-    ...(appOffTrack ? {} : { "up-to-date": gt`Up to Date` }),
-  };
-  const buttonLabel =
-    actionLabel[action] ?? statusLabel[updateState?.status ?? ""] ?? gt`Check for Updates`;
-  const description =
-    updateState?.status === "manual" && updateState.availableVersion && !updatesDenial ? (
-      <>
-        {gt`Update ${{ version: updateState.availableVersion }} available`}.{" "}
-        {messages(manualUpdateGuidance)}{" "}
-        <Button
-          size="xs"
-          variant="link"
-          onClick={() =>
-            void ensureLocalApi().shell.openExternal(desktopDownloadPage(updateState.channel))
-          }
-        >
-          <T>Open downloads</T>
-        </Button>
-      </>
-    ) : updateState?.enabled === false && disabledReason === null ? (
-      messages(manualUpdateGuidance)
-    ) : action === "download" || action === "install" ? (
-      gt`Update available.`
-    ) : (
-      (disabledReason ?? gt`Current version of the application.`)
-    );
-
-  return (
-    <>
-      <SettingsRow
-        id={setting("app-version").id}
-        title={<AboutVersionTitle />}
-        description={description}
-        managed={updatesDenial}
-        control={
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={buttonDisabled || isUpdateActionPending}
-                  onClick={handleButtonClick}
-                >
-                  {buttonLabel}
-                </Button>
-              }
-            />
-            {buttonTooltip ? <TooltipPopup>{buttonTooltip}</TooltipPopup> : null}
-          </Tooltip>
-        }
-      />
-      {hasDesktopBridge ? (
-        <SettingsRow
-          {...setting("update-track")}
-          description={
-            nightlyDeniedBy !== undefined ? (
-              selectedUpdateChannel === "nightly" ? (
-                gt`${{ policy: managedUpdatesMessage(nightlyDeniedBy, messages) }} Nightly builds are not available; switch to Stable to keep getting updates.`
-              ) : (
-                gt`${{ policy: managedUpdatesMessage(nightlyDeniedBy, messages) }} Nightly builds are not available.`
-              )
-            ) : unswitchedMachines > 0 ? (
-              <>
-                {gt`${plural(
-                  { count: unswitchedMachines },
-                  {
-                    one: part`${{ count: unswitchedMachines }} machine still runs ${{
-                      track: channelSwitchLabel(
-                        selectedUpdateChannel === "nightly" ? "latest" : "nightly",
-                        messages,
-                      ),
-                    }}.`,
-                    other: part`${{ count: unswitchedMachines }} machines still run ${{
-                      track: channelSwitchLabel(
-                        selectedUpdateChannel === "nightly" ? "latest" : "nightly",
-                        messages,
-                      ),
-                    }}.`,
-                  },
-                )}`}{" "}
-                {/* The dialog moves what it can and says why it skips the rest. */}
-                <Button
-                  size="xs"
-                  variant="link"
-                  disabled={updateRun !== null}
-                  onClick={() => setSwitchChannel(selectedUpdateChannel)}
-                >
-                  <T>Review</T>
-                </Button>
-              </>
-            ) : (
-              gt`Switches this app and every connected machine whose database the target release supports.`
-            )
-          }
-          managed={updatesDenial}
-          control={
-            <Select
-              value={selectedUpdateChannel}
-              onValueChange={(value) => {
-                if (value !== selectedUpdateChannel) {
-                  setSwitchChannel(value as DesktopUpdateChannel);
-                }
-              }}
-            >
-              <SelectTrigger
-                size="sm"
-                className="w-full sm:w-40"
-                aria-label={gt`Update track`}
-                disabled={switchChannel !== null || updateRun !== null}
-              >
-                <SelectValue>{channelSwitchLabel(selectedUpdateChannel, messages)}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="latest">
-                  <T>Stable</T>
-                </SelectItem>
-                <SelectItem
-                  hideIndicator
-                  value="nightly"
-                  disabled={nightlyDeniedBy !== undefined && selectedUpdateChannel !== "nightly"}
-                >
-                  <T>Nightly</T>
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
-      ) : selectedHostedAppChannel ? (
-        <SettingsRow
-          {...setting("update-track")}
-          description={gt`Switches the hosted app release channel.`}
-          control={
-            <Select
-              value={selectedHostedAppChannel}
-              onValueChange={(value) => {
-                if (value === selectedHostedAppChannel) return;
-                window.location.assign(
-                  buildHostedChannelSelectionUrl({ channel: value as HostedAppChannel }),
-                );
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Update track`}>
-                <SelectValue>{HOSTED_APP_CHANNEL_LABEL}</SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value="latest">
-                  <T>Latest</T>
-                </SelectItem>
-                <SelectItem hideIndicator value="nightly">
-                  <T>Nightly</T>
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
-      ) : null}
-      {hasDesktopBridge ? <CliCommandSettingsRow /> : null}
-      {switchChannel === null ? null : (
-        <UpdateTrackSwitchDialog channel={switchChannel} onClose={() => setSwitchChannel(null)} />
-      )}
-    </>
-  );
-}
-
+const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("opencode");
 export function useSettingsRestore(onRestored?: () => void) {
   const messages = useMessages();
   const gt = useGT();
@@ -518,7 +200,6 @@ export function useSettingsRestore(onRestored?: () => void) {
     DEFAULT_UNIFIED_SETTINGS.environmentIdentificationMode
       ? [gt`Environment identification`]
       : []),
-    ...(settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? [gt`Language`] : []),
     ...(settings.usageLimitsShowUsed ? [gt`Show usage consumed`] : []),
     ...(settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat
       ? [gt`Time format`]
@@ -530,9 +211,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded
       ? [gt`Only when a thread needs you`]
       : []),
-    ...(isElectron && !settings.hostRequestNotificationsEnabled
-      ? [gt`T3 Connect join requests`]
-      : []),
+
     ...(settings.inAppNotificationsEnabled !== DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled
       ? [gt`In-app notifications`]
       : []),
@@ -730,11 +409,10 @@ export function useSettingsRestore(onRestored?: () => void) {
       htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth,
       effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
-      language: DEFAULT_UNIFIED_SETTINGS.language,
       usageLimitsShowUsed: DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed,
       timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
       notificationMode: DEFAULT_UNIFIED_SETTINGS.notificationMode,
-      hostRequestNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.hostRequestNotificationsEnabled,
+
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       notificationsOnlyWhenNeeded: DEFAULT_UNIFIED_SETTINGS.notificationsOnlyWhenNeeded,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
@@ -872,9 +550,6 @@ export function GeneralSettingsPanel() {
   const lastEnabledProjectGroupingMode = useRef<SidebarProjectGroupingMode>(
     readLastEnabledProjectGroupingMode(),
   );
-  const languageValue = SUPPORTED_LOCALES.includes(settings.language)
-    ? settings.language
-    : SYSTEM_LANGUAGE;
 
   return (
     <SettingsPageContainer>
@@ -910,26 +585,6 @@ export function GeneralSettingsPanel() {
             />
           }
         />
-        {isElectron ? (
-          <SettingsRow
-            {...setting("host-request-notifications")}
-            description={
-              <T>
-                Show a notification when a machine asks to join. Dismissing or rejecting a request
-                silences new notifications for 24 hours.
-              </T>
-            }
-            control={
-              <Switch
-                checked={settings.hostRequestNotificationsEnabled}
-                onCheckedChange={(checked) =>
-                  updateSettings({ hostRequestNotificationsEnabled: checked })
-                }
-                aria-label={gt`T3 Connect join requests`}
-              />
-            }
-          />
-        ) : null}
       </SettingsSection>
 
       <SettingsSection id="sidebar" title={gt`Sidebar`}>
@@ -1223,50 +878,6 @@ export function GeneralSettingsPanel() {
               }
               aria-label={gt`Show usage consumed`}
             />
-          }
-        />
-        <SettingsRow
-          {...setting("language")}
-          description={<T>System default follows your browser or OS language.</T>}
-          resetAction={
-            settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset language to default`}
-                onClick={() =>
-                  updateSettings({
-                    language: DEFAULT_UNIFIED_SETTINGS.language,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Select
-              value={languageValue}
-              onValueChange={(value) => {
-                if (value) {
-                  updateSettings({ language: value });
-                }
-              }}
-            >
-              <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Language`}>
-                <SelectValue>
-                  {languageValue === SYSTEM_LANGUAGE
-                    ? m(TIMESTAMP_FORMAT_LABELS.locale)
-                    : nativeLanguageName(languageValue)}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectPopup align="end" alignItemWithTrigger={false}>
-                <SelectItem hideIndicator value={SYSTEM_LANGUAGE}>
-                  {m(TIMESTAMP_FORMAT_LABELS.locale)}
-                </SelectItem>
-                {SUPPORTED_LOCALES.map((locale) => (
-                  <SelectItem hideIndicator key={locale} value={locale}>
-                    {nativeLanguageName(locale)}
-                  </SelectItem>
-                ))}
-              </SelectPopup>
-            </Select>
           }
         />
         <SettingsRow
@@ -2068,7 +1679,7 @@ function ScopedCompactIdleThreadsRow() {
       settingKeys={["idleCompaction", "compactIdleThreads"]}
       mixed={idleCompaction.mixed}
       {...setting("compact-idle-threads")}
-      description={gt`When to compact an idle Claude thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Each Claude provider can override this.`}
+      description={gt`Choose when to compact an idle OpenCode thread over 200,000 tokens.`}
       resetAction={
         globalIdleCompaction(settings) !== globalIdleCompaction(DEFAULT_UNIFIED_SETTINGS) ? (
           <SettingResetButton
@@ -2220,7 +1831,7 @@ export function ThreadsSettingsPanel() {
           serverScoped
           settingKeys={["ghqCloneLayout"]}
           {...setting("ghq-clone-layout")}
-          description={gt`Clones go to github.com/owner/repo under the folder above, like ghq.`}
+          description={gt`Clones go to gitlab.com/group/repo under the folder above, like ghq.`}
           resetAction={
             settings.ghqCloneLayout !== DEFAULT_UNIFIED_SETTINGS.ghqCloneLayout ? (
               <SettingResetButton
@@ -2560,78 +2171,6 @@ export function ThreadsSettingsPanel() {
   );
 }
 
-const AGENT_FEEDBACK_MODES = AgentFeedbackMode.literals;
-const AGENT_FEEDBACK_MODE_LABELS: Record<AgentFeedbackMode, string> = {
-  off: msg("Off"),
-  "on-request": msg("When I ask"),
-  auto: msg("Automatic"),
-};
-const AGENT_FEEDBACK_MODE_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
-  off: msg("Agents send no feedback to the T3 team."),
-  "on-request": msg(
-    "When you ask, agents show you a short report about T3 Code and send it to the T3 team if you approve.",
-  ),
-  auto: msg(
-    "Agents also report T3 Code problems they hit on their own, such as a T3 tool that failed.",
-  ),
-};
-
-function AgentFeedbackRow() {
-  const searchableSetting = useSearchableSetting();
-  const { scope, connectedEnvironments } = useSettingsScope();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  const gt = useGT();
-  const m = useMessages();
-  const mixed = useScopedSettingsMixed(["agentFeedback"]);
-  if (
-    scope.kind === "project" ||
-    scope.kind === "checkout" ||
-    connectedEnvironments.length === 0 ||
-    connectedEnvironments.some(
-      (environment) => environment.serverConfig?.environment.capabilities.agentFeedback !== true,
-    )
-  )
-    return null;
-  return (
-    <SettingsRow
-      serverScoped
-      {...searchableSetting("agent-feedback")}
-      settingKeys={["agentFeedback"]}
-      description={
-        mixed
-          ? gt`The selected machines use different agent feedback modes.`
-          : m(AGENT_FEEDBACK_MODE_DESCRIPTIONS[settings.agentFeedback.mode])
-      }
-      control={
-        <Select
-          value={mixed ? null : settings.agentFeedback.mode}
-          onValueChange={(mode) => {
-            if (mode !== null) updateSettings({ agentFeedback: { mode } });
-          }}
-        >
-          <div className="w-full sm:w-40">
-            <SelectTrigger size="sm" aria-label={gt`Agent feedback`}>
-              <SelectValue>
-                {(mode: AgentFeedbackMode | null) =>
-                  mode === null ? gt`Mixed` : m(AGENT_FEEDBACK_MODE_LABELS[mode])
-                }
-              </SelectValue>
-            </SelectTrigger>
-          </div>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {AGENT_FEEDBACK_MODES.map((mode) => (
-              <SelectItem key={mode} hideIndicator value={mode}>
-                {m(AGENT_FEEDBACK_MODE_LABELS[mode])}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-      }
-    />
-  );
-}
-
 export function MaintenanceSettingsPanel() {
   const setting = useSearchableSetting();
   const gt = useGT();
@@ -2749,7 +2288,6 @@ export function MaintenanceSettingsPanel() {
       <StorageCleanupSections />
 
       <SettingsSection id="diagnostics-section" title={gt`Diagnostics`}>
-        <AgentFeedbackRow />
         <SettingsRow
           {...setting("diagnostics")}
           description={
@@ -2802,18 +2340,12 @@ export function AboutSettingsPanel() {
             }
           />
         ) : null}
-        {isElectron || HOSTED_APP_CHANNEL ? (
-          <AboutVersionSection />
-        ) : (
-          <>
-            <SettingsRow
-              id={setting("app-version").id}
-              title={<AboutVersionTitle />}
-              description={gt`Current version of the application.`}
-            />
-          </>
-        )}
-        <MobileAppSettingsRow />
+        <SettingsRow
+          {...setting("app-version")}
+          title={<AboutVersionTitle />}
+          description={gt`Current version of the application.`}
+        />
+        {isElectron ? <CliCommandSettingsRow /> : null}
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}

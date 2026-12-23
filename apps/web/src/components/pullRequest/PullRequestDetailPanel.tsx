@@ -1,7 +1,6 @@
 import {
   parsePullRequestAnchor,
   pullRequestLinkCommit,
-  resolvePullRequestReviewAnchor,
   type PullRequestAnchor,
 } from "@t3tools/shared/pullRequestAnchor";
 import { PULL_REQUEST_ACTIVITY_STALE_TIME_MS } from "@t3tools/client-runtime/state/pull-requests";
@@ -87,10 +86,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { PullRequestStackMenu } from "./PullRequestStackMenu";
 import { pullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 import { PullRequestChangeBreakdownStat } from "./PullRequestChangeBreakdownStat";
-import {
-  pullRequestAuthenticationSettingsProvider,
-  sourceControlClients,
-} from "@t3tools/client-runtime/source-control-clients";
+import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { PullRequestThreadLinks } from "./PullRequestThreadLinks";
 import { vcsEnvironment } from "~/state/vcs";
 import { RelativeTime } from "~/components/RelativeTime";
@@ -128,7 +124,6 @@ import { PullRequestBaseBranch } from "./PullRequestBaseBranch";
 import { PullRequestDetailCrumbs } from "./PullRequestDetailCrumbs";
 import { PullRequestTitleEditor } from "./PullRequestTitleEditor";
 import { PullRequestActivityUnavailableState } from "./PullRequestActivityUnavailableState";
-import { SourceControlAppAccessNotice } from "../SourceControlAppAccessNotice";
 import { DiffPanelLoadingState } from "../DiffPanelShell";
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
 import type { PullRequestAgentSelectionInput } from "./PullRequestCodeTab";
@@ -904,16 +899,7 @@ export function PullRequestDetailPanel({
     await refetchFromHost();
     refreshArtifacts.current?.();
   };
-  const timelineAnchor =
-    revealAnchor?.kind !== "timeline"
-      ? null
-      : detail === null
-        ? revealAnchor.anchor
-        : resolvePullRequestReviewAnchor(
-            revealAnchor.anchor,
-            detail.comments,
-            detail.reviewThreads,
-          );
+  const timelineAnchor = revealAnchor?.kind === "timeline" ? revealAnchor.anchor : null;
   // Loaded activity without the linked item, keyed by load so a refetch is checked again.
   const revealMissedAt =
     timelineAnchor !== null &&
@@ -1023,7 +1009,6 @@ export function PullRequestDetailPanel({
     });
     setPendingAction(null);
     if (result._tag === "Failure") {
-      // Azure DevOps provides no strategy availability; explain policy failures after the attempt.
       const failure = squashAtomCommandFailure(result);
       const hint =
         updateMethod === "rebase"
@@ -1781,7 +1766,6 @@ export function PullRequestDetailPanel({
   }
 
   const detailFailure = detailQuery.failure;
-  const settingsProvider = pullRequestAuthenticationSettingsProvider(detailFailure);
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col bg-background">
@@ -2336,13 +2320,6 @@ export function PullRequestDetailPanel({
         ) : null}
       </div>
 
-      <SourceControlAppAccessNotice
-        environmentId={environmentId}
-        provider={detail?.provider ?? referenceHost.provider}
-        host={reference.host}
-        repository={reference.repository}
-        className="border-b border-border/60"
-      />
       <div
         className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
         onScrollCapture={(event) => {
@@ -2387,7 +2364,6 @@ export function PullRequestDetailPanel({
                   )}, or this account can't see it.`,
                 }
               : { error: detailQuery.error })}
-            {...(settingsProvider === undefined ? {} : { settingsEnvironmentId: environmentId })}
             refreshing={detailQuery.isPending}
             onRetry={refreshDetail}
             {...(unavailableHostUrl

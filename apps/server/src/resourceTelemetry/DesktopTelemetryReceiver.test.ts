@@ -29,27 +29,25 @@ describe("DesktopTelemetryReceiver", () => {
       const replacement = NodeTls.rootCertificates[2]!;
       NodeTls.setDefaultCACertificates([baseline]);
       yield* fs.writeFileString(certificatePath, `${extra}\n${replacement}`);
-      const environment: NodeJS.ProcessEnv = { T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" };
+      const environment: NodeJS.ProcessEnv = {};
       const applySnapshot = makeApplyDesktopShellEnvironmentSnapshot(environment, "darwin");
       const message = {
         version: 1,
         type: "shellEnvironment",
         platform: "darwin",
         discovered: true,
-        profileKnown: true,
         environment: { NODE_EXTRA_CA_CERTS: certificatePath },
       } as const;
       const fingerprints = (certificates: ReadonlyArray<string>) =>
         certificates.map((pem) => new NodeCrypto.X509Certificate(pem).fingerprint256).sort();
       yield* applySnapshot({ ...message, platform: "win32" });
       expect(fingerprints(NodeTls.getCACertificates("default"))).toEqual(fingerprints([baseline]));
-      expect(environment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING).toBe("1");
+      expect(environment.NODE_EXTRA_CA_CERTS).toBeUndefined();
       yield* applySnapshot(message);
       expect(fingerprints(NodeTls.getCACertificates("default"))).toEqual(
         fingerprints([baseline, extra, replacement]),
       );
       expect(environment.NODE_EXTRA_CA_CERTS).toBe(certificatePath);
-      expect(environment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING).toBeUndefined();
 
       yield* fs.writeFileString(certificatePath, replacement);
       yield* applySnapshot(message);
@@ -94,20 +92,14 @@ describe("DesktopTelemetryReceiver", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each([
-    { platform: "darwin", discovered: true, profileKnown: true, applied: true, pending: false },
-    // A fallback shell's PATH does not rule out an opt-out in the user's own profile.
-    { platform: "darwin", discovered: true, profileKnown: false, applied: true, pending: true },
-    { platform: "darwin", discovered: false, profileKnown: false, applied: true, pending: true },
-  ])(
-    "applies platform=$platform discovered=$discovered profileKnown=$profileKnown with pending=$pending",
-    ({ platform, discovered, profileKnown, applied, pending }) =>
+  it.effect.each([{ discovered: true }, { discovered: false }])(
+    "applies a shell environment with discovered=$discovered",
+    ({ discovered }) =>
       Effect.gen(function* () {
         const environment: NodeJS.ProcessEnv = {
           PATH: "/old/bin",
           JAVA_HOME: "/old/java",
           UNRELATED: "keep",
-          T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",
         };
         yield* makeApplyDesktopShellEnvironmentSnapshot(
           environment,
@@ -115,17 +107,11 @@ describe("DesktopTelemetryReceiver", () => {
         )({
           version: 1,
           type: "shellEnvironment",
-          platform,
+          platform: "darwin",
           discovered,
-          profileKnown,
           environment: { PATH: "/fresh/bin", JAVA_HOME: null },
         });
-        expect(environment).toEqual({
-          PATH: applied ? "/fresh/bin" : "/old/bin",
-          ...(applied ? {} : { JAVA_HOME: "/old/java" }),
-          UNRELATED: "keep",
-          ...(pending ? { T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" } : {}),
-        });
+        expect(environment).toEqual({ PATH: "/fresh/bin", UNRELATED: "keep" });
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

@@ -7,9 +7,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { threadSearchPullRequests } from "@t3tools/shared/threadPullRequests";
 
 import {
-  applyThreadPullRequestLinkUpdate,
   isBranchPullRequestLinkedElsewhere,
-  legacyThreadPullRequestKey,
   linkedPullRequestMenuIcon,
   linkedPullRequestMenuTitle,
   openFirstPullRequestListLines,
@@ -19,7 +17,6 @@ import {
   resolveThreadCurrentPullRequest,
   resolveThreadPullRequestChains,
   resolveThreadPullRequestBadge,
-  threadPullRequestKeysEqual,
   truncateEnd,
 } from "./threadPullRequests.ts";
 
@@ -56,10 +53,10 @@ function link(
   input: Partial<Omit<ThreadPullRequestLink, "number">> = {},
 ): ThreadPullRequestLink {
   return {
-    host: "github.com",
+    host: "gitlab.com",
     repository: "pingdotgg/t3code",
     number,
-    url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+    url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${number}`,
     source: "manual",
     linkedAt: `2026-01-01T00:00:${String(number).padStart(2, "0")}.000Z`,
     snapshot: null,
@@ -67,41 +64,6 @@ function link(
     ...input,
   };
 }
-
-describe("applyThreadPullRequestLinkUpdate", () => {
-  it("folds a TanStack Source companion link into its pull request", () => {
-    const source = (repository: string) =>
-      link(49038, {
-        host: "source.tanstack.com",
-        repository,
-        url: `https://source.tanstack.com/@${repository}/pull/49038`,
-      });
-    const companion = source("pingdotgg/t3code.private");
-    expect(threadPullRequestKeysEqual(companion, source("pingdotgg/t3code"))).toBe(true);
-    const updated = { ...source("pingdotgg/t3code"), snapshot: snapshot() };
-    const thread = {
-      pullRequests: [link(1), companion, source("pingdotgg/t3code")],
-    } as unknown as Parameters<typeof applyThreadPullRequestLinkUpdate>[0];
-    expect(applyThreadPullRequestLinkUpdate(thread, updated).pullRequests).toEqual([
-      link(1),
-      updated,
-    ]);
-  });
-
-  it("keys a Cursor Origin branch pull request under its git host like a pasted link", () => {
-    const url = "https://cursor.com/codebase/acme/widgets/pull/42";
-    const branch = legacyThreadPullRequestKey({ repository: "acme/widgets", number: 42, url });
-    expect(branch).toEqual({ host: "origin.cursor.com", repository: "acme/widgets", number: 42 });
-    expect(
-      threadPullRequestKeysEqual(branch, {
-        host: "origin.cursor.com",
-        repository: "acme/widgets",
-        number: 42,
-        url,
-      }),
-    ).toBe(true);
-  });
-});
 
 describe("resolveThreadCurrentPullRequest", () => {
   it("prefers the single open link over terminal ones", () => {
@@ -118,7 +80,7 @@ describe("resolveThreadCurrentPullRequest", () => {
       kind: "native" as const,
       id: "s1",
       number: 1,
-      url: "https://github.com/pingdotgg/t3code/stacks/1",
+      url: "https://gitlab.com/pingdotgg/t3code/stacks/1",
       base: "main",
       layers: [
         { number: 10, headBranch: "a", state: "open" as const },
@@ -155,7 +117,7 @@ describe("resolveThreadPullRequestChains", () => {
       kind: "native" as const,
       id: "s1",
       number: 1,
-      url: "https://github.com/pingdotgg/t3code/stacks/1",
+      url: "https://gitlab.com/pingdotgg/t3code/stacks/1",
       base: "main",
       layers: [
         { number: 5, headBranch: "a", state: "merged" as const },
@@ -247,7 +209,7 @@ describe("threadSearchPullRequests", () => {
     projectId: ProjectId.make("project"),
     repository: "PingDotGG/T3Code",
     number: 42,
-    url: "https://github.com/pingdotgg/t3code/pull/42",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
   };
 
   it("drops a branch PR that duplicates a titled link", () => {
@@ -265,7 +227,10 @@ describe("threadSearchPullRequests", () => {
       {
         number: 42,
         title: "Fix login crash",
-        references: ["pingdotgg/t3code#42", "https://github.com/pingdotgg/t3code/pull/42"],
+        references: [
+          "pingdotgg/t3code#42",
+          "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
+        ],
       },
     ]);
   });
@@ -293,7 +258,7 @@ describe("isBranchPullRequestLinkedElsewhere", () => {
     ...others: ReadonlyArray<ReturnType<typeof thread>>
   ) =>
     isBranchPullRequestLinkedElsewhere([target, ...others], target, {
-      url: "https://github.com/pingdotgg/t3code/pull/42",
+      url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
       number: 42,
     });
 
@@ -321,7 +286,7 @@ describe("threadPullRequestSearchTerms", () => {
     });
     expect(terms).toContain("#12");
     expect(terms).toContain("pingdotgg/t3code#12");
-    expect(terms).toContain("https://github.com/pingdotgg/t3code/pull/12");
+    expect(terms).toContain("https://gitlab.com/pingdotgg/t3code/-/merge_requests/12");
     expect(terms).toContain("Fix login");
     expect(terms).toContain("#34");
     expect(terms.join(" ")).not.toContain("56");
@@ -410,7 +375,7 @@ describe("selectInlineLinkedPullRequests", () => {
 
     const plan = selectInlineLinkedPullRequests(
       allLinks,
-      "https://github.com/pingdotgg/t3code/pull/11/",
+      "https://gitlab.com/pingdotgg/t3code/-/merge_requests/11/",
       "open_pr",
     );
     expect(plan.inline.map((line) => line.link.number)).toEqual([11, 10, 12]);
@@ -458,9 +423,9 @@ describe("selectInlineLinkedPullRequests", () => {
         .quickActionDuplicatesLinkedPr,
     ).toBe(true);
     for (const url of [
-      "https://github.example.com/pingdotgg/t3code/pull/10",
-      "https://github.com/other/repo/pull/10",
-      "https://github.com/pingdotgg/t3code/pull/11",
+      "https://gitlab.example.com/pingdotgg/t3code/-/merge_requests/10",
+      "https://gitlab.com/other/repo/-/merge_requests/10",
+      "https://gitlab.com/pingdotgg/t3code/-/merge_requests/11",
     ]) {
       expect(
         selectInlineLinkedPullRequests([suffixed], url, "open_pr").quickActionDuplicatesLinkedPr,
@@ -471,7 +436,7 @@ describe("selectInlineLinkedPullRequests", () => {
 
 describe("linkedPullRequestMenuIcon, linkedPullRequestMenuTitle, and truncateEnd", () => {
   it("maps PR states to native Apple SF Symbols and formats short labels", () => {
-    expect(linkedPullRequestMenuTitle(link(42))).toBe("PR #42");
+    expect(linkedPullRequestMenuTitle(link(42))).toBe("MR #42");
     expect(linkedPullRequestMenuIcon(link(42, { snapshot: snapshot({ state: "open" }) }))).toBe(
       "arrow.triangle.pull",
     );

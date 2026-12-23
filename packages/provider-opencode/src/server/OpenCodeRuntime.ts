@@ -216,6 +216,8 @@ export interface OpenCodeInventory {
   readonly agents: ReadonlyArray<Agent>;
   readonly skills: ReadonlyArray<OpenCodeSkill>;
   readonly commands?: ReadonlyArray<OpenCodeSlashCommand>;
+  /** The `model` OpenCode's config sets, as `provider/model`. */
+  readonly defaultModel?: string | undefined;
 }
 
 export type OpenCodeSlashCommand = Pick<Command, "name" | "description" | "source" | "hints">;
@@ -257,11 +259,22 @@ const loadOpenCodeAgents = (client: OpencodeClient) =>
     Effect.map((result): ReadonlyArray<Agent> => result.data ?? []),
   );
 
+const loadConfiguredModel = (client: OpencodeClient) =>
+  runOpenCodeSdk("config.get", (signal) => client.config.get(undefined, { signal })).pipe(
+    Effect.map((result) => result.data?.model),
+    Effect.timeout("5 seconds"),
+    Effect.orElseSucceed(() => undefined),
+  );
+
 /** The providers and agents OpenCode resolves for the client's directory. Fails if either read does. */
 export const loadOpenCodeProviderCatalog = Effect.fn("OpenCodeRuntime.loadOpenCodeProviderCatalog")(
   (client: OpencodeClient) =>
     Effect.all(
-      { providerList: loadOpenCodeProviders(client), agents: loadOpenCodeAgents(client) },
+      {
+        providerList: loadOpenCodeProviders(client),
+        agents: loadOpenCodeAgents(client),
+        defaultModel: loadConfiguredModel(client),
+      },
       { concurrency: "unbounded" },
     ),
 );
@@ -921,16 +934,18 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
         loadOpenCodeAgents(client).pipe(Effect.orElseSucceed((): ReadonlyArray<Agent> => [])),
         loadSkills(client),
         loadOpenCodeCommands(client).pipe(Effect.orElseSucceed(() => [])),
+        loadConfiguredModel(client),
       ],
       {
         concurrency: "unbounded",
       },
     ).pipe(
-      Effect.map(([providerList, agents, skills, commands]) => ({
+      Effect.map(([providerList, agents, skills, commands, defaultModel]) => ({
         providerList,
         agents,
         skills,
         commands,
+        defaultModel,
       })),
     );
 

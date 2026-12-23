@@ -16,7 +16,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { sourceIdFromUrl } from "./AddUsageLimitSourceDialog.logic";
-import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
+import { SecretInput } from "./SecretInput";
 import { Label } from "../ui/label";
 
 /** Send the management key once to server secret storage; settings retain only a redaction marker. */
@@ -26,13 +26,11 @@ export function AddUsageLimitSourceDialog({
   environmentId,
   environmentLabel,
   sources,
-  kind = "cliproxy",
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
-  readonly kind?: "cliproxy" | "http";
   readonly sources: UnifiedSettings["usageLimitSources"];
 }) {
   const gt = useGT();
@@ -40,36 +38,29 @@ export function AddUsageLimitSourceDialog({
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const [label, setLabel] = useState("");
   const [url, setUrl] = useState("");
-  const secretSources = useSecretSources(environmentId);
   const [keyDraft, setKeyDraft] = useState<string | SecretReference>("");
-  const [keyValid, setKeyValid] = useState(true);
   const managementKey = typeof keyDraft === "string" ? keyDraft.trim() : keyDraft;
   const trimmedUrl = url.trim();
-  const http = kind === "http";
   const endpoint = parseUrl(trimmedUrl);
   const canSave =
-    keyValid &&
-    (http
-      ? endpoint !== null &&
-        /^https?:$/.test(endpoint.protocol) &&
-        !endpoint.username &&
-        !endpoint.password
-      : trimmedUrl.length > 0 && managementKey !== "");
+    endpoint !== null &&
+    /^https?:$/.test(endpoint.protocol) &&
+    !endpoint.username &&
+    !endpoint.password;
 
   const reset = () => {
     setLabel("");
     setUrl("");
     setKeyDraft("");
-    setKeyValid(true);
   };
 
   const save = () => {
     if (!canSave) return;
-    const id = sourceIdFromUrl(trimmedUrl, sources, kind);
+    const id = sourceIdFromUrl(trimmedUrl, sources, "http");
     updateSettings({
       usageLimitSources: {
         [id]: {
-          kind,
+          kind: "http",
           ...(label.trim() ? { label: label.trim() } : {}),
           url: trimmedUrl,
           managementKey,
@@ -92,19 +83,12 @@ export function AddUsageLimitSourceDialog({
       <DialogPopup className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {http ? <T>Add an HTTP quota source</T> : <T>Add a CLIProxyAPI hub</T>}
+            <T>Add an HTTP quota source</T>
           </DialogTitle>
           <DialogDescription>
-            {http ? (
-              <T>
-                Read quotas from an endpoint on <Var>{environmentLabel}</Var>.
-              </T>
-            ) : (
-              <T>
-                Show the quota of every Codex, Claude, and Grok account the hub pools, next to the
-                providers on <Var>{environmentLabel}</Var>. The key stays on that server.
-              </T>
-            )}
+            <T>
+              Read quotas from an endpoint on <Var>{environmentLabel}</Var>.
+            </T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -118,7 +102,7 @@ export function AddUsageLimitSourceDialog({
           >
             <div className="grid gap-1.5">
               <Label htmlFor="usage-source-url">
-                {http ? <T>Endpoint URL</T> : <T>Hub URL</T>}
+                <T>Endpoint URL</T>
               </Label>
               <Input
                 id="usage-source-url"
@@ -130,17 +114,13 @@ export function AddUsageLimitSourceDialog({
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="usage-source-key">
-                {http ? <T>Bearer token (optional)</T> : <T>Management key</T>}
+                <T>Bearer token (optional)</T>
               </Label>
-              <SecretSourceInput
+              <SecretInput
                 id="usage-source-key"
-                aria-label={http ? gt`Bearer token (optional)` : gt`Management key`}
-                value={keyDraft}
-                sources={secretSources}
-                environmentId={environmentId}
+                aria-label={gt`Bearer token (optional)`}
+                value={typeof keyDraft === "string" ? keyDraft : ""}
                 onChange={(event) => setKeyDraft(event.target.value)}
-                onSecretChange={(secret) => setKeyDraft(secret ?? "")}
-                onValidityChange={setKeyValid}
               />
             </div>
             <div className="grid gap-1.5">
@@ -149,7 +129,7 @@ export function AddUsageLimitSourceDialog({
               </Label>
               <Input
                 id="usage-source-label"
-                placeholder={gt`Defaults to the hub's host name`}
+                placeholder={gt`Defaults to the endpoint's host name`}
                 value={label}
                 onChange={(event) => setLabel(event.target.value)}
               />
@@ -167,7 +147,7 @@ export function AddUsageLimitSourceDialog({
             <T>Cancel</T>
           </Button>
           <Button type="submit" form={formId} disabled={!canSave}>
-            {http ? <T>Add source</T> : <T>Add hub</T>}
+            <T>Add source</T>
           </Button>
         </DialogFooter>
       </DialogPopup>

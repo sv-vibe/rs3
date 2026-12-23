@@ -5,12 +5,7 @@ import * as SchemaAST from "effect/SchemaAST";
 import { TrimmedString } from "./baseSchemas.ts";
 import { SecretReference } from "./secretReference.ts";
 
-/**
- * A credential setting: the literal, which is kept in the secret store and redacted for
- * clients, or the secret reference to read it from, which is not itself a secret and is
- * stored and shown as written. Typing a settings field with it is the whole declaration:
- * forms offer a secret provider for it and the server reads the secret for its consumer.
- */
+/** A literal credential or an unresolved reference from saved settings. */
 export const SettingsSecretValue = Schema.Union([TrimmedString, SecretReference]).pipe(
   Schema.annotateKey({ settingsSecret: true, settingsSecretReference: true }),
 );
@@ -32,36 +27,19 @@ export function settingsSecretLiteral(value: SettingsSecretValue | undefined): s
 
 export class SettingsSecretUnresolvedError extends Schema.TaggedError<SettingsSecretUnresolvedError>()(
   "SettingsSecretUnresolvedError",
-  { provider: Schema.String },
+  {},
 ) {
   override get message(): string {
-    return `Could not read the credential from the secret provider "${this.provider}". Unlock or fix it in Settings, then try again.`;
+    return "Replace the saved credential reference with a credential.";
   }
 }
 
-/**
- * The literal a credential setting holds once its secret is resolved. A reference still in place
- * could not be read, and fails instead of passing for a missing token, so callers that would fall
- * back to another credential cannot silently switch accounts.
- */
 export const requireSettingsSecretLiteral = (
   value: SettingsSecretValue | undefined,
-  secretProviders: Readonly<Record<string, { readonly label: string } | undefined>>,
 ): Effect.Effect<string, SettingsSecretUnresolvedError> =>
   isSecretReference(value)
-    ? Effect.fail(
-        new SettingsSecretUnresolvedError({
-          provider:
-            (Object.hasOwn(secretProviders, value.provider)
-              ? secretProviders[value.provider]?.label.trim()
-              : undefined) || value.provider,
-        }),
-      )
+    ? Effect.fail(new SettingsSecretUnresolvedError())
     : Effect.succeed(value ?? "");
-
-export function acceptsSecretReference(schema: Schema.Top): boolean {
-  return Schema.resolveAnnotationsKey(schema)?.settingsSecretReference === true;
-}
 
 const declaresSecretReference = (ast: SchemaAST.AST) =>
   ast.context?.annotations?.settingsSecretReference === true;
@@ -116,21 +94,3 @@ export function secretReferencesInSettings(
     },
   );
 }
-
-/** `settings` with each slot set to its value, keeping the other keys of a record field. */
-export function withSettingsSecrets<Settings extends Readonly<Record<string, unknown>>>(
-  settings: Settings,
-  slots: ReadonlyArray<SettingsSecretSlot & { readonly value: string }>,
-): Settings {
-  const next: Record<string, unknown> = { ...settings };
-  for (const { field, key, value } of slots) {
-    next[field] = key === undefined ? value : { ...(next[field] as object), [key]: value };
-  }
-  return next as Settings;
-}
-
-export const SecretSourceCheckResult = Schema.Union([
-  Schema.TaggedStruct("Resolved", {}),
-  Schema.TaggedStruct("Failed", { detail: Schema.String }),
-]);
-export type SecretSourceCheckResult = typeof SecretSourceCheckResult.Type;

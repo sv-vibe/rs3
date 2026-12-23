@@ -3,6 +3,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 
 import {
+  DEFAULT_MODEL,
   NonNegativeInt,
   ProviderDriverKind,
   settingsSecretLiteral,
@@ -191,7 +192,8 @@ export const makeOpenCodeTextGeneration = Effect.fn("makeOpenCodeTextGeneration"
     input: TextGenerationOperations.Request<S>,
   ) {
     const parsedModel = OpenCodeRuntime.parseOpenCodeModelSlug(input.modelSelection.model);
-    if (!parsedModel) {
+    // Without a model OpenCode uses the one its own config picks.
+    if (!parsedModel && input.modelSelection.model !== DEFAULT_MODEL) {
       return yield* new TextGenerationError({
         operation: input.operation,
         detail: "OpenCode model selection must use the 'provider/model' format.",
@@ -259,15 +261,15 @@ export const makeOpenCodeTextGeneration = Effect.fn("makeOpenCodeTextGeneration"
         const selectedAgent = getModelSelectionStringOptionValue(input.modelSelection, "agent");
         const selectedVariant = yield* OpenCodeRuntime.resolveOpenCodeVariant(
           client,
-          parsedModel,
+          parsedModel ?? undefined,
           OpenCodeRuntime.openCodeVariant(input.modelSelection),
         );
         const promptContext = {
           operation: input.operation,
           cwd: input.cwd,
           sessionId: session.data.id,
-          providerId: parsedModel.providerID,
-          modelId: parsedModel.modelID,
+          providerId: parsedModel?.providerID ?? "OpenCode",
+          modelId: parsedModel?.modelID ?? "default model",
         };
 
         const result = yield* Effect.tryPromise({
@@ -275,7 +277,7 @@ export const makeOpenCodeTextGeneration = Effect.fn("makeOpenCodeTextGeneration"
             client.session.prompt(
               {
                 sessionID: session.data.id,
-                model: parsedModel,
+                ...(parsedModel ? { model: parsedModel } : {}),
                 ...(selectedAgent ? { agent: selectedAgent } : {}),
                 ...(selectedVariant ? { variant: selectedVariant } : {}),
                 parts: [{ type: "text", text: input.prompt }, ...fileParts],

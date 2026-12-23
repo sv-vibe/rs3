@@ -258,9 +258,9 @@ describe("pools", () => {
 
   it("merges one account reported natively on two environments and by a hub into one entry", () => {
     const native = provider({
-      driver: claude,
-      instanceId: ProviderInstanceId.make("claude"),
-      displayName: "Claude",
+      driver: ProviderDriverKind.make("opencode"),
+      instanceId: ProviderInstanceId.make("opencode"),
+      displayName: "OpenCode",
       auth: { status: "authenticated", email: "Same@example.com" },
       usageLimits: { checkedAt, windows: [{ ...window, usedPercent: 40 }] },
     });
@@ -286,10 +286,10 @@ describe("pools", () => {
                 ...source,
                 accounts: [
                   {
-                    id: "claude-same@example.com.json",
-                    driver: claude,
+                    id: "opencode-same@example.com.json",
+                    driver: ProviderDriverKind.make("opencode"),
                     email: "same@example.com",
-                    plan: "Claude Subscription",
+                    plan: "OpenCode Subscription",
                     usageLimits: { checkedAt, windows: [{ ...window, usedPercent: 10 }] },
                   },
                 ],
@@ -302,11 +302,11 @@ describe("pools", () => {
     const accounts = collectLimitAccounts(input);
     expect(accounts).toHaveLength(1);
     expect(accounts[0]).toMatchObject({
-      key: "env-a:claude",
+      key: "env-a:opencode",
       displayName: "Work",
-      namedBy: { environmentId: "env-b", instanceId: "claude" },
+      namedBy: { environmentId: "env-b", instanceId: "opencode" },
       sourceLabel: null,
-      redeem: { environmentId: "env-b", input: { instanceId: "claude" } },
+      redeem: { environmentId: "env-b", input: { instanceId: "opencode" } },
       environments: [
         { environmentId: "env-a", label: "Laptop" },
         { environmentId: "env-b", label: "Desktop" },
@@ -1162,31 +1162,6 @@ describe("/usage-limits", () => {
       ],
     },
   ];
-
-  it("uses hub credit balances and redemption targets in the composer, including native duplicates", () => {
-    const hubs = sources.map((source) => ({
-      ...source,
-      accounts: source.accounts.map((account) => ({
-        ...account,
-        usageLimits: {
-          ...account.usageLimits,
-          resetCredits: { availableCount: 2, nextCreditId: `${account.id}-credit` },
-        },
-      })),
-    }));
-    const report = collectProviderUsageLimits(selected.instanceId, [selected], hubs, now);
-    expect(report?.accounts[0]?.limits.resetCredits?.availableCount).toBe(2);
-    expect(report?.accounts[0]?.resetCreditInput).toEqual({
-      sourceId: "hub",
-      accountId: "duplicate",
-      creditId: "duplicate-credit",
-    });
-    expect(report?.accounts.find((account) => account.id === "hub:oss")?.resetCreditInput).toEqual({
-      sourceId: "hub",
-      accountId: "oss",
-      creditId: "oss-credit",
-    });
-  });
 
   it("keeps unidentified custom instances separate, filtering by driver", () => {
     const report = collectProviderUsageLimits(

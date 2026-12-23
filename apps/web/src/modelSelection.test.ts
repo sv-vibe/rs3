@@ -31,7 +31,7 @@ function provider(input: {
     input.provider ??
     (input.instanceId.startsWith("claude_")
       ? ProviderDriverKind.make("claudeAgent")
-      : ProviderDriverKind.make("codex"));
+      : ProviderDriverKind.make("opencode"));
   return {
     instanceId: ProviderInstanceId.make(input.instanceId),
     driver,
@@ -132,29 +132,9 @@ describe("instance-scoped model selection", () => {
 
   describe.each([
     {
-      driverName: "pi",
-      availableModel: "default",
-      missingModel: "anthropic/claude-sonnet-4",
-    },
-    {
-      driverName: "acpRegistry",
-      availableModel: "default",
-      missingModel: "gateway/chosen-model",
-    },
-    {
       driverName: "opencode",
       availableModel: "opencode/big-pickle",
       missingModel: "opencode/kimi-k3",
-    },
-    {
-      driverName: "antigravity",
-      availableModel: "gemini-3.1-pro",
-      missingModel: "gemini-3.1-pro-high",
-    },
-    {
-      driverName: "cursor",
-      availableModel: "auto-smart",
-      missingModel: "claude-opus-5-5",
     },
   ])("$driverName catalog gaps", ({ driverName, availableModel, missingModel }) => {
     it("preserves a selected model when a catalog refresh no longer contains it", () => {
@@ -218,15 +198,15 @@ describe("instance-scoped model selection", () => {
     expect(dispatch.modelOptionsForDispatch).toBeUndefined();
   });
 
-  it("keeps a Codex thread's stored model when a catalog refresh omits it", () => {
-    const instanceId = ProviderInstanceId.make("codex");
-    const driver = ProviderDriverKind.make("codex");
+  it("keeps a OpenCode thread's stored model when a catalog refresh omits it", () => {
+    const instanceId = ProviderInstanceId.make("opencode");
+    const driver = ProviderDriverKind.make("opencode");
     const stored = createModelSelection(instanceId, "gpt-6.2-sol", [
       { id: "effort", value: "high" },
     ]);
-    const codex = provider({ provider: driver, instanceId, models: ["gpt-6-astra"] });
+    const opencode = provider({ provider: driver, instanceId, models: ["gpt-6-astra"] });
     const providers = [
-      { ...codex, models: codex.models.map((model) => ({ ...model, isDefault: true })) },
+      { ...opencode, models: opencode.models.map((model) => ({ ...model, isDefault: true })) },
     ];
     const state = deriveEffectiveComposerModelState({
       threadStarted: true,
@@ -243,20 +223,20 @@ describe("instance-scoped model selection", () => {
   });
 
   it("keeps a started thread's saved model after the user hides it", () => {
-    const instanceId = ProviderInstanceId.make("codex");
-    const driver = ProviderDriverKind.make("codex");
+    const instanceId = ProviderInstanceId.make("opencode");
+    const driver = ProviderDriverKind.make("opencode");
     const stored = createModelSelection(instanceId, "gpt-6.1-sol", [
       { id: "effort", value: "xhigh" },
     ]);
-    const codex = provider({
+    const opencode = provider({
       provider: driver,
       instanceId,
       models: ["gpt-6.1-sol", "gpt-6-astra"],
     });
     const providers = [
       {
-        ...codex,
-        models: codex.models.map((model) => ({
+        ...opencode,
+        models: opencode.models.map((model) => ({
           ...model,
           isDefault: model.slug === "gpt-6-astra",
         })),
@@ -507,7 +487,7 @@ describe("instance-scoped model selection", () => {
       }),
       supportsTextGeneration: false,
     };
-    const supported = provider({ instanceId: "codex", models: ["gpt-5.6-sol"] });
+    const supported = provider({ instanceId: "opencode", models: ["gpt-5.6-sol"] });
     const settings = {
       ...settingsWithProviderInstances(),
       textGenerationModelSelection: createModelSelection(instanceId, "gemini-3.1-pro"),
@@ -525,7 +505,7 @@ describe("instance-scoped model selection", () => {
 describe("resolveAppModelSelectionState in a project scope", () => {
   it("skips a provider the project turned off", () => {
     const projectId = ProjectId.make("project");
-    const codex = ProviderInstanceId.make("codex");
+    const opencode = ProviderInstanceId.make("opencode");
     const lab = ProviderInstanceId.make("lab");
     // The registry's shape for a provider it could not start.
     const unavailableClaude: ServerProvider = {
@@ -537,17 +517,17 @@ describe("resolveAppModelSelectionState in a project scope", () => {
       availability: "unavailable",
     };
     const providers = [
-      provider({ instanceId: "codex", models: ["gpt-6-luna"] }),
+      provider({ instanceId: "opencode", models: ["gpt-6-luna"] }),
       unavailableClaude,
       provider({ instanceId: "lab", models: ["gpt-6-sol"] }),
     ];
     const environmentSettings: UnifiedSettings = {
       ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: { [lab]: { driver: ProviderDriverKind.make("codex"), enabled: true } },
+      providerInstances: { [lab]: { driver: ProviderDriverKind.make("opencode"), enabled: true } },
       projectSettingsOverrides: {
-        [projectId]: { providerInstances: { [codex]: { enabled: false } } },
+        [projectId]: { providerInstances: { [opencode]: { enabled: false } } },
       },
-      textGenerationModelSelection: createModelSelection(codex, "gpt-6-luna"),
+      textGenerationModelSelection: createModelSelection(opencode, "gpt-6-luna"),
     };
     // What Settings → Threads receives for the project scope.
     const settings = {

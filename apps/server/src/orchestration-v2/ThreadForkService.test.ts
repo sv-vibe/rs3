@@ -23,7 +23,7 @@ import * as ThreadForkService from "./ThreadForkService.ts";
 const sourceThreadId = ThreadId.make("thread:fork-snoozed-source");
 const targetThreadId = ThreadId.make("thread:fork-awake-target");
 const sourceRunId = RunId.make("run:fork-snoozed-source");
-const providerInstanceId = ProviderInstanceId.make("codex");
+const providerInstanceId = ProviderInstanceId.make("opencode");
 const modelSelection = {
   instanceId: providerInstanceId,
   model: "gpt-5.4",
@@ -170,10 +170,10 @@ it.effect("resets a fork's pin, snooze, settle and delegation state but keeps it
       },
       pullRequests: [
         {
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/app",
           number: 42,
-          url: "https://github.com/acme/app/pull/42",
+          url: "https://gitlab.com/acme/app/-/merge_requests/42",
           source: "agent",
           reviewTarget: true,
           linkedAt: "2026-06-10T12:00:00.000Z",

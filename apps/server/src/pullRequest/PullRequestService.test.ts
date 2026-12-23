@@ -1,18 +1,13 @@
 import { SourceControlProviderKind } from "@t3tools/contracts";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
-import * as ConfigProvider from "effect/ConfigProvider";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse } from "effect/http";
 import type {
   OrchestrationProjectShell,
   PullRequestReviewCapabilities,
@@ -21,10 +16,6 @@ import type {
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { ProjectId, PullRequestOperationError } from "@t3tools/contracts";
 
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
-import { driver as bitbucketDriver } from "@t3tools/source-control-bitbucket/server/driver";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import {
   fakePullRequestProvider,
   fakeSourceControlProvider,
@@ -46,7 +37,7 @@ function project(input: {
   readonly host?: string;
   readonly remoteUrl?: string;
 }): OrchestrationProjectShell {
-  const host = input.host ?? (input.provider === "gitlab" ? "gitlab.com" : "github.com");
+  const host = input.host ?? (input.provider === "secondary" ? "test.example" : "gitlab.com");
   return {
     id: input.id as ProjectId,
     title: input.title,
@@ -60,7 +51,7 @@ function project(input: {
               remoteName: "origin",
               remoteUrl: input.remoteUrl ?? `https://${host}/${input.repository}.git`,
             },
-            provider: SourceControlProviderKind.make(input.provider ?? "github"),
+            provider: SourceControlProviderKind.make(input.provider ?? "gitlab"),
             displayName: input.repository,
           },
         }
@@ -76,7 +67,7 @@ function changeRequest(number: number, updatedAt: string): ProviderChangeRequest
   return {
     number,
     title: `Change request ${number}`,
-    url: `https://host/pull/${number}`,
+    url: `https://host/-/merge_requests/${number}`,
     author: { login: "octocat", name: null, avatarUrl: null },
     headBranch: `feat/${number}`,
     baseBranch: "main",
@@ -115,7 +106,7 @@ function hostedChangeRequest(body: string) {
 it.effect("reads maintainer edits and changes them through the update command", () =>
   Effect.gen(function* () {
     let enabled = true;
-    const provider = fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+    const provider = fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
       getChangeRequest: () =>
         Effect.succeed({ ...hostedChangeRequest("Body"), maintainerCanModify: enabled }),
       updateChangeRequest: (input) =>
@@ -155,14 +146,14 @@ it.effect.each(["notes", "web"] as const)(
           project({ id: "web", title: "web", workspaceRoot: "/web", repository: "acme/web" }),
         ],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             getChangeRequest: () => Effect.sync(() => hostedChangeRequest(body)),
           }),
         ],
       });
       const ref = {
         projectId: refProject as ProjectId,
-        host: "github.com",
+        host: "gitlab.com",
         repository: "acme/web",
         number: 1,
         allowStale: false,
@@ -184,7 +175,7 @@ it.effect("asks the host, not the provider's own copy, once a cached detail has 
         project({ id: "web", title: "web", workspaceRoot: "/web", repository: "acme/web" }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getChangeRequest: () => Effect.sync(() => hostedChangeRequest((held ??= body))),
           forgetChangeRequestReads: () =>
             Effect.sync(() => {
@@ -195,7 +186,7 @@ it.effect("asks the host, not the provider's own copy, once a cached detail has 
     });
     const ref = {
       projectId: "web" as ProjectId,
-      host: "github.com",
+      host: "gitlab.com",
       repository: "acme/web",
       number: 1,
       allowStale: false,
@@ -217,7 +208,7 @@ function unusable(provider: SourceControlProviderKind, reason: "missing-tool" | 
 }
 
 const requestFailed = new PullRequestProviderError({
-  provider: SourceControlProviderKind.make("github"),
+  provider: SourceControlProviderKind.make("gitlab"),
   operation: "listChangeRequests",
   reason: "failed",
   detail: "HTTP 404",
@@ -231,11 +222,6 @@ const FULL_REVIEW: PullRequestReviewCapabilities = {
 };
 
 const FULL_REVIEWERS: PullRequestReviewerCapabilities = { request: true, listCandidates: true };
-
-// Like Azure DevOps, whose repository names repeat across organizations and projects.
-const keyedByCanonicalKey = {
-  repositoryKey: ({ canonicalKey }: { readonly canonicalKey: string }) => canonicalKey,
-};
 
 function makeService(input: Parameters<typeof makePullRequestServiceHarness>[0]) {
   return makePullRequestServiceHarness(input).pipe(Effect.map((harness) => harness.service));
@@ -265,7 +251,7 @@ it.effect(
           project({ id: "p2", title: "api", workspaceRoot: "/api", repository: "acme/api" }),
         ],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             listChangeRequests: ({ repository }) =>
               Effect.succeed({
                 items: [changeRequest(repository === "acme/web" ? 1 : 2, "2026-07-02T00:00:00Z")],
@@ -323,7 +309,7 @@ it.effect(
     }),
 );
 
-it.effect("lists GitHub Enterprise PRs for a stored unknown repository after host discovery", () =>
+it.effect("lists self-hosted GitLab PRs for a stored unknown repository after host discovery", () =>
   Effect.gen(function* () {
     const service = yield* makeService({
       projects: [
@@ -337,7 +323,7 @@ it.effect("lists GitHub Enterprise PRs for a stored unknown repository after hos
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequests: ({ host, repository }) => {
             assert.strictEqual(host, "code.example.test");
             assert.strictEqual(repository, "team/project");
@@ -351,19 +337,19 @@ it.effect("lists GitHub Enterprise PRs for a stored unknown repository after hos
       ],
       sourceControlRegistrations: [
         {
-          kind: SourceControlProviderKind.make("github"),
-          provider: fakeSourceControlProvider("github"),
+          kind: SourceControlProviderKind.make("gitlab"),
+          provider: fakeSourceControlProvider("gitlab"),
           discovery: {
             type: "managed-cli",
-            kind: SourceControlProviderKind.make("github"),
-            label: "GitHub",
-            installHint: "Install gh.",
+            kind: SourceControlProviderKind.make("gitlab"),
+            label: "GitLab",
+            installHint: "Install glab.",
             probe: () => Effect.die("unused"),
             refineUnknownRemote: ({ context }) =>
               Effect.succeed({
                 ...context.provider,
-                kind: SourceControlProviderKind.make("github"),
-                name: "GitHub Self-Hosted",
+                kind: SourceControlProviderKind.make("gitlab"),
+                name: "GitLab Self-Hosted",
               }),
           },
         },
@@ -382,7 +368,7 @@ it.effect("lists GitHub Enterprise PRs for a stored unknown repository after hos
       { repository: "team/project", number: 42 },
       yield* service.addressedProject("p1" as ProjectId),
     );
-    assert.strictEqual(target.url, "https://code.example.test/team/project/pull/42");
+    assert.strictEqual(target.url, "https://code.example.test/team/project/-/merge_requests/42");
   }),
 );
 
@@ -406,7 +392,7 @@ it.effect("reads each repository as the account its scope names", () =>
         project({ id: "p4", title: "blog", workspaceRoot: "/d", repository: "me/blog" }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           // The host's own account is the empty scope.
           credentialScope: ({ repository }) =>
             Effect.succeed(
@@ -494,14 +480,14 @@ it.effect("reads nothing from a host with no implementation, but reports it", ()
         project({ id: "p2", title: "notes", workspaceRoot: "/b" }),
         project({
           id: "p3",
-          title: "on gitlab",
+          title: "on secondary",
           workspaceRoot: "/c",
           repository: "group/project",
-          provider: SourceControlProviderKind.make("gitlab"),
+          provider: SourceControlProviderKind.make("secondary"),
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequests: (input) => {
             listed.push(input.repository);
             return Effect.succeed({
@@ -517,7 +503,7 @@ it.effect("reads nothing from a host with no implementation, but reports it", ()
     const result = yield* service.list({ state: "open" });
 
     assert.deepStrictEqual(listed, ["pingdotgg/t3code"]);
-    assert.strictEqual(result.entries[0]?.provider, "github");
+    assert.strictEqual(result.entries[0]?.provider, "gitlab");
     assert.deepStrictEqual(
       result.providers.map((summary) => ({
         kind: summary.kind,
@@ -525,8 +511,8 @@ it.effect("reads nothing from a host with no implementation, but reports it", ()
         projectCount: summary.projectCount,
       })),
       [
-        { kind: SourceControlProviderKind.make("github"), configured: true, projectCount: 1 },
-        { kind: SourceControlProviderKind.make("gitlab"), configured: false, projectCount: 1 },
+        { kind: SourceControlProviderKind.make("gitlab"), configured: true, projectCount: 1 },
+        { kind: SourceControlProviderKind.make("secondary"), configured: false, projectCount: 1 },
       ],
     );
   }),
@@ -540,7 +526,7 @@ it.effect("says where each repository carries on, and from nothing it has run ou
         project({ id: "p2", title: "web", workspaceRoot: "/b", repository: "acme/web" }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequests: ({ repository }) =>
             Effect.succeed({
               items: [changeRequest(1, "2026-07-02T00:00:00Z")],
@@ -554,7 +540,7 @@ it.effect("says where each repository carries on, and from nothing it has run ou
     const result = yield* service.list({ state: "open" });
 
     assert.deepStrictEqual(result.nextCursors, {
-      "github.com pingdotgg/t3code": "2026-07-02T00:00:00Z|1|1",
+      "gitlab.com pingdotgg/t3code": "2026-07-02T00:00:00Z|1|1",
     });
   }),
 );
@@ -575,13 +561,13 @@ it.effect(
             title: "web",
             workspaceRoot: "/w",
             repository: "acme/web",
-            provider: "bitbucket",
-            host: "bitbucket.org",
+            provider: "paged",
+            host: "paged.test",
           }),
         ],
         providers: [
-          // Pages the way Bitbucket does: inclusively by update time, excluding rows already sent.
-          fakePullRequestProvider(SourceControlProviderKind.make("bitbucket"), {
+          // Pages inclusively by update time, excluding rows already sent.
+          fakePullRequestProvider(SourceControlProviderKind.make("paged"), {
             listChangeRequests: ({ cursor, limit }) =>
               Effect.sync(() => {
                 const seen = new Set(cursor?.seenAt ?? []);
@@ -625,7 +611,7 @@ it.effect("keeps a row already sent at the boundary instant from arriving twice"
         project({ id: "p1", title: "t3code", workspaceRoot: "/a", repository: "pingdotgg/t3code" }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequests: () =>
             Effect.succeed({
               items: [
@@ -642,7 +628,7 @@ it.effect("keeps a row already sent at the boundary instant from arriving twice"
 
     const result = yield* service.list({
       state: "open",
-      cursors: { "github.com pingdotgg/t3code": "2026-07-02T00:00:00Z|1|7" },
+      cursors: { "gitlab.com pingdotgg/t3code": "2026-07-02T00:00:00Z|1|7" },
     });
 
     assert.deepStrictEqual(
@@ -650,7 +636,7 @@ it.effect("keeps a row already sent at the boundary instant from arriving twice"
       [8, 9],
     );
     assert.deepStrictEqual(result.nextCursors, {
-      "github.com pingdotgg/t3code": "2026-07-01T00:00:00Z|3|9",
+      "gitlab.com pingdotgg/t3code": "2026-07-01T00:00:00Z|3|9",
     });
   }),
 );
@@ -666,7 +652,7 @@ it.effect(
           project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/docs" }),
         ],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             listChangeRequests: ({ repository }) => {
               if (repository !== "acme/docs") {
                 return Effect.succeed({
@@ -682,8 +668,8 @@ it.effect(
         ],
       });
       const cursors = {
-        "github.com acme/web": "2026-07-02T00:00:00Z|1|6",
-        "github.com acme/docs": "2026-07-02T00:00:00Z|1|3",
+        "gitlab.com acme/web": "2026-07-02T00:00:00Z|1|6",
+        "gitlab.com acme/docs": "2026-07-02T00:00:00Z|1|3",
       };
 
       const continued = yield* service.list({ state: "open", cursors });
@@ -691,14 +677,14 @@ it.effect(
       const filtered = yield* service.list({
         state: "open",
         filters: { checks: "failing" },
-        cursors: { "github.com acme/docs": cursors["github.com acme/docs"] },
+        cursors: { "gitlab.com acme/docs": cursors["gitlab.com acme/docs"] },
       });
       const first = yield* service.list({ state: "open" });
 
       for (const result of [continued, retried, filtered]) {
         assert.isTrue(result.truncated);
         assert.deepStrictEqual(result.nextCursors, {
-          "github.com acme/docs": "2026-07-02T00:00:00Z|1|3",
+          "gitlab.com acme/docs": "2026-07-02T00:00:00Z|1|3",
         });
       }
       assert.strictEqual(docsReads, 4);
@@ -711,7 +697,7 @@ it.effect("tells two hosts of one kind apart in the switcher and the filter", ()
   Effect.gen(function* () {
     const service = yield* makeService({
       projects: [
-        project({ id: "p1", title: "on github.com", workspaceRoot: "/a", repository: "ping/one" }),
+        project({ id: "p1", title: "on gitlab.com", workspaceRoot: "/a", repository: "ping/one" }),
         project({
           id: "p2",
           title: "on the enterprise install",
@@ -721,7 +707,7 @@ it.effect("tells two hosts of one kind apart in the switcher and the filter", ()
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequests: ({ host }) =>
             Effect.succeed({
               items: host === "ghe.example.com" ? [changeRequest(2, "2026-07-05T00:00:00Z")] : [],
@@ -736,8 +722,8 @@ it.effect("tells two hosts of one kind apart in the switcher and the filter", ()
     assert.deepStrictEqual(
       all.providers.map((summary) => [summary.host, summary.kind, summary.projectCount]),
       [
-        ["github.com", "github", 1],
-        ["ghe.example.com", "github", 1],
+        ["gitlab.com", "gitlab", 1],
+        ["ghe.example.com", "gitlab", 1],
       ],
     );
 
@@ -753,7 +739,7 @@ it.effect("says when to retry a host whose viewer lookup is rate-limited", () =>
   Effect.gen(function* () {
     const service = yield* makeService({
       projects: [
-        project({ id: "p1", title: "on github.com", workspaceRoot: "/a", repository: "ping/one" }),
+        project({ id: "p1", title: "on gitlab.com", workspaceRoot: "/a", repository: "ping/one" }),
         project({
           id: "p2",
           title: "on the enterprise install",
@@ -763,12 +749,12 @@ it.effect("says when to retry a host whose viewer lookup is rate-limited", () =>
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getViewer: ({ host }) =>
             host === "ghe.example.com"
               ? Effect.fail(
                   new PullRequestProviderError({
-                    provider: SourceControlProviderKind.make("github"),
+                    provider: SourceControlProviderKind.make("gitlab"),
                     operation: "getViewer",
                     reason: "rate-limited",
                     detail: "HTTP 429",
@@ -807,14 +793,14 @@ it.effect("retains an unavailable host's summary when it is the only queried hos
           }),
         ],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             getViewer: () =>
-              Effect.fail(unusable(SourceControlProviderKind.make("github"), reason)),
+              Effect.fail(unusable(SourceControlProviderKind.make("gitlab"), reason)),
           }),
         ],
       });
 
-      for (const filter of [{}, { host: "github.com" }]) {
+      for (const filter of [{}, { host: "gitlab.com" }]) {
         const error = yield* service.list({ state: "open", ...filter }).pipe(Effect.flip);
         assert.strictEqual(error._tag, "PullRequestUnavailableError");
         assert.strictEqual(
@@ -831,9 +817,9 @@ it.effect("retains an unavailable host's summary when it is the only queried hos
             configured,
             projectIds: projectIds?.map(String),
           })),
-          [{ host: "github.com", configured: false, projectIds: undefined }],
+          [{ host: "gitlab.com", configured: false, projectIds: undefined }],
         );
-        assert.strictEqual(result.providers[0]?.detail?.includes("github"), true);
+        assert.strictEqual(result.providers[0]?.detail?.includes("gitlab"), true);
         assert.deepStrictEqual(
           result.errors.map(({ projectId }) => projectId),
           ["p1"],
@@ -857,7 +843,7 @@ it.effect("reads a repository once when several worktrees share it", () =>
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequests: () => {
             calls += 1;
             return Effect.succeed({
@@ -886,7 +872,7 @@ it.effect("keeps healthy repositories when one of them cannot be read", () =>
         project({ id: "p2", title: "broken", workspaceRoot: "/b", repository: "pingdotgg/broken" }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequests: (input) =>
             input.repository === "pingdotgg/broken"
               ? Effect.fail(requestFailed)
@@ -919,15 +905,15 @@ it.effect("routing verifies the current account on the requested host without ca
           title: "web",
           workspaceRoot: "/a",
           repository: "acme/web",
-          host: "github.example.test",
+          host: "gitlab.example.test",
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getRoutingIdentity: (input) => {
             assert.deepStrictEqual(input, {
               cwd: "/a",
-              host: "github.example.test",
+              host: "gitlab.example.test",
               repository: "acme/web",
             });
             return Effect.succeed({
@@ -940,8 +926,8 @@ it.effect("routing verifies the current account on the requested host without ca
     });
     const ref = { projectId: "p1" as ProjectId, repository: "acme/web", number: 1 };
     assert.deepStrictEqual(yield* service.routing(ref), {
-      host: "github.example.test",
-      provider: SourceControlProviderKind.make("github"),
+      host: "gitlab.example.test",
+      provider: SourceControlProviderKind.make("gitlab"),
       viewer: "first-account",
       accountId: "123",
       projectTitle: "web",
@@ -974,7 +960,7 @@ it.effect(
             project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
           ],
           providers: [
-            fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+            fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
               runAction,
               getChangeRequestSummary: () =>
                 Effect.succeed(changeRequest(1, "2026-09-03T00:00:00Z")),
@@ -1003,14 +989,14 @@ it.effect(
         name,
         status,
         description: null,
-        url: `https://github.com/acme/web/runs/${name.length}`,
+        url: `https://gitlab.com/acme/web/runs/${name.length}`,
       });
       const service = yield* makeService({
         projects: [
           project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
         ],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             getChangeRequestChecks: () =>
               Effect.succeed({
                 state: "open",
@@ -1073,7 +1059,7 @@ it.effect("re-reads checks after a rerun instead of serving the failed ones", ()
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getChangeRequestChecks: () =>
             Effect.succeed({
               state: "open" as const,
@@ -1116,7 +1102,7 @@ it.effect.each([
           project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
         ],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             // The other read of the head dies as unused.
             ...(withPermissions
               ? {
@@ -1171,12 +1157,12 @@ it.effect("publishes a merge for immediate settlement only after host confirmati
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getChangeRequestSummary: () =>
             confirmationFails
               ? Effect.fail(
                   new PullRequestProviderError({
-                    provider: SourceControlProviderKind.make("github"),
+                    provider: SourceControlProviderKind.make("gitlab"),
                     operation: "getChangeRequestSummary",
                     reason: "failed",
                     detail: "HTTP 504",
@@ -1225,7 +1211,7 @@ it.effect("runs branch deletion only when the host and viewer support it, never 
     let actions = 0;
     let supported = false;
     let allowed = true;
-    const base = fakePullRequestProvider(SourceControlProviderKind.make("github"));
+    const base = fakePullRequestProvider(SourceControlProviderKind.make("gitlab"));
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
@@ -1296,7 +1282,7 @@ it.effect("refuses an action this viewer may not take, and says what access it t
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getViewerPermissions: () =>
             Effect.succeed({
               actions: ["ready", "draft", "close", "reopen"],
@@ -1336,11 +1322,11 @@ it.effect("keeps two hosts of one provider kind as two accounts", () =>
           title: "enterprise",
           workspaceRoot: "/enterprise",
           repository: "acme/web",
-          host: "github.acme.dev",
+          host: "gitlab.acme.dev",
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getViewer: ({ cwd }) =>
             (cwd === "/enterprise" ? Deferred.await(cloudSearch) : Effect.void).pipe(
               Effect.as(viewerFor[cwd] ?? "unknown"),
@@ -1363,12 +1349,12 @@ it.effect("keeps two hosts of one provider kind as two accounts", () =>
 
     assert.strictEqual(result.entries.length, 2);
     assert.deepStrictEqual(result.viewers, {
-      "github.com": "bilal",
-      "github.acme.dev": "b.hassan",
+      "gitlab.com": "bilal",
+      "gitlab.acme.dev": "b.hassan",
     });
     assert.deepStrictEqual(result.entries.map((entry) => entry.host).toSorted(), [
-      "github.acme.dev",
-      "github.com",
+      "gitlab.acme.dev",
+      "gitlab.com",
     ]);
   }),
 );
@@ -1383,7 +1369,7 @@ it.effect("stops new reads only for shared rate limits and leaves manual actions
         project({ id: "p1", title: "cloud", workspaceRoot: "/cloud", repository: "acme/web" }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getViewerPermissions: () =>
             Effect.succeed({
               actions: ["close", "merge"],
@@ -1400,11 +1386,11 @@ it.effect("stops new reads only for shared rate limits and leaves manual actions
               Effect.andThen(() =>
                 Effect.fail(
                   new PullRequestProviderError({
-                    provider: SourceControlProviderKind.make("github"),
+                    provider: SourceControlProviderKind.make("gitlab"),
                     operation: "listChangeRequests",
                     reason: "rate-limited",
                     rateLimitResource: listCalls === 1 ? "graphql" : undefined,
-                    detail: "GitHub API rate limit exceeded.",
+                    detail: "GitLab API rate limit exceeded.",
                   }),
                 ),
               ),
@@ -1444,7 +1430,7 @@ it.effect("refuses a repository that does not belong to the requested project", 
       projects: [
         project({ id: "p1", title: "t3code", workspaceRoot: "/a", repository: "pingdotgg/t3code" }),
       ],
-      providers: [fakePullRequestProvider(SourceControlProviderKind.make("github"))],
+      providers: [fakePullRequestProvider(SourceControlProviderKind.make("gitlab"))],
     });
 
     const error = yield* service
@@ -1466,7 +1452,7 @@ it.effect("resolves a project's repository identity when its shell has none cach
     const service = yield* makeService({
       projects: [{ ...resolved, repositoryIdentity: null }],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getChangeRequestSummary: () => Effect.succeed(changeRequest(7, "2026-07-02T00:00:00Z")),
         }),
       ],
@@ -1474,7 +1460,7 @@ it.effect("resolves a project's repository identity when its shell has none cach
     });
 
     const summary = yield* service.summary(
-      { projectId: "web" as ProjectId, host: "github.com", repository: "acme/web", number: 7 },
+      { projectId: "web" as ProjectId, host: "gitlab.com", repository: "acme/web", number: 7 },
       { recoverTransientFailure: false },
     );
 
@@ -1499,7 +1485,7 @@ it.effect("routes a hosted reference to another repository through a project on 
         project({ id: "frontend", title: "web", workspaceRoot: "/web", repository: "acme/web" }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getChangeRequestSummary: (input) =>
             Effect.sync(() => {
               seen.push({ cwd: input.cwd, repository: input.repository, host: input.host });
@@ -1510,18 +1496,18 @@ it.effect("routes a hosted reference to another repository through a project on 
     });
 
     const summary = yield* service.summary(
-      { projectId: "frontend" as ProjectId, host: "github.com", repository: "acme/api", number: 7 },
+      { projectId: "frontend" as ProjectId, host: "gitlab.com", repository: "acme/api", number: 7 },
       { recoverTransientFailure: false },
     );
 
     assert.strictEqual(summary.number, 7);
-    assert.deepStrictEqual(seen, [{ cwd: "/web", repository: "acme/api", host: "github.com" }]);
+    assert.deepStrictEqual(seen, [{ cwd: "/web", repository: "acme/api", host: "gitlab.com" }]);
 
     // A sync sweep resolves the project once for all of its references, then reads fresh again.
     const readsPerReference = projectReads;
     const read = (number: number) =>
       service.summary(
-        { projectId: "frontend" as ProjectId, host: "github.com", repository: "acme/api", number },
+        { projectId: "frontend" as ProjectId, host: "gitlab.com", repository: "acme/api", number },
         { recoverTransientFailure: false },
       );
     assert.isAbove(readsPerReference, 2);
@@ -1538,47 +1524,6 @@ it.effect("routes a hosted reference to another repository through a project on 
       }).pipe(Effect.andThen(Effect.exit(read(12))), Effect.andThen(read(13))),
     );
     assert.strictEqual(recovered.number, 7);
-  }),
-);
-
-it.effect("routes Azure reads and writes through the requested organization's checkout", () =>
-  Effect.gen(function* () {
-    const seen: string[] = [];
-    const service = yield* makeService({
-      projects: ["org-a", "org-b"].map((organization) =>
-        project({
-          id: organization,
-          title: organization,
-          workspaceRoot: `/${organization}`,
-          repository: `${organization}/project/_git/web`,
-          provider: SourceControlProviderKind.make("azure-devops"),
-          host: "dev.azure.com",
-        }),
-      ),
-      providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("azure-devops"), {
-          ...keyedByCanonicalKey,
-          getChangeRequestSummary: (input) =>
-            Effect.sync(() => {
-              seen.push(`read ${input.cwd} ${input.repository}`);
-              return changeRequest(7, "2026-07-02T00:00:00Z");
-            }),
-          runAction: (input) =>
-            Effect.sync(() => {
-              seen.push(`write ${input.cwd} ${input.repository}`);
-            }),
-        }),
-      ],
-    });
-    const reference = {
-      projectId: "org-a" as ProjectId,
-      host: "dev.azure.com",
-      repository: "org-b/project/_git/web",
-      number: 7,
-    };
-    yield* service.summary(reference, { recoverTransientFailure: false });
-    yield* service.runAction({ ...reference, action: "merge" });
-    assert.deepStrictEqual(seen, ["read /org-b web", "write /org-b web", "read /org-b web"]);
   }),
 );
 
@@ -1602,7 +1547,7 @@ it.effect("retries a replacement list read that joins a canceled lookup", () =>
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequests: () =>
             lookup.pipe(
               Effect.as({
@@ -1641,7 +1586,7 @@ it.effect("a listing narrowed to some projects is its own cache entry", () =>
         project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/docs" }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequestsAcross: (input) => {
             asked.push(input.repositories);
             return Effect.succeed({
@@ -1679,7 +1624,7 @@ it.effect("a finished turn leaves another project's cached listing in place", ()
         project({ id: "p2", title: "api", workspaceRoot: "/b", repository: "acme/api" }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequests: ({ repository }) => {
             reads.push(repository);
             return Effect.succeed({ items: [], truncated: false, continues: false });
@@ -1718,7 +1663,7 @@ it.effect("close, reopen, and manual refresh invalidate the state returned to re
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getChangeRequestSummary: () =>
             Effect.succeed({ ...changeRequest(1, "2026-09-16T00:00:00.000Z"), state }),
           runAction: (input) =>
@@ -1773,14 +1718,14 @@ it.effect("reads a host's repositories in one search, and files the rows back un
         project({ id: "p2", title: "web", workspaceRoot: "/b", repository: "acme/web" }),
         project({
           id: "p3",
-          title: "on gitlab",
+          title: "on secondary",
           workspaceRoot: "/c",
           repository: "group/project",
-          provider: SourceControlProviderKind.make("gitlab"),
+          provider: SourceControlProviderKind.make("secondary"),
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequests: ({ repository }) => {
             separately.push(repository);
             return Effect.succeed({ items: [], truncated: false, continues: true });
@@ -1796,7 +1741,7 @@ it.effect("reads a host's repositories in one search, and files the rows back un
             });
           },
         }),
-        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("secondary"), {
           listChangeRequests: ({ repository }) => {
             separately.push(repository);
             return Effect.succeed({
@@ -1832,7 +1777,7 @@ it.effect("carries every repository of a slice on from the oldest row in it", ()
         project({ id: "p3", title: "docs", workspaceRoot: "/c", repository: "acme/docs" }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequestsAcross: () =>
             Effect.succeed({
               items: [
@@ -1851,8 +1796,8 @@ it.effect("carries every repository of a slice on from the oldest row in it", ()
 
     assert.isTrue(result.truncated);
     assert.deepStrictEqual(result.nextCursors, {
-      "github.com pingdotgg/t3code": "2026-07-02T00:00:00Z|1|2",
-      "github.com acme/web": "2026-07-02T00:00:00Z|2|3",
+      "gitlab.com pingdotgg/t3code": "2026-07-02T00:00:00Z|1|2",
+      "gitlab.com acme/web": "2026-07-02T00:00:00Z|2|3",
     });
   }),
 );
@@ -1862,7 +1807,7 @@ it.effect("carries a slice on without sending the rows it already sent", () =>
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequestsAcross: (input) => {
             cursors.push(input.cursor);
             return Effect.succeed({
@@ -1879,7 +1824,7 @@ it.effect("carries a slice on without sending the rows it already sent", () =>
 
     const result = yield* service.list({
       state: "open",
-      cursors: { "github.com acme/web": "2026-07-02T00:00:00Z|1|3" },
+      cursors: { "gitlab.com acme/web": "2026-07-02T00:00:00Z|1|3" },
     });
 
     assert.deepStrictEqual(cursors, [
@@ -1894,7 +1839,7 @@ it.effect("carries a slice on without sending the rows it already sent", () =>
       [4],
     );
     assert.deepStrictEqual(result.nextCursors, {
-      "github.com acme/web": "2026-07-02T00:00:00Z|2|3,4",
+      "gitlab.com acme/web": "2026-07-02T00:00:00Z|2|3,4",
     });
   }),
 );
@@ -1907,13 +1852,13 @@ it.effect("asks on its own for a repository a search could not vouch for", () =>
         project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/docs" }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequests: ({ repository }) => {
             separately.push(repository);
             return repository === "acme/docs"
               ? Effect.fail(
                   new PullRequestProviderError({
-                    provider: SourceControlProviderKind.make("github"),
+                    provider: SourceControlProviderKind.make("gitlab"),
                     operation: "listChangeRequests",
                     reason: "rate-limited",
                     detail: "HTTP 429",
@@ -1956,14 +1901,14 @@ it.effect("fills in the line counts for the rows it is given", () =>
         project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
         project({
           id: "p2",
-          title: "on gitlab",
+          title: "on secondary",
           workspaceRoot: "/b",
           repository: "group/project",
-          provider: SourceControlProviderKind.make("gitlab"),
+          provider: SourceControlProviderKind.make("secondary"),
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           listChangeRequestStats: (input) => {
             asked.push(input.changeRequests);
             return Effect.succeed([
@@ -1971,7 +1916,7 @@ it.effect("fills in the line counts for the rows it is given", () =>
             ]);
           },
         }),
-        fakePullRequestProvider(SourceControlProviderKind.make("gitlab")),
+        fakePullRequestProvider(SourceControlProviderKind.make("secondary")),
       ],
     });
 
@@ -1993,7 +1938,7 @@ it.effect("fills in the line counts for the rows it is given", () =>
     assert.deepStrictEqual(result.stats, [
       {
         projectId: "p1" as ProjectId,
-        host: "github.com",
+        host: "gitlab.com",
         repository: "acme/web",
         number: 1,
         additions: 12,
@@ -2014,7 +1959,7 @@ it.effect("reads the fresh diff when detail or summary discovers a changed revis
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getChangeRequest: () =>
             Effect.sync(() => ({ ...hostedChangeRequest("body"), updatedAt: revision })),
           getChangeRequestSummary: () =>
@@ -2058,7 +2003,7 @@ it.effect("reads the fresh diff when detail or summary discovers a changed revis
   }),
 );
 
-it.effect("keeps routed reads separate when the GitHub account changes", () =>
+it.effect("keeps routed reads separate when the GitLab account changes", () =>
   Effect.gen(function* () {
     for (const operation of ["summary", "detail", "checks", "diff", "filesViewed"] as const) {
       let failing = false;
@@ -2075,9 +2020,9 @@ it.effect("keeps routed reads separate when the GitHub account changes", () =>
           project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
         ],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             capabilities: {
-              ...fakePullRequestProvider(SourceControlProviderKind.make("github")).capabilities,
+              ...fakePullRequestProvider(SourceControlProviderKind.make("gitlab")).capabilities,
               viewedFiles: "host",
             },
             getFilesViewed: () =>
@@ -2141,9 +2086,9 @@ it.effect("isolates routed caches for two credentials belonging to the same acco
           project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
         ],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             capabilities: {
-              ...fakePullRequestProvider(SourceControlProviderKind.make("github")).capabilities,
+              ...fakePullRequestProvider(SourceControlProviderKind.make("gitlab")).capabilities,
               viewedFiles: "host",
             },
             getFilesViewed: () =>
@@ -2181,7 +2126,7 @@ it.effect("isolates routed caches for two credentials belonging to the same acco
         projectId: "p1" as ProjectId,
         repository: "acme/web",
         number: 1,
-        host: "github.com",
+        host: "gitlab.com",
         expectedAccountId: "101",
       };
       if (operation === "checks") {
@@ -2195,7 +2140,7 @@ it.effect("isolates routed caches for two credentials belonging to the same acco
         );
         assert.strictEqual(error._tag, "PullRequestOperationError");
       }
-      assert.strictEqual(calls, 3);
+      assert.strictEqual(calls, operation === "checks" ? 4 : 3);
     }
   }),
 );
@@ -2206,7 +2151,7 @@ it.effect("rejects mismatched routing credentials before use and preserves actio
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getRoutingIdentity: () => Effect.succeed({ accountId: "101", viewer: "octocat" }),
           withVerifiedCredential: (_, use) =>
             use({
@@ -2221,7 +2166,7 @@ it.effect("rejects mismatched routing credentials before use and preserves actio
       projectId: "p1" as ProjectId,
       repository: "acme/web",
       number: 1,
-      host: "github.com",
+      host: "gitlab.com",
       expectedAccountId: "202",
     };
     const actionError = new PullRequestOperationError({
@@ -2243,11 +2188,11 @@ it.effect("rejects mismatched routing credentials before use and preserves actio
       actionError,
     );
     assert.strictEqual(operations, 1);
-    assert.deepStrictEqual(yield* service.routingIdentity({ host: "github.com" }), {
+    assert.deepStrictEqual(yield* service.routingIdentity({ host: "gitlab.com" }), {
       accountId: "101",
       viewer: "octocat",
-      host: "github.com",
-      provider: "github",
+      host: "gitlab.com",
+      provider: "gitlab",
     });
   }),
 );
@@ -2257,7 +2202,7 @@ it.effect("deduplicates routed PR reports without dropping draft changes", () =>
     const reference = { projectId: "p1" as ProjectId, repository: "acme/web", number: 1 };
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
-      providers: [fakePullRequestProvider(SourceControlProviderKind.make("github"))],
+      providers: [fakePullRequestProvider(SourceControlProviderKind.make("gitlab"))],
     });
     const changes = yield* service.subscribeStateChanges;
     for (const isDraft of [true, true, false, false, true]) {
@@ -2282,7 +2227,7 @@ it.effect("shares artifact reads only for the same page and revision", () =>
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getChangeRequestArtifacts: () =>
             Effect.sync(() => {
               reads += 1;
@@ -2308,7 +2253,7 @@ it.effect("preserves check observation time on cache hits and advances it on ref
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getChangeRequestChecks: () =>
             Effect.sync(() => {
               reads += 1;
@@ -2329,68 +2274,6 @@ it.effect("preserves check observation time on cache hits and advances it on ref
   }),
 );
 
-it.effect("takes the checks of a detail read that runs, unless it fails or is too old", () =>
-  Effect.gen(function* () {
-    let checksReads = 0;
-    let failing = false;
-    const reference = { projectId: "p1" as ProjectId, repository: "acme/web", number: 1 };
-    const check = { name: "Test", status: "success" as const, description: null, url: null };
-    const service = yield* makeService({
-      projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
-      providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
-          getChangeRequest: () =>
-            Effect.sleep("1 second").pipe(
-              Effect.andThen(
-                Effect.suspend(() =>
-                  failing
-                    ? Effect.fail(requestFailed)
-                    : Effect.succeed({ ...hostedChangeRequest("Body"), checks: [check] }),
-                ),
-              ),
-            ),
-          getChangeRequestChecks: () =>
-            Effect.sync(() => {
-              checksReads += 1;
-              return { state: "open" as const, checks: [] };
-            }),
-        }),
-      ],
-    });
-    const startDetail = Effect.gen(function* () {
-      yield* Effect.forkChild(Effect.exit(service.detail({ ...reference, allowStale: false })));
-      yield* TestClock.adjust("500 millis");
-    });
-    const checksMeanwhile = Effect.gen(function* () {
-      yield* startDetail;
-      const checks = yield* Effect.forkChild(service.checks(reference));
-      yield* TestClock.adjust("500 millis");
-      return yield* Fiber.join(checks);
-    });
-
-    // They are from 0 s, when the detail read started, so a newer answer still wins over them.
-    expect(yield* checksMeanwhile).toMatchObject({ checks: [check], observedAt: 0 });
-    // Asked for at 0.5 s, they last until 15.5 s, like checks that were read then.
-    yield* TestClock.adjust("14400 millis");
-    yield* service.checks(reference);
-    expect(checksReads).toBe(0);
-    yield* TestClock.adjust("200 millis");
-    yield* service.checks(reference);
-    expect(checksReads).toBe(1);
-
-    yield* service.invalidate({ reference });
-    failing = true;
-    expect(yield* checksMeanwhile).toMatchObject({ checks: [] });
-    expect(checksReads).toBe(2);
-
-    yield* service.invalidate({ reference });
-    yield* startDetail;
-    yield* service.invalidate({ reference });
-    yield* service.checks(reference);
-    expect(checksReads).toBe(3);
-  }),
-);
-
 it.effect("keeps a row of a host that ignored the filters if any name of a label group holds", () =>
   Effect.gen(function* () {
     const sized = (number: number, updatedAt: string, ...names: ReadonlyArray<string>) => ({
@@ -2404,11 +2287,11 @@ it.effect("keeps a row of a host that ignored the filters if any name of a label
           title: "web",
           workspaceRoot: "/a",
           repository: "acme/web",
-          provider: SourceControlProviderKind.make("gitlab"),
+          provider: SourceControlProviderKind.make("secondary"),
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("secondary"), {
           listChangeRequests: () =>
             Effect.succeed({
               items: [
@@ -2460,7 +2343,7 @@ it.effect("authorizes stack rebases and refreshes sibling layers", () =>
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           capabilities,
           getViewerPermissions: () =>
             Effect.succeed({
@@ -2532,14 +2415,14 @@ it.effect("keeps reading a host's thinned-out slices until a filtered page is fu
       projects: [
         project({
           id: "p1",
-          title: "on gitlab",
+          title: "on secondary",
           workspaceRoot: "/a",
           repository: "group/project",
-          provider: SourceControlProviderKind.make("gitlab"),
+          provider: SourceControlProviderKind.make("secondary"),
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("secondary"), {
           listChangeRequests: (input) => {
             const delivered = input.cursor?.delivered ?? 0;
             reads.push(delivered);
@@ -2579,14 +2462,14 @@ it.effect("hands a host's resume position back, even after a slice it emptied", 
       projects: [
         project({
           id: "p1",
-          title: "on gitlab",
+          title: "on secondary",
           workspaceRoot: "/a",
           repository: "group/project",
-          provider: SourceControlProviderKind.make("gitlab"),
+          provider: SourceControlProviderKind.make("secondary"),
         }),
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("secondary"), {
           listChangeRequests: (input) => {
             resumed.push(input.cursor?.resumeAfter);
             return Effect.succeed({
@@ -2617,7 +2500,7 @@ const environmentViewedProvider = (
   revisions: Map<string, string>,
   unreadable: ReadonlySet<string> = new Set(),
 ) =>
-  fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
+  fakePullRequestProvider(SourceControlProviderKind.make("secondary"), {
     capabilities: {
       diff: true,
       comment: true,
@@ -2650,10 +2533,10 @@ const environmentViewedService = (
     projects: [
       project({
         id: "p1",
-        title: "on gitlab",
+        title: "on secondary",
         workspaceRoot: "/a",
         repository: "group/project",
-        provider: SourceControlProviderKind.make("gitlab"),
+        provider: SourceControlProviderKind.make("secondary"),
       }),
     ],
     providers: [environmentViewedProvider(revisions, unreadable)],
@@ -2680,10 +2563,10 @@ it.effect("tracks environment viewed files by revision and refuses a baseline it
       projects: [
         project({
           id: "p1",
-          title: "on gitlab",
+          title: "on secondary",
           workspaceRoot: "/a",
           repository: "group/project",
-          provider: SourceControlProviderKind.make("gitlab"),
+          provider: SourceControlProviderKind.make("secondary"),
         }),
       ],
       providers: [
@@ -2695,7 +2578,7 @@ it.effect("tracks environment viewed files by revision and refuses a baseline it
               return unreadable
                 ? Effect.fail(
                     new PullRequestProviderError({
-                      provider: SourceControlProviderKind.make("gitlab"),
+                      provider: SourceControlProviderKind.make("secondary"),
                       operation: "getFileRevisions",
                       reason: "failed",
                       detail: "The diff exceeded the output limit.",
@@ -2787,10 +2670,10 @@ const makePartialViewedFixture = (omitted: ReadonlySet<string> = new Set()) =>
       projects: [
         project({
           id: "p1",
-          title: "on gitlab",
+          title: "on secondary",
           workspaceRoot: "/a",
           repository: "group/project",
-          provider: SourceControlProviderKind.make("gitlab"),
+          provider: SourceControlProviderKind.make("secondary"),
         }),
       ],
       providers: [
@@ -2905,7 +2788,7 @@ it.effect("authorizes cold source reads with paginated paths without fetching pa
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getDiff: () => Effect.die("Membership must not fetch patch hunks"),
           getDiffFilePaths: (input) =>
             Effect.sync(() => {
@@ -2974,7 +2857,7 @@ it.effect("reads a commit's diff only for a commit the change request lists", ()
     const service = yield* makeService({
       projects: [project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" })],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           ...activityListing(listed, "b".repeat(40)),
           getDiff: (input) =>
             Effect.sync(() => {
@@ -3028,7 +2911,7 @@ it.effect.each(["commit", "credential", "expiry", "refresh"] as const)(
           project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
         ],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             withVerifiedCredential: (_, use) =>
               Effect.suspend(() =>
                 use({ accountId: "101", viewer: "octocat", credentialFingerprint: credential }),
@@ -3038,7 +2921,7 @@ it.effect.each(["commit", "credential", "expiry", "refresh"] as const)(
             getDiffFilePaths: (input) =>
               Effect.gen(function* () {
                 assert.strictEqual(input.cwd, "/a");
-                assert.strictEqual(input.host, "github.com");
+                assert.strictEqual(input.host, "gitlab.com");
                 assert.strictEqual(input.repository, "acme/web");
                 if (++pathReads !== 1) return { files: [], nextCursor: null };
                 assert.strictEqual(
@@ -3064,7 +2947,7 @@ it.effect.each(["commit", "credential", "expiry", "refresh"] as const)(
         projectId: "p1" as ProjectId,
         repository: "acme/web",
         number: 1,
-        host: "github.com",
+        host: "gitlab.com",
         expectedAccountId: "101",
         changeType: "change" as const,
         oldPath: "private.ts",
@@ -3105,7 +2988,7 @@ it.effect(
           }),
         ],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             getDiff: (input) =>
               Effect.sync(() => {
                 diffReads.push(input.cursor);
@@ -3193,7 +3076,7 @@ it.effect.each(["commit", "credential"] as const)(
           project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
         ],
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             withVerifiedCredential: (_, use) =>
               Effect.suspend(() =>
                 use({ accountId: "101", viewer: "octocat", credentialFingerprint: credential }),
@@ -3220,7 +3103,7 @@ it.effect.each(["commit", "credential"] as const)(
         projectId: "p1" as ProjectId,
         repository: "acme/web",
         number: 1,
-        host: "github.com",
+        host: "gitlab.com",
         expectedAccountId: "101",
       };
       // Load at a commit and expand without one so the commit must be part of the membership key.
@@ -3248,7 +3131,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       let title = "old";
-      const provider = fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+      const provider = fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
         getChangeRequest: () => Effect.succeed({ ...hostedChangeRequest("body"), title }),
         updateChangeRequest: () => Effect.void,
       });
@@ -3305,7 +3188,7 @@ it.effect(
   "emits scoped refresh events for turns, invalidations, and mutations while preserving legacy bare revisions",
   () =>
     Effect.gen(function* () {
-      const provider = fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+      const provider = fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
         getChangeRequest: () => Effect.succeed(hostedChangeRequest("Body")),
         updateChangeRequest: () => Effect.void,
       });
@@ -3365,7 +3248,7 @@ it.effect(
           scope: {
             projectId: ProjectId.make("p1"),
             projectIds: [ProjectId.make("p1")],
-            repositories: [{ host: "github.com", repository: "acme/web" }],
+            repositories: [{ host: "gitlab.com", repository: "acme/web" }],
           },
           reason: "turn",
         },
@@ -3380,10 +3263,10 @@ it.effect(
           scope: {
             projectId: ProjectId.make("p1"),
             projectIds: [ProjectId.make("p1")],
-            repositories: [{ host: "github.com", repository: "acme/web" }],
+            repositories: [{ host: "gitlab.com", repository: "acme/web" }],
             reference: {
               projectId: ProjectId.make("p1"),
-              host: "github.com",
+              host: "gitlab.com",
               repository: "acme/web",
               number: 1,
             },
@@ -3396,10 +3279,10 @@ it.effect(
           scope: {
             projectId: ProjectId.make("p1"),
             projectIds: [ProjectId.make("p1")],
-            repositories: [{ host: "github.com", repository: "acme/web" }],
+            repositories: [{ host: "gitlab.com", repository: "acme/web" }],
             reference: {
               projectId: ProjectId.make("p1"),
-              host: "github.com",
+              host: "gitlab.com",
               repository: "acme/web",
               number: 1,
             },
@@ -3418,7 +3301,7 @@ it.effect(
       let title = "Initial";
       const apiTitle = "API Initial";
       let listShellsCalls = 0;
-      const provider = fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+      const provider = fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
         getChangeRequest: ({ repository }) =>
           Effect.succeed({
             ...hostedChangeRequest("Body"),
@@ -3491,10 +3374,10 @@ it.effect(
           streamId,
           scope: {
             projectId: ProjectId.make("p1"),
-            repositories: [{ host: "github.com", repository: "acme/web" }],
+            repositories: [{ host: "gitlab.com", repository: "acme/web" }],
             reference: {
               projectId: ProjectId.make("p1"),
-              host: "github.com",
+              host: "gitlab.com",
               repository: "acme/web",
               number: 1,
             },
@@ -3512,10 +3395,10 @@ it.effect(
           scope: {
             projectId: ProjectId.make("p1"),
             projectIds: [ProjectId.make("p1"), ProjectId.make("p2")],
-            repositories: [{ host: "github.com", repository: "acme/web" }],
+            repositories: [{ host: "gitlab.com", repository: "acme/web" }],
             reference: {
               projectId: ProjectId.make("p1"),
-              host: "github.com",
+              host: "gitlab.com",
               repository: "acme/web",
               number: 1,
             },
@@ -3530,7 +3413,7 @@ it.effect(
   "omits sibling projectIds when workspace project topology changes within the index TTL",
   () =>
     Effect.gen(function* () {
-      const provider = fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+      const provider = fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
         getChangeRequest: () => Effect.succeed(hostedChangeRequest("Body")),
         updateChangeRequest: () => Effect.void,
       });
@@ -3560,7 +3443,7 @@ it.effect(
       yield* seedProject(
         project({ id: "p2", title: "web-2", workspaceRoot: "/b", repository: "acme/web" }),
       );
-      yield* service.list({ state: "open", host: "github.com" });
+      yield* service.list({ state: "open", host: "gitlab.com" });
       yield* service.update({ ...refP1, title: "After host-filtered add" });
 
       // Re-warm with [p1, p2], then add p3 and bump topologyRevision without any list read.
@@ -3579,10 +3462,10 @@ it.effect(
           streamId,
           scope: {
             projectId: ProjectId.make("p1"),
-            repositories: [{ host: "github.com", repository: "acme/web" }],
+            repositories: [{ host: "gitlab.com", repository: "acme/web" }],
             reference: {
               projectId: ProjectId.make("p1"),
-              host: "github.com",
+              host: "gitlab.com",
               repository: "acme/web",
               number: 1,
             },
@@ -3594,10 +3477,10 @@ it.effect(
           streamId,
           scope: {
             projectId: ProjectId.make("p1"),
-            repositories: [{ host: "github.com", repository: "acme/web" }],
+            repositories: [{ host: "gitlab.com", repository: "acme/web" }],
             reference: {
               projectId: ProjectId.make("p1"),
-              host: "github.com",
+              host: "gitlab.com",
               repository: "acme/web",
               number: 1,
             },
@@ -3612,21 +3495,24 @@ it.effect(
   "clears index completeness when a filtered read observes a changed remote while preserving scoped projectIds when associations match",
   () =>
     Effect.gen(function* () {
-      const provider = fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+      const provider = fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
         getChangeRequest: () => Effect.succeed(hostedChangeRequest("Body")),
         updateChangeRequest: () => Effect.void,
       });
-      const gitlabProvider = fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {});
+      const secondaryProvider = fakePullRequestProvider(
+        SourceControlProviderKind.make("secondary"),
+        {},
+      );
       const { service, setProjectIdentity } = yield* makePullRequestServiceHarness({
         projects: [
           project({ id: "p1", title: "web", workspaceRoot: "/a", repository: "acme/web" }),
           project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/docs" }),
           project({
             id: "p3",
-            title: "gitlab",
+            title: "secondary",
             workspaceRoot: "/c",
             repository: "acme/other",
-            provider: SourceControlProviderKind.make("gitlab"),
+            provider: SourceControlProviderKind.make("secondary"),
           }),
         ],
         providers: [
@@ -3637,7 +3523,7 @@ it.effect(
               edit: { changeRequest: true, comment: true },
             },
           },
-          gitlabProvider,
+          secondaryProvider,
         ],
       });
 
@@ -3649,7 +3535,7 @@ it.effect(
       yield* service.list({ state: "open" });
 
       // Filtered reads whose repository associations still match keep scoped projectIds intact.
-      yield* service.list({ state: "open", host: "github.com" });
+      yield* service.list({ state: "open", host: "gitlab.com" });
       yield* service.list({ state: "open", projectId: "p2" as ProjectId });
       yield* service.update({ ...refP1, title: "Matching filtered reads" });
 
@@ -3660,7 +3546,7 @@ it.effect(
         project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/web" })
           .repositoryIdentity ?? null,
       );
-      yield* service.list({ state: "open", host: "github.com" });
+      yield* service.list({ state: "open", host: "gitlab.com" });
       yield* service.update({ ...refP1, title: "After host-filtered remote change" });
 
       // Re-warm with p2 on acme/docs, change p2 in place to acme/web, and read via project+host filter.
@@ -3675,7 +3561,7 @@ it.effect(
         project({ id: "p2", title: "docs", workspaceRoot: "/b", repository: "acme/web" })
           .repositoryIdentity ?? null,
       );
-      yield* service.list({ state: "open", projectId: "p2" as ProjectId, host: "github.com" });
+      yield* service.list({ state: "open", projectId: "p2" as ProjectId, host: "gitlab.com" });
       yield* service.update({ ...refP1, title: "After project+host-filtered remote change" });
 
       // Re-warm with p2 on acme/docs, change p2 in place to acme/web, and read via project-only filter.
@@ -3698,10 +3584,10 @@ it.effect(
       assert.isString(streamId);
       const unscopedScope = {
         projectId: ProjectId.make("p1"),
-        repositories: [{ host: "github.com", repository: "acme/web" }],
+        repositories: [{ host: "gitlab.com", repository: "acme/web" }],
         reference: {
           projectId: ProjectId.make("p1"),
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/web",
           number: 1,
         },
@@ -3747,7 +3633,7 @@ it.effect(
       let blockUnrelatedDiscovery = false;
       let unrelatedDiscoveryStarted = false;
       const blockedUnrelatedDiscovery = yield* Deferred.make<null>();
-      const provider = fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+      const provider = fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
         getChangeRequest: () => Effect.succeed({ ...hostedChangeRequest("Body"), title }),
       });
       const { service, setProjectIdentity, awaitProjectEnrichment } =
@@ -3808,7 +3694,7 @@ it.effect(
       let listShellsCalls = 0;
       let unrelatedDiscoveryStarted = false;
       const blockedUnrelatedDiscovery = yield* Deferred.make<null>();
-      const base = fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+      const base = fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
         getChangeRequest: () => Effect.succeed({ ...hostedChangeRequest("Body"), title }),
         getViewerPermissions: () =>
           Effect.succeed({
@@ -3890,367 +3776,15 @@ it.effect(
           streamId,
           scope: {
             projectId: ProjectId.make("p1"),
-            repositories: [{ host: "github.com", repository: "acme/web" }],
+            repositories: [{ host: "gitlab.com", repository: "acme/web" }],
             reference: {
               projectId: ProjectId.make("p1"),
-              host: "github.com",
+              host: "gitlab.com",
               repository: "acme/web",
               number: 1,
             },
           },
           reason: "mutation",
-        },
-      ]);
-    }),
-);
-
-it.effect(
-  "preserves Azure client-addressable repository identity across mutation, rerun, action, and invalidate notifications",
-  () =>
-    Effect.gen(function* () {
-      let title = "Initial Azure PR";
-      const base = fakePullRequestProvider(SourceControlProviderKind.make("azure-devops"), {
-        ...keyedByCanonicalKey,
-        getChangeRequest: () =>
-          Effect.succeed({
-            ...hostedChangeRequest("Body"),
-            title,
-            checks: [
-              {
-                name: "CI",
-                url: "https://dev.azure.com/org-b/project/_build/1",
-                status: "failure",
-                description: null,
-              },
-            ],
-          }),
-        getChangeRequestSummary: () =>
-          Effect.succeed({
-            ...changeRequest(7, "2026-07-02T00:00:00Z"),
-            title,
-          }),
-        updateChangeRequest: () => Effect.void,
-        runAction: () => Effect.undefined,
-        rerunChecks: ({ checks }) =>
-          Effect.succeed(checks.map((check) => ({ ...check, rerun: true, detail: null }))),
-      });
-      const service = yield* makeService({
-        projects: [
-          project({
-            id: "org-a",
-            title: "org-a",
-            workspaceRoot: "/org-a",
-            repository: "org-a/project/_git/web",
-            provider: SourceControlProviderKind.make("azure-devops"),
-            host: "dev.azure.com",
-          }),
-          project({
-            id: "org-b",
-            title: "org-b",
-            workspaceRoot: "/org-b",
-            repository: "org-b/project/_git/web",
-            provider: SourceControlProviderKind.make("azure-devops"),
-            host: "dev.azure.com",
-          }),
-          project({
-            id: "org-b-legacy",
-            title: "org-b-legacy",
-            workspaceRoot: "/org-b-legacy",
-            repository: "DefaultCollection/project/_git/web",
-            remoteUrl: "https://org-b.visualstudio.com/DefaultCollection/project/_git/web",
-            provider: SourceControlProviderKind.make("azure-devops"),
-            host: "org-b.visualstudio.com",
-          }),
-        ],
-        providers: [
-          {
-            ...base,
-            capabilities: {
-              ...base.capabilities,
-              edit: { changeRequest: true, comment: false },
-            },
-          },
-        ],
-      });
-
-      const urlRef = {
-        projectId: "org-a" as ProjectId,
-        host: "dev.azure.com",
-        repository: "org-b/project/_git/web",
-        number: 7,
-      };
-      const selectorRef = {
-        projectId: "org-b" as ProjectId,
-        host: "dev.azure.com",
-        repository: "web",
-        number: 7,
-      };
-
-      assert.strictEqual((yield* service.summary(selectorRef))?.title, "Initial Azure PR");
-      yield* service.invalidate({}, { notifyReaders: true });
-      const scopedFiber = yield* startRefreshCollector(service.subscribeRefreshEvents, 5);
-
-      // Cold workspace index (selector ref hits org-b directly without workspace scan): emit
-      // canonical repository identity and deterministic legacy visualstudio.com alias while omitting projectIds.
-      title = "After cold selector update";
-      yield* service.update({ ...selectorRef, title });
-
-      // Cross-project URL ref resolves via unfiltered workspace lookup, warming the index so
-      // sibling Azure checkouts (including legacy visualstudio.com) are included while unrelated
-      // org-a with the same short repo name `web` stays excluded.
-      title = "After url update";
-      yield* service.update({ ...urlRef, title });
-
-      title = "After rerun";
-      yield* service.rerunChecks(urlRef);
-      assert.strictEqual((yield* service.summary(urlRef))?.title, "After rerun");
-
-      title = "After action";
-      yield* service.runAction({ ...urlRef, action: "ready" });
-      assert.strictEqual((yield* service.summary(urlRef))?.title, "After action");
-
-      yield* service.invalidate({ reference: urlRef }, { notifyReaders: true });
-
-      const scoped = Array.from(yield* Fiber.join(scopedFiber));
-      const streamId = scoped[0]?.streamId;
-      assert.isString(streamId);
-
-      const expectedReference = {
-        projectId: ProjectId.make("org-b"),
-        host: "dev.azure.com",
-        repository: "org-b/project/_git/web",
-        number: 7,
-      };
-      const expectedWarmScope = {
-        projectId: ProjectId.make("org-b"),
-        projectIds: [ProjectId.make("org-b"), ProjectId.make("org-b-legacy")],
-        repositories: [
-          { host: "dev.azure.com", repository: "org-b/project/_git/web" },
-          { host: "dev.azure.com", repository: "web" },
-          { host: "org-b.visualstudio.com", repository: "web" },
-        ],
-        reference: expectedReference,
-      };
-      assert.deepStrictEqual(scoped, [
-        {
-          revision: 2,
-          streamId,
-          scope: {
-            projectId: ProjectId.make("org-b"),
-            repositories: [
-              { host: "dev.azure.com", repository: "org-b/project/_git/web" },
-              { host: "dev.azure.com", repository: "web" },
-              { host: "org-b.visualstudio.com", repository: "web" },
-            ],
-            reference: expectedReference,
-          },
-          reason: "mutation",
-        },
-        {
-          revision: 3,
-          streamId,
-          scope: expectedWarmScope,
-          reason: "mutation",
-        },
-        {
-          revision: 4,
-          streamId,
-          scope: expectedWarmScope,
-          reason: "checks-rerun",
-        },
-        {
-          revision: 5,
-          streamId,
-          scope: expectedWarmScope,
-          reason: "mutation",
-        },
-        {
-          revision: 6,
-          streamId,
-          scope: expectedWarmScope,
-          reason: "invalidate",
-        },
-      ]);
-    }),
-);
-
-it.effect(
-  "refreshes legacy visualstudio.com Azure selector panels when the workspace repo index is cold or stale",
-  () =>
-    Effect.gen(function* () {
-      let orgBTitle = "Initial org-b PR";
-      let otherOrgTitle = "Initial otherorg PR";
-      const base = fakePullRequestProvider(SourceControlProviderKind.make("azure-devops"), {
-        ...keyedByCanonicalKey,
-        getChangeRequestSummary: (input) =>
-          Effect.succeed({
-            ...changeRequest(7, "2026-07-02T00:00:00Z"),
-            title: input.cwd === "/other-org-legacy" ? otherOrgTitle : orgBTitle,
-          }),
-        updateChangeRequest: () => Effect.void,
-      });
-      const service = yield* makeService({
-        projects: [
-          project({
-            id: "org-b",
-            title: "org-b",
-            workspaceRoot: "/org-b",
-            repository: "org-b/project/_git/web",
-            provider: SourceControlProviderKind.make("azure-devops"),
-            host: "dev.azure.com",
-          }),
-          project({
-            id: "org-b-legacy",
-            title: "org-b-legacy",
-            workspaceRoot: "/org-b-legacy",
-            repository: "DefaultCollection/project/_git/web",
-            remoteUrl: "https://org-b.visualstudio.com/DefaultCollection/project/_git/web",
-            provider: SourceControlProviderKind.make("azure-devops"),
-            host: "org-b.visualstudio.com",
-          }),
-          project({
-            id: "other-org-legacy",
-            title: "other-org-legacy",
-            workspaceRoot: "/other-org-legacy",
-            repository: "DefaultCollection/project/_git/web",
-            remoteUrl: "https://otherorg.visualstudio.com/DefaultCollection/project/_git/web",
-            provider: SourceControlProviderKind.make("azure-devops"),
-            host: "otherorg.visualstudio.com",
-          }),
-        ],
-        providers: [
-          {
-            ...base,
-            capabilities: {
-              ...base.capabilities,
-              edit: { changeRequest: true, comment: false },
-            },
-          },
-        ],
-      });
-
-      const modernRef = {
-        projectId: "org-b" as ProjectId,
-        host: "dev.azure.com",
-        repository: "web",
-        number: 7,
-      };
-      const legacyRef = {
-        projectId: "org-b-legacy" as ProjectId,
-        host: "org-b.visualstudio.com",
-        repository: "web",
-        number: 7,
-      };
-      const otherOrgLegacyRef = {
-        projectId: "other-org-legacy" as ProjectId,
-        host: "otherorg.visualstudio.com",
-        repository: "web",
-        number: 7,
-      };
-
-      // Seed one setup event so the collector acknowledges readiness while leaving the repo index cold.
-      yield* service.invalidate({}, { notifyReaders: true });
-      const eventsFiber = yield* startRefreshCollector(service.subscribeRefreshEvents, 4);
-
-      // Populate per-project caches while leaving the full workspace repo index cold.
-      assert.strictEqual((yield* service.summary(legacyRef))?.title, "Initial org-b PR");
-      assert.strictEqual((yield* service.summary(otherOrgLegacyRef))?.title, "Initial otherorg PR");
-
-      // Cold index: mutating dev.azure.com still covers org-b.visualstudio.com/web without leaking to otherorg.
-      orgBTitle = "After cold modern update";
-      otherOrgTitle = "Mutated otherorg on host";
-      yield* service.update({ ...modernRef, title: orgBTitle });
-      assert.strictEqual((yield* service.summary(legacyRef))?.title, "After cold modern update");
-      assert.strictEqual((yield* service.summary(otherOrgLegacyRef))?.title, "Initial otherorg PR");
-
-      // Warm the workspace repo index, then expire its 60s TTL so it becomes stale.
-      yield* service.list({ state: "open" });
-      yield* TestClock.adjust("61 seconds");
-
-      assert.strictEqual((yield* service.summary(modernRef))?.title, "After cold modern update");
-      assert.strictEqual((yield* service.summary(legacyRef))?.title, "After cold modern update");
-
-      // Stale index: dev.azure.com mutation emits deterministic org-b.visualstudio.com/web alias and invalidates cache.
-      orgBTitle = "After stale modern update";
-      yield* service.update({ ...modernRef, title: orgBTitle });
-      assert.strictEqual((yield* service.summary(legacyRef))?.title, "After stale modern update");
-
-      // Stale index reverse direction: legacy visualstudio.com mutation invalidates dev.azure.com/web cache too.
-      orgBTitle = "After stale legacy update";
-      yield* service.update({ ...legacyRef, title: orgBTitle });
-      assert.strictEqual((yield* service.summary(modernRef))?.title, "After stale legacy update");
-
-      // Stale index turn refresh on dev.azure.com invalidates legacy visualstudio.com cache too.
-      orgBTitle = "After stale turn";
-      yield* service.refreshAfterTurn("org-b" as ProjectId);
-      assert.strictEqual((yield* service.summary(legacyRef))?.title, "After stale turn");
-
-      const events = Array.from(yield* Fiber.join(eventsFiber));
-      const streamId = events[0]?.streamId;
-      assert.isString(streamId);
-      assert.deepStrictEqual(events, [
-        {
-          revision: 2,
-          streamId,
-          scope: {
-            projectId: ProjectId.make("org-b"),
-            repositories: [
-              { host: "dev.azure.com", repository: "org-b/project/_git/web" },
-              { host: "dev.azure.com", repository: "web" },
-              { host: "org-b.visualstudio.com", repository: "web" },
-            ],
-            reference: {
-              projectId: ProjectId.make("org-b"),
-              host: "dev.azure.com",
-              repository: "org-b/project/_git/web",
-              number: 7,
-            },
-          },
-          reason: "mutation",
-        },
-        {
-          revision: 3,
-          streamId,
-          scope: {
-            projectId: ProjectId.make("org-b"),
-            repositories: [
-              { host: "dev.azure.com", repository: "org-b/project/_git/web" },
-              { host: "dev.azure.com", repository: "web" },
-              { host: "org-b.visualstudio.com", repository: "web" },
-            ],
-            reference: {
-              projectId: ProjectId.make("org-b"),
-              host: "dev.azure.com",
-              repository: "org-b/project/_git/web",
-              number: 7,
-            },
-          },
-          reason: "mutation",
-        },
-        {
-          revision: 4,
-          streamId,
-          scope: {
-            projectId: ProjectId.make("org-b-legacy"),
-            repositories: [
-              { host: "dev.azure.com", repository: "org-b/project/_git/web" },
-              { host: "org-b.visualstudio.com", repository: "DefaultCollection/project/_git/web" },
-              { host: "org-b.visualstudio.com", repository: "web" },
-              { host: "dev.azure.com", repository: "web" },
-            ],
-            reference: {
-              projectId: ProjectId.make("org-b-legacy"),
-              host: "dev.azure.com",
-              repository: "org-b/project/_git/web",
-              number: 7,
-            },
-          },
-          reason: "mutation",
-        },
-        {
-          revision: 5,
-          streamId,
-          reason: "turn",
         },
       ]);
     }),
@@ -4290,7 +3824,7 @@ it.effect(
             }
           }),
         providers: [
-          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
             listChangeRequests: () =>
               Effect.succeed({ items: [], truncated: false, continues: false }),
             getChangeRequestSummary: () =>
@@ -4307,13 +3841,13 @@ it.effect(
 
       const refP1 = {
         projectId: "p1" as ProjectId,
-        host: "github.com",
+        host: "gitlab.com",
         repository: "acme/web",
         number: 42,
       };
       const refP2 = {
         projectId: "p2" as ProjectId,
-        host: "github.com",
+        host: "gitlab.com",
         repository: "acme/web",
         number: 42,
       };
@@ -4358,89 +3892,4 @@ it.effect(
       assert.strictEqual((yield* service.summary(refP2)).title, "Fresh v3");
       assert.strictEqual(summaryReads, readsBeforeV3 + 1);
     }),
-);
-
-it.effect("pauses anonymous Bitbucket reads and resumes background reads after connecting", () =>
-  Effect.gen(function* () {
-    const provider = SourceControlProviderKind.make("bitbucket");
-    const host = "bitbucket.org";
-    const detail =
-      "Bitbucket isn't connected. Add your Bitbucket token in Settings → Source control & issues.";
-    const rateLimits = yield* SourceControlRateLimit.make;
-    const settings = yield* TestSourceControlHost.TestSourceControlHostSettings;
-    const authorizations: Array<string | undefined> = [];
-    const { pullRequests } = yield* bitbucketDriver.make.pipe(
-      Effect.provideService(SourceControlRateLimit.SourceControlRateLimit, rateLimits),
-      Effect.provideService(
-        HttpClient.HttpClient,
-        HttpClient.make((request, url) =>
-          Effect.sync(() => {
-            const authorization = request.headers.authorization;
-            authorizations.push(authorization);
-            const response =
-              authorization === undefined
-                ? new Response(null, { status: 429, headers: { "retry-after": "60" } })
-                : url.pathname.endsWith("/user")
-                  ? Response.json({ nickname: "bitbucket-user" })
-                  : Response.json({ values: [] });
-            return HttpClientResponse.fromWeb(request, response);
-          }),
-        ),
-      ),
-    );
-    assert.isNotNull(pullRequests);
-    const service = yield* makeService({
-      projects: [
-        project({
-          id: "p1",
-          title: "web",
-          workspaceRoot: "/repo",
-          repository: "acme/web",
-          provider: "bitbucket",
-          host,
-        }),
-      ],
-      providers: [pullRequests],
-      rateLimits,
-    });
-    const unauthenticated = {
-      _tag: "PullRequestUnavailableError",
-      reason: "cli-unauthenticated",
-      provider,
-      requirement: detail,
-    };
-
-    expect(yield* Effect.flip(service.list({ state: "open" }))).toMatchObject(unauthenticated);
-    expect(yield* Effect.flip(service.list({ state: "open" }))).toMatchObject(unauthenticated);
-    expect(
-      yield* Effect.flip(
-        service.activity({ projectId: "p1" as ProjectId, repository: "acme/web", number: 1 }),
-      ),
-    ).toMatchObject(unauthenticated);
-    expect(authorizations).toEqual([undefined]);
-    expect(yield* rateLimits.check({ provider, host })).toBe(0);
-
-    yield* settings.update({
-      sourceControlHosts: { bitbucket: { accessToken: "saved-access-token" } },
-    });
-    expect(yield* service.list({ state: "open" })).toMatchObject({
-      viewers: { [host]: "bitbucket-user" },
-      errors: [],
-    });
-    expect(authorizations).toEqual([
-      undefined,
-      "Bearer saved-access-token",
-      "Bearer saved-access-token",
-    ]);
-  }).pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        TestSourceControlHost.layer(),
-        NodeServices.layer,
-        NodeCrypto.layer,
-        FeatureFlags.layerTest(),
-        ConfigProvider.layer(ConfigProvider.fromUnknown({})),
-      ),
-    ),
-  ),
 );

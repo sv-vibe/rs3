@@ -84,7 +84,6 @@ export function leftOutEnvironmentIds(
   const hasAlternative = active.some(
     (environment) =>
       !environment.isExpectedOffline &&
-      !environment.awaitingApproval &&
       (environment.connectionState === "connected" ||
         environment.connectionState === "connecting" ||
         environment.connectionState === "reconnecting"),

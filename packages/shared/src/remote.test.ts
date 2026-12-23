@@ -27,19 +27,13 @@ describe("remote", () => {
     });
   });
 
-  it("derives backend urls from hosted app pairing links", () => {
-    expect(
+  it("rejects links naming a different host instead of spending their token at the link origin", () => {
+    expect(() =>
       resolveRemotePairingTarget({
-        pairingUrl:
-          "https://app.t3.codes/pair?host=https%3A%2F%2Fdesktop.tailnet.ts.net%3A44342%2F#token=pairing-token",
+        pairingUrl: "https://other.example.test/pair?host=server.example.test#token=one-time",
       }),
-    ).toEqual({
-      credential: "pairing-token",
-      httpBaseUrl: "https://desktop.tailnet.ts.net:44342/",
-      wsBaseUrl: "wss://desktop.tailnet.ts.net:44342/",
-    });
+    ).toThrow();
   });
-
   it("derives backend urls from a host and pairing code", () => {
     expect(
       resolveRemotePairingTarget({

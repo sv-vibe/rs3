@@ -34,7 +34,7 @@ function setup() {
 }
 
 const threadA = ThreadId.make("thread:a");
-const threadAModel = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" };
+const threadAModel = { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.5" };
 const threadBModel = { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-opus" };
 
 function composerShowing(selectedModelSelection: typeof threadAModel) {

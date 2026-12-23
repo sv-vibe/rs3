@@ -486,14 +486,14 @@ describe("workflowRunsAboutPullRequest", () => {
   const ref = { projectId: ProjectId.make("p1"), repository: "acme/app", number: 7 };
   it("names the host the pull request's address has when its reference names none", () => {
     expect(
-      workflowRunsAboutPullRequest({ ...ref, host: "" }, "https://git.acme.dev/acme/app/pull/7"),
+      workflowRunsAboutPullRequest({ ...ref, host: "" }, "https://git.acme.dev/acme/app/-/merge_requests/7"),
     ).toEqual({
-      subject: "https://git.acme.dev/acme/app/pull/7",
+      subject: "https://git.acme.dev/acme/app/-/merge_requests/7",
       pullRequest: { ...ref, host: "git.acme.dev" },
     });
     expect(
-      workflowRunsAboutPullRequest({ ...ref, host: "github.com" }, "not a url").pullRequest,
-    ).toEqual({ ...ref, host: "github.com" });
+      workflowRunsAboutPullRequest({ ...ref, host: "gitlab.com" }, "not a url").pullRequest,
+    ).toEqual({ ...ref, host: "gitlab.com" });
     expect(workflowRunsAboutPullRequest(ref, "not a url").pullRequest).toEqual(ref);
   });
 });
@@ -502,14 +502,14 @@ describe("workflowRunsAboutIssue", () => {
   it("names the host the issue was read from when its reference names none", () => {
     const ref = {
       projectId: ProjectId.make("p1"),
-      tracker: IssueTrackerKind.make("github"),
+      tracker: IssueTrackerKind.make("gitlab"),
       scope: "acme/app",
       key: "7",
     };
-    const detail = { url: "https://github.com/acme/app/issues/7", host: "github.com" };
+    const detail = { url: "https://gitlab.com/acme/app/-/issues/7", host: "gitlab.com" };
     expect(workflowRunsAboutIssue({ ...ref, host: "" }, detail)).toEqual({
       subject: detail.url,
-      issue: { ...ref, host: "github.com" },
+      issue: { ...ref, host: "gitlab.com" },
     });
     expect(workflowRunsAboutIssue({ ...ref, host: "ghe.acme.dev" }, detail).issue).toEqual({
       ...ref,

@@ -27,8 +27,6 @@ export const providerUpdateCheckFailedAtom = Atom.make(false).pipe(
   Atom.withLabel("provider-update-check-failed"),
 );
 
-// `refreshModels` always drops the server's hour-long latest-version cache. `modelCatalogOnly`
-// drops it only when the model manifest changed.
 export function useCheckProviderUpdates() {
   const m = useMessages();
   const gt = useGT();

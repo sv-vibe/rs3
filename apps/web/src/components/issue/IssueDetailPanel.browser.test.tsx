@@ -6,13 +6,13 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 const detail = vi.hoisted(() => ({
-  tracker: "github",
-  host: "github.com",
+  tracker: "gitlab",
+  host: "gitlab.com",
   scope: "owner/repo",
   key: "7",
   displayKey: "#7",
   title: "Something is broken",
-  url: "https://github.com/owner/repo/issues/7",
+  url: "https://gitlab.com/owner/repo/-/issues/7",
   author: null,
   state: { category: "open", name: "Open" },
   createdAt: "2026-01-01T00:00:00.000Z",
@@ -86,7 +86,7 @@ vi.mock(import("~/state/issues"), async (original) => {
   const detailAtom = Atom.make(AsyncResult.success(detail));
   const serviceDeskDetail = {
     ...detail,
-    tracker: "linear",
+    tracker: "test-service-desk",
     host: "example.atlassian.net",
     scope: "SUP",
     key: "SUP-12",
@@ -143,7 +143,7 @@ import { IssueDetailPanel } from "./IssueDetailPanel";
 
 const reference = {
   projectId: "project-1" as never,
-  tracker: "github" as never,
+  tracker: "gitlab" as never,
   scope: "owner/repo",
   key: "7",
 };
@@ -209,7 +209,7 @@ describe("IssueDetailPanel", () => {
       <IssueDetailPanel
         key={key}
         environmentId={EnvironmentId.make("draft-env")}
-        reference={{ ...reference, tracker: "linear" as never, scope: "SUP", key }}
+        reference={{ ...reference, tracker: "test-service-desk" as never, scope: "SUP", key }}
       />
     );
     const body = "The billing portal is available again.";
@@ -272,17 +272,17 @@ describe("IssueDetailPanel", () => {
     expect(getComputedStyle(description.element()).direction).toBe("rtl");
   });
 
-  it("offers the issue on GitHub when it fails to load", async () => {
+  it("offers the issue on GitLab when it fails to load", async () => {
     await using _screen = await render(
       <IssueDetailPanel
         environmentId={"env-1" as never}
-        reference={{ ...reference, host: "github.com", key: "404" }}
-        url="https://github.com/owner/repo/issues/404#issuecomment-1"
+        reference={{ ...reference, host: "gitlab.com", key: "404" }}
+        url="https://gitlab.com/owner/repo/-/issues/404#issuecomment-1"
       />,
     );
     await expect.element(page.getByText("Could not load this issue")).toBeVisible();
     await expect
-      .element(page.getByRole("link", { name: "Open on GitHub" }))
-      .toHaveAttribute("href", "https://github.com/owner/repo/issues/404#issuecomment-1");
+      .element(page.getByRole("link", { name: "Open on GitLab" }))
+      .toHaveAttribute("href", "https://gitlab.com/owner/repo/-/issues/404#issuecomment-1");
   });
 });

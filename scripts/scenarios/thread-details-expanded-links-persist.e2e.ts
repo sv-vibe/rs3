@@ -22,12 +22,12 @@ const linkThreadItems = Effect.fn("scenario.linkThreadItems")(
         type: "thread.issue.link",
         commandId: CommandId.make(yield* uuid),
         threadId,
-        tracker: IssueTrackerKind.make("github"),
-        host: "github.scenario.invalid",
+        tracker: IssueTrackerKind.make("gitlab"),
+        host: "gitlab.scenario.invalid",
         scope: "example/demo",
         key: String(index),
         projectId: ProjectId.make(thread.projectId),
-        url: `https://github.scenario.invalid/example/demo/issues/${index}`,
+        url: `https://gitlab.scenario.invalid/example/demo/-/issues/${index}`,
         displayKey: `#${index}`,
         title,
         source: "manual",
@@ -39,7 +39,7 @@ const linkThreadItems = Effect.fn("scenario.linkThreadItems")(
     ] as const) {
       const key = {
         threadId,
-        host: "github.scenario.invalid",
+        host: "gitlab.scenario.invalid",
         repository: "example/demo",
         number,
       };
@@ -47,7 +47,7 @@ const linkThreadItems = Effect.fn("scenario.linkThreadItems")(
         type: "thread.pull-request.link",
         commandId: CommandId.make(yield* uuid),
         ...key,
-        url: `https://github.scenario.invalid/example/demo/pull/${number}`,
+        url: `https://gitlab.scenario.invalid/example/demo/-/merge_requests/${number}`,
         source: "manual",
       });
       yield* client["orchestration.dispatchCommand"]({

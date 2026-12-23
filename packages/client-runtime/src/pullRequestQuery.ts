@@ -92,7 +92,7 @@ export function parsePullRequestQuery(raw: string): {
       }
       case "author": {
         if (negated) continue;
-        // `@me` stays as typed: without a known viewer it reaches GitHub, which reads it as you.
+        // `@me` stays as typed: the host resolves the viewer.
         const login = boundedText(value.replace(/^@(?!me$)(?=[^\s@])/iu, ""), MAX_QUALIFIER_LENGTH);
         if (author === undefined) author = login;
         else if (author === null || authorKey(author) !== authorKey(login)) author = null;

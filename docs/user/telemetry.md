@@ -4,7 +4,7 @@ This app collects no usage analytics and sends no telemetry to its developers.
 
 ## Export diagnostics to your own OpenTelemetry receiver
 
-This sends traces, metrics, and logs to a receiver that you run. It is separate from T3 Code telemetry, and Off does not stop it.
+This sends traces, metrics, and logs to a receiver that you run.
 
 Open **Settings → Maintenance → Diagnostics** (per environment), enter OTLP HTTP endpoints (for example `http://localhost:4318/v1/traces`), save, and restart the server. Use **Test** to check the connection.
 

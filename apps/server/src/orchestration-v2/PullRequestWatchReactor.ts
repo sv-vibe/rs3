@@ -871,7 +871,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
           ? (threadTails.get(group.key)?.fetchedAt ?? now)
           : last.at,
       fingerprint: group.fingerprint,
-      // GitHub's rollup can miss approval changes until the workflow creates jobs.
+      // A rollup can miss approval changes until the workflow creates jobs.
       inFlight:
         detail.mergeability === "unknown" ||
         running ||

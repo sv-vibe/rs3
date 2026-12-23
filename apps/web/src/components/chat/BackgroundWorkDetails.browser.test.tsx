@@ -210,7 +210,7 @@ it("keeps the ticking timer out of the alert that says a task waits on you", asy
               providerThreadId: null,
               providerTurnId: null,
               nativeItemRef: {
-                driver: ProviderDriverKind.make("claudeAgent"),
+                driver: ProviderDriverKind.make("opencode"),
                 nativeId: "sign-in",
                 strength: "strong",
               },

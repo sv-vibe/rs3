@@ -124,7 +124,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const launches = yield* DelegateLaunches.DelegateLaunches;
-      const instance = ProviderInstanceId.make("codex");
+      const instance = ProviderInstanceId.make("opencode");
       const context = { timedRetries: new Map<string, number>() };
       const limit = {
         id: TurnItemId.make("retry"),

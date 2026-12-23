@@ -331,10 +331,10 @@ describe("derivePendingBackgroundWork kinds", () => {
         state?: "open" | "closed" | "merged";
       },
     ) => ({
-      host: "github.com",
+      host: "gitlab.com",
       repository: "acme/app",
       number,
-      url: `https://github.com/acme/app/pull/${number}`,
+      url: `https://gitlab.com/acme/app/-/merge_requests/${number}`,
       source: extra.source ?? "agent",
       snapshot: extra.state === undefined ? null : { state: extra.state },
       ...(extra.watched === false ? {} : { watch }),
@@ -356,19 +356,19 @@ describe("derivePendingBackgroundWork kinds", () => {
       });
       expect(tasks).toEqual([
         {
-          taskId: "pull-request-watch:github.com/acme/app#1",
+          taskId: "pull-request-watch:gitlab.com/acme/app#1",
           description: "Watching pull request #1",
           kind: "monitor",
           awaited: true,
         },
         {
-          taskId: "pull-request-watch:github.com/acme/app#4",
+          taskId: "pull-request-watch:gitlab.com/acme/app#4",
           description: "Watching pull request #4",
           kind: "monitor",
           awaited: true,
         },
         {
-          taskId: "pull-request-watch:github.com/acme/app#5",
+          taskId: "pull-request-watch:gitlab.com/acme/app#5",
           description: "Watching pull request #5",
           kind: "monitor",
           awaited: true,
@@ -401,7 +401,7 @@ describe("derivePendingBackgroundWork kinds", () => {
       });
       expect(tasks).toEqual([
         {
-          taskId: "pull-request-watch:github.com/acme/app#1",
+          taskId: "pull-request-watch:gitlab.com/acme/app#1",
           description: "Watching pull request #1",
           kind: "monitor",
           awaited: true,
@@ -419,7 +419,7 @@ describe("derivePendingBackgroundWork kinds", () => {
       });
       expect(tasks).toEqual([
         {
-          taskId: "pull-request-watch:github.com/acme/app#1",
+          taskId: "pull-request-watch:gitlab.com/acme/app#1",
           description: "Watching pull request #1",
           kind: "monitor",
         },

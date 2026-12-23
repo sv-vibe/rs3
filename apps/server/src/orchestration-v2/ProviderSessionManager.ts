@@ -606,13 +606,6 @@ export const layerWithOptions = (
             Effect.map((settings) => settings.backgroundCompactionEnabled),
             Effect.orElseSucceed(() => false),
           );
-      // Read per turn, so the feedback instruction follows the setting without a restart.
-      const agentFeedbackMode = Option.isNone(serverSettings)
-        ? Effect.succeed("off" as const)
-        : serverSettings.value.getSettings.pipe(
-            Effect.map((settings) => settings.agentFeedback.mode),
-            Effect.orElseSucceed(() => "off" as const),
-          );
       const mcpProjectFor = (settings: ServerSettingsValue, thread: OrchestrationV2AppThread) => ({
         id: thread.projectId,
         servers: new Set(
@@ -3145,8 +3138,7 @@ export const layerWithOptions = (
           startTurn: (input) =>
             busyTurn(input, () =>
               prepareTextCache(input.message.attachments).pipe(
-                Effect.andThen(agentFeedbackMode),
-                Effect.flatMap((agentFeedback) => runtime.startTurn({ ...input, agentFeedback })),
+                Effect.andThen(runtime.startTurn(input)),
                 turnMetrics("send", input.modelSelection.model),
               ),
             ),
@@ -3155,10 +3147,7 @@ export const layerWithOptions = (
             : {
                 resumeTurn: (input: ProviderAdapter.ProviderAdapterResumeTurnInput) =>
                   busyTurn(input, () =>
-                    agentFeedbackMode.pipe(
-                      Effect.flatMap((agentFeedback) =>
-                        runtime.resumeTurn!({ ...input, agentFeedback }),
-                      ),
+                    runtime.resumeTurn!(input).pipe(
                       turnMetrics("resume", input.modelSelection.model),
                     ),
                   ),
@@ -3168,10 +3157,7 @@ export const layerWithOptions = (
             : {
                 compactThread: (input: ProviderAdapter.ProviderAdapterTurnInput) =>
                   busyTurn(input, () =>
-                    agentFeedbackMode.pipe(
-                      Effect.flatMap((agentFeedback) =>
-                        runtime.compactThread!({ ...input, agentFeedback }),
-                      ),
+                    runtime.compactThread!(input).pipe(
                       turnMetrics("compact", input.modelSelection.model),
                     ),
                   ),

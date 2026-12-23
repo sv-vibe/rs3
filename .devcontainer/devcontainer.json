@@ -12,8 +12,7 @@
     },
     // native/resource-monitor (edition 2024, needs stable >= 1.85). The server
     // degrades gracefully without the binary, but CI checks cargo fmt + test.
-    "ghcr.io/devcontainers/features/rust:1": {},
-    "ghcr.io/devcontainers/features/github-cli:1": {}
+    "ghcr.io/devcontainers/features/rust:1": {}
   },
   "hostRequirements": {
     "cpus": 4,
@@ -57,14 +56,8 @@
     "vscode": {
       "extensions": ["oxc.oxc-vscode", "rust-lang.rust-analyzer"],
       "settings": {
-        // .repos is a large vendored read-only reference tree; watching it
-        // burns CPU and file handles.
         "files.watcherExclude": {
-          "**/.repos/**": true,
           "**/.t3/**": true
-        },
-        "search.exclude": {
-          "**/.repos": true
         }
       }
     }

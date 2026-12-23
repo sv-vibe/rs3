@@ -6,7 +6,6 @@ import {
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
-import { CodexAppServerRequestError } from "effect-codex-app-server/errors";
 
 const messageText = (projection: OrchestrationV2ThreadProjection, id: string) =>
   projection.messages.find((message) => message.id === id)?.text;
@@ -159,7 +158,7 @@ describe("Spec: Run Execution", () => {
       const idleExitStory = Story.make({
         name: `idle-exit-bg-${String(awaited)}`,
         providers: {
-          claudeAgent: { driver: "claudeAgent", backgroundTasksEndWithProcess: true },
+          testDriver: { driver: "testDriver", backgroundTasksEndWithProcess: true },
         },
       });
       const t1 = Thread.ref(`idle-exit-bg-${String(awaited)}`);
@@ -227,7 +226,7 @@ describe("Spec: Run Execution", () => {
     const fixedMode = Story.make({
       name: "run-execution-fixed-runtime-mode",
       providers: {
-        codex: { capabilities: { sessions: { supportsRuntimeModeSwitchInSession: false } } },
+        opencode: { capabilities: { sessions: { supportsRuntimeModeSwitchInSession: false } } },
       },
     });
     const t1 = Thread.ref("runtime-mode-mid-turn");
@@ -450,11 +449,7 @@ describe("Regressions: Run Execution", () => {
         Story.fail(
           Provider.startTurn,
           Provider.startError(
-            new CodexAppServerRequestError({
-              code: -32600,
-              errorMessage: rejection,
-              method: "thread/goal/set",
-            }),
+            new Error(rejection),
           ),
         ),
         Story.runs(t1, ["failed"]),
@@ -474,8 +469,8 @@ describe("Regressions: Run Execution", () => {
       const t1 = Thread.ref(`bg-compaction-usage-${from}`);
       const compactingStory = Story.make({
         name: "bg-compaction-usage",
-        providers: { claude: { driver: "claudeAgent", prepareCompaction: true } },
-        defaultModel: { instanceId: ProviderInstanceId.make("claude"), model: "claude-opus-5-5" },
+        providers: { alternate: { driver: "testDriver", prepareCompaction: true } },
+        defaultModel: { instanceId: ProviderInstanceId.make("alternate"), model: "claude-opus-5-5" },
         settings: { backgroundCompactionEnabled: true },
       });
       const last = from + count - 1;

@@ -12,19 +12,18 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
-import { acpSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import * as ProviderSwitch from "./ProviderSwitchService.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 
-const driver = ProviderDriverKind.make("codex");
-const currentInstanceId = ProviderInstanceId.make("codex_primary");
+const driver = ProviderDriverKind.make("opencode");
+const currentInstanceId = ProviderInstanceId.make("opencode_primary");
 const currentSessionId = ProviderSessionId.make("session_primary");
 const now = DateTime.makeUnsafe("2026-06-20T00:00:00.000Z");
 const capabilitiesWithoutModelSwitch = {
-  ...CodexProviderCapabilities,
+  ...TestProviderCapabilities,
   sessions: {
-    ...CodexProviderCapabilities.sessions,
+    ...TestProviderCapabilities.sessions,
     supportsModelSwitchInSession: false,
   },
 };
@@ -110,7 +109,7 @@ it.effect("releases the newest live session, not the newest record overall", () 
     assert.deepEqual(result.releaseProviderSessionIds, [newerLiveSessionId]);
   }).pipe(
     Effect.provide(
-      layerTest({ [currentInstanceId]: { continuationKey: "codex:account:primary" } }),
+      layerTest({ [currentInstanceId]: { continuationKey: "opencode:account:primary" } }),
     ),
   ),
 );
@@ -165,8 +164,13 @@ it.effect("rejects a model change the dead record never negotiated support for",
     assert.instanceOf(result, ProviderSwitch.ProviderSwitchPlanError);
   }).pipe(
     Effect.provide(
-      layerTest({ [currentInstanceId]: { continuationKey: "codex:account:primary" } }, (input) =>
-        Effect.succeed(acpSelectionTransition(input)),
+      layerTest({ [currentInstanceId]: { continuationKey: "opencode:account:primary" } }, (input) =>
+        Effect.succeed(
+          input.current.model !== input.target.model &&
+            !input.sessionCapabilities.sessions.supportsModelSwitchInSession
+            ? { type: "reject" as const, reason: "Model switching unsupported" }
+            : { type: "apply_on_next_turn" as const },
+        ),
       ),
     ),
   ),
@@ -193,7 +197,7 @@ it.effect(
       assert.deepEqual(result.releaseProviderSessionIds, []);
     }).pipe(
       Effect.provide(
-        layerTest({ [currentInstanceId]: { continuationKey: "codex:account:primary" } }, () =>
+        layerTest({ [currentInstanceId]: { continuationKey: "opencode:account:primary" } }, () =>
           Effect.succeed({ type: "apply_on_next_turn" }),
         ),
       ),

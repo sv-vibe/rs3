@@ -1,5 +1,4 @@
 // oxlint-disable effecttsgo/node-builtin-import -- a directory junction needs no privilege on Windows.
-import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
@@ -18,7 +17,6 @@ import {
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
@@ -409,7 +407,7 @@ it.effect(
       expect(untargeted.result).toMatchObject({ code: "target_required" });
 
       const overrideModel = {
-        instanceId: ProviderInstanceId.make("codex"),
+        instanceId: ProviderInstanceId.make("opencode"),
         model: "gpt-settings",
       };
       const fromSettings = yield* launchWith("full-access", "full-access", {
@@ -483,7 +481,7 @@ it.effect("launches a review only with PR access and a recognized URL", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-      const url = "https://github.com/Acme/App/pull/42";
+      const url = "https://gitlab.com/Acme/App/-/merge_requests/42";
       for (const pullRequests of [false, true]) {
         const { projectId, modelSelection, call } = yield* clientLaunchHarness({
           runtimeModeCeiling: "full-access",
@@ -502,12 +500,12 @@ it.effect("launches a review only with PR access and a recognized URL", () =>
           continue;
         }
         expect(
-          (yield* launch("https://github.com/Acme/App/issues/42")).at(-1)?.result,
+          (yield* launch("https://gitlab.com/Acme/App/-/issues/42")).at(-1)?.result,
         ).toMatchObject({ code: "invalid_request" });
         expect(launched).toHaveLength(0);
         yield* launch(url);
         expect(launched[0]?.reviewPullRequest).toEqual({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/app",
           number: 42,
           url,
@@ -551,7 +549,7 @@ it.effect("a launch with a model its provider does not advertise creates no thre
   Effect.scoped(
     Effect.gen(function* () {
       const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-      const providers: ServerProvider[] = ["claudeAgent", "codex"].map((driver) => ({
+      const providers: ServerProvider[] = ["claudeAgent", "opencode"].map((driver) => ({
         instanceId: ProviderInstanceId.make(driver),
         driver: ProviderDriverKind.make(driver),
         enabled: true,
@@ -575,7 +573,7 @@ it.effect("a launch with a model its provider does not advertise creates no thre
         skills: [],
         // The project folder's own provider config adds a model the machine catalog lacks.
         workspaceSnapshots:
-          driver === "codex"
+          driver === "opencode"
             ? [
                 {
                   cwd: "/projects/client-target",
@@ -604,7 +602,7 @@ it.effect("a launch with a model its provider does not advertise creates no thre
 
       for (const [instanceId, model] of [
         ["claudeAgent", "claude-unadvertised"],
-        ["codex", "opus"],
+        ["opencode", "opus"],
       ] as const) {
         expect(yield* launchWith(instanceId, model)).toMatchObject({
           code: "model_unavailable",
@@ -618,8 +616,8 @@ it.effect("a launch with a model its provider does not advertise creates no thre
       expect(yield* launchWith("claudeAgent", "Opus")).toMatchObject({
         modelSelection: { instanceId: "claudeAgent", model: "Opus" },
       });
-      expect(yield* launchWith("codex", "folder-local")).toMatchObject({
-        modelSelection: { instanceId: "codex", model: "folder-local" },
+      expect(yield* launchWith("opencode", "folder-local")).toMatchObject({
+        modelSelection: { instanceId: "opencode", model: "folder-local" },
       });
       expect(launched).toHaveLength(2);
     }),
@@ -730,95 +728,7 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
   ),
 );
 
-it.effect("a launch binds only an existing checkout that is one of the project's worktrees", () =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    // Git registers resolved paths, and a launch keeps the registered one.
-    const root = yield* fileSystem.realPath(
-      yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-launch-worktree-" }),
-    );
-    const repo = path.join(root, "repo");
-    const worktree = path.join(root, "feature");
-    const outside = path.join(root, "outside");
-    const alias = path.join(root, "alias");
-    yield* fileSystem.makeDirectory(repo);
-    yield* fileSystem.makeDirectory(outside);
 
-    const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-    const { projectId, modelSelection, built, call } = yield* clientLaunchHarness({
-      runtimeModeCeiling: "auto",
-      launched,
-      workspaceRoot: repo,
-      linked: true,
-      importThread: (input) => {
-        expect(input.worktreePath).toBe(worktree);
-        return Effect.succeed({
-          threadId: ThreadId.make("thread:import:test"),
-          projectId: input.projectId,
-          created: true,
-          runId: null,
-        });
-      },
-    });
-    const git = yield* GitVcsDriver.GitVcsDriver.pipe(Effect.provideContext(built));
-    for (const args of [
-      ["init", "-b", "main"],
-      ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--allow-empty", "-m", "init"],
-      ["worktree", "add", "-b", "feature", worktree],
-    ]) {
-      yield* git.execute({ operation: "test.setupRepo", cwd: repo, args });
-    }
-    const launchInto = (worktreePath: string, clientRequestId?: string) =>
-      call("t3_thread_launch", {
-        title: "Fix",
-        projectId,
-        ...(clientRequestId === undefined ? {} : { clientRequestId }),
-        workspaceStrategy: { type: "existing_worktree", worktreePath },
-      });
-
-    expect((yield* launchInto(worktree, "existing-checkout")).at(-1)?.result).toMatchObject({
-      projectId,
-    });
-    expect((yield* launchInto(outside, "existing-checkout")).at(-1)?.result).toMatchObject({
-      code: "invalid_request",
-    });
-    expect((yield* launchInto(repo)).at(-1)?.result).toMatchObject({ projectId });
-    for (const elsewhere of [outside, path.join(worktree, "..", "outside"), "/"]) {
-      expect((yield* launchInto(elsewhere)).at(-1)?.result).toMatchObject({
-        code: "invalid_request",
-      });
-    }
-    // The thread keeps the registered worktree path when launched through a link to it.
-    yield* Effect.promise(() => NodeFSP.symlink(worktree, alias, "junction"));
-    expect((yield* launchInto(alias)).at(-1)?.result).toMatchObject({ projectId });
-    expect(launched.map((launch) => launch.workspaceStrategy)).toEqual([
-      { type: "existing_worktree", worktreePath: worktree },
-      { type: "existing_worktree", worktreePath: repo },
-      { type: "existing_worktree", worktreePath: worktree },
-    ]);
-
-    const imported = yield* call("t3_thread_import", {
-      source: {
-        environmentId: EnvironmentId.make("elsewhere"),
-        threadId: ThreadId.make("thread-there"),
-        handoffId: "handoff-alias",
-      },
-      projectId,
-      title: "Moved",
-      modelSelection,
-      messages: [],
-      worktreePath: alias,
-    });
-    expect(imported.at(-1)?.result).toMatchObject({ projectId, created: true });
-
-    yield* fileSystem.remove(worktree, { recursive: true });
-    yield* fileSystem.makeDirectory(worktree);
-    expect((yield* launchInto(worktree)).at(-1)?.result).toMatchObject({
-      code: "invalid_request",
-    });
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-);
 
 it.effect("a launch into a new worktree creates nothing when its base ref has no commit", () =>
   Effect.scoped(
@@ -976,35 +886,14 @@ it.effect("a defaulted worktree launch stays shared only when Git says HEAD has 
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("a client that is not a linked environment cannot import a thread", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const { projectId, modelSelection, call } = yield* clientLaunchHarness({
-        runtimeModeCeiling: "full-access",
-        launched: [],
-      });
-      const result = yield* call("t3_thread_import", {
-        source: {
-          environmentId: EnvironmentId.make("elsewhere"),
-          threadId: ThreadId.make("thread-there"),
-          handoffId: "handoff-1",
-        },
-        projectId,
-        title: "Moved",
-        modelSelection,
-        messages: [],
-      });
-      expect(result.at(-1)?.result).toMatchObject({ code: "capability_denied" });
-    }),
-  ),
-);
+
 
 it.effect("a client launches with the fallback for an exhausted default", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const launched: ThreadLaunch.ThreadLaunchInput[] = [];
-      const fallbackModel = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6.1-sol" };
-      const providers: ServerProvider[] = ["claudeAgent", "codex"].map((driver) => ({
+      const fallbackModel = { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-6.1-sol" };
+      const providers: ServerProvider[] = ["claudeAgent", "opencode"].map((driver) => ({
         instanceId: ProviderInstanceId.make(driver),
         driver: ProviderDriverKind.make(driver),
         enabled: true,

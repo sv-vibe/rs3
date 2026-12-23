@@ -1,16 +1,12 @@
 import { FetchHttpClient } from "effect/http";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
-import * as PeerLinks from "../peer/PeerLinks.ts";
-import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectCloneTracker from "../project/ProjectCloneTracker.ts";
 import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
-import * as SecretResolver from "../secrets/SecretResolver.ts";
 import * as SourceControlBuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import * as ServerSourceControlHost from "../sourceControl/ServerSourceControlHost.ts";
 import * as SourceControlRepositoryService from "../sourceControl/SourceControlRepositoryService.ts";
@@ -115,7 +111,7 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as DelegatedTaskQuestionReactor from "./DelegatedTaskQuestionReactor.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 
 const layerProjectSetupScriptRunnerNoScript = Layer.succeed(
   ProjectSetupScriptRunner.ProjectSetupScriptRunner,
@@ -163,10 +159,10 @@ const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
 }).pipe(Layer.provide(NodeServices.layer));
 
 const modelSelection = {
-  instanceId: ProviderInstanceId.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
   model: "gpt-5.4",
 } satisfies ModelSelection;
-const alternateInstanceId = ProviderInstanceId.make("codex_alternate");
+const alternateInstanceId = ProviderInstanceId.make("opencode_alternate");
 
 const layerVcsProcess = VcsProcess.layer.pipe(Layer.provide(NodeServices.layer));
 
@@ -189,7 +185,6 @@ const layerSourceControlProviderRegistryTest = SourceControlProviderRegistry.lay
   Layer.provide(layerGitVcsDriverTest),
   Layer.provide(layerServerConfig),
   Layer.provide(ServerSettings.layerTest()),
-  Layer.provide(FeatureFlags.layer),
   Layer.provide(FetchHttpClient.layer),
   Layer.provide(ProcessRunner.layer),
   Layer.provide(NodeCrypto.layer),
@@ -203,7 +198,6 @@ const layerPlatformTest = Layer.mergeAll(
   layerVcsDriverRegistryTest,
   layerProjectEnrichmentNoop,
   layerWorkspacePathsNoop,
-  FeatureFlags.layer,
   FetchHttpClient.layer,
   WorktreeSetupTracker.layer,
   ProjectCloneTracker.layer.pipe(
@@ -224,11 +218,11 @@ const layerCheckpointStoreTest = CheckpointStore.layer.pipe(
   Layer.provide(layerVcsDriverRegistryTest),
 );
 
-const driver = ProviderDriverKind.make("codex");
+const driver = ProviderDriverKind.make("opencode");
 const orchestrationAdapter = {
   instanceId: modelSelection.instanceId,
   driver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("sessions are not used by lifecycle tests"),
 } as ProviderAdapter.ProviderAdapter["Service"];
@@ -237,9 +231,9 @@ const providerInstance = {
   driverKind: driver,
   continuationIdentity: {
     driverKind: driver,
-    continuationKey: "codex:test",
+    continuationKey: "opencode:test",
   },
-  displayName: "Codex test",
+  displayName: "OpenCode test",
   enabled: true,
   snapshot: { getSnapshot: Effect.succeed({}) } as unknown as ProviderInstance["snapshot"],
   orchestrationAdapter,
@@ -250,45 +244,45 @@ const alternateProviderInstance = {
   instanceId: alternateInstanceId,
   continuationIdentity: {
     driverKind: driver,
-    continuationKey: "codex:test:alternate",
+    continuationKey: "opencode:test:alternate",
   },
-  displayName: "Codex alternate test",
+  displayName: "OpenCode alternate test",
   orchestrationAdapter: {
     ...orchestrationAdapter,
     instanceId: alternateInstanceId,
   },
 } satisfies ProviderInstance;
-const claudeInstanceId = ProviderInstanceId.make("claude_test");
-const claudeDriver = ProviderDriverKind.make("claudeAgent");
-const claudeProviderInstance = {
+const fixtureInstanceId = ProviderInstanceId.make("fixture_test");
+const fixtureDriver = ProviderDriverKind.make("fixtureAgent");
+const fixtureProviderInstance = {
   ...providerInstance,
-  instanceId: claudeInstanceId,
-  driverKind: claudeDriver,
-  continuationIdentity: { driverKind: claudeDriver, continuationKey: "claude:test" },
-  displayName: "Claude test",
+  instanceId: fixtureInstanceId,
+  driverKind: fixtureDriver,
+  continuationIdentity: { driverKind: fixtureDriver, continuationKey: "fixture:test" },
+  displayName: "Fixture test",
   orchestrationAdapter: {
     ...orchestrationAdapter,
-    instanceId: claudeInstanceId,
-    driver: claudeDriver,
+    instanceId: fixtureInstanceId,
+    driver: fixtureDriver,
   },
 } satisfies ProviderInstance;
 
-const antigravityInstanceId = ProviderInstanceId.make("antigravity_test");
-const antigravityDriver = ProviderDriverKind.make("antigravity");
-const antigravityProviderInstance = {
+const testDriverInstanceId = ProviderInstanceId.make("testDriver_test");
+const testDriverDriver = ProviderDriverKind.make("testDriver");
+const testDriverProviderInstance = {
   ...providerInstance,
-  instanceId: antigravityInstanceId,
-  driverKind: antigravityDriver,
-  continuationIdentity: { driverKind: antigravityDriver, continuationKey: "antigravity:test" },
-  displayName: "Antigravity test",
+  instanceId: testDriverInstanceId,
+  driverKind: testDriverDriver,
+  continuationIdentity: { driverKind: testDriverDriver, continuationKey: "testDriver:test" },
+  displayName: "test driver test",
   orchestrationAdapter: {
     ...orchestrationAdapter,
-    instanceId: antigravityInstanceId,
-    driver: antigravityDriver,
+    instanceId: testDriverInstanceId,
+    driver: testDriverDriver,
     getCapabilities: () =>
       Effect.succeed({
-        ...CodexProviderCapabilities,
-        turns: { ...CodexProviderCapabilities.turns, supportsNativeGoals: true },
+        ...TestProviderCapabilities,
+        turns: { ...TestProviderCapabilities.turns, supportsNativeGoals: true },
       }),
   },
 } satisfies ProviderInstance;
@@ -301,15 +295,15 @@ const layerTestProviderInstanceRegistry = Layer.merge(
         [
           providerInstance,
           alternateProviderInstance,
-          claudeProviderInstance,
-          antigravityProviderInstance,
+          fixtureProviderInstance,
+          testDriverProviderInstance,
         ].find((instance) => instanceId === instance.instanceId),
       ),
     listInstances: Effect.succeed([
       providerInstance,
       alternateProviderInstance,
-      claudeProviderInstance,
-      antigravityProviderInstance,
+      fixtureProviderInstance,
+      testDriverProviderInstance,
     ]),
     listUnavailable: Effect.succeed([]),
     streamChanges: Stream.empty,
@@ -461,7 +455,6 @@ const layerScheduledTasksForCleanup = RuntimeLayer.layerScheduledTask.pipe(
     Layer.mergeAll(
       ManagedPolicy.layerTest(),
       ServerSecretStore.layer,
-      SecretResolver.layer,
       Scheduler.layer,
       layerTerminalManagerTest,
       ProviderRegistry.layerEmpty,
@@ -2741,7 +2734,7 @@ it.layer(layerLegacyImportTest)("OrchestrationV2 legacy import", (it) => {
           ${projectId},
           'Legacy project',
           '/tmp/runtime-layer-legacy-project',
-          '{"instanceId":"codex","model":"gpt-5.4"}',
+          '{"instanceId":"opencode","model":"gpt-5.4"}',
           '[]',
           '2026-01-01T00:00:00.000Z',
           '2026-01-04T00:00:00.000Z',
@@ -2770,7 +2763,7 @@ it.layer(layerLegacyImportTest)("OrchestrationV2 legacy import", (it) => {
             ${metadataThreadId},
             ${projectId},
             'Legacy metadata title',
-            '{"instanceId":"codex","model":"gpt-5.4"}',
+            '{"instanceId":"opencode","model":"gpt-5.4"}',
             'full-access',
             'default',
             'main',
@@ -2787,7 +2780,7 @@ it.layer(layerLegacyImportTest)("OrchestrationV2 legacy import", (it) => {
             ${failureThreadId},
             ${projectId},
             'Legacy failure title',
-            '{"instanceId":"codex","model":"gpt-5.4"}',
+            '{"instanceId":"opencode","model":"gpt-5.4"}',
             'full-access',
             'default',
             'main',
@@ -3137,7 +3130,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         projectId,
         repository: "owner/repository",
         number: 24,
-        url: "https://github.com/owner/repository/pull/24",
+        url: "https://gitlab.com/owner/repository/-/merge_requests/24",
       };
       yield* moveProject(projectId, "/workspace/moved", "2026-09-07T00:01:00.000Z");
       const staleProjectWorkspace = yield* orchestrator
@@ -4605,7 +4598,6 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
 const layerWorkflowAgentThreadsDependencies = Layer.mergeAll(
   layerThreadLaunchBase,
   ThreadIssueService.layer,
-  PeerMcpClient.layer.pipe(Layer.provideMerge(PeerLinks.layer)),
 ).pipe(
   Layer.provideMerge(
     Layer.mergeAll(
@@ -4848,7 +4840,7 @@ it.layer(layerSharedApplicationDataPlaneTest)("workflow agent replies", (it) => 
           project: undefined,
           environment: undefined,
           thread: threadId,
-          issue: { project: projectId, url: "https://github.com/acme/app/issues/7" },
+          issue: { project: projectId, url: "https://gitlab.com/acme/app/-/issues/7" },
         });
         assert.equal(turn.threadId, threadId);
         yield* Deferred.await(reading);
@@ -5368,7 +5360,7 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
               status: "ready",
               cwd: missing,
               model: modelSelection.model,
-              capabilities: CodexProviderCapabilities,
+              capabilities: TestProviderCapabilities,
               createdAt: now,
               updatedAt: now,
               lastError: null,
@@ -5464,8 +5456,8 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code" };
-      const repositoryWebUrl = "https://github.com/pingdotgg/t3code/pull/2";
+      const key = { host: "gitlab.com", repository: "pingdotgg/t3code" };
+      const repositoryWebUrl = "https://gitlab.com/pingdotgg/t3code/-/merge_requests/2";
       for (const number of [1, 2]) {
         yield* orchestrator.dispatch({
           type: "thread.pull-request.link",
@@ -5473,14 +5465,14 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
           threadId,
           ...key,
           number,
-          url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+          url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${number}`,
           source: "manual",
           ...(number === 2 ? { repositoryWebUrl } : {}),
         });
       }
       const watchedLink = {
-        url: "https://github.com/pingdotgg/t3code/pull/3",
-        repositoryWebUrl: "https://github.com/pingdotgg/t3code/pull/3",
+        url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/3",
+        repositoryWebUrl: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/3",
         source: "manual" as const,
       };
       yield* orchestrator.dispatch({
@@ -5520,7 +5512,7 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
           kind: "native",
           id: "updated",
           number: 2,
-          url: "https://github.com/pingdotgg/t3code/pull/2",
+          url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/2",
           base: "main",
           layers: [],
         },
@@ -5582,7 +5574,7 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("restore-pr-link");
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
+      const key = { host: "gitlab.com", repository: "pingdotgg/t3code", number: 7 };
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -5603,7 +5595,7 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
           commandId: CommandId.make(commandId),
           threadId,
           ...key,
-          url: "https://github.com/pingdotgg/t3code/pull/7",
+          url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/7",
           source,
         });
       const linkOf = Effect.map(orchestrator.getThreadShell(threadId), (shell) =>
@@ -5630,7 +5622,7 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const threadId = ThreadId.make("stop-pr-watch");
-      const key = { host: "github.com", repository: "pingdotgg/t3code" };
+      const key = { host: "gitlab.com", repository: "pingdotgg/t3code" };
       yield* orchestrator.dispatch({
         type: "thread.create",
         createdBy: "user",
@@ -5653,7 +5645,7 @@ it.layer(Layer.fresh(layerSharedApplicationDataPlaneTest))("PR link events", (it
           ...key,
           number,
           watching: true,
-          link: { url: `https://github.com/pingdotgg/t3code/pull/${number}`, source: "agent" },
+          link: { url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${number}`, source: "agent" },
         });
       }
       yield* orchestrator.dispatch({
@@ -6271,7 +6263,7 @@ const layerQueueResumeDisabledInstanceTest = Layer.mergeAll(
   Layer.provide(
     ServerSettings.layerTest({
       providerInstances: {
-        [alternateInstanceId]: { driver: "codex", enabled: true },
+        [alternateInstanceId]: { driver: "opencode", enabled: true },
       },
       projectSettingsOverrides: {
         [queueResumeDisabledInstanceProjectId]: {

@@ -19,7 +19,7 @@ import { COMPACT_COMMAND_PATTERN } from "@t3tools/client-runtime/state/context-w
 import * as Option from "effect/Option";
 import type { SetStateAction } from "react";
 import {
-  applyClaudePromptEffortPrefix,
+  applyPromptEffortPrefix,
   resolvePromptInjectedEffort,
   trimMessageText,
 } from "@t3tools/shared/model";
@@ -31,7 +31,6 @@ import {
 } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThread, ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import {
-  ANTIGRAVITY_DEFAULT_MODEL,
   type AssetCreateUrlInput,
   type AssetCreateUrlResult,
   type ChatFileAttachment,
@@ -525,9 +524,9 @@ export function resolveComposerProviderSelection(input: {
     ? (input.entries.find((entry) => entry.instanceId === input.lockedInstanceId)
         ?.continuationGroupKey ?? null)
     : null;
-  // Missing metadata must not move Antigravity history into another Google profile.
+  // Without continuation metadata, keep history bound to the original instance.
   const requiresExactInstance =
-    input.lockedProvider === "antigravity" &&
+    input.lockedProvider != null &&
     input.lockedInstanceId != null &&
     lockedContinuationGroupKey === null;
   const compatibleEntries = input.entries.filter(
@@ -561,40 +560,6 @@ export function resolveComposerProviderSelection(input: {
     lockedContinuationGroupKey,
     unavailableProviderInstanceId,
   };
-}
-
-export function getAntigravitySendBlockReason(
-  provider:
-    | Pick<ServerProvider, "driver" | "installed" | "auth" | "models" | "status">
-    | null
-    | undefined,
-  model: string,
-  resolve: MessageResolver = mSource,
-): string | null {
-  if (provider?.driver !== "antigravity") return null;
-  if (isProviderCheckPending(provider)) {
-    return resolve(msg`Checking ${{ name: "Antigravity" }}.`);
-  }
-  if (!provider.installed) {
-    return resolve(msg("Install Antigravity in provider settings before sending."));
-  }
-  if (provider.auth.status === "unauthenticated") {
-    return resolve(msg("Sign in to Antigravity in provider settings before sending."));
-  }
-  const slug = model.trim();
-  if (slug.length === 0) return resolve(msg("Choose an Antigravity model before sending."));
-  if (provider.auth.status === "unknown") return null;
-  if (provider.models.length === 0) {
-    return resolve(msg("Refresh Antigravity models in provider settings before sending."));
-  }
-  if (
-    provider.status === "ready" &&
-    slug !== ANTIGRAVITY_DEFAULT_MODEL &&
-    !provider.models.some((entry) => entry.slug === slug || entry.aliases?.includes(slug))
-  ) {
-    return resolve(msg("That Antigravity model is no longer available. Choose another model."));
-  }
-  return null;
 }
 
 export function reconcileMountedTerminalThreadIds(input: {
@@ -1229,7 +1194,7 @@ export function formatOutgoingPrompt(params: {
 }): string {
   const caps = getProviderModelCapabilities(params.models, params.model, params.provider);
   const promptEffort = resolvePromptInjectedEffort(caps, params.effort);
-  return applyClaudePromptEffortPrefix(params.text, promptEffort);
+  return applyPromptEffortPrefix(params.text, promptEffort);
 }
 
 export function isCompactCommandMessage(message: ChatMessage): boolean {

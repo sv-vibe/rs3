@@ -38,9 +38,8 @@ import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "./background/HostPowerMonitor.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
-import * as EnvironmentKeys from "./cloud/environmentKeys.ts";
+
 import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
-import { SERVICE_LAUNCHER_PROTOCOL } from "./cloud/serviceProtocol.ts";
 import * as ServerConfig from "./config.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
@@ -68,13 +67,12 @@ import * as RepositoryIdentityResolver from "./project/RepositoryIdentityResolve
 import * as WorktreeSetupTracker from "./project/WorktreeSetupTracker.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
-import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
+
 import { ServerActivation } from "./serverActivation.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
-import { layerTestAnalytics } from "../testkit/AnalyticsFixtures.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "./vcs/VcsDriverRegistry.ts";
@@ -378,13 +376,7 @@ const layerStartupDependencies = (options: {
         resolveAvailable: () => Effect.succeed([]),
       }),
     ),
-    AgentAwarenessRelay.layer.pipe(
-      Layer.provide(EnvironmentKeys.layer),
-      Layer.provide(layerProjectService),
-      Layer.provide(layerServerEnvironment),
-      Layer.provide(layerAuth),
-      Layer.provide(layerCoreBase),
-    ),
+
     Layer.succeed(
       ThreadLaunch.ThreadLaunchService,
       ThreadLaunch.ThreadLaunchService.of({
@@ -405,7 +397,7 @@ const layerStartupDependencies = (options: {
           Effect.fail(
             new ThreadManagement.ThreadManagementProviderInstanceDisabledError({
               projectId: ProjectId.make("bootstrap-project"),
-              instanceId: ProviderInstanceId.make("codex"),
+              instanceId: ProviderInstanceId.make("opencode"),
             }),
           ),
         prepareRun: () => Effect.void,
@@ -416,12 +408,8 @@ const layerStartupDependencies = (options: {
       options.launcherClient ??
         ServiceLauncherClient.ServiceLauncherClient.of({
           managed: false,
-          protocol: undefined,
-          requestUpdate: () => Effect.succeed("unused"),
-          prepareTrial: () => Effect.undefined,
         }),
     ),
-    layerTestAnalytics,
     ExternalLauncher.layer.pipe(Layer.provide(layerCoreBase)),
     Layer.succeed(
       HttpServer.HttpServer,
@@ -434,7 +422,7 @@ const layerStartupDependencies = (options: {
 };
 
 it.effect.each([
-  "disabled-codex",
+  "disabled-opencode",
   "disabled-default",
   "launch-failure",
   "project-failure",
@@ -446,7 +434,7 @@ it.effect.each([
       prefix: "t3code-startup-bootstrap-",
     });
     const instanceId = ProviderInstanceId.make(
-      scenario === "disabled-default" ? "custom" : "codex",
+      scenario === "disabled-default" ? "custom" : "opencode",
     );
     let bootstrappedProjectId: ProjectId | undefined;
 
@@ -458,7 +446,7 @@ it.effect.each([
           scenario === "disabled-default" ? { instanceId, model: "custom-model" } : null,
         providerInstances: {
           [instanceId]: {
-            driver: ProviderDriverKind.make("codex"),
+            driver: ProviderDriverKind.make("opencode"),
             enabled: false,
             config: {},
           },
@@ -547,7 +535,7 @@ it.effect("parks automatic pull until activation without delaying command readin
     const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-auto-pull-project-" });
     const activation = yield* Deferred.make<void>();
     const prepared = yield* Deferred.make<void>();
-    const commitTrial = yield* Deferred.make<void>();
+    const parked = yield* Deferred.make<void>();
     const statusCalled = yield* Deferred.make<{
       readonly root: string;
       readonly activatedWhenCalled: boolean;
@@ -576,16 +564,6 @@ it.effect("parks automatic pull until activation without delaying command readin
             workspaceRoot: cwd,
           })
           .pipe(Effect.orDie, Effect.as(base)),
-      launcherClient: ServiceLauncherClient.ServiceLauncherClient.of({
-        managed: true,
-        protocol: SERVICE_LAUNCHER_PROTOCOL,
-        requestUpdate: () => Effect.succeed("unused"),
-        prepareTrial: () =>
-          Deferred.succeed(prepared, undefined).pipe(
-            Effect.andThen(Deferred.await(commitTrial)),
-            Effect.as(undefined),
-          ),
-      }),
     });
 
     yield* Effect.gen(function* () {
@@ -597,7 +575,7 @@ it.effect("parks automatic pull until activation without delaying command readin
       assert.isFalse(yield* Deferred.isDone(statusCalled));
       assert.isTrue(yield* Deferred.isDone(prepared));
 
-      yield* Deferred.succeed(commitTrial, undefined);
+      yield* Deferred.succeed(parked, undefined);
       yield* Deferred.await(activation);
       const call = yield* Deferred.await(statusCalled);
       assert.strictEqual(call.root, cwd);
@@ -606,6 +584,9 @@ it.effect("parks automatic pull until activation without delaying command readin
     }).pipe(
       Effect.provide(
         ServerRuntimeStartup.layerWithOptions({
+          awaitAuxiliaryParked: Deferred.succeed(prepared, undefined).pipe(
+            Effect.andThen(Deferred.await(parked)),
+          ),
           activate: Deferred.succeed(activation, undefined).pipe(Effect.asVoid),
         }).pipe(Layer.provide(dependencies)),
       ),

@@ -26,7 +26,7 @@ import { makeStoredShellSnapshotEncoder } from "./shellCacheEncoding.ts";
 const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
 const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
-const PROVIDER_INSTANCE_ID = ProviderInstanceId.make("codex");
+const PROVIDER_INSTANCE_ID = ProviderInstanceId.make("opencode");
 const NOW = DateTime.makeUnsafe("2026-07-29T12:00:00.000Z");
 const SHELL_SNAPSHOT: OrchestrationV2ShellSnapshot = {
   schemaVersion: 1,
@@ -143,7 +143,7 @@ describe("cooperative shell cache encoding", () => {
       expect(parsed.snapshot.threads[0]).not.toHaveProperty("unexpected");
       expect(parsed.snapshot.threads[0].branch).toBe("main");
       expect(parsed.snapshot.threads[0].modelSelection).toEqual({
-        instanceId: "codex",
+        instanceId: "opencode",
         model: "gpt-5.4",
       });
       expect(parsed.snapshot.threads[0].activityRunStartedAt).toBe(DateTime.formatIso(NOW));
@@ -262,10 +262,10 @@ describe("stored shell cache decoding", () => {
         if (row[key] !== null) yield* expectSameDecode(withRow({ ...row, [key]: null }));
       }
       const link = {
-        host: "github.com",
+        host: "gitlab.com",
         repository: "acme/repo",
         number: 7,
-        url: "https://github.com/acme/repo/pull/7",
+        url: "https://gitlab.com/acme/repo/-/merge_requests/7",
         source: "agent",
         linkedAt: "2026-07-29T12:00:00.000Z",
         snapshot: null,
@@ -286,9 +286,9 @@ describe("stored shell cache decoding", () => {
         { opens: { openedAt: "soon" } },
         { tags: [1] },
         { group: { id: "bad id", name: "x" } },
-        { modelSelection: { provider: "codex", model: "  gpt  ", options: null } },
+        { modelSelection: { provider: "opencode", model: "  gpt  ", options: null } },
         { modelSelection: JSON.stringify(row.modelSelection) },
-        { providerInstanceHistory: ["codex", "  "] },
+        { providerInstanceHistory: ["opencode", "  "] },
         { pendingBackgroundTasks: [{ kind: "nope" }] },
         { pullRequests: [link] },
         { pullRequests: [{ ...link, number: 0 }] },

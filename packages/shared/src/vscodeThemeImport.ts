@@ -527,9 +527,6 @@ export function parseVsCodeThemeFile(value: unknown, resolve: M = mSource): Them
 
 export function pairVsCodeThemes(
   themes: ReadonlyArray<ThemeDefinition>,
-  options?: {
-    pairedId?: (light: ThemeDefinition, dark: ThemeDefinition) => string;
-  },
 ): ReadonlyArray<ThemeDefinition> {
   const stripAppearance = (label: string) => {
     const stripped = label.replace(/\b(?:light|dark)\b/gi, " ");
@@ -585,11 +582,7 @@ export function pairVsCodeThemes(
           order: Math.min(...group.map((entry) => entry.order)),
           theme: parseThemeFile({
             version: THEME_FILE_VERSION,
-            ...(options?.pairedId
-              ? { id: options.pairedId(light, dark) }
-              : isReservedThemeId(generatedId)
-                ? { id: `${generatedId}-vscode` }
-                : {}),
+            ...(isReservedThemeId(generatedId) ? { id: `${generatedId}-vscode` } : {}),
             name: key,
             appearance: "light",
             colors: light.colors,

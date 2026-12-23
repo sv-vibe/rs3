@@ -10,16 +10,11 @@ import {
   SourceControlProviderKind,
   ThreadId,
   type IssueDetail,
-  type IssueTrackerProjectBinding,
   type OrchestrationProjectShell,
   type OrchestrationV2DomainEvent,
   type ThreadIssueLink,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  IssueTrackerError,
-  type StandaloneIssueTrackerApi,
-} from "@t3tools/source-control-core/server/IssueTracker";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -35,7 +30,6 @@ import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
 import * as ThreadIssueService from "../../../orchestration-v2/ThreadIssueService.ts";
-import * as IssueTrackerBindings from "../../../persistence/IssueTrackerBindings.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -47,7 +41,7 @@ const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
 const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
 const RUN_ID = RunId.make("run-1");
-const GITHUB = IssueTrackerKind.make("github");
+const GITLAB = IssueTrackerKind.make("gitlab");
 
 const invocation = (
   capabilities: ReadonlyArray<McpInvocationContext.McpCapability>,
@@ -57,7 +51,7 @@ const invocation = (
   thread: {
     threadId: THREAD_ID,
     providerSessionId: "provider-session-1",
-    providerInstanceId: ProviderInstanceId.make("codex"),
+    providerInstanceId: ProviderInstanceId.make("opencode"),
   },
   client: undefined,
   capabilities: new Set(capabilities),
@@ -71,13 +65,13 @@ const project: OrchestrationProjectShell = {
   defaultModelSelection: null,
   scripts: [],
   repositoryIdentity: {
-    canonicalKey: "github.com/t3tools/t3code",
+    canonicalKey: "gitlab.com/t3tools/t3code",
     locator: {
       source: "git-remote",
       remoteName: "origin",
-      remoteUrl: "git@github.com:T3Tools/T3Code.git",
+      remoteUrl: "git@gitlab.com:T3Tools/T3Code.git",
     },
-    provider: SourceControlProviderKind.make("github"),
+    provider: SourceControlProviderKind.make("gitlab"),
     displayName: "T3Tools/T3Code",
     owner: "T3Tools",
     name: "T3Code",
@@ -87,13 +81,13 @@ const project: OrchestrationProjectShell = {
 };
 
 const detail: IssueDetail = {
-  tracker: GITHUB,
-  host: "github.com",
+  tracker: GITLAB,
+  host: "gitlab.com",
   scope: "t3tools/t3code",
   key: "7",
   displayKey: "#7",
   title: "Seven",
-  url: "https://github.com/T3Tools/T3Code/issues/7",
+  url: "https://gitlab.com/T3Tools/T3Code/-/issues/7",
   author: null,
   state: { category: "open", name: "open" },
   createdAt: "2026-08-01T00:00:00.000Z",
@@ -133,15 +127,15 @@ const defaultIssueOverrides: Partial<IssueService.IssueService["Service"]> = {
   projectScope: (projectId) =>
     Effect.succeed({
       projectId,
-      tracker: GITHUB,
-      host: "github.com",
+      tracker: GITLAB,
+      host: "gitlab.com",
       scope: "t3tools/t3code",
     }),
   resolveUrl: (url) =>
     Effect.succeed({
       projectId: PROJECT_ID,
-      tracker: GITHUB,
-      host: "github.com",
+      tracker: GITLAB,
+      host: "gitlab.com",
       scope: "t3tools/t3code",
       key: url.split("/").at(-1)!,
       writable: true,
@@ -150,8 +144,6 @@ const defaultIssueOverrides: Partial<IssueService.IssueService["Service"]> = {
 
 interface HarnessOptions {
   readonly issues?: ReadonlyArray<ThreadIssueLink>;
-  readonly trackers?: ReadonlyArray<StandaloneIssueTrackerApi>;
-  readonly binding?: IssueTrackerProjectBinding;
   readonly issueOverrides?: Partial<IssueService.IssueService["Service"]> | null;
 }
 
@@ -215,8 +207,8 @@ const makeHarness = Effect.fn("makeIssuesToolkitHarness")(function* (options: Ha
             id: RUN_ID,
             threadId: THREAD_ID,
             ordinal: 1,
-            providerInstanceId: ProviderInstanceId.make("codex"),
-            modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+            providerInstanceId: ProviderInstanceId.make("opencode"),
+            modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
             providerThreadId: null,
             userMessageId: MessageId.make("msg:issues:1"),
             rootNodeId: null,
@@ -248,19 +240,10 @@ const makeHarness = Effect.fn("makeIssuesToolkitHarness")(function* (options: Ha
           source: issue.source,
         });
       }
-      if (options.binding !== undefined) {
-        const bindings = yield* IssueTrackerBindings.IssueTrackerBindingsRepository;
-        yield* bindings.set({
-          projectId: PROJECT_ID,
-          binding: options.binding,
-          updatedAt: project.updatedAt,
-        });
-      }
     }),
   );
 
-  const layerBindings = IssueTrackerBindings.layer.pipe(Layer.provideMerge(layerBase));
-  const layerSupport = layerSeed.pipe(Layer.provideMerge(layerBindings));
+  const layerSupport = layerSeed.pipe(Layer.provideMerge(layerBase));
   const layerProjects = Layer.merge(
     layerSupport,
     Layer.effect(
@@ -279,7 +262,7 @@ const makeHarness = Effect.fn("makeIssuesToolkitHarness")(function* (options: Ha
     Layer.provide(
       Layer.succeed(
         IssueTrackerRegistry.IssueTrackerRegistry,
-        IssueTrackerRegistry.fromTrackers(options.trackers ?? []),
+        IssueTrackerRegistry.fromTrackers([]),
       ),
     ),
     Layer.provideMerge(layerProjects),
@@ -337,114 +320,7 @@ const makeHarness = Effect.fn("makeIssuesToolkitHarness")(function* (options: Ha
   return { links, call, threadIssues };
 });
 
-const LINEAR = IssueTrackerKind.make("linear");
-
-const makeLinearTracker = (
-  overrides: Partial<StandaloneIssueTrackerApi>,
-): StandaloneIssueTrackerApi => ({
-  kind: LINEAR,
-  capabilities: detail.capabilities,
-  standalone: {
-    tracker: LINEAR,
-    displayName: "Linear",
-    host: "linear.app",
-    scopeNoun: "team",
-    credential: { label: "Personal API key", helpUrl: null },
-  },
-  parseIssueUrl: () => null,
-  probeCredential: () => Effect.succeed({ account: "user", scopes: [] }),
-  getViewer: () => Effect.succeed("user"),
-  listIssues: () => Effect.succeed({ items: [], nextCursor: null }),
-  getComments: () => Effect.succeed({ comments: [], nextCursor: null }),
-  getIssue: () => Effect.die("unused"),
-  ...overrides,
-});
-
 describe("issue toolkit handlers", () => {
-  it.effect("returns a Linear issue by URL with one issue read left before the rate limit", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const url = "https://linear.app/acme/issue/ENG-7/seven";
-        const readsLeft = yield* Ref.make(1);
-        const linear = makeLinearTracker({
-          parseIssueUrl: (link) =>
-            link.href === url
-              ? { host: "linear.app", workspace: "acme", scope: "ENG", key: "ENG-7" }
-              : null,
-          getIssue: ({ key }) =>
-            Ref.getAndUpdate(readsLeft, (left) => left - 1).pipe(
-              Effect.flatMap((left) =>
-                left > 0
-                  ? Effect.succeed({
-                      ...detail,
-                      reactions: [],
-                      key,
-                      url,
-                      displayKey: key,
-                      body: "Repro steps",
-                    })
-                  : Effect.fail(
-                      new IssueTrackerError({
-                        tracker: LINEAR,
-                        operation: "getIssue",
-                        reason: "rate-limited",
-                        detail: "Linear's rate limit was reached.",
-                      }),
-                    ),
-              ),
-            ),
-        });
-        const harness = yield* makeHarness({
-          trackers: [linear],
-          binding: { tracker: LINEAR, scope: "ENG" },
-          issueOverrides: null,
-        });
-        const result = yield* harness.call("read_issue", { url }).pipe(Effect.result);
-        expect(result).toMatchObject({
-          _tag: "Success",
-          success: { url, displayKey: "ENG-7", title: "Seven", body: "Repro steps" },
-        });
-      }),
-    ),
-  );
-
-  it.effect("files an issue in the bound Linear team an agent names", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const filedIn = yield* Ref.make<ReadonlyArray<string>>([]);
-        const linear = makeLinearTracker({
-          create: ({ scope }) =>
-            Ref.update(filedIn, (teams) => [...teams, scope]).pipe(
-              Effect.as({
-                key: `${scope}-1`,
-                url: `https://linear.app/acme/issue/${scope}-1`,
-                displayKey: `${scope}-1`,
-              }),
-            ),
-        });
-        const harness = yield* makeHarness({
-          trackers: [linear],
-          binding: { tracker: LINEAR, scope: "ENG", additionalScopes: ["OPS"] },
-          issueOverrides: null,
-        });
-
-        expect(
-          yield* harness.call("create_issue", { title: "Backup ran twice", scope: "ops" }),
-        ).toMatchObject({ tracker: LINEAR, scope: "OPS", key: "OPS-1" });
-        expect(yield* harness.call("create_issue", { title: "Label typo" })).toMatchObject({
-          scope: "ENG",
-          key: "ENG-1",
-        });
-        const unbound = yield* harness
-          .call("create_issue", { title: "Flaky test", scope: "QA" })
-          .pipe(Effect.flip);
-        expect(unbound).toMatchObject({ _tag: "IssueOperationError", reason: "not-found" });
-        expect(unbound.message).toContain("Use one of: ENG, OPS.");
-        expect(yield* Ref.get(filedIn)).toEqual(["OPS", "ENG"]);
-      }),
-    ),
-  );
-
   it.effect("refuses a credential without the issues capability", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -482,15 +358,15 @@ describe("issue toolkit handlers", () => {
       Effect.gen(function* () {
         const harness = yield* makeHarness();
         const result = yield* harness.call("link_issue", {
-          url: "https://github.com/T3Tools/T3Code/issues/7",
+          url: "https://gitlab.com/T3Tools/T3Code/-/issues/7",
         });
         expect(result).toEqual({
           projectId: PROJECT_ID,
-          tracker: "github",
-          host: "github.com",
+          tracker: "gitlab",
+          host: "gitlab.com",
           scope: "t3tools/t3code",
           key: "7",
-          url: "https://github.com/T3Tools/T3Code/issues/7",
+          url: "https://gitlab.com/T3Tools/T3Code/-/issues/7",
           alreadyLinked: false,
         });
         expect(yield* Ref.get(harness.links)).toEqual([
@@ -498,12 +374,12 @@ describe("issue toolkit handlers", () => {
             threadId: THREAD_ID,
             ref: {
               projectId: PROJECT_ID,
-              tracker: "github",
-              host: "github.com",
+              tracker: "gitlab",
+              host: "gitlab.com",
               scope: "t3tools/t3code",
               key: "7",
             },
-            url: "https://github.com/T3Tools/T3Code/issues/7",
+            url: "https://gitlab.com/T3Tools/T3Code/-/issues/7",
             displayKey: detail.displayKey,
             title: detail.title,
             source: "agent",
@@ -524,15 +400,15 @@ describe("issue toolkit handlers", () => {
             resolveUrl: (url) =>
               Effect.succeed({
                 projectId: ProjectId.make("other"),
-                tracker: GITHUB,
-                host: "github.com",
+                tracker: GITLAB,
+                host: "gitlab.com",
                 scope: "acme/api",
                 key: url.split("/").at(-1)!,
                 writable: false,
               }),
           },
         });
-        const url = "https://github.com/acme/api/issues/5";
+        const url = "https://gitlab.com/acme/api/-/issues/5";
         expect(yield* harness.call("read_issue", { url })).toMatchObject({ key: "5" });
         for (const params of [{ url }, { url, projectId: PROJECT_ID }]) {
           expect(yield* harness.call("link_issue", params).pipe(Effect.flip)).toMatchObject({
@@ -551,8 +427,8 @@ describe("issue toolkit handlers", () => {
         const harness = yield* makeHarness({
           issues: [
             {
-              tracker: GITHUB,
-              host: "github.com",
+              tracker: GITLAB,
+              host: "gitlab.com",
               scope: "t3tools/t3code",
               key: "7",
               projectId: PROJECT_ID,
@@ -571,68 +447,4 @@ describe("issue toolkit handlers", () => {
       }),
     ),
   );
-
-  describe.each([
-    ["links a Linear issue by canonical key so linkedThreads and URL calls match", "ENG-7"],
-    ["links a Linear issue by lowercase key so linkedThreads and URL calls match", "eng-7"],
-  ] as const)("%s", (title, key) => {
-    it.effect(title, () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const url = "https://linear.app/acme/issue/ENG-7/seven";
-          const linear = makeLinearTracker({
-            parseIssueUrl: (link) =>
-              link.href === url
-                ? { host: "linear.app", workspace: "acme", scope: "ENG", key: "ENG-7" }
-                : null,
-            getIssue: ({ key: requested }) => {
-              const canonical = requested.trim().toUpperCase();
-              return canonical === "ENG-7"
-                ? Effect.succeed({
-                    ...detail,
-                    reactions: [],
-                    key: canonical,
-                    displayKey: canonical,
-                    url,
-                  })
-                : Effect.fail(
-                    new IssueTrackerError({
-                      tracker: LINEAR,
-                      operation: "getIssue",
-                      reason: "not-found",
-                      detail: "Not found",
-                    }),
-                  );
-            },
-          });
-          const harness = yield* makeHarness({
-            trackers: [linear],
-            binding: { tracker: LINEAR, scope: "ENG" },
-            issueOverrides: null,
-          });
-
-          const linked = yield* harness.call("link_issue", { key });
-          expect(linked.alreadyLinked).toBe(false);
-
-          const found = yield* harness.threadIssues.linkedThreads({
-            tracker: LINEAR,
-            host: "linear.app",
-            scope: "ENG",
-            key: "ENG-7",
-          });
-          expect(found.threads.map((thread) => thread.id)).toEqual([THREAD_ID]);
-
-          const relinked = yield* harness.call("link_issue", { url });
-          expect(relinked.alreadyLinked).toBe(true);
-          expect((yield* harness.call("list_thread_issues", {})).issues).toHaveLength(1);
-
-          const unlinked = yield* harness.call("unlink_issue", { url });
-          expect(unlinked.wasLinked).toBe(true);
-
-          expect((yield* harness.call("link_issue", { url })).alreadyLinked).toBe(false);
-          expect((yield* harness.call("unlink_issue", { key })).wasLinked).toBe(true);
-        }),
-      ),
-    );
-  });
 });

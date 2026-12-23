@@ -8,7 +8,6 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { HostPowerSnapshot } from "./background.ts";
-import { DesktopUpdateChannelSchema, DesktopUpdateStateSchema } from "./ipc.ts";
 
 export const RESOURCE_MONITOR_PROTOCOL_VERSION = 3 as const;
 
@@ -16,9 +15,9 @@ export const HostPressureLevel = Schema.Literals(["none", "elevated", "severe"])
 export type HostPressureLevel = typeof HostPressureLevel.Type;
 
 export const HostPressureAgent = Schema.Struct({
-  /** Null for a process several threads share, such as a Codex app-server. */
+  /** Null for a process several threads share, such as an OpenCode server. */
   threadId: Schema.NullOr(ThreadId),
-  /** What launched it, such as `claude` or `codex`. */
+  /** What launched it, such as `opencode`. */
   agent: TrimmedNonEmptyString,
   memoryBytes: NonNegativeInt,
   /** CPU cores in use, coarsely rounded; null until two samples exist. */
@@ -437,24 +436,6 @@ export const DesktopHostTelemetryHello = Schema.Struct({
 });
 export type DesktopHostTelemetryHello = typeof DesktopHostTelemetryHello.Type;
 
-export const DesktopUpdateRemoteOutcome = Schema.Literals([
-  "ready-to-install",
-  "up-to-date",
-  "failed",
-]);
-export type DesktopUpdateRemoteOutcome = typeof DesktopUpdateRemoteOutcome.Type;
-
-export const DesktopUpdateStatusReport = Schema.Struct({
-  version: Schema.Literal(1),
-  type: Schema.Literal("desktopUpdateStatus"),
-  requestId: Schema.optionalKey(TrimmedNonEmptyString),
-  preparedRequestId: Schema.optionalKey(TrimmedNonEmptyString),
-  outcome: Schema.optionalKey(DesktopUpdateRemoteOutcome),
-  reason: Schema.optionalKey(TrimmedNonEmptyString),
-  state: DesktopUpdateStateSchema,
-});
-export type DesktopUpdateStatusReport = typeof DesktopUpdateStatusReport.Type;
-
 export const ShellEnvironmentPatch = Schema.Struct({
   PATH: Schema.optionalKey(Schema.NullOr(Schema.String)),
   ANDROID_HOME: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -478,16 +459,12 @@ export const ShellEnvironmentPatch = Schema.Struct({
   SSL_CERT_FILE: Schema.optionalKey(Schema.NullOr(Schema.String)),
   SSL_CERT_DIR: Schema.optionalKey(Schema.NullOr(Schema.String)),
   NODE_EXTRA_CA_CERTS: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  T3CODE_TELEMETRY_ENABLED: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  T3CODE_TELEMETRY_TIER: Schema.optionalKey(Schema.NullOr(Schema.String)),
   DO_NOT_TRACK: Schema.optionalKey(Schema.NullOr(Schema.String)),
   T3CODE_FEATURE_FLAGS: Schema.optionalKey(Schema.NullOr(Schema.String)),
   T3CODE_RELEASE_BASE_URL: Schema.optionalKey(Schema.NullOr(Schema.String)),
   __MISE_DIFF: Schema.optionalKey(Schema.NullOr(Schema.String)),
   JAVA_HOME: Schema.optionalKey(Schema.NullOr(Schema.String)),
   PNPM_HOME: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  AZURE_CONFIG_DIR: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  GH_CONFIG_DIR: Schema.optionalKey(Schema.NullOr(Schema.String)),
   GLAB_CONFIG_DIR: Schema.optionalKey(Schema.NullOr(Schema.String)),
   FNM_DIR: Schema.optionalKey(Schema.NullOr(Schema.String)),
   FNM_MULTISHELL_PATH: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -499,38 +476,15 @@ export const DesktopShellEnvironmentSnapshot = Schema.Struct({
   type: Schema.Literal("shellEnvironment"),
   /** A login shell answered with a PATH. It can be a fallback shell, not the user's own. */
   discovered: Schema.Boolean,
-  /** The user's own login shell answered, so this environment holds its telemetry opt-outs. */
-  profileKnown: Schema.optionalKey(Schema.Boolean),
   platform: Schema.String,
   environment: ShellEnvironmentPatch,
 });
 export type DesktopShellEnvironmentSnapshot = typeof DesktopShellEnvironmentSnapshot.Type;
 
-/** Why Electron reports that the main window's renderer process is gone. */
-export const DESKTOP_RENDERER_GONE_REASONS = [
-  "abnormal-exit",
-  "killed",
-  "crashed",
-  "oom",
-  "launch-failed",
-  "integrity-failure",
-  "memory-eviction",
-] as const;
-
-/** The main window's renderer process died. It carries the reason only. */
-export const DesktopRendererGoneReport = Schema.Struct({
-  version: Schema.Literal(1),
-  type: Schema.Literal("desktopRendererGone"),
-  reason: Schema.Literals(DESKTOP_RENDERER_GONE_REASONS),
-});
-export type DesktopRendererGoneReport = typeof DesktopRendererGoneReport.Type;
-
 export const DesktopHostTelemetryMessage = Schema.Union([
   DesktopHostTelemetryHello,
   DesktopShellEnvironmentSnapshot,
   DesktopHostTelemetrySnapshot,
-  DesktopUpdateStatusReport,
-  DesktopRendererGoneReport,
 ]);
 export type DesktopHostTelemetryMessage = typeof DesktopHostTelemetryMessage.Type;
 
@@ -551,30 +505,6 @@ export type DesktopTelemetrySetHostPowerIntervals =
   typeof DesktopTelemetrySetHostPowerIntervals.Type;
 
 /** Runs check/download/quit-and-install without local confirmation; the remote RPC click supplies consent. */
-export const DesktopTelemetryRequestDesktopUpdate = Schema.Struct({
-  version: Schema.Literal(1),
-  type: Schema.Literal("requestDesktopUpdate"),
-  requestId: TrimmedNonEmptyString,
-  /** A track switch: move to this channel first, and install only `targetVersion`. */
-  channel: Schema.optionalKey(DesktopUpdateChannelSchema),
-  targetVersion: Schema.optionalKey(TrimmedNonEmptyString),
-});
-export type DesktopTelemetryRequestDesktopUpdate = typeof DesktopTelemetryRequestDesktopUpdate.Type;
-
-export const DesktopTelemetryCommitDesktopUpdate = Schema.Struct({
-  version: Schema.Literal(1),
-  type: Schema.Literal("commitDesktopUpdate"),
-  requestId: TrimmedNonEmptyString,
-});
-export type DesktopTelemetryCommitDesktopUpdate = typeof DesktopTelemetryCommitDesktopUpdate.Type;
-
-export const DesktopTelemetryCancelDesktopUpdate = Schema.Struct({
-  version: Schema.Literal(1),
-  type: Schema.Literal("cancelDesktopUpdate"),
-  requestId: TrimmedNonEmptyString,
-});
-export type DesktopTelemetryCancelDesktopUpdate = typeof DesktopTelemetryCancelDesktopUpdate.Type;
-
 /** The server accepts requests; the desktop treats this as backend readiness. */
 export const DesktopTelemetryServerReady = Schema.Struct({
   version: Schema.Literal(1),
@@ -594,9 +524,6 @@ export const DesktopTelemetryControlMessage = Schema.Union([
   DesktopTelemetryRevealItemInFolder,
   DesktopTelemetrySetDiagnosticsDemand,
   DesktopTelemetrySetHostPowerIntervals,
-  DesktopTelemetryRequestDesktopUpdate,
-  DesktopTelemetryCommitDesktopUpdate,
-  DesktopTelemetryCancelDesktopUpdate,
 ]);
 export type DesktopTelemetryControlMessage = typeof DesktopTelemetryControlMessage.Type;
 

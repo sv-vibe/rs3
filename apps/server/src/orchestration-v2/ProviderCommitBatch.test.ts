@@ -12,7 +12,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import * as ProviderCommitBatch from "./ProviderCommitBatch.ts";
 
-const driver = ProviderDriverKind.make("codex");
+const driver = ProviderDriverKind.make("opencode");
 function event(index: number, text = `delta:${index}`): ProviderAdapter.ProviderAdapterEvent {
   const threadId = ThreadId.make("single-thread");
   const now = DateTime.makeUnsafe("2026-11-03T00:00:00Z");

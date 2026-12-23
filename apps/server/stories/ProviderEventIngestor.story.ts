@@ -134,7 +134,7 @@ describe("Spec: Provider Event Ingestion", () => {
       const parent = Thread.ref("workflow-metadata-parent");
       const coordinator = Thread.ref("workflow-metadata-coordinator");
       const member = Thread.ref("workflow-metadata-member");
-      const codex = ProviderInstanceId.make("codex");
+      const opencode = ProviderInstanceId.make("opencode");
       return story(
         Story.runningTurn(parent, "run a review workflow"),
         Story.emit(
@@ -165,7 +165,7 @@ describe("Spec: Provider Event Ingestion", () => {
             parent: coordinator,
             child: member,
             title: "Review checkout",
-            modelSelection: { instanceId: codex, model: "gpt-6.1-sol" },
+            modelSelection: { instanceId: opencode, model: "gpt-6.1-sol" },
           }),
         ),
         // Reporting the same metadata again stores nothing.
@@ -175,7 +175,7 @@ describe("Spec: Provider Event Ingestion", () => {
               parent: coordinator,
               child: member,
               title: "Review checkout",
-              modelSelection: { instanceId: codex, model: "gpt-6.1-sol" },
+              modelSelection: { instanceId: opencode, model: "gpt-6.1-sol" },
             }),
           ),
         ),
@@ -200,7 +200,7 @@ describe("Spec: Provider Event Ingestion", () => {
   );
 });
 
-const codex = ProviderInstanceId.make("codex");
+const opencode = ProviderInstanceId.make("opencode");
 
 const layerGit = GitVcsDriver.layer.pipe(
   Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "ingestor-story-git-" })),
@@ -335,7 +335,7 @@ describe("Regressions: Provider Event Ingestion", () => {
     const t1 = Thread.ref(`late-steer-${atPromptStart ? "prompt-start" : "queued"}`);
     const steerStory = Story.make({
       name: "steer-receipt",
-      providers: { codex: { driver: "codex", reportsSteerAcceptance: true } },
+      providers: { opencode: { driver: "opencode", reportsSteerAcceptance: true } },
     });
     let queuedAt = -1;
     let answerAt = -1;
@@ -526,13 +526,13 @@ describe("Regressions: Provider Event Ingestion", () => {
     () => {
       const t1 = Thread.ref("agent-leaves-plan-mode");
       const planned = {
-        instanceId: codex,
+        instanceId: opencode,
         model: "test-model",
         options: [{ id: "mode", value: "plan" }],
       };
       // Saved mid-turn: a newer model and effort the reporting turn never saw.
       const saved = {
-        instanceId: codex,
+        instanceId: opencode,
         model: "gpt-6.1-sol",
         options: [
           { id: "effort", value: "high" },
@@ -589,7 +589,7 @@ describe("Regressions: Provider Event Ingestion", () => {
       Story.emit(Provider.nativeChild(parent, { child, status: "running" })),
       Story.emit(Provider.nativeChild(parent, { child, status: "running", model: "gpt-6.1-sol" })),
       Story.projection(child, (p) =>
-        assert.deepEqual(p.thread.modelSelection, { instanceId: codex, model: "gpt-6.1-sol" }),
+        assert.deepEqual(p.thread.modelSelection, { instanceId: opencode, model: "gpt-6.1-sol" }),
       ),
       Story.emit(
         Provider.nativeChild(parent, { child, status: "completed", model: "gpt-6.1-sol" }),
@@ -602,7 +602,7 @@ describe("Regressions: Provider Event Ingestion", () => {
     const parent = Thread.ref("native-child-effort");
     const child = Thread.ref("native-child-effort-child");
     const reported = {
-      instanceId: codex,
+      instanceId: opencode,
       model: "gpt-6.1-sol",
       options: [{ id: "reasoningEffort", value: "low" }],
     };

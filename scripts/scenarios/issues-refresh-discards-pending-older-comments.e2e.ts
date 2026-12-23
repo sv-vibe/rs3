@@ -32,7 +32,7 @@ test(
           Object.assign(window, { releaseIssueRefresh: resolve });
         },
       });
-      // Keep the real socket for all other RPCs. Supply three pages of an unchanged GitHub
+      // Keep the real socket for all other RPCs. Supply three pages of an unchanged GitLab
       // comment history and hold the last page until the refreshed detail has rendered.
       const send = WebSocket.prototype.send;
       WebSocket.prototype.send = function (data) {
@@ -60,12 +60,12 @@ test(
             tracker,
             scope,
             key,
-            host: "github.com",
+            host: "gitlab.com",
             displayKey: "#42",
             projectTitle: "demo",
             title: refreshed ? "Pagination issue after refresh" : "Pagination issue",
             body: "Comment history",
-            url: "https://github.com/example/demo/issues/42",
+            url: "https://gitlab.com/example/demo/-/issues/42",
             author: null,
             state: { category: "open", name: "Open" },
             createdAt: "2026-10-01T00:00:00.000Z",
@@ -127,7 +127,7 @@ test(
       };
     });
 
-    await t3.open("/issues?selectedProjectId=demo&tracker=github&scope=example/demo&key=42");
+    await t3.open("/issues?selectedProjectId=demo&tracker=gitlab&scope=example/demo&key=42");
     const loadOlder = screen.getByRole("button", "Load older comments", { exact: true });
     // The issues route compiles on first open, which can outlast the 30 s action timeout.
     await loadOlder.waitFor({ timeout: 60_000 });

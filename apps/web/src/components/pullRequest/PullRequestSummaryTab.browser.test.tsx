@@ -62,7 +62,7 @@ import { act, render as renderUi } from "../../../test/render";
 import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
 
 const detail: PullRequestDetailView = {
-  provider: SourceControlProviderKind.make("github"),
+  provider: SourceControlProviderKind.make("gitlab"),
   projectId: ProjectId.make("project"),
   projectTitle: "Project",
   workspaceRoot: "/workspace",
@@ -70,7 +70,7 @@ const detail: PullRequestDetailView = {
   number: 1,
   title: "Test pull request",
   body: "Original description",
-  url: "https://github.com/owner/repo/pull/1",
+  url: "https://gitlab.com/owner/repo/-/merge_requests/1",
   author: { login: "author", name: null, avatarUrl: null },
   viewer: "author",
   state: "open",

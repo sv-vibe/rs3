@@ -104,7 +104,6 @@ function makeFullThreadShell(
     lastErrorCode: null,
     usageLimitResetAt: null,
     pendingRuntimeRequest: null,
-    pendingGuestMessageCount: 0,
     latestVisibleMessage: null,
     latestUserMessageAt: null,
     latestUserAuthoredMessageAt: null,
@@ -150,10 +149,10 @@ describe("compact shell wire codec", () => {
       worktreePath: "/Users/dev/worktrees/compact-shell",
       pullRequests: [
         {
-          host: "github.com",
+          host: "gitlab.com",
           repository: "pingdotgg/t3code",
           number: 42,
-          url: "https://github.com/pingdotgg/t3code/pull/42",
+          url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
           source: "agent",
           linkedAt: "2026-10-02T00:00:00.000Z",
           snapshot: null,
@@ -172,7 +171,6 @@ describe("compact shell wire codec", () => {
       activityRunStartedAt: t1,
       latestRunStopRequested: true,
       blockedOnThreadWait: true,
-      pendingGuestMessageCount: 2,
       hasActionableProposedPlan: true,
       providerInstanceHistory: [codexInstance, claudeInstance],
       itemCount: 12,
@@ -557,10 +555,10 @@ describe("compact shell wire codec", () => {
     const linked = makeFullThreadShell("thread:prs-linked", {
       pullRequests: [
         {
-          host: "github.com",
+          host: "gitlab.com",
           repository: "pingdotgg/t3code",
           number: 48467,
-          url: "https://github.com/pingdotgg/t3code/pull/48467",
+          url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/48467",
           source: "agent",
           linkedAt: "2026-10-02T00:00:00.000Z",
           snapshot: null,

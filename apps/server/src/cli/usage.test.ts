@@ -46,13 +46,12 @@ const requestSchema = Schema.Struct({
 });
 const decodeRequest = Schema.decodeUnknownSync(Schema.fromJsonString(requestSchema));
 const summary: UsageSummary = {
-  contractVersion: 6,
+  contractVersion: 7,
   readAt: "2026-09-26T00:00:00Z",
   timeZone: "UTC",
   sinceDay: UsageDay.make("2026-09-26"),
   untilDay: UsageDay.make("2026-09-26"),
   sources: [],
-  pricing: { status: "unavailable", source: "test", fetchedAt: null, knownModels: 0 },
   scanDurationMs: 1,
   buckets: [
     {
@@ -66,11 +65,7 @@ const summary: UsageSummary = {
         outputTokens: 8,
         reasoningTokens: 3,
       },
-      costUsd: 0,
-      cacheSavingsUsd: 0,
-      costSource: "unpriced",
       records: 1,
-      unpricedRecords: 1,
       sessions: 1,
     },
   ],
@@ -258,7 +253,6 @@ const setupServer = Effect.fn(function* (streamConfig: boolean | "empty" | "fail
                 config: encodeConfig({
                   ...config,
                   settings: redactServerSettingsForClient(config.settings, {
-                    secretReferences: false,
                     httpUsageLimitSources,
                   }),
                 }),
@@ -335,17 +329,6 @@ const decodeTokens = Schema.decodeUnknownEffect(
   ),
 );
 
-const decodeCost = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(
-    Schema.Struct({
-      costUsd: Schema.Number,
-      unpricedRecords: Schema.Number,
-      cacheSavingsStatus: Schema.String,
-      costKind: Schema.String,
-    }),
-  ),
-);
-
 const testLayer = Layer.mergeAll(NodeServices.layer, TestConsole.layer);
 
 describe("t3 usage", () => {
@@ -374,7 +357,7 @@ describe("t3 usage", () => {
       const reversed = yield* Effect.result(
         runCli([
           "usage",
-          "cost",
+          "tokens",
           "--base-dir",
           baseDir,
           "--since",
@@ -446,21 +429,6 @@ describe("t3 usage", () => {
       );
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
-  it.effect("reports unpriced records instead of presenting missing costs as complete", () =>
-    Effect.gen(function* () {
-      const { baseDir, requests } = yield* setupServer();
-      yield* runCli(["usage", "cost", "--base-dir", baseDir]);
-      const output = yield* decodeCost((yield* TestConsole.logLines).join("\n"));
-      assert.equal(output.costUsd, 0);
-      assert.equal(output.unpricedRecords, 1);
-      assert.equal(output.cacheSavingsStatus, "unavailable");
-      assert.equal(output.costKind, "api-equivalent");
-      assert.deepEqual(
-        requests.filter((r) => r._tag === "Request").map((r) => r.tag),
-        ["server.getUsageSummary"],
-      );
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
   it.effect("reports a stopped server without creating runtime state", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -473,13 +441,12 @@ describe("t3 usage", () => {
       assert.isFalse(yield* fs.exists(path.join(baseDir, "userdata", "statev2.sqlite")));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
-  it.effect("offers read-only limits, tokens and cost commands", () =>
+  it.effect("offers read-only limits and tokens commands", () =>
     Effect.gen(function* () {
       yield* runCli(["usage", "--help"]);
       const output = (yield* TestConsole.logLines).join("\n");
       assert.include(output, "limits");
       assert.include(output, "tokens");
-      assert.include(output, "cost");
     }).pipe(Effect.provide(TestConsole.layer)),
   );
   it.effect("rejects destructive commands before touching local state", () =>
@@ -490,7 +457,7 @@ describe("t3 usage", () => {
         ["reset"],
         ["limits", "reset"],
         ["limits", "--consume-reset"],
-        ["cost", "--set-price", "1"],
+        ["tokens", "--set-limit", "1"],
       ]) {
         const result = yield* Effect.result(runCli(["usage", ...args, "--base-dir", baseDir]));
         assert.equal(result._tag, "Failure");

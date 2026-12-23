@@ -11,9 +11,9 @@ import {
   resolveOnboardingProviderLoginCommand,
 } from "./providerReadiness.logic";
 
-const readyCodex: ServerProvider = {
-  instanceId: ProviderInstanceId.make("codex"),
-  driver: ProviderDriverKind.make("codex"),
+const readyOpenCode: ServerProvider = {
+  instanceId: ProviderInstanceId.make("opencode"),
+  driver: ProviderDriverKind.make("opencode"),
   enabled: true,
   installed: true,
   version: "1.0.0",
@@ -27,19 +27,19 @@ const readyCodex: ServerProvider = {
 
 describe("getOnboardingProviderState", () => {
   it("treats authenticated providers as ready only when their provider status is ready", () => {
-    expect(getOnboardingProviderState({ ...readyCodex, auth: { status: "authenticated" } })).toBe(
+    expect(getOnboardingProviderState({ ...readyOpenCode, auth: { status: "authenticated" } })).toBe(
       "ready",
     );
     expect(
       getOnboardingProviderState({
-        ...readyCodex,
+        ...readyOpenCode,
         auth: { status: "authenticated" },
         status: "error",
       }),
     ).toBe("attention");
     expect(
       getOnboardingProviderState({
-        ...readyCodex,
+        ...readyOpenCode,
         auth: { status: "authenticated" },
         status: "warning",
       }),
@@ -49,40 +49,40 @@ describe("getOnboardingProviderState", () => {
   it("offers sign-in only when the server reports an authentication failure", () => {
     expect(
       getOnboardingProviderState({
-        ...readyCodex,
+        ...readyOpenCode,
         status: "error",
         auth: { status: "unauthenticated" },
       }),
     ).toBe("signIn");
-    expect(getOnboardingProviderState({ ...readyCodex, status: "error" })).toBe("attention");
-    expect(getOnboardingProviderState({ ...readyCodex, status: "warning" })).toBe("attention");
+    expect(getOnboardingProviderState({ ...readyOpenCode, status: "error" })).toBe("attention");
+    expect(getOnboardingProviderState({ ...readyOpenCode, status: "warning" })).toBe("attention");
   });
 
   it("offers installation only when an enabled provider is missing", () => {
-    expect(getOnboardingProviderState({ ...readyCodex, installed: false, status: "error" })).toBe(
+    expect(getOnboardingProviderState({ ...readyOpenCode, installed: false, status: "error" })).toBe(
       "install",
     );
   });
 });
 
 describe("resolveOnboardingProviderLoginCommand", () => {
-  it("quotes a Codex path with spaces for PowerShell", () => {
+  it("quotes a OpenCode path with spaces for PowerShell", () => {
     expect(
       resolveOnboardingProviderLoginCommand(
-        readyCodex,
+        readyOpenCode,
         {
           ...DEFAULT_SERVER_SETTINGS,
           providerInstances: {
-            [ProviderInstanceId.make("codex")]: {
-              driver: ProviderDriverKind.make("codex"),
+            [ProviderInstanceId.make("opencode")]: {
+              driver: ProviderDriverKind.make("opencode"),
               config: {
-                binaryPath: "C:\\Program Files\\Codex & Tools\\codex.exe",
+                binaryPath: "C:\\Program Files\\OpenCode & Tools\\opencode.exe",
               },
             },
           },
         },
         "windows",
       ),
-    ).toBe("& 'C:\\Program Files\\Codex & Tools\\codex.exe' login");
+    ).toBe("& 'C:\\Program Files\\OpenCode & Tools\\opencode.exe' auth login");
   });
 });

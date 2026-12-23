@@ -35,7 +35,7 @@ import {
   layerTaskFoldersWithGit,
   type TaskFoldersTestState,
 } from "../workspace/TaskFolders.testkit.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ThreadLaunch from "./ThreadLaunchService.ts";
@@ -45,14 +45,14 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 
 const projectId = ProjectId.make("project:launch-test");
 const modelSelection = {
-  instanceId: ProviderInstanceId.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
   model: "gpt-5.1-codex",
 } as const;
 
-const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
+const openCodeAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
   instanceId: modelSelection.instanceId,
-  driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  driver: ProviderDriverKind.make("opencode"),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("provider execution is disabled in launch tests"),
 };
@@ -88,7 +88,7 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
     prefix: "t3-launch-test-",
     name: "thread-launch",
     baseDir: options.workspaceRoot,
-    adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([codexAdapter]),
+    adapterRegistry: ProviderAdapterRegistry.layerFromAdapters([openCodeAdapter]),
     ...(options.serverSettings === undefined ? {} : { settings: options.serverSettings }),
   });
   const overrides = Layer.mergeAll(
@@ -258,10 +258,10 @@ it.live("bounds concurrent first launches to one thread per command and replays 
         const launches = yield* ThreadLaunch.ThreadLaunchService;
         const threads = yield* ThreadManagement.ThreadManagementService;
         const reviewPullRequest = {
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/app",
           number: 42,
-          url: "https://github.com/acme/app/pull/42",
+          url: "https://gitlab.com/acme/app/-/merge_requests/42",
         };
         const request = {
           reviewPullRequest,

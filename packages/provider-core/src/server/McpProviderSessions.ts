@@ -7,7 +7,7 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
-import { stableStringify } from "@t3tools/shared/relaySigning";
+import { stableStringify } from "@t3tools/shared/stableStringify";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -29,17 +29,11 @@ const MAX_KEPT_TOOL_RESULT_BYTES = 32 * 1024 * 1024;
 // A request whose call never comes back for its answer stays until the session ends.
 const MAX_KEPT_APPROVAL_REQUESTS = 8;
 
-// Antigravity truncates long HTML arguments to a marked tail of at most 8,000 characters.
-const BOUNDED_TEXT_MARKER = "[Earlier output truncated]\n\n";
-const KEPT_HTML_END_LENGTH = 8_000;
-
 interface KeptHtmlRender {
   readonly path: string | undefined;
   readonly title: string;
   readonly height: number;
-  readonly htmlLength: number;
   readonly htmlHash: string;
-  readonly htmlEnd: string;
   readonly reference: HtmlRenderReference;
 }
 
@@ -217,25 +211,9 @@ const matchingPageIndex = (kept: ReadonlyArray<KeptHtmlRender>, input: PageInput
     return -1;
   }
   const htmlHash = hashText(html);
-  const tail = html.startsWith(BOUNDED_TEXT_MARKER)
-    ? html.slice(BOUNDED_TEXT_MARKER.length)
-    : undefined;
-  const matches = kept.flatMap((page, index) =>
-    page.path === undefined &&
-    sameFrame(page) &&
-    (page.htmlHash === htmlHash ||
-      (tail !== undefined &&
-        tail.length > 0 &&
-        tail.length < page.htmlLength &&
-        page.htmlEnd.endsWith(tail)))
-      ? [index]
-      : [],
+  return kept.findIndex(
+    (page) => page.path === undefined && sameFrame(page) && page.htmlHash === htmlHash,
   );
-  // Identical pages are interchangeable, so repeats are taken in publish order.
-  if (matches.length > 1 && matches.every((index) => kept[index]!.htmlHash === htmlHash)) {
-    return matches[0]!;
-  }
-  return matches.length === 1 ? matches[0]! : -1;
 };
 
 const matchingToolResultIndex = (
@@ -476,12 +454,7 @@ const make = Effect.gen(function* () {
                 path: input.path,
                 title: input.title,
                 height: input.height,
-                htmlLength: input.html.length,
                 htmlHash: hashText(input.html),
-                // Copy the tail so its backing storage cannot retain the entire HTML string.
-                htmlEnd: Buffer.from(input.html.slice(-KEPT_HTML_END_LENGTH), "utf16le").toString(
-                  "utf16le",
-                ),
                 reference,
               },
             ].slice(-MAX_KEPT_HTML_RENDERS),

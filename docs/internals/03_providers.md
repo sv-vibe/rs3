@@ -11,30 +11,11 @@ clients read declared capabilities, never provider names.
 - **Route by provider instance, not driver kind.** Session state, catalogs, and credentials belong
   to a provider instance so two accounts on the same driver cannot share mutable state. Strip
   ambient credentials the instance did not configure.
-- **Strict ACP compliance for non-first-party agents.** Generic
-  [ACP Registry](../user/providers-acp.md) and local ACP commands follow the ACP specification
-  strictly—never deviate from the spec or add agent-id checks, vendor extensions, or
-  driver-specific workarounds in the shared ACP adapter for non-first-party agents. If an upstream
-  ACP agent deviates from or lacks part of the spec, let orchestration degrade through capabilities
-  rather than special-casing it here. Dedicated ACP flavors (over `packages/provider-acp`) are
-  reserved for first-party drivers that need behavior outside the ACP spec; native
-  `ProviderAdapter` adapters are only for non-ACP protocols.
 - **Package boundaries.** Providers live in `packages/provider-<name>` (see
-  [Pi](../../packages/provider-pi) as reference). Server code imports only
+  [OpenCode](../../packages/provider-opencode) as reference). Server code imports only
   `@t3tools/provider-core/server/*`, contracts, and shared, reaching host capabilities through
   `ProviderHost` rather than `apps/server`. Client definitions (`./client`) must stay browser- and
   React Native-safe.
-
-## Choose the integration shape
-
-The generic ACP integration excludes per-agent branches, private vendor RPC or HTTP calls, and
-readers for a vendor CLI's credentials or history. A dedicated driver requires a maintainer's
-explicit decision to own that integration. Existing exceptions establish no precedent.
-
-Decline workarounds for agents that violate the ACP spec and ask the author to file an issue with
-the agent's maintainer, including a minimal protocol transcript and the relevant spec section.
-Missing portable capabilities belong upstream in ACP. Vendor-neutral primitives, including shared
-ACP text generation and user-hosted HTTP quota sources, are welcome.
 
 A misleading permission guarantee in T3 is a T3 bug. Correct the shared behavior so the capability
 and permission claims match what the protocol can enforce.
@@ -77,9 +58,8 @@ and permission claims match what the protocol can enforce.
 
 ## Model manifest
 
-The bundled [`model-manifest.json`](../../apps/server/src/provider/model-manifest.json) enables
-offline startup while remote fetches from `main` update metadata between releases. A bundled
-manifest outranks the cached remote copy by `updatedAt`, so **bump `updatedAt` on every edit**.
+The bundled [`model-manifest.json`](../../apps/server/src/provider/model-manifest.json) supplies
+model metadata and compatibility policies.
 Declare broken-version minimums in the manifest policy rather than as driver constants. Test catalog
 and adapter semantics with synthetic model names so adding a model never requires duplicating config
 in tests.
@@ -90,9 +70,7 @@ Prove adapter behavior with replay fixtures recorded from the real provider and 
 real orchestrator, adapter, and projections. Hand-written protocol frames guess at wire behavior; use
 unit tests for pure logic and failure paths a real provider cannot trigger on demand. Drive new
 adapter tests through `@t3tools/provider-testing/adapterHarness`, wire every `ProviderAdapter`
-into `@t3tools/provider-testing/adapterContract` for shared lifecycle and fault conformance, and
-reuse `@t3tools/provider-acp/testing` (`makeAcpContractDriver`, `AcpScript`) across ACP flavors
-instead of copying runtime stubs or JSON-RPC frame builders.
+into `@t3tools/provider-testing/adapterContract` for shared lifecycle and fault conformance.
 
 Traps that have broken multiple adapters:
 

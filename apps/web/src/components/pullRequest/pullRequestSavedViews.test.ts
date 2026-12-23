@@ -12,7 +12,7 @@ const preferences = {
   state: "open",
   environmentId: EnvironmentId.make("remote"),
   projectId: ProjectId.make("project"),
-  host: "github.example.com",
+  host: "gitlab.example.com",
   q: "label:bug authentication",
   draft: "hide",
   review: "review-required",
@@ -28,7 +28,7 @@ describe("saved PR views", () => {
       ...preferences,
       repository: "org/repo",
       number: 42,
-      selectedHost: "github.com",
+      selectedHost: "gitlab.com",
       selectedEnvironmentId: EnvironmentId.make("other"),
       selectedProjectId: ProjectId.make("other"),
     };
@@ -40,7 +40,7 @@ describe("saved PR views", () => {
     expect(restored).toMatchObject({
       repository: "org/repo",
       number: 42,
-      selectedHost: "github.com",
+      selectedHost: "gitlab.com",
       selectedEnvironmentId: "other",
       selectedProjectId: "other",
     });

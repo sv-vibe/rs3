@@ -4,6 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
@@ -55,6 +56,24 @@ const desktopAndLocalOnly: ManagedPolicyDocument = {
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
   "EnvironmentAuth administrative operations",
   (it) => {
+    it.effect(
+      "rejects account sessions and pending device grants while preserving direct access",
+      () =>
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient;
+          const sessions = yield* SessionStore.SessionStore;
+          const grants = yield* PairingGrantStore.PairingGrantStore;
+          const account = yield* sessions.issue({ subject: "cloud-connect" });
+          const direct = yield* sessions.issue({ subject: "one-time-token" });
+          const pending = yield* grants.issueOneTimeToken();
+          yield* sql`UPDATE auth_pairing_links SET requires_connect_approval = 1 WHERE id = ${pending.id}`;
+          expect(yield* Effect.isFailure(sessions.verify(account.token))).toBe(true);
+          expect((yield* sessions.verify(direct.token)).sessionId).toBe(direct.sessionId);
+          expect(yield* Effect.isFailure(grants.consume(pending.credential))).toBe(true);
+          expect(yield* grants.listActive()).toEqual([]);
+        }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
     it.effect("refuses pairing links when the policy does not allow remote clients", () =>
       Effect.gen(function* () {
         const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
@@ -99,31 +118,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         assert.include(remaining, startupBrowser.sessionId);
         assert.include(remaining, bot.sessionId);
         assert.lengthOf(yield* pairingLinks.listActive(), 0);
-      }).pipe(Effect.provide(layerEnvironmentAuth())),
-    );
-
-    it.effect("revokes only T3 Connect clients when the policy keeps remote clients", () =>
-      Effect.gen(function* () {
-        const sessions = yield* SessionStore.SessionStore;
-        const phone = yield* sessions.issue({ subject: "one-time-token" });
-        const connect = yield* sessions.issue({ subject: "cloud-connect" });
-
-        yield* EnvironmentAuth.make.pipe(
-          Effect.provide(
-            Layer.merge(
-              ManagedPolicy.layerTest({
-                schemaVersion: 1,
-                organization: "Example Corp",
-                limits: { connect: false },
-              }),
-              layerServerConfig(),
-            ),
-          ),
-        );
-
-        const remaining = (yield* sessions.listActive()).map((session) => session.sessionId);
-        assert.include(remaining, phone.sessionId);
-        assert.notInclude(remaining, connect.sessionId);
       }).pipe(Effect.provide(layerEnvironmentAuth())),
     );
 

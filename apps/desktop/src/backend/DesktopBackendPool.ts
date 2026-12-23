@@ -1,19 +1,12 @@
-import {
-  DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
-  DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
-} from "@t3tools/contracts";
 import * as NetService from "@t3tools/shared/Net";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Ref from "effect/Ref";
 import * as Exit from "effect/Exit";
-import * as FiberHandle from "effect/FiberHandle";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as SubscriptionRef from "effect/SubscriptionRef";
@@ -63,10 +56,6 @@ export const recoverLocalBackend = makeRecovery.pipe(
   Effect.flatMap((recovery) =>
     recovery === undefined ? Effect.void : Effect.promise((signal) => recovery.recover(signal)),
   ),
-);
-
-const decodeServerRuntime = Schema.decodeUnknownEffect(
-  Schema.fromJsonString(Schema.Struct({ pid: Schema.Number, port: Schema.Number })),
 );
 
 export type BackendInstanceId = DesktopBackendManager.BackendInstanceId;
@@ -145,7 +134,6 @@ export const layer = Layer.effect(
   DesktopBackendPool,
   Effect.gen(function* () {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
-    const fileSystem = yield* FileSystem.FileSystem;
     const configuration = yield* DesktopBackendConfiguration.DesktopBackendConfiguration;
     const desktopWindow = yield* DesktopWindow.DesktopWindow;
     const electronDialog = yield* ElectronDialog.ElectronDialog;
@@ -159,41 +147,6 @@ export const layer = Layer.effect(
     const homeOwnerContext = yield* Effect.context<
       FileSystem.FileSystem | Path.Path | DesktopEnvironment.DesktopEnvironment
     >();
-
-    const updateMarkerPath = environment.path.join(
-      environment.baseDir,
-      "runtime",
-      DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
-    );
-    const serverRuntimePath = environment.path.join(environment.stateDir, "server-runtime.json");
-    // The server publishes its runtime after HTTP readiness. Until then an SSH launcher
-    // finds nothing to adopt, so dropping the marker earlier lets it start a competing server.
-    const releaseUpdateMarker = Effect.fn("desktop.backendPool.releaseUpdateMarker")(function* (
-      httpBaseUrl: URL,
-      pid: number,
-    ) {
-      const marker = yield* fileSystem.readFileString(updateMarkerPath).pipe(Effect.option);
-      if (Option.isNone(marker)) {
-        return;
-      }
-      yield* fileSystem.readFileString(serverRuntimePath).pipe(
-        Effect.flatMap(decodeServerRuntime),
-        Effect.map((runtime) => runtime.pid === pid && runtime.port === Number(httpBaseUrl.port)),
-        Effect.orElseSucceed(() => false),
-        Effect.repeat({
-          until: (published) => published,
-          schedule: Schedule.spaced(Duration.millis(100)),
-        }),
-        Effect.timeoutOption(Duration.millis(DESKTOP_UPDATE_IN_PROGRESS_TTL_MS)),
-      );
-      // A later update may have replaced the marker; that handoff is not ours to end.
-      const current = yield* fileSystem.readFileString(updateMarkerPath).pipe(Effect.option);
-      if (Option.isSome(current) && current.value === marker.value) {
-        yield* fileSystem.remove(updateMarkerPath, { force: true }).pipe(Effect.ignore);
-      }
-    });
-    // One wait at a time: each run's shutdown or readiness ends the previous run's wait.
-    const updateMarkerWait = yield* FiberHandle.make<void>();
 
     // The main window loads during startup and reads the primary endpoint once; a Windows fallback
     // before the first readiness replaces the WSL endpoint it read.
@@ -263,9 +216,8 @@ export const layer = Layer.effect(
               ),
           }),
       // Absorb window errors so readiness can reset restartAttempt.
-      onReady: (httpBaseUrl, pid) =>
-        FiberHandle.run(updateMarkerWait, releaseUpdateMarker(httpBaseUrl, pid)).pipe(
-          Effect.andThen(reloadStaleMain),
+      onReady: (httpBaseUrl) =>
+        reloadStaleMain.pipe(
           Effect.andThen(desktopWindow.handleBackendReady(httpBaseUrl)),
           // Only once the main window exists, so the recovery window never closes into nothing.
           Effect.andThen(SubscriptionRef.set(primaryBackendStartup, { _tag: "Ready" })),
@@ -278,10 +230,7 @@ export const layer = Layer.effect(
       onStartupFailure: (failure) =>
         SubscriptionRef.set(primaryBackendStartup, { _tag: "Failing", ...failure }),
       onMigrationProgress: (progress) => Ref.set(databaseMigrationProgress, progress),
-      onShutdown: () =>
-        FiberHandle.clear(updateMarkerWait).pipe(
-          Effect.andThen(desktopWindow.handleBackendNotReady),
-        ),
+      onShutdown: () => desktopWindow.handleBackendNotReady,
       onPreflightFailed: handlePrimaryPreflightFailure,
       onStateDirOwned: (run) =>
         // A WSL primary owns the distro's home, so the desktop home's owner record says nothing about it.

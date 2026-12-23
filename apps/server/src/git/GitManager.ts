@@ -724,7 +724,7 @@ function summarizeGitActionResult(
   return { title: "Done" };
 }
 
-// A backstop for models that ignore the preset's lowercase instruction; acronyms and names like GitHub are left alone.
+// A backstop for models that ignore the preset's lowercase instruction; acronyms and names like GitLab are left alone.
 const CONVENTIONAL_CAPITALIZED_DESCRIPTION =
   /^([a-z]+(?:\([^)\n]*\))?!?: )([A-Z][a-z]*)(?![A-Za-z0-9])/;
 
@@ -923,8 +923,7 @@ export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
 
   const sourceControlProvider = (cwd: string) => sourceControlProviders.resolve({ cwd });
-  // A pull request URL on a forge's own public host (a TanStack Source PR in a checkout whose
-  // origin is GitHub) is read by that forge, not the one the checkout's remotes name.
+  // A pull request URL on a forge's own public host is read by that forge, not the one the checkout's remotes name.
   const changeRequestProvider = Effect.fn("GitManager.changeRequestProvider")(function* (
     cwd: string,
     reference: string,
@@ -1249,25 +1248,11 @@ export const make = Effect.gen(function* () {
       case "repo_conventions": {
         const subjects = yield* readRecentCommitSubjects(cwd);
         const agentInstructions = yield* readRepositoryInstructions(cwd, "AGENTS.md");
-        const isClaudeWriter =
-          settings.modelSelection.instanceId === "claudeAgent" ||
-          (yield* providerRegistry.getProviders).some(
-            (provider) =>
-              provider.instanceId === settings.modelSelection.instanceId &&
-              provider.driver === "claudeAgent",
-          );
-        const claudeInstructions = isClaudeWriter
-          ? yield* readRepositoryInstructions(cwd, "CLAUDE.md")
-          : "";
         const examples = [
           ...(subjects.length > 0
             ? [["Recent commit subjects from this repository:", ...subjects].join("\n")]
             : []),
           ...(agentInstructions ? [`Local AGENTS.md:\n${agentInstructions}`] : []),
-          // CLAUDE.md is often a symlink or copy of AGENTS.md; skip the duplicate.
-          ...(claudeInstructions && claudeInstructions !== agentInstructions
-            ? [`Local CLAUDE.md:\n${claudeInstructions}`]
-            : []),
         ].join("\n\n");
         if (!examples) {
           return repositoryConventionsTextGenerationPolicy;
@@ -1417,7 +1402,7 @@ export const make = Effect.gen(function* () {
     );
 
   // The kind comes from the provider, not the remote alone. A pull request on another forge
-  // (a TanStack Source PR in a GitHub checkout) is fetched from a remote of its own
+  // is fetched from a remote of its own
   // repository: the same number on the checkout's primary remote is an unrelated PR.
   const changeRequestHeadRef = Effect.fn("GitManager.changeRequestHeadRef")(function* (
     cwd: string,
@@ -2113,7 +2098,7 @@ export const make = Effect.gen(function* () {
     readLookupRemoteUrl(cwd, remoteName).pipe(Effect.orElseSucceed(() => null));
 
   // Whether the remote's host creates change requests in this remote's repository. A host's tools
-  // can let configuration, such as gh's default repository, name another one.
+  // can let configuration, such as GITLAB_REPO, name another one.
   const targetsRemote = Effect.fn("targetsRemote")(function* (
     cwd: string,
     remoteName: string,
@@ -2598,8 +2583,7 @@ export const make = Effect.gen(function* () {
     }).pipe(Effect.orElseSucceed(() => false));
   });
 
-  // A branch whose upstream is on another forge than the checkout's remotes name (a TanStack
-  // Source companion in a GitHub checkout) has its pull request on that forge.
+  // A branch whose upstream is on another forge than the checkout's remotes name has its pull request on that forge.
   const branchChangeRequestProvider = Effect.fn("GitManager.branchChangeRequestProvider")(
     function* (cwd: string, remoteName: string | null) {
       const provider = yield* sourceControlProvider(cwd);
@@ -2664,7 +2648,7 @@ export const make = Effect.gen(function* () {
     return null;
   });
 
-  // A host that targets another repository (gh's upstream) misses a pull request merged
+  // A host that targets another repository misses a pull request merged
   // inside the branch's own repository. Kept out of status so it cannot hide Create PR upstream.
   const findMergedPrInHeadRepository = Effect.fn("findMergedPrInHeadRepository")(function* (
     cwd: string,
@@ -2690,7 +2674,7 @@ export const make = Effect.gen(function* () {
   });
 
   // Cleanup holds a permit for the whole lookup. Background sweeps take one per local
-  // read or unbatched request so a GitHub batch can collect more than four heads.
+  // read or unbatched request so a batch can collect more than four heads.
   const branchPrLookups = yield* Semaphore.make(4);
   const withCleanupPermit = <A, E, R>(lookup: Effect.Effect<A, E, R>) =>
     Effect.flatMap(GitVcsDriver.BackgroundGitWork, (background) =>

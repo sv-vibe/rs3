@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import { run } from "./shell.ts";
 import { runPromise, test, WEB } from "./t3.ts";
 
-const URL = "https://github.com/octocat/Hello-World/pull/1";
+const URL = "https://gitlab.com/octocat/Hello-World/-/merge_requests/1";
 
 test(
   "A pull request link in a folder of several repositories shows its hover card",
@@ -23,12 +23,12 @@ test(
         }
         yield* run(
           "git",
-          ["remote", "add", "origin", "https://github.com/octocat/Hello-World.git"],
+          ["remote", "add", "origin", "https://gitlab.com/octocat/Hello-World.git"],
           { cwd: `${workspace}/api` },
         );
       }),
     );
-    // The scenario has no GitHub credential, so only the preview read answers here.
+    // The scenario has no GitLab credential, so only the preview read answers here.
     await browser.addInitScript((url) => {
       const send = WebSocket.prototype.send;
       WebSocket.prototype.send = function (data) {
@@ -43,7 +43,7 @@ test(
         }
         const preview: PullRequestPreview = {
           number: 1,
-          title: "Edited README via GitHub",
+          title: "Edited README via GitLab",
           url,
           projectId: request.payload!.projectId as PullRequestPreview["projectId"],
           repository: request.payload!.repository!,
@@ -73,7 +73,7 @@ test(
     await t3.open(thread);
     await screen.getByRole("button", /^Agent Please/).tap();
     await browser.locator(`a[href="${URL}"]`).last().hover();
-    const card = screen.getByText("Edited README via GitHub", { exact: true });
+    const card = screen.getByText("Edited README via GitLab", { exact: true });
     await card.waitFor({ timeout: 5_000 }).catch(() => undefined);
     await app.screenshot("hovered-pull-request-link");
     await expect(card, "the hover card shows the pull request").toBeVisible();

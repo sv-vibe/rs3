@@ -227,15 +227,3 @@ describe("OtelEnvironment", () => {
     });
   });
 });
-
-describe("isRelayTracingEnabled", () => {
-  it("stays off whatever the environment or a saved choice says", () => {
-    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({}));
-    assert.isFalse(
-      OtelEnvironment.isRelayTracingEnabled(
-        { T3CODE_TELEMETRY_ENABLED: "true", T3CODE_TELEMETRY_TIER: "full" },
-        { configuredTier: "full" },
-      ),
-    );
-  });
-});

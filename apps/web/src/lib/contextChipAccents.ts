@@ -21,7 +21,6 @@ export const CONTEXT_CHIP_ACCENTS = {
   "doc-word": "oklch(0.62 0.136 248)",
   "doc-spreadsheet": "oklch(0.62 0.134 148)",
   "doc-slides": "oklch(0.62 0.134 56)",
-  "doc-epub": "oklch(0.62 0.16 291)",
 } as const;
 
 export type ContextChipAccentKind = keyof typeof CONTEXT_CHIP_ACCENTS;

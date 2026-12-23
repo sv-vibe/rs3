@@ -72,7 +72,6 @@ import {
 import { mediaUrlReference } from "@t3tools/client-runtime/media-reference";
 import { mediaKindFromPath, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import { InlineAudioPreview } from "./files/InlineAudioPreview";
-import { HostImageUrlContext } from "./chat/hostImageUrl";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -164,8 +163,6 @@ import {
   preloadIssueDetailPanel,
   preloadPullRequestDetailPanel,
 } from "./chat/rightPanelSurfacePreload";
-import { issueTrackerEnvironment } from "../state/issueTrackers";
-import { useEnvironmentQuery } from "../state/query";
 import { readThreadCheckpointSummaries, readThreadShell, useProjects } from "../state/entities";
 import { serverEnvironment } from "../state/server";
 import { shellEnvironment } from "../state/shell";
@@ -191,7 +188,6 @@ import {
 } from "@t3tools/client-runtime/workspace-basename-lookup";
 import { resolvePullRequestPreviewTarget } from "@t3tools/client-runtime/change-request-links";
 import {
-  mayContainStandaloneIssueLink,
   resolveIssueLinkTarget,
 } from "@t3tools/client-runtime/issue-links";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
@@ -523,7 +519,6 @@ interface PrefixFileLinkSources {
 
 interface PrefixTextFlags {
   readonly hasInsight: boolean;
-  readonly mayHaveIssueLink: boolean;
 }
 
 const EMPTY_STRINGS: ReadonlyArray<string> = [];
@@ -535,7 +530,6 @@ const EMPTY_PREFIX_FILE_LINK_SOURCES: PrefixFileLinkSources = {
 };
 const EMPTY_PREFIX_TEXT_FLAGS: PrefixTextFlags = {
   hasInsight: false,
-  mayHaveIssueLink: false,
 };
 
 function blockFileLinkSources(
@@ -585,14 +579,12 @@ function getPrefixTextFlags(finishedBlocks: ReadonlyArray<string>): PrefixTextFl
   const cached = prefixTextFlagsByBlocks.get(finishedBlocks);
   if (cached !== undefined) return cached;
   let hasInsight = false;
-  let mayHaveIssueLink = false;
   for (let index = 0; index < finishedBlocks.length; index += 1) {
     const block = finishedBlocks[index]!;
     if (!hasInsight && block.includes("★ Insight")) hasInsight = true;
-    if (!mayHaveIssueLink && mayContainStandaloneIssueLink(block)) mayHaveIssueLink = true;
-    if (hasInsight && mayHaveIssueLink) break;
+    if (hasInsight) break;
   }
-  const flags: PrefixTextFlags = { hasInsight, mayHaveIssueLink };
+  const flags: PrefixTextFlags = { hasInsight };
   prefixTextFlagsByBlocks.set(finishedBlocks, flags);
   return flags;
 }
@@ -909,20 +901,6 @@ function useChatMarkdownState(
       : isStreaming
         ? splitMarkdownStreamBlocks(text)
         : null;
-  // Only text naming a standalone tracker asks for its bindings, whose read probes the tracker.
-  const hasStandaloneIssueLink =
-    issuesEnabled &&
-    environmentId !== null &&
-    (resolvedStreamingBlocks !== null
-      ? getPrefixTextFlags(resolvedStreamingBlocks.finished).mayHaveIssueLink ||
-        mayContainStandaloneIssueLink(resolvedStreamingBlocks.tail)
-      : mayContainStandaloneIssueLink(text));
-  const issueTrackers =
-    useEnvironmentQuery(
-      hasStandaloneIssueLink && environmentId !== null
-        ? issueTrackerEnvironment.connections({ environmentId, input: {} })
-        : null,
-    ).data ?? undefined;
   const [preferredEditor] = usePreferredEditor(availableEditors);
   const preferredEditorMenuLabel = openInEditorMenuLabel(preferredEditor, messages);
   const openInPreferredEditor = useOpenInPreferredEditor(environmentId, availableEditors, cwd);
@@ -1299,7 +1277,6 @@ function useChatMarkdownState(
     projectId,
     projects,
     issueProjects,
-    issueTrackers,
     linkedThreadPullRequestFor,
     resolveThreadPullRequest,
     resolvedTheme,
@@ -1532,7 +1509,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
       projectId,
       projects,
       issueProjects,
-      issueTrackers,
       linkedThreadPullRequestFor,
       resolveThreadPullRequest,
       pullRequestsEnabled,
@@ -1639,7 +1615,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
           ? resolveIssueLinkTarget({
               url: href,
               projects: issueProjects,
-              trackers: issueTrackers,
             })
           : null;
       const issuePreviewTarget =
@@ -1724,7 +1699,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
             if (
               !href ||
               openChangeRequestLink(event, href, undefined, environmentId ?? undefined) ||
-              openIssueLink(event, href, environmentId ?? undefined, issueTrackers)
+              openIssueLink(event, href, environmentId ?? undefined)
             ) {
               return;
             }
@@ -1847,7 +1822,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
                 },
                 url,
                 environmentId ?? undefined,
-                issueTrackers,
               );
               if (!opened) await openDeferredMarkdownLink(url);
             }}
@@ -2051,24 +2025,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
           imageProps={imageProps}
           actionsSource={actionsSource}
           originalUrl={originalUrl}
-          onImageExpand={imageExpand}
-        />
-      );
-    }
-    const hostImageUrl = use(HostImageUrlContext);
-    if (imageSource._tag === "WorkspaceFile" && kind === "image" && hostImageUrl !== null) {
-      const hostSrc = hostImageUrl(imageSource.path);
-      return (
-        <ChatMarkdownImage
-          key={hostSrc}
-          src={hostSrc}
-          alt={altText}
-          copyMarkdown={copyMarkdown}
-          standalone={standalone}
-          className={className}
-          style={authoredSizeStyle}
-          imageProps={imageProps}
-          actionsSource={{ kind, name: altText || kind, src: hostSrc }}
           onImageExpand={imageExpand}
         />
       );

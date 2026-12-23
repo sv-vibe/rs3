@@ -117,7 +117,7 @@ describe("thread workflows", () => {
         {
           id: "provider-thread",
           appThreadId: "thread",
-          providerInstanceId: "codex",
+          providerInstanceId: "opencode",
           providerSessionId: "detached-session",
         },
       ],

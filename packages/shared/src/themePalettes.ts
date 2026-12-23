@@ -24,7 +24,6 @@ export const UNPUBLISHABLE_THEME_IDS: ReadonlySet<string> = new Set([
 ]);
 
 export type BuiltInThemeId = (typeof BUILT_IN_THEME_IDS)[number];
-export type MobileThemeId = (typeof MOBILE_THEME_IDS)[number];
 export type ThemeAppearance = "light" | "dark";
 
 export const THEME_COLOR_ROLES = [

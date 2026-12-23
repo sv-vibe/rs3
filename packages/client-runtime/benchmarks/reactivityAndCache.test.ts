@@ -496,7 +496,7 @@ const measureConfigCheckStampCacheWrites = Effect.fn("reactivityBenchmark.config
       httpBaseUrl: "https://bench-config.example.test",
       serverConfig: {
         providers: [
-          Story.Server.provider("codex", "codex", { checkedAt: "2026-01-01T00:00:00.000Z" }),
+          Story.Server.provider("opencode", "opencode", { checkedAt: "2026-01-01T00:00:00.000Z" }),
         ],
       },
     });

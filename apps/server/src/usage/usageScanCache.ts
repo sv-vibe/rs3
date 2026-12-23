@@ -2,25 +2,24 @@ import type { UsageProviderKind } from "@t3tools/contracts";
 import type {
   TranscriptUsageFormat,
   UsageRecord,
-  UsageSpeed,
 } from "@t3tools/provider-core/server/usage";
 import * as Schema from "effect/Schema";
 
-import { CLAUDE_SYNTHETIC_MODEL } from "../provider/Drivers/claudeUsage.ts";
 import { mergeUsageCopies } from "./usageAggregation.ts";
 import { GUARD_LENGTH, type TranscriptParsePosition } from "./usageTranscriptReader.ts";
 
-const USAGE_SCAN_CACHE_VERSION = 22 as const;
-const SPEED_COMPATIBLE_SINCE_VERSION = 4;
+const USAGE_SCAN_CACHE_VERSION = 23 as const;
+const OLDEST_READABLE_SCAN_CACHE_VERSION = 4;
 
 /**
  * An older server sharing that directory cannot read a newer cache and would
  * replace it, dropping saved usage for deleted transcripts. Separate files keep
  * the newer one; older files are removed once it is saved.
  */
-export const SCAN_CACHE_FILE_NAME = "usage-scan-cache-v22.json";
+export const SCAN_CACHE_FILE_NAME = "usage-scan-cache-v23.json";
 /** Older versions that saved a `.changes` file next to their snapshot. */
 export const LEGACY_SCAN_CACHE_FILE_NAMES_WITH_CHANGES = [
+  "usage-scan-cache-v22.json",
   "usage-scan-cache-v21.json",
   "usage-scan-cache-v20.json",
 ] as const;
@@ -44,8 +43,6 @@ export const LEGACY_SCAN_CACHE_FILE_NAMES = [
   "usage-scan-cache.json",
 ] as const;
 
-const SPEEDS: readonly UsageSpeed[] = ["standard", "fast", "ultrafast"];
-
 export interface CachedFile {
   readonly size: number;
   readonly mtimeMs: number;
@@ -60,6 +57,7 @@ export interface CachedFile {
 
 export type ScanCache = Map<string, CachedFile>;
 
+/** Rows saved before v23 carry more columns after these; they are ignored. */
 type SerializedRecord = readonly [
   timestampMs: number,
   modelIndex: number,
@@ -70,12 +68,6 @@ type SerializedRecord = readonly [
   outputTokens: number,
   reasoningTokens: number,
   dedupeKey: string | null,
-  reportedCostUsd: number | null,
-  speed: number,
-  rateModelIndex?: number | null,
-  unresolvedServiceTierTurnId?: string | null,
-  cacheCreation1hTokens?: number,
-  modelCalls?: number,
 ];
 
 interface SerializedFile {
@@ -133,22 +125,6 @@ function serializeFile(entry: CachedFile, tables: InternTables): SerializedFile 
     record.totals.outputTokens,
     record.totals.reasoningTokens,
     record.dedupeKey,
-    record.reportedCostUsd,
-    SPEEDS.indexOf(record.speed),
-    record.rateModel === undefined
-      ? null
-      : intern(tables.models, tables.modelIndex, record.rateModel),
-    ...(record.modelCalls !== undefined && record.modelCalls > 1
-      ? ([
-          record.unresolvedServiceTierTurnId ?? null,
-          record.cacheCreation1hTokens ?? 0,
-          record.modelCalls,
-        ] as const)
-      : record.cacheCreation1hTokens !== undefined
-        ? ([record.unresolvedServiceTierTurnId ?? null, record.cacheCreation1hTokens] as const)
-        : record.unresolvedServiceTierTurnId !== undefined
-          ? ([record.unresolvedServiceTierTurnId] as const)
-          : ([] as const)),
   ];
   return {
     s: entry.size,
@@ -274,7 +250,7 @@ export function decodeScanCache(
   const version = root.version;
   if (
     typeof version !== "number" ||
-    version < SPEED_COMPATIBLE_SINCE_VERSION ||
+    version < OLDEST_READABLE_SCAN_CACHE_VERSION ||
     version > USAGE_SCAN_CACHE_VERSION
   ) {
     return cache;
@@ -293,12 +269,10 @@ export function decodeScanCache(
     provider: UsageProviderKind,
   ): UsageRecord[] | null => {
     const records: UsageRecord[] = [];
-    const isClaude = provider === "claude";
     const isLegacyGrok = provider === "grok" && version < 17;
-    const supportsUnresolvedTier = version >= 7;
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
-      if (!Array.isArray(row) || row.length < 11) return null;
+      if (!Array.isArray(row) || row.length < 9) return null;
       const timestampMs = row[0];
       const modelIndex = row[1];
       const sessionIndex = row[2];
@@ -308,27 +282,11 @@ export function decodeScanCache(
       const output = row[6];
       const reasoning = row[7];
       const dedupeKey = row[8];
-      const reportedCostUsd = row[9];
-      const speedIndex = row[10];
-      const rateModelIndex = row[11];
-      const unresolvedServiceTierTurnId = row[12];
-      const cacheCreation1h = row.length > 13 && row[13] !== undefined ? row[13] : 0;
-      const modelCalls = row.length > 14 && row[14] !== undefined ? row[14] : 1;
-
-      const speed = typeof speedIndex === "number" ? SPEEDS[speedIndex] : undefined;
       const model = typeof modelIndex === "number" ? models[modelIndex] : undefined;
-      const rateModel = typeof rateModelIndex === "number" ? models[rateModelIndex] : undefined;
       if (
         typeof timestampMs !== "number" ||
         !Number.isFinite(timestampMs) ||
         model === undefined ||
-        (unresolvedServiceTierTurnId != null && typeof unresolvedServiceTierTurnId !== "string") ||
-        typeof cacheCreation1h !== "number" ||
-        !Number.isFinite(cacheCreation1h) ||
-        typeof modelCalls !== "number" ||
-        !Number.isFinite(modelCalls) ||
-        modelCalls < 0 ||
-        (rateModelIndex != null && rateModel === undefined) ||
         typeof uncached !== "number" ||
         !Number.isFinite(uncached) ||
         typeof cached !== "number" ||
@@ -338,22 +296,18 @@ export function decodeScanCache(
         typeof output !== "number" ||
         !Number.isFinite(output) ||
         typeof reasoning !== "number" ||
-        !Number.isFinite(reasoning) ||
-        speed === undefined
+        !Number.isFinite(reasoning)
       ) {
         return null;
       }
 
       // Unchanged and deleted transcripts may only exist in the cache, so the
       // parser cannot remove their previously saved local placeholders.
-      if (isClaude && model === CLAUDE_SYNTHETIC_MODEL) continue;
 
-      const calls = Math.trunc(modelCalls);
       const record: {
         provider: UsageProviderKind;
         timestampMs: number;
         model: string;
-        rateModel?: string;
         sessionId: string;
         totals: {
           uncachedInputTokens: number;
@@ -362,11 +316,6 @@ export function decodeScanCache(
           outputTokens: number;
           reasoningTokens: number;
         };
-        cacheCreation1hTokens?: number;
-        reportedCostUsd: number | null;
-        speed: UsageSpeed;
-        modelCalls?: number;
-        unresolvedServiceTierTurnId?: string;
         dedupeKey: string | null;
       } = {
         provider,
@@ -380,8 +329,6 @@ export function decodeScanCache(
           outputTokens: output,
           reasoningTokens: reasoning,
         },
-        reportedCostUsd: typeof reportedCostUsd === "number" ? reportedCostUsd : null,
-        speed,
         dedupeKey:
           typeof dedupeKey !== "string"
             ? null
@@ -392,12 +339,6 @@ export function decodeScanCache(
               ? `${dedupeKey.slice(0, -model.length)}${timestampMs}:${model}`
               : dedupeKey,
       };
-      if (rateModel !== undefined) record.rateModel = rateModel;
-      if (cacheCreation1h > 0) record.cacheCreation1hTokens = cacheCreation1h;
-      if (calls > 1) record.modelCalls = calls;
-      if (supportsUnresolvedTier && unresolvedServiceTierTurnId != null) {
-        record.unresolvedServiceTierTurnId = unresolvedServiceTierTurnId;
-      }
       records.push(record);
     }
     return records;

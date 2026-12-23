@@ -15,10 +15,10 @@ const provider = (instanceId: string, checkedAt: string, status = "ready") =>
 
 describe("reuseProvidersIgnoringCheckedAt", () => {
   it("takes the new list when providers are added or reordered", () => {
-    const previous = [provider("claude", "a"), provider("codex", "a")];
-    const reordered = [provider("codex", "b"), provider("claude", "b")];
+    const previous = [provider("claude", "a"), provider("opencode", "a")];
+    const reordered = [provider("opencode", "b"), provider("claude", "b")];
     const merged = reuseProvidersIgnoringCheckedAt(previous, reordered);
-    expect(merged.map((entry) => entry.instanceId)).toEqual(["codex", "claude"]);
+    expect(merged.map((entry) => entry.instanceId)).toEqual(["opencode", "claude"]);
     expect(merged[0]).toBe(previous[1]);
     const added = reuseProvidersIgnoringCheckedAt(previous, [...previous, provider("cursor", "b")]);
     expect(added).toHaveLength(3);

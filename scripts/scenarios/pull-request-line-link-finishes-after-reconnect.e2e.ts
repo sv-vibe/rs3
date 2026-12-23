@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// oxlint-disable-next-line effecttsgo/node-builtin-import -- The scenario computes GitHub's file anchor digest.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- The scenario computes GitLab's file anchor digest.
 import * as NodeCrypto from "node:crypto";
 import {
   EnvironmentHttpApi,
@@ -48,7 +48,7 @@ test(
     ].join("\n");
     const workspace = await t3.project("demo", { [path]: contents.oldContents });
     await runPromise(
-      run("git", ["remote", "add", "origin", "https://github.com/scenario/demo.git"], {
+      run("git", ["remote", "add", "origin", "https://gitlab.com/scenario/demo.git"], {
         cwd: workspace,
       }),
     );
@@ -70,7 +70,7 @@ test(
       }).pipe(Effect.provide(FetchHttpClient.layer)),
     );
     const detail = {
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       projectId: project.id,
       projectTitle: project.title,
       workspaceRoot: workspace,
@@ -78,7 +78,7 @@ test(
       number: 42,
       title: "Revise the notes",
       body: "",
-      url: "https://github.com/scenario/demo/pull/42",
+      url: "https://gitlab.com/scenario/demo/-/merge_requests/42",
       author: null,
       state: "open",
       isDraft: false,
@@ -190,14 +190,14 @@ test(
       { detail, patch, contents },
     );
 
-    const digest = NodeCrypto.createHash("sha256").update(path).digest("hex");
+    const digest = NodeCrypto.createHash("sha1").update(path).digest("hex");
     const query = new URLSearchParams({
       repository: detail.repository,
       number: String(detail.number),
       selectedProjectId: project.id,
       selectedEnvironmentId: environment,
-      selectedHost: "github.com",
-      selectedUrl: `${detail.url}/files#diff-${digest}R30`,
+      selectedHost: "gitlab.com",
+      selectedUrl: `${detail.url}/diffs#${digest}_0_30`,
     });
     await t3.open(`/pull-requests?${query}`);
     await browser

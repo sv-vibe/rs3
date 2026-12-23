@@ -51,15 +51,9 @@ export type T3McpToolSummaryAction =
   | "project-delete"
   | "project-clone"
   | "environment-read"
-  | "environment-links"
-  | "environment-link"
-  | "environment-unlink"
   | "environment-update"
   | "theme-read"
   | "theme-set"
-  | "widget-set"
-  | "widget-list"
-  | "widget-delete"
   | "mcp-server-list"
   | "mcp-server-update"
   | "mcp-server-remove"
@@ -94,7 +88,6 @@ export type T3McpToolSummaryAction =
   | "html-preview"
   | "html-render"
   | "send-to-user"
-  | "feedback"
   | "tool-search";
 
 export interface T3McpToolDefinition {
@@ -325,44 +318,18 @@ const T3_MCP_TOOL_DEFINITIONS = {
     ["Read", "Reading", "Read", "environment preferences"],
     "environment-read",
   ),
-  t3_thread_handoff: tool(
-    ["Ask", "Asking", "Asked", "to move this thread to another environment"],
-    "thread-update",
-  ),
-  t3_environment_links: tool(
-    ["List", "Listing", "Listed", "linked environments"],
-    "environment-links",
-  ),
-  t3_environment_link: tool(
-    ["Ask to link", "Asking to link", "Asked to link", "an environment"],
-    "environment-link",
-  ),
-  t3_environment_unlink: tool(
-    ["Forget", "Forgetting", "Forgot", "a linked environment"],
-    "environment-unlink",
-  ),
   t3_environment_preferences_update: tool(
     ["Update", "Updating", "Updated", "environment preferences"],
     "environment-update",
   ),
   t3_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   t3_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
-  t3_widget_set: tool(["Set", "Setting", "Set", "a Home Screen widget"], "widget-set"),
-  t3_widget_list: tool(["List", "Listing", "Listed", "Home Screen widgets"], "widget-list"),
-  t3_widget_delete: tool(
-    ["Delete", "Deleting", "Deleted", "a Home Screen widget"],
-    "widget-delete",
-  ),
   t3_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
   t3_mcp_server_update: tool(
     ["Set up", "Setting up", "Set up", "an MCP server"],
     "mcp-server-update",
   ),
   t3_thread_launch: tool(["Launch", "Launching", "Launched", "a project thread"], "thread-create"),
-  t3_thread_import: tool(
-    ["Import", "Importing", "Imported", "a thread from another environment"],
-    "thread-create",
-  ),
   t3_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
   t3_project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),
   t3_project_create: tool(["Register", "Registering", "Registered", "a project"], "project-create"),
@@ -381,7 +348,6 @@ const T3_MCP_TOOL_DEFINITIONS = {
   html_preview: tool(["Preview", "Previewing", "Previewed", "an HTML page"], "html-preview"),
   html_render: tool(["Render", "Rendering", "Rendered", "an HTML page"], "html-render"),
   send_to_user: tool(["Send", "Sending", "Sent", "a message"], "send-to-user"),
-  t3_feedback: tool(["Write", "Writing", "Wrote", "T3 feedback"], "feedback"),
   tool_search: tool(["Search", "Searching", "Searched", "T3 tools"], "tool-search"),
 } satisfies Record<string, T3McpToolDefinition>;
 

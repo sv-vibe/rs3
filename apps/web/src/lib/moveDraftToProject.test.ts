@@ -138,7 +138,7 @@ describe("moveDraftToProject", () => {
     const selectionsOn = (id: EnvironmentId) =>
       draftFanoutSelectionsAtom(scopedThreadKey(scopeThreadRef(id, threadId)));
     const selections = ["model-a", "model-b"].map((model) =>
-      createModelSelection(ProviderInstanceId.make("codex"), model),
+      createModelSelection(ProviderInstanceId.make("opencode"), model),
     );
     appAtomRegistry.set(selectionsOn(remote.environmentId), null);
     appAtomRegistry.set(selectionsOn(environmentId), selections);

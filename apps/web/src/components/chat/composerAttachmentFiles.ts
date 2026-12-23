@@ -49,9 +49,9 @@ export function environmentFileUploadLimit(
         ? null
         : directFileAttachmentUploadBytes(
             advertised.maxUploadBytes,
-            isDirectUploadConnection(connection, advertised.tailscalePeer),
+            isDirectUploadConnection(connection),
           ),
-    indirectRoute: indirectUploadRoute(connection, advertised?.tailscalePeer),
+    indirectRoute: indirectUploadRoute(connection),
   };
 }
 

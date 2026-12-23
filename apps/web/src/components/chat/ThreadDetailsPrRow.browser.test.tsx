@@ -57,7 +57,7 @@ vi.mock(import("~/state/issues"), () => ({ useLinkedIssueDetail: () => null }));
 const queryData = () => ({
   projectId: ProjectId.make("project"),
   workspaceRoot: "/workspace",
-  url: "https://github.com/owner/repo/pull/1",
+  url: "https://gitlab.com/owner/repo/-/merge_requests/1",
   number: 1,
   title: state.title,
   state: "open",
@@ -158,13 +158,13 @@ const repositoryProject = {
   updatedAt: "2026-11-18T00:00:00.000Z",
   scripts: [],
   repositoryIdentity: {
-    canonicalKey: "github.com/owner/repo",
+    canonicalKey: "gitlab.com/owner/repo",
     locator: {
       source: "git-remote",
       remoteName: "origin",
-      remoteUrl: "https://github.com/owner/repo.git",
+      remoteUrl: "https://gitlab.com/owner/repo.git",
     },
-    provider: SourceControlProviderKind.make("github"),
+    provider: SourceControlProviderKind.make("gitlab"),
     owner: "owner",
     name: "repo",
     displayName: "owner/repo",
@@ -270,7 +270,7 @@ it("adds the failing checks to a given composer instead of opening a new thread"
   expect(state.newThread).not.toHaveBeenCalled();
   expect(state.prepareThread).not.toHaveBeenCalled();
   expect(useComposerDraftStore.getState().getComposerDraft(threadRef)?.prompt).toContain(
-    "https://github.com/owner/repo/pull/1",
+    "https://gitlab.com/owner/repo/-/merge_requests/1",
   );
 });
 
@@ -295,10 +295,10 @@ it.each([
   useUiStateStore.getState().setPullRequestMergeMethod("squash");
   state.pullRequests = [
     {
-      host: "github.com",
+      host: "gitlab.com",
       repository,
       number: 1,
-      url: `https://github.com/${repository}/pull/1`,
+      url: `https://gitlab.com/${repository}/-/merge_requests/1`,
       source: "manual",
       linkedAt: "2026-10-30T00:00:00.000Z",
       snapshot: null,

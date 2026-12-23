@@ -15,7 +15,6 @@ import { type M, getMessages, msg, plural, part, type Msg } from "gt-react";
 import { create } from "zustand";
 
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { suggestAppAccessForRemote } from "../components/sourceControlAppAccessToast";
 import { environmentProjectClonesAtom } from "../state/projectClones";
 import { projectEnvironment } from "../state/projects";
 import { sourceControlEnvironment } from "../state/sourceControl";
@@ -196,7 +195,6 @@ export async function addProjectToMachine(
       setFileCopy(requestedKey, null);
     }
   }
-  void suggestAppAccessForRemote(input.target.environmentId, input.remoteUrl);
   if (reads.length === 0 && !options) return projectId;
 
   const finish = async () => {

@@ -23,8 +23,7 @@ A managed policy lets an administrator set defaults, lock settings, and restrict
   },
   "limits": {
     "maxRuntimeMode": "auto-accept-edits",
-    "clients": ["desktop", "local-browser"],
-    "telemetry": false
+    "clients": ["desktop", "local-browser"]
   }
 }
 ```
@@ -102,17 +101,15 @@ Key constraints:
   "limits": {
     "maxRuntimeMode": "auto-accept-edits",
     "clients": ["desktop"],
-    "connect": false,
     "webhookTasks": false,
     "previewTunnel": false,
     "worktreeLayoutCommands": false,
-    "telemetry": false,
     "providers": {
-      "allowedDrivers": ["claudeAgent", "codex"],
+      "allowedDrivers": ["opencode"],
       "instances": {
-        "claudeAgent": {
+        "opencode": {
           "locked": true,
-          "environment": [{ "name": "CLAUDE_CODE_USE_BEDROCK", "value": "1" }]
+          "environment": [{ "name": "OPENCODE_CONFIG_DIR", "value": "/etc/opencode" }]
         }
       }
     },
@@ -125,27 +122,24 @@ Key constraints:
 
 `maxRuntimeMode` caps all threads (`approval-required`, `auto-accept-edits`, `auto`, or `full-access`). Threads above the cap cannot run until lowered.
 
-When `maxRuntimeMode` is set, users cannot modify provider launch settings (`binaryPath`, `launchArgs`, config home, or env vars)—pin required values (including absolute `binaryPath`s so user `PATH` entries can't shadow them) in `providers.instances`. Leave `acpRegistry` out of `allowedDrivers` if you don't want users adding arbitrary ACP Registry agents.
+When `maxRuntimeMode` is set, users cannot modify provider launch settings (`binaryPath`, config home, or env vars)—pin required values (including absolute `binaryPath`s so user `PATH` entries can't shadow them) in `providers.instances`.
 
-### Clients and T3 Connect
+### Clients
 
 `clients` allows any subset of `desktop`, `local-browser`, and `remote` (keep `desktop` on desktop machines).
 
-- Omitting `remote` restricts the server to loopback, revokes paired devices, disables LAN/Tailscale Serve/T3 Connect, and refuses startup if a Tailscale Serve route still forwards to T3 Code (or if a legacy service has LAN enabled—run `t3 up --no-lan`).
-- Set `"connect": false` to disable T3 Connect while allowing LAN/Tailscale remote access.
+- Omitting `remote` restricts the server to loopback, revokes paired devices, disables LAN, and refuses startup if a legacy service has LAN enabled. Run `t3 up --no-lan` to disable it.
 
 ### Other capabilities
 
 - `webhookTasks: false`: Disables scheduled-task and workflow webhooks.
 - `previewTunnel: false`: Disables remote `localhost` port forwarding.
 - `worktreeLayoutCommands: false`: Disables `t3.json` `worktreeLayout` `create`/`remove` commands.
-- `linkedEnvironments: false`: Disables [linked environments](remote-access.md), including existing links: T3 Code stops reading, waiting on, or interrupting threads through them and stops checking whether linked machines are reachable. Users can still unlink and revoke access. Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working and mean the same.
-- `telemetry: false`: Disables product usage data and relay tracing for the server and desktop app (does not control `app.t3.codes` or mobile).
 
 ### Providers
 
-- `providers.allowedDrivers`: Whitelist of driver IDs (`codex`, `claudeAgent`, `cursor` (Grok Build), `opencode`, `antigravity`, `fx`, `kiro`, `pi`, `muse`, `acpRegistry`).
-- `providers.instances`: Sets or locks (`"locked": true`) fields across all instances of a driver (e.g., Bedrock/gateway env vars, `binaryPath`, `launchArgs`). Locking `codex` (or using `maxRuntimeMode`) disables ChatGPT-managed Codex; locking `opencode` disables external `serverUrl`.
+- `providers.allowedDrivers` lists the permitted drivers. Use `["opencode"]` to allow OpenCode.
+- `providers.instances` sets or locks fields across OpenCode instances. Locking `binaryPath` also prevents an external `serverUrl` from bypassing the selected executable.
 
 ### Updates
 
@@ -155,6 +149,6 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 
 ## What a policy does not cover
 
-- **Provider CLIs**: Restrict underlying CLIs with their own managed settings (e.g., Claude Code managed settings).
+- **Provider CLIs**: Restrict underlying CLIs with their own managed settings.
 - **WSL**: Managed Windows desktop disables its WSL environment; a server started manually inside WSL reads `/etc/t3code/policy.json` in that distro.
 - **Local admins / port forwarding**: Administrators can modify policies or T3 Code binaries, and users can still port-forward loopback sockets with external tools. Use OS/MDM controls for binary integrity and network isolation.

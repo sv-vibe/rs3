@@ -1,7 +1,6 @@
 import {
   DEFAULT_SERVER_SETTINGS,
   UsageDay,
-  type UsagePricing,
   type UsageSummaryInput,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -9,13 +8,6 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Story from "../testkit/story/Story.ts";
 
 const { Server } = Story;
-
-const FRESH_PRICING: UsagePricing = {
-  status: "fresh",
-  source: "litellm",
-  fetchedAt: "2026-08-01T09:00:00.000Z",
-  knownModels: 1,
-};
 
 describe("Spec: Server Usage Summary", () => {
   it.effect(
@@ -31,10 +23,9 @@ describe("Spec: Server Usage Summary", () => {
         untilDay: UsageDay.make("2026-08-01"),
       };
       const baseSource = Server.cursorSource(false);
-      const baseSummary = Server.usageSummary(revInput, 0.01, {
+      const baseSummary = Server.usageSummary(revInput, undefined, {
         readAt: "2026-08-01T10:00:00.000Z",
         sources: [Server.cursorSource(true)],
-        pricing: FRESH_PRICING,
         scanDurationMs: 12,
         revision: "rev-1",
       });
@@ -113,7 +104,7 @@ describe("Spec: Server Usage Summary", () => {
           { awaitMinRequests: 4 },
         ),
 
-        Server.refreshUsageSummary(host, { refreshRates: FRESH_PRICING }),
+        Server.refreshUsageSummary(host, { manual: true }),
         Server.expectUsageSummary(
           host,
           "forced refresh omits maxStaleMs and hydrates notModified rev-2",
@@ -130,7 +121,7 @@ describe("Spec: Server Usage Summary", () => {
   );
 
   it.effect(
-    "a rolled-over window mounted during a manual refresh reads once, after new rates, without touching other windows",
+    "a rolled-over window mounted during a manual refresh reads once without touching other windows",
     () => {
       const host = Server.host("env-usage-rollover", {
         label: "Usage Rollover Host",
@@ -148,10 +139,7 @@ describe("Spec: Server Usage Summary", () => {
           hourly("2026-09-03T12:00:00.000Z", "2026-09-04T12:00:00.000Z"),
         ),
         Server.expectUsageSummary(host, "previous window settles", () => {}),
-        Server.rollOverUsageSummary(host, next, {
-          refreshRates: FRESH_PRICING,
-          concurrentWindow: other,
-        }),
+        Server.rollOverUsageSummary(host, next, { concurrentWindow: other }),
         Server.expectUsageSummary(
           host,
           "other window stays automatic while rolled-over window makes one forced read",
@@ -163,13 +151,13 @@ describe("Spec: Server Usage Summary", () => {
     },
   );
 
-  it.effect("interrupts an in-flight usage summary RPC when price overrides change", () => {
+  it.effect("interrupts an in-flight usage summary RPC when model aliases change", () => {
     const host = Server.host("env-usage-interrupt", {
       label: "Usage Interrupt Host",
       httpBaseUrl: "https://usage-interrupt.example.test",
     });
 
-    return Story.make({ name: "usage-price-override-interrupts-rpc", hosts: [host] })(
+    return Story.make({ name: "usage-model-alias-interrupts-rpc", hosts: [host] })(
       Server.connect(host),
       Server.mountUsageSummary(host, Server.usageInput({ untilDay: UsageDay.make("2026-09-02") }), {
         interruptFirst: true,
@@ -177,24 +165,22 @@ describe("Spec: Server Usage Summary", () => {
       Server.awaitUsageRequestStarted(host),
       Server.pushSettings(host, {
         ...DEFAULT_SERVER_SETTINGS,
-        usagePriceOverrides: {
-          "custom-model": { inputCostPerMillionTokens: 5, outputCostPerMillionTokens: 10 },
-        },
+        usageModelAliases: { "custom-model": "model-a" },
       }),
       Server.expectUsageSummary(
         host,
-        "re-reads with updated price override",
+        "re-reads with the updated model alias",
         (summary) => {
-          expect(summary.buckets[0]?.costUsd).toBe(5);
+          expect(summary.buckets[0]?.model).toBe("model-a");
         },
-        { awaitPredicate: (v) => v.buckets[0]?.costUsd === 5 },
+        { awaitPredicate: (v) => v.buckets[0]?.model === "model-a" },
       ),
       Server.awaitUsageInterrupted(host, { expectedRequests: 2 }),
     );
   });
 
   it.effect(
-    "preserves the prior usage summary after an awaitRefresh UsageReadError and skips provisional on price refresh",
+    "preserves the prior usage summary after an awaitRefresh UsageReadError and skips provisional on an alias change",
     () => {
       const host = Server.host("env-usage-fail-refresh", {
         label: "Usage Fail Refresh Host",
@@ -225,17 +211,15 @@ describe("Spec: Server Usage Summary", () => {
         ),
         Server.pushSettings(host, {
           ...DEFAULT_SERVER_SETTINGS,
-          usagePriceOverrides: {
-            "custom-model": { inputCostPerMillionTokens: 8, outputCostPerMillionTokens: 16 },
-          },
+          usageModelAliases: { "custom-model": "model-b" },
         }),
         Server.expectUsageSummary(
           host,
-          "skips provisional on subsequent price-override refresh",
+          "skips provisional on the subsequent alias refresh",
           (_summary, { requests }) => {
             expect(requests[3]?.provisional).toBeUndefined();
           },
-          { awaitPredicate: (v) => v.buckets[0]?.costUsd === 8 },
+          { awaitPredicate: (v) => v.buckets[0]?.model === "model-b" },
         ),
       );
     },
@@ -325,7 +309,7 @@ describe("Spec: Server Usage Summary", () => {
           refreshingSource: true,
         }),
         Server.expectUsageSummary(host, "initial refreshing summary settles", () => {}),
-        Server.refreshUsageSummary(host, { refreshRates: FRESH_PRICING }),
+        Server.refreshUsageSummary(host, { manual: true }),
         Server.expectUsageSummary(
           host,
           "forced refresh clears maxStaleMs on both read and awaitRefresh",

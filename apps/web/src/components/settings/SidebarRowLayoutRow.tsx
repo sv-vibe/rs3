@@ -715,7 +715,7 @@ function PreviewSidebar(props: { layout: SidebarRowLayout }) {
   const entries = providerEntries.get(environmentId) ?? EMPTY_PROVIDER_ENTRIES;
   const threads = previewThreads({
     environmentId,
-    providerInstanceId: ProviderInstanceId.make(entries.keys().next().value ?? "codex"),
+    providerInstanceId: ProviderInstanceId.make(entries.keys().next().value ?? "opencode"),
     resolve: m,
     now,
     random: seed === null ? null : seededPreviewRandom(seed),

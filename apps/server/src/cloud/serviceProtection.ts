@@ -12,7 +12,7 @@ import { RESTORE_OOMD_WATCH_SCRIPT } from "./userManagerOom.ts";
 
 const PROTECT_DROP_IN = "90-t3code-protect.conf";
 const SYSTEM_UNIT_DIR = "/etc/systemd/system";
-export const REMOTE_ACCESS_UNITS = ["tailscaled.service", "ssh.service", "sshd.service"];
+export const REMOTE_ACCESS_UNITS = ["ssh.service", "sshd.service"];
 
 // Covers app.slice (the server's 1536M) and init.scope (the user manager's 256M).
 const USER_CHAIN_LOW = "MemoryLow=2G";

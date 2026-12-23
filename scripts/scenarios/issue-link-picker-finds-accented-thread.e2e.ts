@@ -11,7 +11,7 @@ test(
     await t3.thread({ project, title: "Café planning", messages: ["first"] });
     await stubIssueDetail(browser);
 
-    await t3.open("/issues?selectedProjectId=demo&tracker=github&scope=example/demo&key=42");
+    await t3.open("/issues?selectedProjectId=demo&tracker=gitlab&scope=example/demo&key=42");
     await screen.getByText("Publish the release notes", { exact: true }).waitFor();
     await screen.getByRole("button", "Link to thread", { exact: true }).tap();
     const dialog = screen.getByRole("dialog", "Link issue to a thread");

@@ -350,8 +350,7 @@ export function issueFilterScopes(
         scopes.push({ environmentId, input });
       }
     }
-    // A tracker bound in settings (a Linear team) is no repository's; the answer names its scope,
-    // matched or not. Older servers do not, so their rows stand in.
+    // Older servers omit scopes, so derive them from their rows.
     const covered: ReadonlyArray<IssueScopeRef> =
       page.answer.scopes ??
       page.entries.map(({ projectId, tracker, host, scope }) => ({
@@ -419,8 +418,7 @@ export function issueProjectChoiceKey(environmentId: EnvironmentId, projectId: P
 }
 
 /**
- * One choice per project on an issues-capable environment: projects on one repository can read
- * different Linear bindings, and scratch projects stay since Settings can bind one.
+ * One choice per project on each environment that serves issues.
  */
 export function issueProjectChoices<Project extends IssueFilterProject>(
   projects: ReadonlyArray<Project>,

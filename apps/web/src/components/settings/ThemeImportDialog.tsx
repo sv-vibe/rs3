@@ -27,7 +27,6 @@ import { isReservedThemeId } from "@t3tools/shared/themeFile";
 import { Alert } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../ui/dialog";
-import { ThemeSearchSection } from "./ThemeSearchSection";
 import { type M, useMessages, msg, T, useGT } from "gt-react";
 
 /**
@@ -146,7 +145,6 @@ function ThemeJsonEditor({
         onChange={(event) => onChange(event.currentTarget.value)}
         onScroll={syncScroll}
         placeholder={
-          // oxlint-disable-next-line t3code/no-untranslated-copy -- example theme JSON
           '{\n  "version": 1,\n  "name": "Rosewood",\n  "appearance": "light",\n  "colors": { ... }\n}'
         }
         spellCheck={false}
@@ -173,7 +171,7 @@ export function ThemeImportDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   // Each opening is a fresh session: its body remounts with clean state, and
-  // closing aborts every read, search, and install the session started.
+  // closing invalidates any pending theme file reads.
   const [session, setSession] = useState(() => ({
     open,
     id: 0,
@@ -192,7 +190,7 @@ export function ThemeImportDialog({
   // so StrictMode's replayed cleanup, undone by its replayed setup, keeps it alive.
   const { controller } = session;
   const mountedController = useRef<AbortController | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- unmounting must abort in-flight Open VSX installs
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- unmounting must invalidate pending theme file reads
   useEffect(() => {
     mountedController.current = controller;
     return () => {
@@ -375,7 +373,6 @@ function ThemeImportBody({
     theme: ThemeDefinition,
     preferredName?: string | null,
   ): ThemeDefinition => {
-    // renameTheme leaves the collection behind: updating a collection replaces every theme in it.
     if (preferredName) {
       const name = truncateThemeName(preferredName).trimEnd();
       if (
@@ -467,22 +464,6 @@ function ThemeImportBody({
 
   return (
     <DialogPanel>
-      <ThemeSearchSection
-        onInstalled={(themes, context) => {
-          onImportedMany(themes, context);
-          onClose();
-        }}
-        signal={signal}
-      />
-
-      <div className="flex items-center gap-3" aria-hidden>
-        <div className="h-px flex-1 bg-border" />
-        <span className="text-muted-foreground text-2xs uppercase tracking-wider">
-          <T>or import a file</T>
-        </span>
-        <div className="h-px flex-1 bg-border" />
-      </div>
-
       {(() => {
         const dropHandlers = {
           onDragEnter: (event: DragEvent<HTMLDivElement>) => {

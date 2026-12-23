@@ -76,24 +76,20 @@ describe("buildThreadActionMenuItems", () => {
       ...baseState,
       isRunning: true,
       canTurnIntoProject: true,
-      canContinueElsewhere: true,
     });
     expect(items.find((item) => item.id === "archive")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
-    expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
   });
 });
 
 describe("buildSidebarThreadMenuItems", () => {
-  it("keeps guest sharing, copying and triage open to read-only clients", () => {
+  it("keeps copying and triage open to read-only clients", () => {
     const items = buildSidebarThreadMenuItems({
       ...baseState,
       canOperate: false,
       canTriage: true,
       grouped: false,
       branch: "main",
-      canShareWithGuest: true,
-      canContinueElsewhere: true,
       canMoveWorkspace: true,
       confirmsDelete: true,
     });
@@ -109,7 +105,6 @@ describe("buildSidebarThreadMenuItems", () => {
       "organize",
       "group",
       "move-workspace",
-      "continue-elsewhere",
       "archive",
       "delete",
     ]);

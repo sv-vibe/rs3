@@ -28,7 +28,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
@@ -46,7 +46,7 @@ const MINUTE_MS = 60_000;
 const at = (offset = 0) => DateTime.makeUnsafe(NOW_MS + offset);
 const threadId = ThreadId.make("idle-thread");
 const runId = RunId.make("run-1");
-const instanceId = ProviderInstanceId.make("claudeAgent");
+const instanceId = ProviderInstanceId.make("opencode");
 const providerThreadId = ProviderThreadId.make("provider-thread");
 const modelSelection = { instanceId, model: "claude-opus-5-5" };
 
@@ -140,7 +140,7 @@ function records(
     providerThreads: [
       {
         id: providerThreadId,
-        driver: ProviderDriverKind.make("claudeAgent"),
+        driver: ProviderDriverKind.make("opencode"),
         providerInstanceId: instanceId,
         providerSessionId: null,
         appThreadId: threadId,
@@ -291,13 +291,13 @@ describe("idleCompactionWindow", () => {
     const cache = { cacheExpiresInMs: 60 * MINUTE_MS };
     expect(idleCompactionWindow(records({ ...cache, usedTokens: 199_999 }), NOW_MS)).toBeNull();
     expect(idleCompactionWindow(records(), NOW_MS)).toBeNull();
-    const codex = records(cache);
-    codex.providerThreads = [
-      { ...codex.providerThreads[0]!, driver: ProviderDriverKind.make("codex") },
+    const opencode = records(cache);
+    opencode.providerThreads = [
+      { ...opencode.providerThreads[0]!, driver: ProviderDriverKind.make("other") },
     ];
-    expect(idleCompactionWindow(codex, NOW_MS)).toBeNull();
+    expect(idleCompactionWindow(opencode, NOW_MS)).toBeNull();
     const switched = records(cache);
-    switched.thread = { ...switched.thread, providerInstanceId: ProviderInstanceId.make("codex") };
+    switched.thread = { ...switched.thread, providerInstanceId: ProviderInstanceId.make("other") };
     expect(idleCompactionWindow(switched, NOW_MS)).toBeNull();
     const remodeled = records(cache);
     remodeled.thread = {
@@ -341,9 +341,8 @@ describe("IdleCompactionService", () => {
   it.effect.each([
     { mode: "onReturn", reads: 0 },
     { mode: "beforeCacheExpires", reads: 1 },
-    { mode: "beforeCacheExpires", override: "off", reads: 0 },
     { mode: "beforeCacheExpires", projectDisabled: true, reads: 0 },
-    { mode: "beforeCacheExpires", driver: "codex", instance: "codex", reads: 0 },
+    { mode: "beforeCacheExpires", driver: "other", instance: "other", reads: 0 },
     { mode: "beforeCacheExpires", unconfigured: true, reads: 1 },
   ] as const)(
     "loads history only for eligible idle compaction: $mode/$override/$projectDisabled/$instance/$unconfigured",
@@ -356,9 +355,9 @@ describe("IdleCompactionService", () => {
       return Effect.gen(function* () {
         yield* TestClock.setTime(NOW_MS);
         const selectedInstance = ProviderInstanceId.make(
-          "instance" in test ? test.instance : "claudeAgent",
+          "instance" in test ? test.instance : "opencode",
         );
-        const driver = ProviderDriverKind.make("driver" in test ? test.driver : "claudeAgent");
+        const driver = ProviderDriverKind.make("driver" in test ? test.driver : "opencode");
         const base = records({ cacheExpiresInMs: 2 * MINUTE_MS });
         const data: IdleCompactionRecords = {
           ...base,
@@ -769,8 +768,8 @@ describe("IdleCompactionService", () => {
       const settings = { idleCompaction: "beforeCacheExpires" } as const;
       const adapter = {
         instanceId,
-        driver: ProviderDriverKind.make("claudeAgent"),
-        getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+        driver: ProviderDriverKind.make("opencode"),
+        getCapabilities: () => Effect.succeed(TestProviderCapabilities),
         planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
         openSession: () => Effect.die("no provider session expected"),
       } as unknown as Parameters<typeof ProviderAdapterRegistry.layerFromAdapters>[0][number];

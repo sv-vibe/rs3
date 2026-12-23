@@ -1,6 +1,5 @@
 import type { ModelPreferences } from "@t3tools/contracts/settings";
 import {
-  codexMcpToolApprovalKey,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
@@ -54,15 +53,7 @@ export function isModelSelectionProviderEnabled(
   return resolveTextGenerationSelectionEnabled(settings, null, selection.instanceId);
 }
 
-const TEXT_GENERATION_FALLBACK_DRIVERS = [
-  "codex",
-  "claudeAgent",
-  "cursor",
-  "muse",
-  "pi",
-  "opencode",
-  "antigravity",
-].map((driver) => ProviderDriverKind.make(driver));
+const TEXT_GENERATION_FALLBACK_DRIVERS = [ProviderDriverKind.make("opencode")];
 
 /** Configured instances come after every default instance, so they only win when no default qualifies. */
 export function fallbackTextGenerationModelSelection(
@@ -406,14 +397,10 @@ export function applyServerSettingsPatch(
     // Merged per entry below; its `null` removals must not reach deepMerge.
     usageLimitSources: usageLimitSourcesPatch,
     textGenerators: textGeneratorsPatch,
-    secretProviders: secretProvidersPatch,
     sourceControlHosts: sourceControlHostsPatch,
-    usagePriceOverrides: usagePriceOverridesPatch,
     usageModelAliases: usageModelAliasesPatch,
     mcpServers: mcpServersPatch,
     removeProjectMcpServer,
-    rememberCodexMcpToolApproval,
-    revokeCodexMcpToolApprovals,
     setAgentMcpServerOff,
     setMcpServerEager,
     // Entry replacement: deepMerge would keep keys the client meant to clear.
@@ -422,19 +409,6 @@ export function applyServerSettingsPatch(
     projectScriptOverrides: _legacyScripts,
     ...patchForMerge
   } = patch;
-  let codexMcpToolApprovals = current.codexMcpToolApprovals;
-  if (rememberCodexMcpToolApproval !== undefined) {
-    const key = codexMcpToolApprovalKey(rememberCodexMcpToolApproval);
-    if (!codexMcpToolApprovals.some((approval) => codexMcpToolApprovalKey(approval) === key)) {
-      codexMcpToolApprovals = [...codexMcpToolApprovals, rememberCodexMcpToolApproval];
-    }
-  }
-  if (revokeCodexMcpToolApprovals !== undefined) {
-    const revoked = new Set(revokeCodexMcpToolApprovals.map(codexMcpToolApprovalKey));
-    codexMcpToolApprovals = codexMcpToolApprovals.filter(
-      (approval) => !revoked.has(codexMcpToolApprovalKey(approval)),
-    );
-  }
   const currentBackgroundActivity = normalizeServerBackgroundActivitySettings(current);
   const backgroundActivityPatch =
     backgroundActivityProfile !== undefined
@@ -668,17 +642,6 @@ export function applyServerSettingsPatch(
           ),
         }
       : {}),
-    ...(secretProvidersPatch !== undefined
-      ? { secretProviders: mergeSettingsEntries(current.secretProviders, secretProvidersPatch) }
-      : {}),
-    ...(usagePriceOverridesPatch !== undefined
-      ? {
-          usagePriceOverrides: mergeSettingsEntries(
-            current.usagePriceOverrides,
-            usagePriceOverridesPatch,
-          ),
-        }
-      : {}),
     ...(usageModelAliasesPatch !== undefined
       ? {
           usageModelAliases: mergeSettingsEntries(
@@ -710,7 +673,6 @@ export function applyServerSettingsPatch(
   );
   const updated = {
     ...withIdleCompaction(nextWithReplacementsBase, patchedIdleCompaction(current, patch)),
-    codexMcpToolApprovals,
     ...deriveLegacyProjectOverrides(nextWithReplacementsBase),
     backgroundActivity: normalizedBackgroundActivity,
     automaticGitFetchInterval: resolvedBackgroundActivity.automaticGitFetchInterval,

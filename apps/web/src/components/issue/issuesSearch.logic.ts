@@ -54,10 +54,7 @@ export const issuesSearchFromUrl = (raw: Record<string, unknown>): IssuesSearch 
   key: bounded(raw.key),
 });
 
-/**
- * One choice per project: projects on one repository can read different Linear teams. Scratch
- * projects stay, since Settings can bind one to a Linear team.
- */
+/** Keep project ids distinct even when checkouts share a repository. */
 export const issueFilterProjects = (
   projects: ReadonlyArray<EnvironmentProject>,
   environmentLabels: ReadonlyMap<EnvironmentId, string>,

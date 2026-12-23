@@ -75,8 +75,8 @@ describe("ThreadPullRequestServiceV2 reads", () => {
       id: threadId,
       projectId: ProjectId.make("project-1"),
       title: id,
-      providerInstanceId: ProviderInstanceId.make("codex"),
-      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+      providerInstanceId: ProviderInstanceId.make("opencode"),
+      modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.4" },
       runtimeMode: "full-access",
       interactionMode: "default",
       branch: null,
@@ -122,13 +122,13 @@ describe("ThreadPullRequestServiceV2 reads", () => {
   });
 
   const acmeIdentity = {
-    canonicalKey: "github.com/acme/project",
+    canonicalKey: "gitlab.com/acme/project",
     locator: {
       source: "git-remote" as const,
       remoteName: "origin",
-      remoteUrl: "git@github.com:acme/project.git",
+      remoteUrl: "git@gitlab.com:acme/project.git",
     },
-    provider: SourceControlProviderKind.make("github"),
+    provider: SourceControlProviderKind.make("gitlab"),
     owner: "acme",
     name: "project",
   };
@@ -276,7 +276,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
 
   it.effect("does not sweep branch pull requests while no client is connected", () =>
     Effect.gen(function* () {
-      // Polling active branches without a connected client wastes GitHub requests.
+      // Polling active branches without a connected client wastes GitLab requests.
       const thread = makeThread("idle-branch-thread", { branch: "feature/idle" });
       const project = defaultProject({ id: thread.projectId });
       const activation = yield* Deferred.make<void>();
@@ -326,10 +326,10 @@ describe("ThreadPullRequestServiceV2 reads", () => {
   it.effect("refreshes linked-thread readers at most every 10s while activity reorders them", () =>
     Effect.gen(function* () {
       const link = {
-        host: "github.com",
+        host: "gitlab.com",
         repository: "acme/web",
         number: 7,
-        url: "https://github.com/acme/web/pull/7",
+        url: "https://gitlab.com/acme/web/-/merge_requests/7",
         source: "agent" as const,
         linkedAt: "2026-09-20T00:00:00.000Z",
         snapshot: null,
@@ -534,11 +534,11 @@ describe("ThreadPullRequestServiceV2 reads", () => {
                     return {
                       number: 7,
                       title: "API change",
-                      url: "https://github.com/Acme/API/pull/7",
+                      url: "https://gitlab.com/Acme/API/-/merge_requests/7",
                       baseRef: "main",
                       headRef: input.branch,
                       state: "open" as const,
-                      repositoryKey: "github.com/acme/api",
+                      repositoryKey: "gitlab.com/acme/api",
                       updatedAt: null,
                     };
                   }),
@@ -577,9 +577,9 @@ describe("ThreadPullRequestServiceV2 reads", () => {
               {
                 type: "thread.pull-request.link",
                 commandId:
-                  "server:thread-repository-pull-request:repositories-thread:github.com/acme/api#7",
+                  "server:thread-repository-pull-request:repositories-thread:gitlab.com/acme/api#7",
                 threadId: thread.id,
-                host: "github.com",
+                host: "gitlab.com",
                 repository: "acme/api",
                 number: 7,
                 source: "created",
@@ -609,7 +609,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
           projectId: ProjectId.make("project-1"),
           repository: "acme/project",
           number: 42,
-          url: "https://github.com/acme/project/pull/42",
+          url: "https://gitlab.com/acme/project/-/merge_requests/42",
         };
         const terminalAt = "2026-09-19T00:00:00.000Z";
         const detected = {
@@ -622,7 +622,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
           updatedAt: terminalAt,
           closedAt: null,
           mergedAt: state === "merged" ? terminalAt : null,
-          repositoryKey: "github.com/acme/project",
+          repositoryKey: "gitlab.com/acme/project",
         };
         const threads = [
           makeThread("older", { createdAt: DateTime.makeUnsafe("2026-09-18T00:00:00Z") }),
@@ -652,7 +652,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
               Effect.succeed({
                 ...detected,
                 ...reference,
-                provider: SourceControlProviderKind.make("github"),
+                provider: SourceControlProviderKind.make("gitlab"),
                 baseBranch: detected.baseRef,
                 headBranch: detected.headRef,
               }),
@@ -695,7 +695,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
           projectId: ProjectId.make("project-1"),
           repository: "acme/project",
           number: 42,
-          url: "https://github.com/acme/project/pull/42",
+          url: "https://gitlab.com/acme/project/-/merge_requests/42",
         };
         const thread = makeThread("branch-pr-thread", {
           branch: "main",
@@ -745,7 +745,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
             summary: () =>
               Effect.succeed({
                 ...savedReference,
-                provider: SourceControlProviderKind.make("github"),
+                provider: SourceControlProviderKind.make("gitlab"),
                 title: "Previous branch work",
                 state: "merged",
                 headBranch: sameBranch ? "main" : "feature/previous-work",
@@ -790,11 +790,11 @@ describe("ThreadPullRequestServiceV2 reads", () => {
   const mergedPullRequest43 = {
     number: 43,
     title: "Replacement work",
-    url: "https://github.com/acme/project/pull/43",
+    url: "https://gitlab.com/acme/project/-/merge_requests/43",
     baseRef: "main",
     headRef: "feature/replaced",
     state: "merged" as const,
-    repositoryKey: "github.com/acme/project",
+    repositoryKey: "gitlab.com/acme/project",
     updatedAt: "2026-09-19T00:00:00.000Z",
     closedAt: null,
     mergedAt: "2026-09-19T00:00:00.000Z",
@@ -809,7 +809,7 @@ describe("ThreadPullRequestServiceV2 reads", () => {
         projectId: ProjectId.make("project-1"),
         repository: "acme/project",
         number: 42,
-        url: "https://github.com/acme/project/pull/42",
+        url: "https://gitlab.com/acme/project/-/merge_requests/42",
       };
       const thread = makeThread("replaced-branch-thread", {
         createdAt: DateTime.makeUnsafe("2026-09-01T00:00:00.000Z"),

@@ -54,8 +54,8 @@ describe("isProviderInstancePickerReady", () => {
   it("rejects a disabled instance even while its last probe status is ready", () => {
     const [entry] = deriveProviderInstanceEntries([
       provider({
-        provider: ProviderDriverKind.make("codex"),
-        instanceId: "codex",
+        provider: ProviderDriverKind.make("opencode"),
+        instanceId: "opencode",
         enabled: false,
       }),
     ]);
@@ -75,7 +75,10 @@ describe("isProviderInstancePickerReady", () => {
       }),
       subProviders: [
         { name: "Gateway" },
-        { name: "Codex", unavailableReason: "Signed out. Run `fx login codex` on this machine." },
+        {
+          name: "OpenCode",
+          unavailableReason: "Signed out. Run `fx login opencode` on this machine.",
+        },
       ],
     });
     const ready = (snapshot: ServerProvider) =>
@@ -84,7 +87,7 @@ describe("isProviderInstancePickerReady", () => {
     expect(
       ready(fx([model("default", false, true), backendModel("openai/gpt-5.5", "Gateway")])),
     ).toBe(true);
-    expect(ready(fx([model("default", false, true), backendModel("gpt-5.5", "Codex")]))).toBe(
+    expect(ready(fx([model("default", false, true), backendModel("gpt-5.5", "OpenCode")]))).toBe(
       false,
     );
   });
@@ -93,12 +96,12 @@ describe("isProviderInstancePickerReady", () => {
     const [entry] = deriveProviderInstanceEntries([
       {
         ...provider({
-          provider: ProviderDriverKind.make("codex"),
-          instanceId: "codex",
+          provider: ProviderDriverKind.make("opencode"),
+          instanceId: "opencode",
           status: "warning",
           models: [model("gpt-5.5", false, true), model("gpt-5.4")],
         }),
-        message: "Codex did not return its model catalog in time.",
+        message: "OpenCode did not return its model catalog in time.",
       },
     ]);
 
@@ -111,8 +114,8 @@ describe("isProviderInstancePickerReady", () => {
 
   it("offers a failed provider's models only while the server marks them retained", () => {
     const failed = provider({
-      provider: ProviderDriverKind.make("codex"),
-      instanceId: "codex",
+      provider: ProviderDriverKind.make("opencode"),
+      instanceId: "opencode",
       status: "error",
       models: [model("gpt-5.5", false, true)],
     });
@@ -128,14 +131,14 @@ describe("isProviderInstancePickerReady", () => {
 describe("applyProviderInstanceSettings", () => {
   it("uses settings when a streamed snapshot still reports a disabled default as enabled", () => {
     const entries = deriveProviderInstanceEntries([
-      provider({ provider: ProviderDriverKind.make("codex"), instanceId: "codex" }),
+      provider({ provider: ProviderDriverKind.make("opencode"), instanceId: "opencode" }),
     ]);
     const [entry] = applyProviderInstanceSettings(
       entries,
       {
         providerInstances: {
-          [ProviderInstanceId.make("codex")]: {
-            driver: ProviderDriverKind.make("codex"),
+          [ProviderInstanceId.make("opencode")]: {
+            driver: ProviderDriverKind.make("opencode"),
             enabled: false,
           },
         },
@@ -150,11 +153,11 @@ describe("applyProviderInstanceSettings", () => {
 
 describe("resolveSelectableProviderInstance", () => {
   it("falls back to the first enabled and available instance", () => {
-    const disabled = ProviderInstanceId.make("codex");
+    const disabled = ProviderInstanceId.make("opencode");
     const fallback = ProviderInstanceId.make("claudeAgent");
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("codex"),
+        provider: ProviderDriverKind.make("opencode"),
         instanceId: disabled,
         enabled: false,
       }),
@@ -165,11 +168,11 @@ describe("resolveSelectableProviderInstance", () => {
   });
 
   it("prefers a ready instance over an enabled one whose driver cannot start", () => {
-    const notInstalled = ProviderInstanceId.make("codex");
+    const notInstalled = ProviderInstanceId.make("opencode");
     const ready = ProviderInstanceId.make("claudeAgent");
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("codex"),
+        provider: ProviderDriverKind.make("opencode"),
         instanceId: notInstalled,
         status: "error",
       }),
@@ -180,10 +183,10 @@ describe("resolveSelectableProviderInstance", () => {
   });
 
   it("keeps a requested instance even when its probe errored", () => {
-    const requested = ProviderInstanceId.make("codex");
+    const requested = ProviderInstanceId.make("opencode");
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("codex"),
+        provider: ProviderDriverKind.make("opencode"),
         instanceId: requested,
         status: "error",
       }),
@@ -193,12 +196,12 @@ describe("resolveSelectableProviderInstance", () => {
     expect(resolveSelectableProviderInstance(providers, requested)).toBe(requested);
   });
 
-  // regression: #4117 users without Codex got a broken default provider
+  // regression: #4117 users without OpenCode got a broken default provider
   it("does not invent an errored instance as a new-user default", () => {
-    const notInstalled = ProviderInstanceId.make("codex");
+    const notInstalled = ProviderInstanceId.make("opencode");
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("codex"),
+        provider: ProviderDriverKind.make("opencode"),
         instanceId: notInstalled,
         status: "error",
       }),
@@ -244,8 +247,8 @@ describe("getDefaultProviderInstanceModel", () => {
 });
 
 describe("resolveDefaultProviderModelSelection", () => {
-  // regression: #4117 users without Codex got a broken default provider
-  it.each([["codex", "codex", "gpt-5.6"]])(
+  // regression: #4117 users without OpenCode got a broken default provider
+  it.each([["opencode", "opencode", "gpt-5.6"]])(
     "uses the only available %s instance",
     (driver, instanceId, modelSlug) => {
       const providers = [
@@ -283,8 +286,8 @@ describe("resolveDefaultProviderModelSelection", () => {
   it("replaces a stale stored instance with the first ready instance and its model", () => {
     const providers = [
       provider({
-        provider: ProviderDriverKind.make("codex"),
-        instanceId: "codex",
+        provider: ProviderDriverKind.make("opencode"),
+        instanceId: "opencode",
         status: "warning",
         models: [model("gpt-5.6")],
       }),
@@ -309,8 +312,8 @@ describe("resolveDefaultProviderModelSelection", () => {
       resolveDefaultProviderModelSelection(
         [
           provider({
-            provider: ProviderDriverKind.make("codex"),
-            instanceId: "codex",
+            provider: ProviderDriverKind.make("opencode"),
+            instanceId: "opencode",
             enabled: false,
           }),
         ],
@@ -321,8 +324,8 @@ describe("resolveDefaultProviderModelSelection", () => {
       resolveDefaultProviderModelSelection(
         [
           provider({
-            provider: ProviderDriverKind.make("codex"),
-            instanceId: "codex",
+            provider: ProviderDriverKind.make("opencode"),
+            instanceId: "opencode",
             availability: "unavailable",
           }),
         ],
@@ -333,8 +336,8 @@ describe("resolveDefaultProviderModelSelection", () => {
       resolveDefaultProviderModelSelection(
         [
           provider({
-            provider: ProviderDriverKind.make("codex"),
-            instanceId: "codex",
+            provider: ProviderDriverKind.make("opencode"),
+            instanceId: "opencode",
             status: "error",
           }),
         ],
@@ -345,13 +348,13 @@ describe("resolveDefaultProviderModelSelection", () => {
 });
 
 describe("resolveProviderInstanceInitials", () => {
-  const acpInstance = (instanceId: string, displayName: string) =>
-    provider({ provider: ProviderDriverKind.make("acpRegistry"), instanceId, displayName });
+  const openCodeInstance = (instanceId: string, displayName: string) =>
+    provider({ provider: ProviderDriverKind.make("opencode"), instanceId, displayName });
 
   it("tells same-logo siblings apart by the words that differ", () => {
     const entries = deriveProviderInstanceEntries([
-      acpInstance("acpRegistry_owen", "Job Harness · Owen"),
-      acpInstance("acpRegistry_angel", "Job Harness · Angel"),
+      openCodeInstance("opencode_owen", "Job Harness · Owen"),
+      openCodeInstance("opencode_angel", "Job Harness · Angel"),
     ]);
 
     expect(entries.map((entry) => resolveProviderInstanceInitials(entry, entries))).toEqual([
@@ -362,10 +365,10 @@ describe("resolveProviderInstanceInitials", () => {
 
   it("gives two groups of colliding siblings different pairs", () => {
     const entries = deriveProviderInstanceEntries([
-      acpInstance("acpRegistry_job_owen", "Job Harness · Owen"),
-      acpInstance("acpRegistry_job_angel", "Job Harness · Angel"),
-      acpInstance("acpRegistry_build_owen", "Build Harness · Owen"),
-      acpInstance("acpRegistry_build_angel", "Build Harness · Angel"),
+      openCodeInstance("opencode_job_owen", "Job Harness · Owen"),
+      openCodeInstance("opencode_job_angel", "Job Harness · Angel"),
+      openCodeInstance("opencode_build_owen", "Build Harness · Owen"),
+      openCodeInstance("opencode_build_angel", "Build Harness · Angel"),
     ]);
 
     expect(entries.map((entry) => resolveProviderInstanceInitials(entry, entries))).toEqual([

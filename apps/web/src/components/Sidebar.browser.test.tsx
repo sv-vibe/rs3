@@ -1340,8 +1340,8 @@ describe("sidebar thread card layout", () => {
           runtime: {
             status: "running" as const,
             activeRunId: null,
-            providerInstanceId: ProviderInstanceId.make("codex"),
-            providerName: "Codex",
+            providerInstanceId: ProviderInstanceId.make("opencode"),
+            providerName: "OpenCode",
             lastError: null,
             updatedAt: "2026-01-01T00:00:00.000Z",
           },
@@ -1349,10 +1349,10 @@ describe("sidebar thread card layout", () => {
         ...(state === "linked" && {
           pullRequests: [
             {
-              host: "github.com",
+              host: "gitlab.com",
               repository: "pingdotgg/t3code",
               number: 4242,
-              url: "https://github.com/pingdotgg/t3code/pull/4242",
+              url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/4242",
               source: "manual" as const,
               linkedAt: "2026-01-01T00:00:00.000Z",
               snapshot: null,
@@ -1361,15 +1361,15 @@ describe("sidebar thread card layout", () => {
           ],
           issues: [
             {
-              tracker: IssueTrackerKind.make("linear"),
-              host: "linear.app",
-              scope: "example",
-              key: "ABCDE-1234",
+              tracker: IssueTrackerKind.make("gitlab"),
+              host: "gitlab.com",
+              scope: "example/app",
+              key: "123456789",
               projectId: shortProject.id,
-              url: "https://linear.app/example/issue/ABCDE-1234",
+              url: "https://gitlab.com/example/app/-/issues/123456789",
               source: "manual" as const,
               linkedAt: "2026-01-01T00:00:00.000Z",
-              displayKey: "ABCDE-1234",
+              displayKey: "#123456789",
               title: "Login redirect loops",
             },
           ],
@@ -1407,7 +1407,7 @@ describe("sidebar thread card layout", () => {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
     if (!("hidden" in layout && layout.hidden.includes("pullRequest"))) {
-      await expect.element(screen.getByRole("link", { name: /PR #4242/ })).toBeInTheDocument();
+      await expect.element(screen.getByRole("link", { name: /MR #4242/ })).toBeInTheDocument();
     }
     for (const [index, state] of states.entries()) {
       const item = screen.container.querySelector<HTMLElement>(
@@ -1422,7 +1422,7 @@ describe("sidebar thread card layout", () => {
       );
       expect(overflowingParts(card), state).toEqual([]);
       const issueKey = card.querySelector<HTMLElement>(
-        '[aria-label^="Issue ABCDE-1234"] span > span',
+        '[aria-label^="Issue #123456789"] span > span',
       );
       if (issueKey) {
         const button = issueKey.closest("button")!;
@@ -1504,8 +1504,8 @@ describe("sidebar thread card layout", () => {
       runtime: {
         status: "running",
         activeRunId: RunId.make("run-active"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
-        providerName: "codex",
+        providerInstanceId: ProviderInstanceId.make("opencode"),
+        providerName: "opencode",
         lastError: null,
         updatedAt: "2026-06-20T00:05:00.000Z",
       },
@@ -1528,8 +1528,8 @@ describe("sidebar thread card layout", () => {
       runtime: {
         status: "running",
         activeRunId: RunId.make("run-solo"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
-        providerName: "codex",
+        providerInstanceId: ProviderInstanceId.make("opencode"),
+        providerName: "opencode",
         lastError: null,
         updatedAt: "2026-06-20T00:05:00.000Z",
       },
@@ -1728,13 +1728,13 @@ describe("sidebar thread project name", () => {
   // regression: #57096 a thread in a repository's subfolder project showed the repository's name
   it("names a subfolder project, not its repository group, on the thread row", async () => {
     const repositoryIdentity = {
-      canonicalKey: "github.com/example-org/demo-repo",
+      canonicalKey: "gitlab.com/example-org/demo-repo",
       locator: {
         source: "git-remote" as const,
         remoteName: "origin",
-        remoteUrl: "https://github.com/example-org/demo-repo.git",
+        remoteUrl: "https://gitlab.com/example-org/demo-repo.git",
       },
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       owner: "example-org",
       name: "demo-repo",
       displayName: "example-org/demo-repo",

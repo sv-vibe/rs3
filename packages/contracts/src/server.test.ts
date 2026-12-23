@@ -54,8 +54,8 @@ const textEncoder = new TextEncoder();
 const utf8Bytes = (value: string) => textEncoder.encode(value).byteLength;
 
 const baseProviderSnapshot = {
-  instanceId: "codex",
-  driver: "codex",
+  instanceId: "opencode",
+  driver: "opencode",
   enabled: true,
   installed: true,
   version: "1.0.0",
@@ -67,17 +67,17 @@ const baseProviderSnapshot = {
 
 describe("provider status deltas", () => {
   it("send a provider's lists only when they change and rebuild the full list", () => {
-    const codex = decodeServerProvider({
+    const opencode = decodeServerProvider({
       ...baseProviderSnapshot,
       models: [{ slug: "gpt", name: "GPT", isCustom: false, capabilities: null }],
       slashCommands: [{ name: "compact" }],
       skills: [{ name: "review", path: "/skills/review", enabled: true }],
     });
     const claude = decodeServerProvider({ ...baseProviderSnapshot, instanceId: "claudeAgent" });
-    const previous = [codex];
+    const previous = [opencode];
     const next = [
       claude,
-      { ...codex, checkedAt: "2026-04-10T00:05:00.000Z", skills: [], message: "Checked" },
+      { ...opencode, checkedAt: "2026-04-10T00:05:00.000Z", skills: [], message: "Checked" },
     ];
 
     const deltas = serverProviderDeltas(previous, next);
@@ -98,7 +98,7 @@ describe("provider status deltas", () => {
   });
 
   it("extracts, round-trips, and reapplies provider and usage-limit check stamps", () => {
-    const codex = decodeServerProvider({
+    const opencode = decodeServerProvider({
       ...baseProviderSnapshot,
       models: [{ slug: "gpt", name: "GPT", isCustom: false, capabilities: null }],
       usageLimits: {
@@ -118,16 +118,16 @@ describe("provider status deltas", () => {
     const claude = decodeServerProvider({ ...baseProviderSnapshot, instanceId: "claudeAgent" });
     const nextProviders = [
       {
-        ...codex,
+        ...opencode,
         checkedAt: "2026-04-10T00:05:00.000Z",
-        usageLimits: { ...codex.usageLimits!, checkedAt: "2026-04-10T00:05:00.000Z" },
+        usageLimits: { ...opencode.usageLimits!, checkedAt: "2026-04-10T00:05:00.000Z" },
       },
       claude,
     ];
-    const providerStamps = serverProviderCheckStamps([codex, claude], nextProviders);
+    const providerStamps = serverProviderCheckStamps([opencode, claude], nextProviders);
     expect(providerStamps).toEqual([
       {
-        instanceId: "codex",
+        instanceId: "opencode",
         checkedAt: "2026-04-10T00:05:00.000Z",
         usageLimitsCheckedAt: "2026-04-10T00:05:00.000Z",
       },
@@ -142,7 +142,7 @@ describe("provider status deltas", () => {
         accounts: [
           {
             id: "acc-1",
-            driver: "codex",
+            driver: "opencode",
             models: ["gpt-5"],
             usageLimits: {
               checkedAt: "2026-04-10T00:00:00.000Z",
@@ -151,7 +151,7 @@ describe("provider status deltas", () => {
           },
           {
             id: "acc-2",
-            driver: "codex",
+            driver: "opencode",
             usageLimits: {
               checkedAt: "2026-04-10T00:00:00.000Z",
               windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 50 }],
@@ -195,9 +195,9 @@ describe("provider status deltas", () => {
     const roundTripped = Schema.decodeSync(codec)(Schema.encodeSync(codec)(event));
     expect(roundTripped).toEqual(event);
 
-    const rebuiltProviders = applyServerProviderCheckStamps([codex, claude], providerStamps);
+    const rebuiltProviders = applyServerProviderCheckStamps([opencode, claude], providerStamps);
     expect(rebuiltProviders).toEqual(nextProviders);
-    expect(rebuiltProviders[0]?.models).toBe(codex.models);
+    expect(rebuiltProviders[0]?.models).toBe(opencode.models);
     expect(rebuiltProviders[1]).toBe(claude);
 
     const rebuiltSources = applyUsageLimitSourceCheckStamps(sources, sourceStamps);
@@ -217,7 +217,7 @@ describe("provider status deltas", () => {
         accounts: [
           {
             id: "",
-            driver: ProviderDriverKind.make("codex"),
+            driver: ProviderDriverKind.make("opencode"),
             usageLimits: {
               checkedAt: "2026-04-10T00:00:00.000Z",
               windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 10 }],
@@ -225,7 +225,7 @@ describe("provider status deltas", () => {
           },
           {
             id: "acc-2",
-            driver: ProviderDriverKind.make("codex"),
+            driver: ProviderDriverKind.make("opencode"),
             models: ["gpt-5"],
             usageLimits: {
               checkedAt: "2026-04-10T00:00:00.000Z",
@@ -302,7 +302,7 @@ describe("provider status deltas", () => {
         accounts: [
           {
             id: "dup",
-            driver: "codex",
+            driver: "opencode",
             usageLimits: { checkedAt: "2026-04-10T00:00:00.000Z", windows: [] },
           },
           {
@@ -312,7 +312,7 @@ describe("provider status deltas", () => {
           },
           {
             id: "unique",
-            driver: "codex",
+            driver: "opencode",
             usageLimits: { checkedAt: "2026-04-10T00:00:00.000Z", windows: [] },
           },
         ],
@@ -359,7 +359,7 @@ describe("server config forward compatibility", () => {
           { kind: "future-kind", host: "ignored" },
         ],
         directEndpoints: [
-          { kind: "tailnet", httpBaseUrl: "https://box.ts.net/" },
+          { kind: "lan", httpBaseUrl: "https://box.example.com/" },
           { kind: "future-kind", httpBaseUrl: "https://ignored/" },
         ],
       },
@@ -373,7 +373,7 @@ describe("server config forward compatibility", () => {
         shellRevealInFileManager: true,
         shellRevealInFileManagerKind: "finder",
         remoteOpenTargets: [{ kind: "mdns", host: "box.local" }],
-        directEndpoints: [{ kind: "tailnet", httpBaseUrl: "https://box.ts.net/" }],
+        directEndpoints: [{ kind: "lan", httpBaseUrl: "https://box.example.com/" }],
       },
     });
     expect(Schema.decodeSync(codec)(Schema.encodeSync(codec)(decoded))).toEqual(decoded);
@@ -641,7 +641,7 @@ describe("SERVER_SETTINGS_DEFAULTS_DIGEST", () => {
     >;
     const digestInput = {
       defaults: encodedDefaults,
-      nested: ["agentFeedback", "observability", "sourceControlWritingStyle", "storageCleanup"],
+      nested: ["observability", "sourceControlWritingStyle", "storageCleanup"],
       legacy: ["projectAutoPullOverrides", "projectScriptOverrides"],
     };
     expect(SERVER_SETTINGS_DEFAULTS_DIGEST).toBe(canonicalJsonDigest(digestInput));
@@ -727,8 +727,8 @@ describe("sparse ServerSettings wire encoding", () => {
         ],
       },
       providerInstances: {
-        [ProviderInstanceId.make("codex")]: {
-          driver: ProviderDriverKind.make("codex"),
+        [ProviderInstanceId.make("opencode")]: {
+          driver: ProviderDriverKind.make("opencode"),
           enabled: false,
           config: {},
         },

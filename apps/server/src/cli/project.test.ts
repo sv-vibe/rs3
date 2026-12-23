@@ -87,8 +87,6 @@ const makeConfig = (baseDir: string) =>
       desktopBootstrapToken: undefined,
       autoBootstrapProjectFromCwd: false,
       logWebSocketEvents: false,
-      tailscaleServeEnabled: false,
-      tailscaleServePort: 443,
     } satisfies ServerConfig.ServerConfig["Service"];
   });
 
@@ -400,7 +398,7 @@ const seedNativeThreads = Effect.fn("ProjectCliTest.seedNativeThreads")(function
 ) {
   const layer = yield* makeThreadPersistenceLayer(baseDir);
   const createdAt = DateTime.makeUnsafe("2026-09-04T12:00:00.000Z");
-  const providerInstanceId = ProviderInstanceId.make("codex");
+  const providerInstanceId = ProviderInstanceId.make("opencode");
   yield* Effect.gen(function* () {
     const eventSink = yield* EventSink.EventSinkV2;
     yield* eventSink.write({

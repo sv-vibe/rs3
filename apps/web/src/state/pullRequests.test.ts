@@ -72,12 +72,12 @@ import {
 
 function summary(overrides: Partial<PullRequestSummary> = {}): PullRequestSummary {
   return {
-    provider: SourceControlProviderKind.make("github"),
+    provider: SourceControlProviderKind.make("gitlab"),
     projectId: ProjectId.make("pull-request-cache-test"),
     repository: "acme/widget",
     number: 7,
     title: "Improve widget",
-    url: "https://github.com/acme/widget/pull/7",
+    url: "https://gitlab.local.test/acme/widget/-/merge_requests/7",
     state: "open",
     isDraft: false,
     headBranch: "improve-widget",
@@ -189,14 +189,14 @@ describe("pull request list answers across a reload", () => {
   };
   const listEntry = (number: number, updatedAt = "2026-07-02T00:00:00Z") =>
     ({
-      provider: SourceControlProviderKind.make("github"),
-      host: "github.com",
+      provider: SourceControlProviderKind.make("gitlab"),
+      host: "gitlab.local.test",
       projectId: ProjectId.make("project-1"),
       projectTitle: "t3code",
       repository: "pingdotgg/t3code",
       number,
       title: `Pull request ${number}`,
-      url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+      url: `https://gitlab.local.test/pingdotgg/t3code/-/merge_requests/${number}`,
       author: { login: "octocat", name: null, avatarUrl: null },
       headBranch: `feat/branch-${number}`,
       baseBranch: "main",
@@ -210,14 +210,14 @@ describe("pull request list answers across a reload", () => {
       viewerReviewRequested: false,
       labels: [],
     }) as PullRequestListEntry;
-  const answer = (entries: ReadonlyArray<PullRequestListEntry>, host = "github.com") =>
+  const answer = (entries: ReadonlyArray<PullRequestListEntry>, host = "gitlab.local.test") =>
     ({
       entries,
       viewers: { [host]: "Bilal" },
       providers: [
         {
           host,
-          kind: SourceControlProviderKind.make("github"),
+          kind: SourceControlProviderKind.make("gitlab"),
           searchesOnHost: true,
           projectCount: 1,
           configured: true,
@@ -324,11 +324,11 @@ describe("pull request list answers across a reload", () => {
     }),
   );
 
-  effectIt.effect("uses arrival order for an Azure checkout row without server timestamps", () =>
+  effectIt.effect("uses arrival order for a GitLab checkout row without server timestamps", () =>
     Effect.gen(function* () {
-      const provider = SourceControlProviderKind.make("azure-devops");
-      const repository = "contoso/payments/_git/checkout";
-      const row = { ...listEntry(43), provider, host: "dev.azure.com", repository: "checkout" };
+      const provider = SourceControlProviderKind.make("gitlab");
+      const repository = "contoso/payments/checkout";
+      const row = { ...listEntry(43), provider, host: "gitlab.example.test", repository };
       const projectLookup = vi.spyOn(environmentProjects, "projectAtom").mockReturnValue(
         Atom.make({
           ...project,
@@ -340,7 +340,7 @@ describe("pull request list answers across a reload", () => {
             locator: {
               source: "git-remote",
               remoteName: "origin",
-              remoteUrl: "https://dev.azure.com/" + repository,
+              remoteUrl: "https://gitlab.example.test/" + repository,
             },
           },
         }),
@@ -412,11 +412,11 @@ describe("pull request list answers across a reload", () => {
       [local, 1],
     ]);
     expect(restored?.viewers).toEqual({
-      "env-local github.com": "Bilal",
+      "env-local gitlab.local.test": "Bilal",
       "env-remote gitlab.com": "Bilal",
     });
     expect(restored?.providers.map((provider) => provider.host)).toEqual([
-      "github.com",
+      "gitlab.local.test",
       "gitlab.com",
     ]);
     expect(restored?.errors).toEqual([]);
@@ -425,7 +425,7 @@ describe("pull request list answers across a reload", () => {
 
   it("names the environment whose list failed while the others' rows still show", () => {
     const failure = new Error(
-      "Relay could not reach the environment endpoint (endpoint_request_failed).",
+      "Could not reach the environment endpoint (endpoint_request_failed).",
     );
     listAnswers.set(local, Atom.make(AsyncResult.success(answer([listEntry(1)]))));
     listAnswers.set(remote, Atom.make(AsyncResult.failure(Cause.fail(failure))));
@@ -447,10 +447,10 @@ describe("pull request list answers across a reload", () => {
     const projectId = ProjectId.make("pull-request-cache-test");
     const pullRequests = [
       {
-        host: "github.com",
+        host: "gitlab.local.test",
         repository: "acme/widget",
         number: 7,
-        url: "https://github.com/acme/widget/pull/7",
+        url: "https://gitlab.local.test/acme/widget/-/merge_requests/7",
         source: "manual" as const,
         linkedAt: "2026-09-10T00:00:00Z",
         stack: null,

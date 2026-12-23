@@ -437,7 +437,7 @@ export class TextGenerationError extends Schema.TaggedError<TextGenerationError>
   }
 }
 
-/** Why GitManager, not the host, refused to open a pull request. Reported in analytics. */
+/** Why GitManager, not the host, refused to open a pull request. */
 export const GitManagerFailureReason = Schema.Literals([
   "branch-missing",
   "branch-not-checked-out",

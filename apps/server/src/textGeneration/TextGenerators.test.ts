@@ -77,7 +77,7 @@ it.effect.each([
       Effect.provideService(FetchHttpClient.Fetch, upstream),
     );
     expect(result).toEqual({ title: "Fix login" });
-    expect(yield* generators.runner(ProviderInstanceId.make("codex"))).toBeUndefined();
+    expect(yield* generators.runner(ProviderInstanceId.make("opencode"))).toBeUndefined();
 
     upstream.mockResolvedValueOnce(
       Response.json({ error: { message: "Incorrect API key provided" } }, { status: 401 }),
@@ -165,7 +165,7 @@ it.effect("checks unsaved settings, keeping the saved key behind a redaction mar
             lockedSettings: [],
             limits: {
               providers: {
-                allowedDrivers: [ProviderDriverKind.make("codex")],
+                allowedDrivers: [ProviderDriverKind.make("opencode")],
                 lockedInstanceFields: {},
               },
             },

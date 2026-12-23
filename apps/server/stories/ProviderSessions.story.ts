@@ -9,7 +9,7 @@ describe("Spec: Provider Sessions", () => {
     const story = Story.make({
       name: "session-resume-after-start-failure",
       providers: {
-        codex: { driver: "codex", scriptResumeThread: true },
+        opencode: { driver: "opencode", scriptResumeThread: true },
       },
     });
     const t1 = Thread.ref("resume-after-start-fail");
@@ -65,7 +65,7 @@ describe("Spec: Provider Sessions", () => {
         Provider.turnItem(t1, {
           id: "compaction-1",
           type: "compaction",
-          driver: ProviderDriverKind.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
           status: "running",
         }),
       ),
@@ -75,7 +75,7 @@ describe("Spec: Provider Sessions", () => {
         Provider.turnItem(t2, {
           id: "compaction-other",
           type: "compaction",
-          driver: ProviderDriverKind.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
           status: "running",
         }),
       ),

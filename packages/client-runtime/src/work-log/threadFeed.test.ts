@@ -377,8 +377,8 @@ it("folds settled subagent wakes into the response that launched them", () => {
           type: "subagent",
           subagentId: NodeId.make(id),
           origin: "app_owned",
-          driver: ProviderDriverKind.make("codex"),
-          providerInstanceId: ProviderInstanceId.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
+          providerInstanceId: ProviderInstanceId.make("opencode"),
           childThreadId: ThreadId.make(`thread-${id}`),
           prompt: id,
           result: null,
@@ -474,8 +474,8 @@ it("keeps a long answer visible when a delegated task wakes the run after it", (
         type: "subagent",
         subagentId: NodeId.make("review"),
         origin: "app_owned",
-        driver: ProviderDriverKind.make("codex"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        driver: ProviderDriverKind.make("opencode"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
         childThreadId: ThreadId.make("thread-review"),
         prompt: "review",
         result: null,
@@ -1375,8 +1375,8 @@ describe("buildThreadFeed", () => {
       type: "subagent",
       subagentId: NodeId.make("child-agent"),
       origin: "app_owned",
-      driver: ProviderDriverKind.make("codex"),
-      providerInstanceId: ProviderInstanceId.make("codex"),
+      driver: ProviderDriverKind.make("opencode"),
+      providerInstanceId: ProviderInstanceId.make("opencode"),
       childThreadId: sourceThreadId,
       prompt: "Review the diff",
       result: "Approved",
@@ -1525,8 +1525,8 @@ describe("buildThreadFeed", () => {
         type: "subagent",
         subagentId: NodeId.make("child-agent"),
         origin: "app_owned",
-        driver: ProviderDriverKind.make("codex"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        driver: ProviderDriverKind.make("opencode"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
         childThreadId: sourceThreadId,
         prompt: "Inspect the deployment configuration",
         result: "Configuration is valid",
@@ -1542,7 +1542,7 @@ describe("buildThreadFeed", () => {
         type: "thread_created",
         targetThreadId: sourceThreadId,
         targetRunId: null,
-        targetProviderInstanceId: ProviderInstanceId.make("codex"),
+        targetProviderInstanceId: ProviderInstanceId.make("opencode"),
         targetModel: "gpt-5.4",
       },
     ] satisfies ReadonlyArray<OrchestrationV2TurnItem>;
@@ -1603,8 +1603,8 @@ describe("buildThreadFeed", () => {
       type: "subagent",
       subagentId: NodeId.make(id),
       origin: "app_owned",
-      driver: ProviderDriverKind.make("codex"),
-      providerInstanceId: ProviderInstanceId.make("codex"),
+      driver: ProviderDriverKind.make("opencode"),
+      providerInstanceId: ProviderInstanceId.make("opencode"),
       childThreadId: sourceThreadId,
       prompt: `Inspect ${id}`,
       result: null,
@@ -2230,8 +2230,8 @@ describe("retained v2 feed presentation", () => {
             type: "subagent",
             subagentId: NodeId.make(id),
             origin,
-            driver: ProviderDriverKind.make("codex"),
-            providerInstanceId: ProviderInstanceId.make("codex"),
+            driver: ProviderDriverKind.make("opencode"),
+            providerInstanceId: ProviderInstanceId.make("opencode"),
             childThreadId: ThreadId.make(`child-${id}`),
             prompt: "Identical task",
             result: "Done",
@@ -2306,8 +2306,8 @@ describe("retained v2 feed presentation", () => {
           runId: agentRunId,
           subagentId: NodeId.make(id),
           origin: "app_owned",
-          driver: ProviderDriverKind.make("codex"),
-          providerInstanceId: ProviderInstanceId.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
+          providerInstanceId: ProviderInstanceId.make("opencode"),
           childThreadId: ThreadId.make(`child-${id}`),
           prompt: "Solve the puzzle",
           result: "Done",
@@ -2924,8 +2924,8 @@ describe("streamed feed updates", () => {
     type: "subagent",
     subagentId: NodeId.make("child"),
     origin: "app_owned",
-    driver: ProviderDriverKind.make("codex"),
-    providerInstanceId: ProviderInstanceId.make("codex"),
+    driver: ProviderDriverKind.make("opencode"),
+    providerInstanceId: ProviderInstanceId.make("opencode"),
     childThreadId: sourceThreadId,
     prompt: "Check",
     result: "Fine",
@@ -3382,8 +3382,8 @@ it("fetches full detail on unexpanded long-press copy for compacted reasoning an
     type: "subagent",
     subagentId: NodeId.make("node:subagent-copy"),
     origin: "app_owned",
-    driver: ProviderDriverKind.make("codex"),
-    providerInstanceId: ProviderInstanceId.make("codex"),
+    driver: ProviderDriverKind.make("opencode"),
+    providerInstanceId: ProviderInstanceId.make("opencode"),
     childThreadId: null,
     title: "Audit cache",
     prompt: "",
@@ -3797,10 +3797,10 @@ describe("createWorkRowCopyCoordinator", () => {
     });
     deferredQueued.resolve(fullA);
     await Promise.resolve();
-    copyOtherClipboardAction("https://app.t3.codes/thread/123");
+    copyOtherClipboardAction("https://server.example.test/thread/123");
     await pendingQueued;
     expect(commitCopy).not.toHaveBeenCalled();
-    expect(clipboard).toBe("https://app.t3.codes/thread/123");
+    expect(clipboard).toBe("https://server.example.test/thread/123");
 
     // Subsequent uninterrupted work-row copies still commit even when commitCopy triggers cancel().
     const deferredNext = createDeferred<OrchestrationV2TurnItem | null>();

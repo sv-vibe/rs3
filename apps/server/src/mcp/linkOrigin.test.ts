@@ -19,7 +19,6 @@ import {
   ThreadId,
   type ThreadGroup,
   TurnItemId,
-  withMessageSenderNote,
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { makeSubagentChildThread } from "@t3tools/provider-core/server/subagentProjection";
@@ -38,7 +37,7 @@ import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
-import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
@@ -49,9 +48,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ThreadForkService from "../orchestration-v2/ThreadForkService.ts";
 import * as ThreadLaunch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
-import * as PeerLinks from "../peer/PeerLinks.ts";
-import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
-import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import { descriptorOf } from "../environment/ServerEnvironment.testkit.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -63,13 +60,13 @@ import * as SpawnGroup from "./spawnGroup.ts";
 // its real T3 tools. What the link starts carries its origin, and the link
 // changes only that.
 
-const instanceId = ProviderInstanceId.make("codex");
+const instanceId = ProviderInstanceId.make("opencode");
 const projectId = ProjectId.make("project:link-origin");
 const boxEnvironmentId = EnvironmentId.make("environment:box");
 const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
   instanceId,
-  driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  driver: ProviderDriverKind.make("opencode"),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("No provider process needed for these commands"),
 };
@@ -107,12 +104,7 @@ const makeTestLayer = () => {
     Layer.provideMerge(EventSink.layer.pipe(Layer.provide(layerStores))),
     Layer.provideMerge(layerStores),
   );
-  const layerPeers = PeerMcpClient.layer.pipe(
-    Layer.provideMerge(PeerLinks.layer),
-    Layer.provide(FetchHttpClient.layer),
-  );
   const layerSupport = McpToolkitSupport.layerMcpToolkitSupport.pipe(
-    Layer.provideMerge(layerPeers),
     Layer.provideMerge(layerOrchestration),
     Layer.provideMerge(layerSecrets),
     Layer.provideMerge(layerEnvironment),
@@ -392,31 +384,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
     }),
   );
 
-  it.effect("names the linked thread that delegated a task in its first message", () =>
-    Effect.gen(function* () {
-      const sender = {
-        environmentId: EnvironmentId.make("environment-laptop"),
-        threadId: ThreadId.make("thread:laptop-parent"),
-        title: "Laptop parent",
-      };
-      const delegating = { ...laptop, client: { ...laptop.client!, senderThread: sender } };
-      const task = yield* launch(delegating, "Delegated with a brief", {
-        delegatedFrom: sender,
-        message: "Do the work.",
-      });
-      const threads = yield* ThreadManagement.ThreadManagementService;
-      const delegated = yield* threads.getThreadProjection(task);
-      assert.isUndefined(delegated.thread.launchedFrom);
-      const launched = yield* launch(delegating, "Launched on its own");
-      assert.deepEqual((yield* threads.getThreadProjection(launched)).thread.launchedFrom, sender);
-      const [first] = delegated.messages;
-      assert.isDefined(first);
-      assert.equal(
-        withMessageSenderNote(first!, first!.text),
-        '[T3 Code: the agent in T3 thread "thread:laptop-parent" on linked environment "environment-laptop" sent this message, not the user.]\n\nDo the work.',
-      );
-    }),
-  );
+
 
   it.effect("changes only that link's threads below full access", () =>
     Effect.gen(function* () {
@@ -795,7 +763,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
           status: "ready",
           cwd: "/repo",
           model: "gpt-5",
-          capabilities: CodexProviderCapabilities,
+          capabilities: TestProviderCapabilities,
           createdAt: now,
           updatedAt: now,
           lastError: null,

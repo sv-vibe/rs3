@@ -5,7 +5,6 @@ import {
   type AuthCreatePairingCredentialInput,
   EnvironmentHttpApi,
   EnvironmentId,
-  MCP_PEER_LINK_SOFTWARE_ID,
   ThreadId,
 } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
@@ -47,14 +46,8 @@ const layerEnvironmentAuth = EnvironmentAuth.layer.pipe(
   Layer.provideMerge(ServerEnvironment.layerIdentity),
   Layer.provide(layerConfig),
 );
-const notLinked: McpOAuthHttp.McpOAuthCloudLinkState = {
-  linked: false,
-};
 
-const makeLayerRoutes = (
-  capture: (auth: EnvironmentAuth.EnvironmentAuth["Service"]) => void,
-  linkState: McpOAuthHttp.McpOAuthCloudLinkState,
-) =>
+const makeLayerRoutes = (capture: (auth: EnvironmentAuth.EnvironmentAuth["Service"]) => void) =>
   Layer.mergeAll(
     Layer.effectDiscard(
       EnvironmentAuth.EnvironmentAuth.pipe(Effect.tap((auth) => Effect.sync(() => capture(auth)))),
@@ -62,7 +55,7 @@ const makeLayerRoutes = (
     HttpApiBuilder.layer(AuthTestApi).pipe(
       Layer.provide(AuthHttp.layer),
       Layer.provide(
-        McpOAuthHttp.layerWithLinkState(() => Effect.succeed(linkState)).pipe(
+        McpOAuthHttp.layer.pipe(
           Layer.provide(McpOAuth.layer),
           Layer.provide(ServerSettings.layerTest()),
         ),
@@ -102,14 +95,13 @@ type Handler = (request: Request) => Effect.Effect<Response>;
 
 const withRoutes = <A, E>(
   use: (handler: Handler, auth: EnvironmentAuth.EnvironmentAuth["Service"]) => Effect.Effect<A, E>,
-  linkState = notLinked,
 ) =>
   Effect.gen(function* () {
     const clock = yield* Clock.Clock;
     let routerAuth: EnvironmentAuth.EnvironmentAuth["Service"] | undefined;
     const layerRoutes = makeLayerRoutes((auth) => {
       routerAuth = auth;
-    }, linkState).pipe(Layer.provideMerge(Layer.succeed(Clock.Clock, clock)));
+    }).pipe(Layer.provideMerge(Layer.succeed(Clock.Clock, clock)));
     return yield* Effect.acquireUseRelease(
       Effect.sync(() => HttpRouter.toWebHandler(layerRoutes, { disableLogger: true })),
       (web) =>
@@ -662,23 +654,18 @@ it.effect("an app approval code approves only an app sign-in, at its own level",
         .exchangeBootstrapCredentialForAccessToken(code, undefined, { deviceType: "bot" })
         .pipe(Effect.flip);
       expect(exchanged._tag).toBe("ServerAuthInvalidCredentialError");
-      const peer = yield* handler(
+      const legacyRegistration = yield* handler(
         at("/oauth/mcp/register", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: encodeJson({
             client_name: "Studio",
-            software_id: MCP_PEER_LINK_SOFTWARE_ID,
+            software_id: "t3code-peer-link",
             redirect_uris: [REDIRECT],
           }),
         }),
-      ).pipe(Effect.flatMap(json<{ client_id: string }>));
-      const linked = yield* decide(handler, authorizeParams(peer.client_id), {
-        _tag: "pairing-code",
-        access: "approval-required",
-        code,
-      });
-      expect(linked.status).toBe(400);
+      );
+      expect(legacyRegistration.status).toBe(400);
 
       // Supervised and Auto share scopes, so only the code's own level may spend it.
       const otherLevel = yield* decide(handler, params, {
@@ -721,49 +708,6 @@ it.effect("an app approval code approves only an app sign-in, at its own level",
       ).toBe(400);
     }),
   ),
-);
-
-it.effect(
-  "sends an app sign-in on the linked tunnel to the hosted app, and a link to its own page",
-  () =>
-    Effect.gen(function* () {
-      const handoff = (tunnelHostname: string, peerLink = false) =>
-        withRoutes(
-          (handler) =>
-            Effect.gen(function* () {
-              const registered = yield* handler(
-                at("/oauth/mcp/register", {
-                  method: "POST",
-                  headers: { "content-type": "application/json" },
-                  body: encodeJson({
-                    client_name: "Agent",
-                    redirect_uris: [REDIRECT],
-                    token_endpoint_auth_method: "none",
-                    ...(peerLink ? { software_id: MCP_PEER_LINK_SOFTWARE_ID } : {}),
-                  }),
-                }),
-              ).pipe(Effect.flatMap(json<{ client_id: string }>));
-              const query = new URLSearchParams(
-                authorizeParams(registered.client_id, "http://localhost:51234/callback"),
-              );
-              const response = yield* handler(at(`/oauth/mcp/authorize?${query}`));
-              return { location: response.headers.get("location")!, query: query.toString() };
-            }),
-          { ...notLinked, linked: true, tunnelHostname },
-        );
-
-      const onTunnel = yield* handoff("box.example.ts.net");
-      const hosted = new URL(onTunnel.location);
-      expect(`${hosted.origin}${hosted.pathname}`).toBe("https://app.t3.codes/approve-agent");
-      expect(hosted.searchParams.get("environment")).toEqual(expect.any(String));
-      hosted.searchParams.delete("environment");
-      expect(hosted.searchParams.toString()).toBe(onTunnel.query);
-
-      const elsewhere = yield* handoff("other.t3coderelay.com");
-      expect(elsewhere.location).toBe(`/connect-agent?${elsewhere.query}`);
-      const peerLink = yield* handoff("box.example.ts.net", true);
-      expect(peerLink.location).toBe(`/connect-agent?${peerLink.query}`);
-    }),
 );
 
 it.effect("one-click approves only access the browser session holds the scopes for", () =>
@@ -836,17 +780,16 @@ it.effect("one-click approves only access the browser session holds the scopes f
       );
       expect(new URL(readOnly.redirectTo!).searchParams.get("code")).toEqual(expect.any(String));
 
-      // The hosted app approves with the owner's T3 Connect session, which sends no cookie.
-      const connect = `Bearer ${(yield* auth.issueSession({ scopes: [...AuthStandardClientScopes] })).token}`;
-      const connectDetails = yield* details(connect);
-      expect(connectDetails.oneClickAccess).toContain("full-access");
-      const viaConnect = yield* decide(
+      const bearer = `Bearer ${(yield* auth.issueSession({ scopes: [...AuthStandardClientScopes] })).token}`;
+      const bearerDetails = yield* details(bearer);
+      expect(bearerDetails.oneClickAccess).toContain("full-access");
+      const viaBearer = yield* decide(
         handler,
         params,
-        { _tag: "browser-session", access: "auto", csrfToken: connectDetails.csrfToken! },
-        connect,
+        { _tag: "browser-session", access: "auto", csrfToken: bearerDetails.csrfToken! },
+        bearer,
       );
-      expect(new URL(viaConnect.redirectTo!).searchParams.get("code")).toEqual(expect.any(String));
+      expect(new URL(viaBearer.redirectTo!).searchParams.get("code")).toEqual(expect.any(String));
 
       // The hosted app may load and decide with two credentials minted for the same browser key.
       const key = makeDpopKey();
@@ -907,60 +850,55 @@ it("matches loopback redirects on everything but the port, and https redirects e
   expect(matches("https://bot.example/cb", "https://evil.example/cb")).toBe(false);
 });
 
-it.effect(
-  "gives outside clients thread links that do not need T3 Connect when a policy turns it off",
-  () => {
-    const layerPolicy = ManagedPolicy.layerTest({
-      schemaVersion: 1,
-      organization: "Example",
-      limits: { connect: false },
+it.effect("gives outside clients thread links using the server origin", () => {
+  const layerPolicy = ManagedPolicy.layerTest({
+    schemaVersion: 1,
+    organization: "Example",
+  });
+  const layerAuth = EnvironmentAuth.layer.pipe(
+    Layer.provide(layerPolicy),
+    Layer.provide(Sqlite.layerMemory),
+    Layer.provideMerge(ServerSecretStore.layer),
+    Layer.provideMerge(ServerEnvironment.layerIdentity),
+    Layer.provide(layerConfig),
+  );
+  const layerSettings = Layer.unwrap(
+    ManagedPolicy.ManagedPolicy.pipe(
+      Effect.map((policy) => ServerSettings.layerTest({}, policy.summary)),
+    ),
+  ).pipe(Layer.provide(layerPolicy));
+  return Effect.gen(function* () {
+    const auth = yield* EnvironmentAuth.EnvironmentAuth;
+    const authenticator = yield* McpHttpServer.McpClientAuthenticator;
+    const client = yield* auth.issueMcpClientSession({
+      label: "Script",
+      access: "full-access",
+      client: { deviceType: "bot" },
     });
-    const layerAuth = EnvironmentAuth.layer.pipe(
-      Layer.provide(layerPolicy),
-      Layer.provide(Sqlite.layerMemory),
-      Layer.provideMerge(ServerSecretStore.layer),
-      Layer.provideMerge(ServerEnvironment.layerIdentity),
-      Layer.provide(layerConfig),
-    );
-    const layerSettings = Layer.unwrap(
-      ManagedPolicy.ManagedPolicy.pipe(
-        Effect.map((policy) => ServerSettings.layerTest({}, policy.summary)),
+    const scope = yield* authenticator.authenticate(
+      HttpServerRequest.fromWeb(
+        new Request("http://127.0.0.1:39123/mcp", {
+          headers: { authorization: `Bearer ${client.token}` },
+        }),
       ),
-    ).pipe(Layer.provide(layerPolicy));
-    return Effect.gen(function* () {
-      const auth = yield* EnvironmentAuth.EnvironmentAuth;
-      const authenticator = yield* McpHttpServer.McpClientAuthenticator;
-      const client = yield* auth.issueMcpClientSession({
-        label: "Script",
-        access: "full-access",
-        peerLink: false,
-        client: { deviceType: "bot" },
-      });
-      const scope = yield* authenticator.authenticate(
-        HttpServerRequest.fromWeb(
-          new Request("http://127.0.0.1:39123/mcp", {
-            headers: { authorization: `Bearer ${client.token}` },
+    );
+    expect(scope).toBeDefined();
+    const link = McpInvocationContext.threadLinkFor(scope!, ThreadId.make("thread-1"));
+    expect(link.startsWith("https://server.example.test/")).toBe(false);
+  }).pipe(
+    Effect.provide(
+      McpOAuth.layerMcpClientAuthenticator.pipe(
+        Layer.provideMerge(layerAuth),
+        Layer.provideMerge(layerPolicy),
+        Layer.provideMerge(layerSettings),
+        Layer.provideMerge(
+          Layer.succeed(ServerEnvironment.ServerEnvironment, {
+            getEnvironmentId: Effect.succeed(EnvironmentId.make("environment-1")),
+            getDescriptor: Effect.die("unused"),
           }),
         ),
-      );
-      expect(scope).toBeDefined();
-      const link = McpInvocationContext.threadLinkFor(scope!, ThreadId.make("thread-1"));
-      expect(link.startsWith("https://app.t3.codes/")).toBe(false);
-    }).pipe(
-      Effect.provide(
-        McpOAuth.layerMcpClientAuthenticator.pipe(
-          Layer.provideMerge(layerAuth),
-          Layer.provideMerge(layerPolicy),
-          Layer.provideMerge(layerSettings),
-          Layer.provideMerge(
-            Layer.succeed(ServerEnvironment.ServerEnvironment, {
-              getEnvironmentId: Effect.succeed(EnvironmentId.make("environment-1")),
-              getDescriptor: Effect.die("unused"),
-            }),
-          ),
-          Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-        ),
+        Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       ),
-    );
-  },
-);
+    ),
+  );
+});

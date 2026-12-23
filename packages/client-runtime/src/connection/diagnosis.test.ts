@@ -1,22 +1,13 @@
 import { EnvironmentAuthInvalidError, EnvironmentScopeRequiredError } from "@t3tools/contracts";
-import {
-  RelayEnvironmentEndpointUnavailableError,
-  type RelayProtectedError,
-} from "@t3tools/contracts/relay";
 import { describe, expect, it } from "@effect/vitest";
 
 import { presentConnectionDiagnosis } from "./diagnosis.ts";
-import {
-  mapManagedRelayError,
-  mapRemoteDpopEnvironmentError,
-  mapRemoteEnvironmentError,
-} from "./errors.ts";
+import { mapRemoteDpopEnvironmentError, mapRemoteEnvironmentError } from "./errors.ts";
 import {
   AVAILABLE_CONNECTION_STATE,
   type ConnectionAttemptError,
   type SupervisorConnectionState,
 } from "./model.ts";
-import { ManagedRelayRequestFailedError } from "../relay/managedRelay.ts";
 
 const backoff = (lastFailure: ConnectionAttemptError): SupervisorConnectionState => ({
   ...AVAILABLE_CONNECTION_STATE,
@@ -28,85 +19,10 @@ const backoff = (lastFailure: ConnectionAttemptError): SupervisorConnectionState
   retryAt: Date.UTC(2026, 9, 19, 12, 0, 30),
 });
 
-const fromRelay = (relayError: RelayProtectedError) =>
-  mapManagedRelayError(
-    new ManagedRelayRequestFailedError({
-      action: "connect relay environment",
-      cause: relayError,
-      relayError,
-    }),
-  );
-
-const unavailable = (endpointFailure: "tunnel_down" | "origin_unreachable") =>
-  fromRelay(
-    new RelayEnvironmentEndpointUnavailableError({
-      code: "environment_endpoint_unavailable",
-      reason: "endpoint_request_failed",
-      endpointFailure,
-      endpointStatus: endpointFailure === "tunnel_down" ? 530 : 502,
-      traceId: "trace-1",
-    }),
-  );
-
-const diagnose = (state: SupervisorConnectionState, via: "relay" | "direct" = "relay") =>
+const diagnose = (state: SupervisorConnectionState, via: "direct" = "direct") =>
   presentConnectionDiagnosis({ hostLabel: "Mac mini", state, via });
 
-const results = (state: SupervisorConnectionState, via?: "relay" | "direct") =>
-  diagnose(state, via)?.hops.map((hop) => `${hop.hop}:${hop.result}`);
-
 describe("presentConnectionDiagnosis", () => {
-  it("tells a working tunnel apart from T3 Code not answering", () => {
-    expect(diagnose(backoff(unavailable("origin_unreachable")))?.headline).toBe(
-      "Tunnel works, but T3 Code on Mac mini did not answer",
-    );
-    expect(results(backoff(unavailable("origin_unreachable")), "direct")).toEqual([
-      "device:ok",
-      "relay:ok",
-      "tunnel:ok",
-      "server:failed",
-    ]);
-  });
-
-  it("stops at T3 Connect when this device cannot reach the relay", () => {
-    const failure = mapManagedRelayError(
-      new ManagedRelayRequestFailedError({
-        action: "connect relay environment",
-        transportFailed: true,
-        cause: new TypeError("Failed to fetch"),
-      }),
-    );
-    const state = backoff(failure);
-    expect(diagnose(state)?.headline).toBe("This device can't reach T3 Connect");
-    expect(diagnose(state)?.retryAttempt).toBe(3);
-    expect(
-      diagnose({ ...state, phase: "connecting", attempt: 4, retryAt: null })?.retryAttempt,
-    ).toBe(4);
-    expect(diagnose({ ...state, phase: "offline", retryAt: null })?.retryAttempt).toBeNull();
-    expect(results(state)).toEqual([
-      "device:ok",
-      "relay:failed",
-      "tunnel:unchecked",
-      "server:unchecked",
-    ]);
-  });
-
-  it("uses the relay health check before any connect attempt fails", () => {
-    const diagnosis = presentConnectionDiagnosis({
-      hostLabel: "Mac mini",
-      state: AVAILABLE_CONNECTION_STATE,
-      via: "relay",
-      relayStatus: { status: "offline", endpointFailure: "tunnel_down", endpointStatus: 530 },
-    });
-    expect(diagnosis?.headline).toBe("Mac mini's tunnel is offline");
-    const origin = presentConnectionDiagnosis({
-      hostLabel: "Mac mini",
-      state: AVAILABLE_CONNECTION_STATE,
-      via: "direct",
-      relayStatus: { status: "offline", endpointFailure: "origin_unreachable" },
-    });
-    expect(origin?.hops.map((hop) => hop.hop)).toEqual(["device", "relay", "tunnel", "server"]);
-  });
-
   it("explains expired, revoked, missing, proof-rejected, and forbidden access instead of generic refusal", () => {
     const expired = diagnose(
       {
@@ -168,25 +84,6 @@ describe("presentConnectionDiagnosis", () => {
     expect(missing?.steps.join(" ")).toContain("Authorization header");
     expect(missing?.steps.join(" ")).toContain("pair this device again");
 
-    const missingViaRelay = diagnose(
-      backoff(
-        mapRemoteEnvironmentError(
-          new EnvironmentAuthInvalidError({
-            code: "auth_invalid",
-            reason: "missing_credential",
-            traceId: "trace-missing-relay",
-          }),
-          "relay",
-        ),
-      ),
-      "relay",
-    );
-    expect(missingViaRelay?.headline).toBe(
-      "T3 Code on Mac mini did not receive this device's sign-in",
-    );
-    expect(missingViaRelay?.steps.join(" ")).toContain("sign out of T3 Connect and sign in again");
-    expect(missingViaRelay?.steps.join(" ")).not.toContain("pair");
-
     const proofRejected = diagnose(
       backoff(
         mapRemoteDpopEnvironmentError(
@@ -206,28 +103,6 @@ describe("presentConnectionDiagnosis", () => {
     );
     expect(proofRejected?.steps.join(" ")).not.toContain("expired or was revoked");
     expect(proofRejected?.steps.join(" ")).toContain("pair this device again");
-
-    const proofRejectedViaRelay = diagnose(
-      backoff(
-        mapRemoteDpopEnvironmentError(
-          new EnvironmentAuthInvalidError({
-            code: "auth_invalid",
-            reason: "invalid_credential",
-            dpopFailureReason: "request_mismatch",
-            traceId: "trace-proof-relay",
-          }),
-          "relay",
-        ),
-      ),
-      "relay",
-    );
-    expect(proofRejectedViaRelay?.headline).toBe(
-      "T3 Code on Mac mini rejected this device's sign-in proof",
-    );
-    expect(proofRejectedViaRelay?.steps.join(" ")).toContain(
-      "sign out of T3 Connect and sign in again",
-    );
-    expect(proofRejectedViaRelay?.steps.join(" ")).not.toContain("pair");
 
     const forbidden = diagnose(
       backoff(

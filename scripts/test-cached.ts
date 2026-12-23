@@ -55,7 +55,6 @@ const candidates = values.shard
 const filters = positionals.map((path) => NodePath.relative(root, NodePath.resolve(path)));
 const isSelectable = (file: string) =>
   /\.(?:test|spec|story)\.[cm]?[jt]sx?$/.test(file) &&
-  !file.startsWith(".repos/") &&
   matchesTestPath(file, filters) &&
   NodeFS.existsSync(NodePath.join(root, file));
 if (values.shard) {

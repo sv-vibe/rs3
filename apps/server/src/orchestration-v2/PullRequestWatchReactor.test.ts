@@ -28,7 +28,7 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
@@ -51,7 +51,7 @@ const driver = ProviderDriverKind.make("codex");
 const orchestrationAdapter = {
   instanceId: modelSelection.instanceId,
   driver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("sessions are not used by pull request watch tests"),
 } as ProviderAdapter.ProviderAdapter["Service"];
@@ -117,7 +117,7 @@ const watchedPullRequestDetail = (input: {
   readonly at: string;
 }) =>
   ({
-    provider: SourceControlProviderKind.make("github"),
+    provider: SourceControlProviderKind.make("gitlab"),
     capabilities: {
       diff: true,
       comment: true,
@@ -142,7 +142,7 @@ const watchedPullRequestDetail = (input: {
     number: input.number,
     title: "Watched pull request",
     body: "",
-    url: `https://github.com/pingdotgg/t3code/pull/${input.number}`,
+    url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${input.number}`,
     author: { login: "agent-user", name: null, avatarUrl: null },
     state: "open",
     isDraft: false,
@@ -217,8 +217,8 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         worktreePath: null,
       });
       const key = {
-        tracker: IssueTrackerKind.make("github"),
-        host: "GitHub.com",
+        tracker: IssueTrackerKind.make("gitlab"),
+        host: "GitLab.com",
         scope: "Pingdotgg/T3code",
         key: "42",
       };
@@ -228,7 +228,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         threadId,
         ...key,
         projectId,
-        url: "https://github.com/pingdotgg/t3code/issues/42",
+        url: "https://gitlab.com/pingdotgg/t3code/-/issues/42",
         displayKey: "#42",
         title: "Issue links",
         source: "manual",
@@ -239,10 +239,10 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         commandId: CommandId.make("issue-link-2"),
         threadId,
         ...key,
-        host: "github.com",
+        host: "gitlab.com",
         scope: "pingdotgg/t3code",
         projectId,
-        url: "https://github.com/pingdotgg/t3code/issues/42",
+        url: "https://gitlab.com/pingdotgg/t3code/-/issues/42",
         displayKey: "#42",
         title: "Issue links, renamed",
         source: "agent",
@@ -259,7 +259,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         })),
         [
           {
-            host: "github.com",
+            host: "gitlab.com",
             scope: "Pingdotgg/T3code",
             key: "42",
             source: "manual",
@@ -298,8 +298,8 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
-      const url = "https://github.com/pingdotgg/t3code/pull/7";
+      const key = { host: "gitlab.com", repository: "pingdotgg/t3code", number: 7 };
+      const url = "https://gitlab.com/pingdotgg/t3code/-/merge_requests/7";
       const watchOf = Effect.map(
         orchestrator.getThreadShell(threadId),
         (thread) => thread?.pullRequests?.[0]?.watch,
@@ -419,11 +419,11 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       const watch = {
         type: "thread.pull-request.watch" as const,
         threadId,
-        host: "github.com",
+        host: "gitlab.com",
         repository: "pingdotgg/t3code",
         number: 7,
         watching: true,
-        link: { url: "https://github.com/pingdotgg/t3code/pull/7", source: "agent" as const },
+        link: { url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/7", source: "agent" as const },
       };
       const watched = Effect.map(
         orchestrator.getThreadShell(threadId),
@@ -485,11 +485,11 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         type: "thread.pull-request.watch",
         commandId: CommandId.make("pr-watch-merged-start"),
         threadId,
-        host: "github.com",
+        host: "gitlab.com",
         repository: "pingdotgg/t3code",
         number: 15,
         watching: true,
-        link: { url: "https://github.com/pingdotgg/t3code/pull/15", source: "agent" },
+        link: { url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/15", source: "agent" },
       });
       const observedLanes: Array<readonly [boolean, boolean]> = [];
       const reactor = yield* PullRequestWatchReactor.makeFromSource.pipe(
@@ -578,11 +578,11 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           type: "thread.pull-request.watch",
           commandId: CommandId.make(`pr-watch-told-${id}`),
           threadId,
-          host: "github.com",
+          host: "gitlab.com",
           repository: "pingdotgg/t3code",
           number: 12,
           watching: on,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/12", source: "agent" },
+          link: { url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/12", source: "agent" },
         });
       yield* watch(true, "start");
 
@@ -693,22 +693,22 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           type: "thread.pull-request.watch",
           commandId: CommandId.make(`pr-watch-owed-${initialStatus}-${id}`),
           threadId,
-          host: "github.com",
+          host: "gitlab.com",
           repository: "pingdotgg/t3code",
           number: 12,
           watching: on,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/12", source: "agent" },
+          link: { url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/12", source: "agent" },
         });
       yield* watch(true, "start");
 
       let remainingStatus: "pending" | "action-required" | "success" = initialStatus;
       const approval = initialStatus === "action-required";
-      const runUrl = "https://github.com/pingdotgg/t3code/actions/runs/123";
+      const runUrl = "https://gitlab.com/pingdotgg/t3code/-/pipelines/123";
       const host = Layer.mergeAll(
         NodeServices.layer,
         NodeCrypto.layer,
         layerWatchSource({
-          // GitHub's check rollup can stay unchanged while gated workflows have no jobs.
+          // A check rollup can stay unchanged while gated workflows have no jobs.
           watchFingerprint: () => Effect.succeed({ status: "unchanged", remarks: "" }),
           detail: () =>
             Effect.sync(() => ({
@@ -754,7 +754,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch?.[
           approval ? "awaitingApproval" : "owedChecks"
         ],
-        approval ? [runUrl] : ["test"],
+        ["test"],
       );
       // The fresh reactor reloads the nonempty obligation from the persisted watch.
       const restarted = yield* PullRequestWatchReactor.makeFromSource.pipe(Effect.provide(host));
@@ -778,7 +778,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch?.[
           approval ? "awaitingApproval" : "owedChecks"
         ],
-        approval ? [runUrl] : ["test"],
+        ["test"],
       );
       remainingStatus = "success";
       yield* TestClock.adjust("10 minutes");
@@ -797,7 +797,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
     }),
   );
 
-  it.effect.each(["forgejo", "github"] as const)(
+  it.effect.each(["gitlab", "live-test"] as const)(
     "polls running checks only without a live feed, even with cached PR detail: %s",
     (kind) =>
       Effect.gen(function* () {
@@ -805,7 +805,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
         const threadId = ThreadId.make(`watch-${kind}-checks`);
         const projectId = ProjectId.make(`watch-${kind}-project`);
-        const live = kind === "github";
+        const live = kind === "live-test";
         const at = "2026-10-01T00:00:00.000Z";
         const project = {
           title: "Watched checks",
@@ -829,11 +829,11 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           worktreePath: null,
         });
         const key = {
-          host: live ? "github.com" : "forge.example",
+          host: live ? "live.example" : "gitlab.com",
           repository: "team/repo",
           number: 470,
         };
-        const url = `https://${key.host}/${key.repository}/${live ? "pull" : "pulls"}/${key.number}`;
+        const url = `https://${key.host}/${key.repository}/${live ? "changes" : "-/merge_requests"}/${key.number}`;
         const setWatching = (watching: boolean) =>
           orchestrator.dispatch({
             type: "thread.pull-request.watch",
@@ -867,6 +867,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
             details++;
             return Effect.succeed({
               ...watchedPullRequestDetail({ projectId, number: key.number, at }),
+              provider: SourceControlProviderKind.make(kind),
               url,
               reviewRequestLogins: [],
               checks: checks(),
@@ -967,14 +968,14 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
           branch: null,
           worktreePath: null,
         });
-        const key = { host: "github.com", repository: "pingdotgg/t3code", number: 15 };
+        const key = { host: "gitlab.com", repository: "pingdotgg/t3code", number: 15 };
         yield* orchestrator.dispatch({
           type: "thread.pull-request.watch",
           commandId: CommandId.make("pr-watch-host-event-start"),
           threadId,
           ...key,
           watching: true,
-          link: { url: "https://github.com/pingdotgg/t3code/pull/15", source: "agent" },
+          link: { url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/15", source: "agent" },
         });
 
         let checks: PullRequestDetail["checks"] = [
@@ -1159,8 +1160,8 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         branch: null,
         worktreePath: null,
       });
-      const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
-      const url = "https://github.com/pingdotgg/t3code/pull/7";
+      const key = { host: "gitlab.com", repository: "pingdotgg/t3code", number: 7 };
+      const url = "https://gitlab.com/pingdotgg/t3code/-/merge_requests/7";
       yield* orchestrator.dispatch({
         type: "thread.pull-request.link",
         commandId: CommandId.make(`pr-watch-wake-link-${mode}`),
@@ -1396,14 +1397,14 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       branch: null,
       worktreePath: process.cwd(),
     });
-    const key = { host: "github.com", repository: "pingdotgg/t3code", number: 7 };
+    const key = { host: "gitlab.com", repository: "pingdotgg/t3code", number: 7 };
     yield* orchestrator.dispatch({
       type: "thread.pull-request.watch",
       commandId: CommandId.make(`${threadId}-watch`),
       threadId,
       ...key,
       watching: true,
-      link: { url: "https://github.com/pingdotgg/t3code/pull/7", source: "agent" },
+      link: { url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/7", source: "agent" },
     });
     let watch = (yield* orchestrator.getThreadShell(threadId))?.pullRequests?.[0]?.watch;
     assert.isDefined(watch);

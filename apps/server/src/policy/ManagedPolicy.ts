@@ -28,7 +28,7 @@ import {
 } from "@t3tools/shared/managedPolicyFile";
 
 import { telemetryChannel } from "../config.ts";
-import * as ManagedLimits from "./managedLimits.ts";
+
 import * as ManagedProviders from "./managedProviders.ts";
 import * as ManagedSettings from "./managedSettings.ts";
 
@@ -72,31 +72,17 @@ export const loadedPolicy = Effect.fn("ManagedPolicy.loadedPolicy")(function* (
  */
 export function deniedBy(
   policy: Pick<ManagedPolicy["Service"], "document">,
-  capability: "webhookTasks" | "telemetry" | "previewTunnel" | "worktreeLayoutCommands",
+  capability: "webhookTasks" | "previewTunnel" | "worktreeLayoutCommands",
 ): string | undefined {
   return policy.document?.limits?.[capability] === false ? policy.document.organization : undefined;
 }
-
-/** Links were once a setting; a policy that locked it off still switches them off. */
-const withRetiredLinksSetting = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
-  const retired = document.settings?.linkedEnvironmentsEnabled;
-  if (retired === undefined) return document;
-  const { linkedEnvironmentsEnabled: _retired, ...settings } = document.settings ?? {};
-  return {
-    ...document,
-    settings,
-    ...(retired.locked && retired.value === false
-      ? { limits: { linkedEnvironments: false, ...document.limits } }
-      : {}),
-  };
-};
 
 /** Build the service from a decoded document; fails when the document cannot be enforced. */
 export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
   path: string,
   input: ManagedPolicyDocument | undefined,
 ) {
-  const document = input === undefined ? undefined : withRetiredLinksSetting(input);
+  const document = input;
   if (document === undefined) {
     return ManagedPolicy.of({
       path,
@@ -107,7 +93,8 @@ export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
     });
   }
   const maxRuntimeMode = document.limits?.maxRuntimeMode;
-  const settings = ManagedSettings.makeManagedSettings(document.settings ?? {}, maxRuntimeMode);
+  const { linkedEnvironmentsEnabled: _legacy, ...policySettings } = document.settings ?? {};
+  const settings = ManagedSettings.makeManagedSettings(policySettings, maxRuntimeMode);
   if (settings._tag === "Invalid") {
     return yield* new ManagedPolicyFileError({ path, reason: settings.reason });
   }
@@ -150,23 +137,18 @@ function summarizeLimits(
     maxRuntimeMode,
     clients,
     webhookTasks,
-    telemetry,
     previewTunnel,
     worktreeLayoutCommands,
-    linkedEnvironments,
     providers,
-    updates,
   } = document.limits ?? {};
-  const connect = ManagedLimits.allowsConnect({ document });
+
   return {
     ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
     ...(clients === undefined ? {} : { clients }),
-    ...(connect ? {} : { connect: false }),
+
     ...(webhookTasks === undefined ? {} : { webhookTasks }),
-    ...(telemetry === undefined ? {} : { telemetry }),
     ...(previewTunnel === undefined ? {} : { previewTunnel }),
     ...(worktreeLayoutCommands === undefined ? {} : { worktreeLayoutCommands }),
-    ...(linkedEnvironments === undefined ? {} : { linkedEnvironments }),
     ...(providers?.allowedDrivers === undefined && Object.keys(lockedInstanceFields).length === 0
       ? {}
       : {
@@ -175,14 +157,6 @@ function summarizeLimits(
               ? {}
               : { allowedDrivers: providers.allowedDrivers }),
             ...(Object.keys(lockedInstanceFields).length === 0 ? {} : { lockedInstanceFields }),
-          },
-        }),
-    ...(updates === undefined
-      ? {}
-      : {
-          updates: {
-            mode: updates.mode,
-            ...(updates.allowNightly === undefined ? {} : { allowNightly: updates.allowNightly }),
           },
         }),
   };
@@ -213,7 +187,7 @@ const make = Effect.gen(function* () {
     onNone: () =>
       readManagedPolicy(
         platform,
-        [...ManagedProviders.knownDriverLabels().map(({ driver }) => driver), "grok"],
+        ManagedProviders.knownDriverLabels().map(({ driver }) => driver),
         checkRemote,
       ).pipe(
         Effect.flatMap((found) =>

@@ -310,8 +310,8 @@ it("starts a grouped project's thread on the checkout whose machine has a usable
   scopes.hasRemote = true;
   scopes.remoteProviders = [
     {
-      instanceId: ProviderInstanceId.make("codex"),
-      driver: ProviderDriverKind.make("codex"),
+      instanceId: ProviderInstanceId.make("opencode"),
+      driver: ProviderDriverKind.make("opencode"),
       enabled: true,
       installed: true,
       version: "1.0.0",

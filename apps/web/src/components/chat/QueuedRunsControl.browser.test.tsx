@@ -51,9 +51,9 @@ vi.mock(import("../../state/server"), async (importOriginal) => {
     settings: { providerInstances: {} },
     providers: [
       {
-        instanceId: "codex",
-        driver: "codex",
-        displayName: "Codex",
+        instanceId: "opencode",
+        driver: "opencode",
+        displayName: "OpenCode",
         models: [{ slug: "gpt-6.1", name: "GPT-6.1", isCustom: false, capabilities: {} }],
       },
     ],
@@ -260,7 +260,7 @@ it("shows model mentions in a queued message as chips", async () => {
     queuedRuns: [
       {
         run: { id: RunId.make("run:mention"), userMessageId: "message:mention" },
-        text: "Compare with model:codex/gpt-6.1 next",
+        text: "Compare with model:opencode/gpt-6.1 next",
         attachments: [],
         stopBlocksPromotion: false,
       },
@@ -272,6 +272,6 @@ it("shows model mentions in a queued message as chips", async () => {
     .element(page.getByRole("button", { name: "Model GPT-6.1. Show details" }))
     .toBeVisible();
   await expect
-    .element(page.getByText("model:codex/gpt-6.1", { exact: false }))
+    .element(page.getByText("model:opencode/gpt-6.1", { exact: false }))
     .not.toBeInTheDocument();
 });

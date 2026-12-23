@@ -49,18 +49,18 @@ const project = {
   environmentId,
   workspaceRoot: "/repo",
   repositoryIdentity: {
-    provider: "github",
-    canonicalKey: "github.com/effect-ts/effect",
+    provider: "gitlab",
+    canonicalKey: "gitlab.com/effect-ts/effect",
     displayName: "Effect-TS/effect",
     locator: {
       source: "git-remote",
       remoteName: "origin",
-      remoteUrl: "https://github.com/Effect-TS/effect.git",
+      remoteUrl: "https://gitlab.com/Effect-TS/effect.git",
     },
   },
 };
-const commitUrl = `https://github.com/Effect-TS/effect/commit/${"a".repeat(40)}?plain=1#diff-original`;
-const pullRequestUrl = "https://github.com/Effect-TS/effect/pull/86";
+const commitUrl = `https://gitlab.com/Effect-TS/effect/commit/${"a".repeat(40)}?plain=1#diff-original`;
+const pullRequestUrl = "https://gitlab.com/Effect-TS/effect/-/merge_requests/86";
 
 function CommitLink({
   url = commitUrl,

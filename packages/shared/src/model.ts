@@ -1,6 +1,5 @@
 import {
   type CustomModelSetting,
-  MODEL_SLUG_ALIASES_BY_PROVIDER,
   ModelCapabilities,
   type ModelSelection,
   ProviderDriverKind,
@@ -11,8 +10,6 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { copySorted } from "./Array.ts";
-
-const DEFAULT_PROVIDER_DRIVER_KIND = ProviderDriverKind.make("codex");
 
 export function modelSelectionCommandType(
   currentInstanceId: ProviderInstanceId,
@@ -126,7 +123,7 @@ export function draftModelPickMatchesThread(pick: ModelSelection, thread: ModelS
   return modelSelectionsEqual(withoutFastModeOff(pick), withoutFastModeOff(thread));
 }
 
-/** Cursor ACP can default Fast to true; T3 requires a user selection. */
+/** A provider can default Fast to true; T3 requires a user selection. */
 export function withImplicitFastModeDefault(
   caps: ModelCapabilities,
   modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined,
@@ -376,12 +373,8 @@ export function buildExplicitProviderOptionSelectionsFromDescriptors(
   return normalized && normalized.length > 0 ? normalized : undefined;
 }
 
-export function isClaudeUltrathinkPrompt(text: string | null | undefined): boolean {
+export function isUltrathinkPrompt(text: string | null | undefined): boolean {
   return typeof text === "string" && /\bultrathink\b/i.test(text);
-}
-
-export function codexModelFamily(slug: string): string {
-  return slug.startsWith("openai.gpt-") ? slug.slice("openai.".length) : slug;
 }
 
 export function formatModelSlugName(slug: string): string {
@@ -402,22 +395,6 @@ export function formatModelSlugName(slug: string): string {
       .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
       .join(" ")
   );
-}
-
-export function normalizeModelSlug(
-  model: string | null | undefined,
-  provider: ProviderDriverKind = DEFAULT_PROVIDER_DRIVER_KIND,
-): string | null {
-  const trimmed = normalizeCustomModelSlug(model);
-  if (!trimmed) {
-    return null;
-  }
-
-  const aliases = MODEL_SLUG_ALIASES_BY_PROVIDER[provider] ?? {};
-  const aliased = Object.prototype.hasOwnProperty.call(aliases, trimmed)
-    ? aliases[trimmed]
-    : undefined;
-  return typeof aliased === "string" ? aliased : trimmed;
 }
 
 /** Custom model identifiers are provider-owned, so only trim them; never expand aliases. */
@@ -483,7 +460,7 @@ export function toCustomModelSetting(entry: CustomModelDefinition): CustomModelS
 }
 
 export function resolveSelectableModel(
-  provider: ProviderDriverKind,
+  _provider: ProviderDriverKind,
   value: string | null | undefined,
   options: ReadonlyArray<SelectableModelOption>,
 ): string | null {
@@ -509,17 +486,7 @@ export function resolveSelectableModel(
   const byAlias = options.find((option) =>
     option.aliases?.some((alias) => alias.toLowerCase() === trimmed.toLowerCase()),
   );
-  if (byAlias) {
-    return byAlias.slug;
-  }
-
-  const normalized = normalizeModelSlug(trimmed, provider);
-  if (!normalized) {
-    return null;
-  }
-
-  const resolved = options.find((option) => option.slug === normalized);
-  return resolved ? resolved.slug : null;
+  return byAlias?.slug ?? null;
 }
 
 function trimOrNull<T extends string>(value: T | null | undefined): T | null {
@@ -547,48 +514,13 @@ export function createModelSelection(
   return selections.length > 0 ? { ...base, options: selections } : base;
 }
 
-// A queued turn keeps its other explicit choices even if the catalog changed while offline.
-export function normalizeQueuedCodexEffort(
-  selection: ModelSelection,
-  capabilities: ModelCapabilities | null | undefined,
-): ModelSelection {
-  const effort = getModelSelectionStringOptionValue(selection, "reasoningEffort");
-  if (!capabilities || !effort || !selection.options) return selection;
-  const descriptor = capabilities.optionDescriptors?.find(({ id }) => id === "reasoningEffort");
-  const value =
-    descriptor?.type === "select" ? resolveDescriptorChoiceValue(descriptor, effort) : undefined;
-  if (value === effort) return selection;
-  const options = selection.options.filter(({ id }) => id !== "reasoningEffort");
-  if (value) options.push({ id: "reasoningEffort", value });
-  return createModelSelection(selection.instanceId, selection.model, options);
-}
-
 export function normalizeSelectionOptions(
   selection: ModelSelection,
-  driver: string | undefined,
+  _driver: string | undefined,
   capabilities: ModelCapabilities | null | undefined,
 ): ModelSelection {
-  if (!capabilities || !selection.options?.length || driver === "antigravity") return selection;
-  let selections = selection.options;
-  if (driver === "codex") {
-    const saved = getModelSelectionStringOptionValue(selection, "serviceTier");
-    const tier = capabilities.optionDescriptors?.find(({ id }) => id === "serviceTier");
-    const wantsFast =
-      saved === "fast" ||
-      saved === "priority" ||
-      (saved === undefined && getModelSelectionBooleanOptionValue(selection, "fastMode"));
-    if (wantsFast && tier?.type === "select" && !tier.options.some(({ id }) => id === saved)) {
-      const fast =
-        tier.options.find(({ id }) => id === "fast" || id === "priority") ??
-        tier.options.find(({ label }) => label === "Fast");
-      if (fast) {
-        selections = [
-          ...selections.filter(({ id }) => id !== "serviceTier"),
-          { id: "serviceTier", value: fast.id },
-        ];
-      }
-    }
-  }
+  if (!capabilities || !selection.options?.length) return selection;
+  const selections = selection.options;
   const options = buildExplicitProviderOptionSelectionsFromDescriptors(
     getProviderOptionDescriptors({ caps: capabilities, selections }),
     selections,
@@ -637,12 +569,9 @@ export function trimMessageText(text: string): string {
   return trimmed.includes("\n") && !SLASH_COMMAND_PATTERN.test(body) ? trimmed : body;
 }
 
-export function applyClaudePromptEffortPrefix(
-  text: string,
-  effort: string | null | undefined,
-): string {
+export function applyPromptEffortPrefix(text: string, effort: string | null | undefined): string {
   const trimmed = trimMessageText(text);
-  // Prefixing slash commands prevents Claude invocation.
+  // Prefixing slash commands prevents their invocation.
   if (!trimmed || effort !== "ultrathink" || SLASH_COMMAND_PATTERN.test(trimmed)) {
     return trimmed;
   }

@@ -1,7 +1,6 @@
 import { type TimestampFormat } from "@t3tools/contracts/settings";
-import { mSource, getLocale, msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { DEFAULT_LOCALE } from "./i18n/locales";
 import type { MessageResolver } from "./i18n/messages";
 
 function getTimestampFormatOptions(
@@ -120,23 +119,7 @@ export function parseTimestampDate(isoDate: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-// English keeps its ordinal day-before-month form; other UI languages use their own long date.
 const monthNameFormatter = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
-const longDateFormatterCache = new Map<string, Intl.DateTimeFormat>();
-
-function getLongDateFormatter(locale: string): Intl.DateTimeFormat {
-  let formatter = longDateFormatterCache.get(locale);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat(locale, {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-    longDateFormatterCache.set(locale, formatter);
-  }
-  return formatter;
-}
 
 function ordinalSuffix(day: number): string {
   const lastTwo = day % 100;
@@ -156,18 +139,10 @@ function ordinalSuffix(day: number): string {
 export function formatChatTimestampTooltip(
   isoDate: string,
   timestampFormat: TimestampFormat,
-  resolve: MessageResolver = mSource,
 ): string {
   const date = parseTimestampDate(isoDate);
   if (!date) return "";
   const time = formatTime(date, timestampFormat);
-  const locale = getLocale();
-  if (locale !== DEFAULT_LOCALE) {
-    const longDate = getLongDateFormatter(locale).format(wallClockAsUtc(date));
-    return resolve(
-      msg({ context: "message time, then its date" })`${{ time }}, ${{ date: longDate }}`,
-    );
-  }
   const day = date.getDate();
   const month = monthNameFormatter.format(wallClockAsUtc(date));
   const year = date.getFullYear();

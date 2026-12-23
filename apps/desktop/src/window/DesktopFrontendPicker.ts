@@ -1,4 +1,4 @@
-import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
+import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
 import * as Option from "effect/Option";
@@ -61,11 +61,11 @@ export const pickCustomFrontend = Effect.fn("desktop.menu.pickCustomFrontend")(f
       if (!changed && (known || local)) return true;
 
       const details = [candidate.server];
-      if (url.protocol === "http:" && !local && !isTailnetHost(url.hostname)) {
+      if (url.protocol === "http:" && !local) {
         details.push(
           m(
             msg(
-              "Plain HTTP can expose your code and hot reload traffic. Use HTTPS or Tailscale on shared networks.",
+              "Plain HTTP can expose your code and hot reload traffic. Use HTTPS on shared networks.",
             ),
           ),
         );

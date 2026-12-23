@@ -36,8 +36,8 @@ const thread = (id: string) => ({
   id,
   projectId: "project-1",
   title: id,
-  providerInstanceId: "codex",
-  modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+  providerInstanceId: "opencode",
+  modelSelection: { instanceId: "opencode", model: "gpt-5.4" },
   runtimeMode: "full-access",
   interactionMode: "default",
   createdBy: "user",
@@ -107,7 +107,7 @@ layer("064_CanonicalizeThreadPullRequestLinks", (it) => {
             thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
             created_at, updated_at, payload_json
           ) VALUES (
-            ${fixture.id}, 'project-1', ${fixture.title}, 'codex', 'full-access', 'default',
+            ${fixture.id}, 'project-1', ${fixture.title}, 'opencode', 'full-access', 'default',
             ${updatedAt}, ${updatedAt}, ${payload}
           )
         `;
@@ -135,7 +135,7 @@ layer("064_CanonicalizeThreadPullRequestLinks", (it) => {
           thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
           created_at, updated_at, payload_json
         ) VALUES (
-          'damaged', 'project-1', 'damaged', 'codex', 'full-access', 'default',
+          'damaged', 'project-1', 'damaged', 'opencode', 'full-access', 'default',
           ${updatedAt}, ${updatedAt}, ''
         )
       `;

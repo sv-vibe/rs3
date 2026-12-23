@@ -5,7 +5,6 @@ import { SourceControlProviderKind } from "@t3tools/contracts";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import { fakeSourceControlDriverInstance } from "@t3tools/source-control-testing/fakeSourceControlDriver";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -22,7 +21,6 @@ const layerTest = Layer.mergeAll(
   NodeCrypto.layer,
   TestSourceControlHost.layer(),
   SourceControlRateLimit.layer,
-  FeatureFlags.layerTest(),
 );
 
 function setup() {
@@ -46,7 +44,6 @@ function setup() {
     failing,
     loaders: {
       ...BuiltInDrivers.DriverLoaders.defaultValue(),
-      github: async () => ({ driver: { make: makeDriver("github") } }),
       gitlab: async () => ({ driver: { make: makeDriver("gitlab") } }),
     },
   };
@@ -71,19 +68,17 @@ it.effect(
       assert.deepStrictEqual(built, []);
       failing.add("gitlab");
       assert.isTrue(Exit.hasDies(yield* Effect.exit(drivers.get(kind("gitlab")))));
-      const gitlab = yield* drivers.get(kind("gitlab"));
       const [first, second] = yield* Effect.all(
-        [drivers.get(kind("github")), drivers.get(kind("github"))],
+        [drivers.get(kind("gitlab")), drivers.get(kind("gitlab"))],
         { concurrency: "unbounded" },
       );
       assert.ok(first);
-      assert.ok(gitlab);
       assert.strictEqual(first, second);
-      assert.deepStrictEqual(built, ["gitlab", "github"]);
-      assert.deepStrictEqual(drivers.loaded(), [first, gitlab]);
+      assert.deepStrictEqual(built, ["gitlab"]);
+      assert.deepStrictEqual(drivers.loaded(), [first]);
       assert.deepStrictEqual(closed, []);
       yield* Scope.close(scope, Exit.void);
-      assert.deepStrictEqual(closed.sort(), ["github", "gitlab"]);
+      assert.deepStrictEqual(closed.sort(), ["gitlab"]);
     }).pipe(Effect.provide(layerTest));
   },
 );

@@ -1,4 +1,3 @@
-import { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";
 import { trimMessageText } from "./model.ts";
 import { parseUrl } from "./url.ts";
 
@@ -82,8 +81,8 @@ export function sanitizeLinkedPrompt(raw: string): LinkedPrompt {
   return { text: trimMessageText(text), hiddenCharacters };
 }
 
-// `owner/name` and `owner/name/123` (or `#123`) are short for GitHub.
-const SHORT_FORM_HOST = "github.com";
+// `owner/name` and `owner/name/123` (or `#123`) are short for GitLab.
+const SHORT_FORM_HOST = "gitlab.com";
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,37}[A-Za-z0-9-])?$/;
 const NAME = /^[A-Za-z0-9._-]{1,100}$/;
 
@@ -94,7 +93,7 @@ function shortFormRepositoryUrl(owner: string, name: string): string | null {
     : null;
 }
 
-/** How a link names its repository to the person opening it: the host too, unless GitHub. */
+/** How a link names its repository to the person opening it: the host too, unless GitLab. */
 export function promptLinkRepositoryName(repository: PromptLinkRepository): string {
   return repository.host === SHORT_FORM_HOST
     ? repository.path
@@ -121,7 +120,7 @@ function readPullRequest(
   const repositoryUrl = shortFormRepositoryUrl(short[1], short[2]);
   return repositoryUrl === null
     ? null
-    : sourceControl.pullRequest(`${repositoryUrl}/pull/${short[3]}`);
+    : sourceControl.pullRequest(`${repositoryUrl}/-/merge_requests/${short[3]}`);
 }
 
 export type PromptLinkError =
@@ -219,7 +218,10 @@ export function buildNewThreadLink(input: {
   readonly model?: string | null;
   readonly origin?: string;
 }): string {
-  const url = new URL("/new", input.origin ?? DEFAULT_HOSTED_APP_URL);
+  const url =
+    input.origin && /^https?:/.test(input.origin)
+      ? new URL("/new", input.origin)
+      : new URL("t3code://new");
   url.searchParams.set("prompt", input.prompt);
   if (input.repository) {
     const { host, path, url: repositoryUrl } = input.repository;
@@ -233,10 +235,7 @@ export function buildNewThreadLink(input: {
 const APP_SCHEME = /^t3code(?:-[a-z]+)?:$/;
 const THREAD_PATH = /^\/([^/]+)\/([^/]+)\/?$/;
 
-export function promptLinkAppPath(
-  value: string,
-  hostedAppUrl: string = DEFAULT_HOSTED_APP_URL,
-): string | null {
+export function promptLinkAppPath(value: string, hostedAppUrl?: string): string | null {
   const url = parseUrl(value);
   if (!url) return null;
   if (APP_SCHEME.test(url.protocol)) {
@@ -246,7 +245,8 @@ export function promptLinkAppPath(
     const thread = url.host === "threads" ? THREAD_PATH.exec(url.pathname) : null;
     return thread ? `/${thread[1]}/${thread[2]}${url.search}` : null;
   }
-  if (url.origin !== parseUrl(hostedAppUrl)?.origin) return null;
+  if (!hostedAppUrl || url.origin === "null" || url.origin !== parseUrl(hostedAppUrl)?.origin)
+    return null;
   if (url.pathname === "/new" || url.pathname === "/new/") return `/new${url.search}`;
   // The web app's own thread route is a link only with a prompt, so reloading a tab never asks.
   const thread = url.pathname.startsWith("/threads/")

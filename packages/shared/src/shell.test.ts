@@ -689,8 +689,8 @@ effectIt.layer(NodeServices.layer)("resolveSpawnCommand", (it) => {
   it.effect("resolves against the effective environment when extending host env", () =>
     Effect.gen(function* () {
       let resolvedEnvironment: NodeJS.ProcessEnv | undefined;
-      yield* resolveSpawnCommand("codex", ["app-server"], {
-        env: { CODEX_HOME: "C:\\Users\\tester\\.codex" },
+      yield* resolveSpawnCommand("opencode", ["app-server"], {
+        env: { OPENCODE_HOME: "C:\\Users\\tester\\.opencode" },
         extendEnv: true,
       }).pipe(
         Effect.provideService(HostProcess.Platform, "win32"),
@@ -701,14 +701,14 @@ effectIt.layer(NodeServices.layer)("resolveSpawnCommand", (it) => {
         }),
         Effect.provideService(SpawnExecutableResolution, (_command, _platform, env) => {
           resolvedEnvironment = env;
-          return "C:\\Users\\tester\\AppData\\Roaming\\npm\\codex.cmd";
+          return "C:\\Users\\tester\\AppData\\Roaming\\npm\\opencode.cmd";
         }),
       );
 
       expect(resolvedEnvironment).toEqual({
         PATH: "C:\\Users\\tester\\AppData\\Roaming\\npm",
         PATHEXT: ".COM;.EXE;.BAT;.CMD",
-        CODEX_HOME: "C:\\Users\\tester\\.codex",
+        OPENCODE_HOME: "C:\\Users\\tester\\.opencode",
       });
     }),
   );

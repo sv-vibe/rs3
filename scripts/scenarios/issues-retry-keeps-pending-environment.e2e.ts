@@ -26,14 +26,14 @@ test(
           releaseSlowIssuesRead: release,
         });
         const date = "2026-10-01T00:00:00.000Z";
-        const tracker = "github" as IssueListResult["trackers"][number]["tracker"];
+        const tracker = "gitlab" as IssueListResult["trackers"][number]["tracker"];
         const list = (title: string, remote: boolean): IssueListResult => {
           const key = remote ? "2" : "1";
           return {
             entries: [
               {
                 tracker,
-                host: "github.com",
+                host: "gitlab.com",
                 scope: "example/demo",
                 key,
                 displayKey: "#" + key,
@@ -42,7 +42,7 @@ test(
                   ? "remote-demo"
                   : "demo") as IssueListResult["entries"][number]["projectId"],
                 projectTitle: remote ? "remote-demo" : "demo",
-                url: "https://github.com/example/demo/issues/" + key,
+                url: "https://gitlab.com/example/demo/-/issues/" + key,
                 author: null,
                 state: { category: "open", name: "Open" },
                 createdAt: date,
@@ -59,7 +59,7 @@ test(
             trackers: [
               {
                 tracker,
-                host: "github.com",
+                host: "gitlab.com",
                 projectCount: 1,
                 capabilities: null,
                 configured: true,

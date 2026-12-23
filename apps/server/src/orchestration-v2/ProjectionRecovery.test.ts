@@ -45,7 +45,7 @@ import * as EventStore from "./EventStore.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderRuntimeRecovery from "./ProviderRuntimeRecoveryService.ts";
 import { restartContinuationRun } from "./RestartContinuation.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 
 const layerTest = Layer.mergeAll(
   ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest)),
@@ -67,9 +67,9 @@ const layerRecoveryTest = ProviderRuntimeRecovery.layer.pipe(
   Layer.provide(ServerSettings.layerTest()),
   Layer.provide(NodeCrypto.layerSecureRandom),
 );
-const providerInstanceId = ProviderInstanceId.make("codex");
+const providerInstanceId = ProviderInstanceId.make("opencode");
 const modelSelection = { instanceId: providerInstanceId, model: "gpt-5.4" };
-const driver = ProviderDriverKind.make("codex");
+const driver = ProviderDriverKind.make("opencode");
 
 const createThread = Effect.fn(function* (
   name: string,
@@ -249,7 +249,7 @@ it.effect.each(["startup", "shutdown"] as const)(
           status: "ready",
           cwd: "/workspace",
           model: modelSelection.model,
-          capabilities: CodexProviderCapabilities,
+          capabilities: TestProviderCapabilities,
           createdAt: now,
           updatedAt: now,
           lastError: null,
@@ -673,7 +673,7 @@ it.effect("includes shared sessions and provider-owned background rosters in rec
           status: "ready",
           cwd: "/workspace",
           model: modelSelection.model,
-          capabilities: CodexProviderCapabilities,
+          capabilities: TestProviderCapabilities,
           createdAt: now,
           updatedAt: now,
           lastError: null,
@@ -754,7 +754,7 @@ it.effect("includes shared sessions and provider-owned background rosters in rec
         status: "stopped",
         cwd: "/workspace",
         model: modelSelection.model,
-        capabilities: CodexProviderCapabilities,
+        capabilities: TestProviderCapabilities,
         createdAt: now,
         updatedAt: now,
         lastError: null,
@@ -834,6 +834,48 @@ it.effect("includes shared sessions and provider-owned background rosters in rec
     assert.deepEqual(
       new Set(yield* projections.getUnreadableThreadIds()),
       new Set([...idleShared, sharedWork]),
+    );
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("opens saved history when the original driver is no longer installed", () =>
+  Effect.gen(function* () {
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const instanceId = ProviderInstanceId.make("codex");
+    const selection = { instanceId, model: "gpt-5.4" };
+    const threadId = yield* createThread("removed-driver", {
+      providerInstanceId: instanceId,
+      modelSelection: selection,
+    });
+    const runId = yield* createRun(threadId, "completed", { modelSelection: selection });
+    const now = yield* DateTime.now;
+    yield* projections.apply({
+      id: EventId.make("event:saved-reply"),
+      type: "message.updated",
+      threadId,
+      runId,
+      occurredAt: now,
+      payload: {
+        id: MessageId.make("message:saved-reply"),
+        threadId,
+        runId,
+        nodeId: null,
+        role: "assistant",
+        text: "Saved reply",
+        attachments: [],
+        streaming: false,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: "agent",
+        creationSource: "provider",
+      },
+    });
+    const saved = yield* projections.getThread(threadId);
+    assert.deepEqual(saved.modelSelection, selection);
+    const history = yield* projections.getThreadRecords(threadId, ["messages"]);
+    assert.deepEqual(
+      history.messages.map((message) => message.text),
+      ["Saved reply"],
     );
   }).pipe(Effect.provide(layerTest)),
 );
@@ -1035,7 +1077,7 @@ it.effect("bounds runtime provider-thread reads by ownership and preserves recov
             INSERT INTO orchestration_v2_projection_subagents
               (subagent_id, thread_id, parent_node_id, provider, provider_thread_id,
                origin, status, updated_at, payload_json)
-            VALUES (${`${id}:${suffix}`}, ${threadId}, ${ownerNodeId}, 'codex', ${id},
+            VALUES (${`${id}:${suffix}`}, ${threadId}, ${ownerNodeId}, 'opencode', ${id},
               'provider_native', 'completed', '', '{}')
           `;
         }
@@ -1126,7 +1168,7 @@ it.effect.each([
         status: "ready",
         cwd: "/workspace",
         model: modelSelection.model,
-        capabilities: CodexProviderCapabilities,
+        capabilities: TestProviderCapabilities,
         createdAt: now,
         updatedAt: now,
         lastError: null,
@@ -1210,7 +1252,7 @@ it.effect("wakes a settled run whose native subagent ran on its own provider thr
           status: "ready",
           cwd: "/workspace",
           model: modelSelection.model,
-          capabilities: CodexProviderCapabilities,
+          capabilities: TestProviderCapabilities,
           createdAt: now,
           updatedAt: now,
           lastError: null,
@@ -1312,7 +1354,7 @@ it.effect("wakes a settled run whose native subagent ran on its own provider thr
       {
         kind: "subagent",
         label: "audit (id agent-thread)",
-        id: "resume:codex:agent-thread",
+        id: "resume:opencode:agent-thread",
         runId: settledRun,
       },
     ]);
@@ -1421,7 +1463,7 @@ it.effect("startup ends the provider turn of a native child root it cancels", ()
 const adapter = {
   instanceId: providerInstanceId,
   driver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("This test never reaches a provider"),
 } as ProviderAdapter.ProviderAdapter["Service"];
@@ -1699,7 +1741,7 @@ it.effect("a parent resumes its cut turn before it gets a delegated result after
             status: "ready",
             cwd: "/repo",
             model: modelSelection.model,
-            capabilities: CodexProviderCapabilities,
+            capabilities: TestProviderCapabilities,
             createdAt: now,
             updatedAt: now,
             lastError: null,

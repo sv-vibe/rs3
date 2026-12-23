@@ -43,7 +43,7 @@ it.effect("stores only a token hash, resolves the bearer token, and revokes by t
     const threadId = ThreadId.make("thread-1");
     const issued = yield* registry.issue({
       threadId,
-      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("opencode"),
       capabilities: new Set(["background-wait"]),
     });
     expect(issued.config.endpoint).toBe("http://127.0.0.1:43123/mcp");
@@ -68,12 +68,12 @@ it.effect("grants the thread toolkits to every session and adds what the caller 
     const registry = yield* makeRegistry(() => 1_000);
     const plain = yield* registry.issue({
       threadId: ThreadId.make("thread-plain"),
-      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("opencode"),
       capabilities: new Set(),
     });
     const withWait = yield* registry.issue({
       threadId: ThreadId.make("thread-wait"),
-      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("opencode"),
       capabilities: new Set(["background-wait"]),
     });
     const capabilitiesOf = (issued: typeof plain) =>
@@ -102,7 +102,7 @@ it.effect("builds MCP endpoints from the bound server host", () =>
       const registry = yield* makeRegistry(() => 1_000, makeFakeHttpServer(hostname));
       const issued = yield* registry.issue({
         threadId: ThreadId.make(`thread-${hostname}`),
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
         capabilities: new Set(["background-wait"]),
       });
       expect(issued.config.endpoint).toBe(expectedEndpoint);
@@ -137,7 +137,7 @@ it.effect("a backward wall clock step neither extends nor revives credentials", 
       registry
         .issue({
           threadId: ThreadId.make(threadId),
-          providerInstanceId: ProviderInstanceId.make("codex"),
+          providerInstanceId: ProviderInstanceId.make("opencode"),
           capabilities: new Set(["background-wait"]),
         })
         .pipe(Effect.map((issued) => issued.config.authorizationHeader.replace(/^Bearer\s+/, "")));
@@ -165,7 +165,7 @@ it.effect("does not keep credentials of other threads alive", () =>
     const registry = yield* makeRegistry(() => timestamp);
     const issued = yield* registry.issue({
       threadId: ThreadId.make("thread-4"),
-      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("opencode"),
       capabilities: new Set(["background-wait"]),
     });
     const token = issued.config.authorizationHeader.replace(/^Bearer\s+/, "");
@@ -197,7 +197,7 @@ it.effect("only a trusted touch restores an expired token with its original scop
     const otherThreadId = ThreadId.make("thread-active");
     const other = yield* registry.issue({
       threadId: otherThreadId,
-      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("opencode"),
       capabilities: new Set(),
     });
     yield* registry.touch(otherThreadId);
@@ -224,7 +224,7 @@ it.effect.each(["provider-session", "thread", "all"] as const)(
       const threadId = ThreadId.make("thread-revoked");
       const issued = yield* registry.issue({
         threadId,
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
         capabilities: new Set(["background-wait"]),
       });
       const token = issued.config.authorizationHeader.replace(/^Bearer\s+/, "");

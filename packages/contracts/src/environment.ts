@@ -19,8 +19,6 @@ export const ORCHESTRATION_PROTOCOL_HEADER = "x-t3-orchestration-protocol";
 
 /** Wire shapes a client understands, comma-separated; a client that omits one gets the older shape. */
 export const CLIENT_CAPABILITIES_QUERY_PARAM = "clientCapabilities";
-/** Secret fields may hold a secret provider reference instead of a string. */
-export const SETTINGS_SECRET_REFERENCES_CAPABILITY = "settingsSecretReferences";
 /** Usage limit sources may be of kind "http", not only "cliproxy". */
 export const HTTP_USAGE_LIMIT_SOURCES_CAPABILITY = "httpUsageLimitSources";
 
@@ -66,31 +64,6 @@ export const WorktreeSubmodules = Schema.Literals(["recursive", "top-level", "no
 export type WorktreeSubmodules = typeof WorktreeSubmodules.Type;
 export type ExecutionEnvironmentPlatform = typeof ExecutionEnvironmentPlatform.Type;
 
-export const ServerSelfUpdateMethod = Schema.Literals(["boot-service", "respawn", "desktop-app"]);
-export type ServerSelfUpdateMethod = typeof ServerSelfUpdateMethod.Type;
-
-// Not trimmed: a path that differs from the installed one would update the wrong home.
-const InstalledPath = Schema.String.check(Schema.isNonEmpty());
-
-export const ServerInstallation = Schema.Union([
-  Schema.Struct({ kind: Schema.Literals(["npx", "pnpm-dlx", "bunx"]) }),
-  Schema.Struct({ kind: Schema.Literal("npm-global"), prefix: TrimmedNonEmptyString }),
-  // A launcher (script, or a legacy symlink) into a downloaded runtime, as the install script and `t3 update` leave.
-  Schema.Struct({
-    kind: Schema.Literal("t3-launcher"),
-    launcher: InstalledPath,
-    baseDir: InstalledPath,
-  }),
-]);
-export type ServerInstallation = typeof ServerInstallation.Type;
-
-export const ServerSelfUpdateCapability = Schema.Literals([
-  "boot-service",
-  "respawn",
-  "desktop-managed",
-]);
-export type ServerSelfUpdateCapability = typeof ServerSelfUpdateCapability.Type;
-
 export const ExecutionEnvironmentCapabilities = Schema.Struct({
   repositoryIdentity: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   connectionProbe: Schema.optionalKey(Schema.Boolean),
@@ -103,8 +76,6 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   fileAttachments: Schema.optionalKey(
     Schema.Struct({
       maxUploadBytes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
-      /** The server sees this socket's peer at a Tailscale address, with no proxy between. */
-      tailscalePeer: Schema.optionalKey(Schema.Literal(true)),
     }),
   ),
   pullRequests: Schema.optionalKey(Schema.Boolean),
@@ -128,8 +99,6 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   /** Settings patches take `{ update }` text generator entries; older servers reject them. */
   textGeneratorUpdates: Schema.optionalKey(Schema.Boolean),
   agentMcpServerUpdates: Schema.optionalKey(Schema.Boolean),
-  /** Serves `server.checkSecretSource`; hide the secret check where it is absent. */
-  secretSourceCheck: Schema.optionalKey(Schema.Boolean),
   projectWorktreeCleanup: Schema.optionalKey(Schema.Boolean),
   settledWorktreeCleanup: Schema.optionalKey(Schema.Boolean),
   worktreesDirectory: Schema.optionalKey(Schema.Boolean),
@@ -150,9 +119,6 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   usageLimitSources: Schema.optionalKey(Schema.Boolean),
   /** Honors `workspaceSnapshotsOnDemand`; older servers send every snapshot and drop them in the stream. */
   providerWorkspaceSnapshotsOnDemand: Schema.optionalKey(Schema.Boolean),
-  /** Honors `modelCatalogOnly`; older servers drop the field and probe every provider. */
-  modelCatalogRefresh: Schema.optionalKey(Schema.Boolean),
-  usagePriceOverrides: Schema.optionalKey(Schema.Boolean),
   usageModelAliases: Schema.optionalKey(Schema.Boolean),
   threadPinning: Schema.optionalKey(Schema.Boolean),
   threadPinReorder: Schema.optionalKey(Schema.Boolean),
@@ -171,16 +137,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   threadPullRequests: Schema.optionalKey(Schema.Boolean),
   threadPullRequestWatch: Schema.optionalKey(Schema.Boolean),
   pullRequestStackActions: Schema.optionalKey(Schema.Boolean),
-  serverSelfUpdate: Schema.optionalKey(ServerSelfUpdateCapability),
-  /** Server answers server.getNpmRelease using its configured npm registry. */
-  npmReleaseLookup: Schema.optionalKey(Schema.Boolean),
-  /** Manual commands must update this install, not the host's default global prefix. */
-  serverInstallation: ForwardCompatibleOptional(ServerInstallation),
-  serverSelfUpdateProgress: Schema.optionalKey(Schema.Boolean),
-  serverUpdateStaging: Schema.optionalKey(Schema.Boolean),
-  serverUpdateThreadContinuation: Schema.optionalKey(Schema.Boolean),
   /** Only explicit false skips Live Activity seeding; older servers may still publish. */
-  agentActivityPublishing: Schema.optionalKey(Schema.Boolean),
+
   projectCloneTracking: Schema.optionalKey(Schema.Boolean),
   /** Server keeps `pinned` and `archived` from project.update. Older servers drop them. */
   projectOrganization: Schema.optionalKey(Schema.Boolean),
@@ -194,48 +152,18 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   environmentIcon: Schema.optionalKey(Schema.Boolean),
   /** Settings accept `environmentName`, and the descriptor's label follows it live. */
   environmentName: Schema.optionalKey(Schema.Boolean),
-  desktopAppUpdate: Schema.optionalKey(Schema.Boolean),
-  /** The desktop app switches update tracks when a server update request names one. */
-  desktopAppChannelSwitch: Schema.optionalKey(Schema.Boolean),
   /** Subscribe to command output only when advertised; older servers never send it. */
   commandOutputStreaming: Schema.optionalKey(Schema.Boolean),
-  /** Server links to other environments (`PeerLink`) and its agents can work
-      in them. Absent on servers from before linking, which clients must not
-      offer linking for. */
-  peerLinks: Schema.optionalKey(Schema.Boolean),
-  /** Thread shells carry `handoffBlocked`. Older servers hide held runs from the shell and never
-      send it, so its absence there does not mean a move would be accepted. */
-  threadHandoffBlocked: Schema.optionalKey(Schema.Boolean),
   /** Server has the Thread groups beta and its `threadGroupsEnabled` setting. */
   threadGroups: Schema.optionalKey(Schema.Boolean),
-  /** Server's `/mcp` narrows an OAuth client's modes from `T3-Mode-Limit`, so
-      a linked environment's calls keep its agent's limits. Another environment
-      links to this one only when it is set. */
-  mcpModeLimitHeader: Schema.optionalKey(Schema.Boolean),
-  /** Work a linked environment starts here stays within its link
-      (`linkOrigin`). Another environment links to this one only when it is
-      set, since without it that work could change the user's own threads. */
-  linkFence: Schema.optionalKey(Schema.Boolean),
-  /** Serves a thread's stream, history pages and item detail to a link's session
-      (`PEER_LINK_THREAD_STREAM_ROUTE`), so a client of the linking environment can read it. */
-  linkThreadStream: Schema.optionalKey(Schema.Boolean),
-  /** A full-access link can ask this server for a one-time pairing credential for a client
-      of the linking environment. Absent on servers from before it. */
-  linkClientPairing: Schema.optionalKey(Schema.Boolean),
-  /** The same route also mints a pairing code for a link from another environment. */
-  linkPairingForLink: Schema.optionalKey(Schema.Boolean),
   /** `t3_thread_wait` with `untilDelegatedWorkSettled` names the waited run's own answer as
       `resultRun`, never a run another send started or its restart. */
   runScopedThreadWait: Schema.optionalKey(Schema.Boolean),
-  /** Accepts `t3_thread_import`, for threads handed off here from a linked environment. */
-  threadImport: Schema.optionalKey(Schema.Boolean),
+  /** Server narrows OAuth client modes using the `T3-Mode-Limit` header. */
+  mcpModeLimitHeader: Schema.optionalKey(Schema.Boolean),
   /** Mints pairing codes that approve one agent sign-in at a set level (`AUTO-…`). */
   mcpApprovalCodes: Schema.optionalKey(Schema.Boolean),
-  peerLinkPairingCodes: Schema.optionalKey(Schema.Boolean),
-  /** Agent sign-ins on its T3 Connect address are approved on the hosted app, without a code. */
-  mcpHostedApproval: Schema.optionalKey(Schema.Boolean),
-  /** Server answers server.prepareTriage. */
-  triage: Schema.optionalKey(Schema.Boolean),
+
   /** Server accepts `{ type: "once" }` scheduled tasks; older servers reject them on save. */
   oneTimeSchedules: Schema.optionalKey(Schema.Boolean),
   /** Server honors `freshContext` on sends; older servers ignore it and keep the old context. */
@@ -255,10 +183,6 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   htmlPreviewTheme: Schema.optionalKey(Schema.Boolean),
   /** Publishes a pull request refresh when linked-thread answers change; older servers need polling. */
   linkedThreadRefreshes: Schema.optionalKey(Schema.Boolean),
-  /** Honors the `agentFeedback` setting; older servers drop it, so hide its switch where absent. */
-  agentFeedback: Schema.optionalKey(Schema.Boolean),
-  /** Honors the saved `telemetryTier` and serves `server.setTelemetryTier`. */
-  telemetryTiers: Schema.optionalKey(Schema.Boolean),
   /** Answers `issues.linkedThreads`, the threads an issue is linked to. */
   issueLinkedThreads: Schema.optionalKey(Schema.Boolean),
   /** `review.getDiffPreview` answers a group of `files`; older servers ignore the list. */
@@ -267,8 +191,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   gitLabIssueSummaries: Schema.optionalKey(Schema.Boolean),
   /** Keeps more than one account per standalone issue tracker; older servers keep one. */
   issueTrackerAccounts: Schema.optionalKey(Schema.Boolean),
-  /** Follows the relay's signed mint key manifests; older servers trust only the key pinned at link. */
-  cloudMintKeyManifests: Schema.optionalKey(Schema.Boolean),
+
   /** Max count-windowed stream chunks a single WebSocket Ack releases when `?ackWindow=<n>` is set. */
   wsAckWindow: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
 });

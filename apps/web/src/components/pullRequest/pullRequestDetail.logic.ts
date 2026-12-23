@@ -2,7 +2,6 @@ import {
   parsePullRequestAnchor,
   pullRequestAnchorMatchesUrl,
   pullRequestLinkCommit,
-  resolvePullRequestReviewAnchor,
 } from "@t3tools/shared/pullRequestAnchor";
 import { stripInlineContextReferences } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import type { PullRequestDetailTab } from "~/rightPanelStore";
@@ -35,7 +34,6 @@ import {
 import * as Schema from "effect/Schema";
 import type { AsyncResult } from "effect/reactivity";
 import {
-  COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   GitCommandError,
   PullRequestDetail,
   PullRequestOperationError,
@@ -675,7 +673,7 @@ function readableBody(raw: string): string | null {
 }
 
 /**
- * Merged wins over closed: GitHub sets both timestamps on a merge, and reporting "closed" for a
+ * Merged wins over closed: a host can set both timestamps on a merge, and reporting "closed" for a
  * merged pull request would misstate what happened.
  */
 export type PullRequestLinkSubject =
@@ -819,11 +817,7 @@ export function pullRequestLinkSubject(
   }
   const location = parsePullRequestAnchor(url);
   if (location?.kind !== "timeline") return null;
-  const anchor = resolvePullRequestReviewAnchor(
-    location.anchor,
-    activity.comments,
-    activity.reviewThreads,
-  );
+  const anchor = location.anchor;
   const comment = activity.comments.find((candidate) =>
     pullRequestAnchorMatchesUrl(anchor, candidate.url),
   );
@@ -1043,7 +1037,6 @@ function reviewThreadContext(
   return {
     id: `pull-request-finding:${thread.id}`,
     sectionId: `pull-request:${pullRequestNumber}`,
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- context title sent to the agent
     sectionTitle: `PR #${pullRequestNumber} review`,
     filePath: thread.path,
     startIndex: lineIndex,
@@ -1059,10 +1052,8 @@ function reviewThreadContext(
 // A task added to an existing thread's composer has no checkout prepared for it.
 function checkoutInstruction(inThisThread: boolean | undefined): string {
   return inThisThread
-    ? // oxlint-disable-next-line t3code/no-untranslated-copy -- agent prompt
-      "Work on its branch, switching to it or checking it out first if this workspace is not on it"
-    : // oxlint-disable-next-line t3code/no-untranslated-copy -- agent prompt
-      "Work in the prepared checkout";
+    ? "Work on its branch, switching to it or checking it out first if this workspace is not on it"
+    : "Work in the prepared checkout";
 }
 
 // The attached pull request chip names the title, URL and branches.
@@ -1319,7 +1310,6 @@ function pullRequestContextComment(
     // Use URLs because repositories can share pull request numbers.
     id: `pull-request-context:${input.url}`,
     sectionId: `pull-request:${input.number}`,
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- context title sent to the agent
     sectionTitle: `PR #${input.number}`,
     filePath: `PR #${input.number}`,
     startIndex: 0,
@@ -1399,85 +1389,18 @@ export function buildPullRequestCommentContext(
   return {
     id: `pr-comment:${pullRequest.url}:comment:${comment.id}`,
     sectionId: `pull-request:${pullRequestNumber}`,
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- context title sent to the agent
     sectionTitle: `PR #${pullRequestNumber} conversation`,
     // The chip wears `filePath rangeLabel`: the file a remark names, or who wrote one that names none.
     filePath: comment.path ?? `@${author}`,
     startIndex: 0,
     endIndex: 0,
     rangeLabel: "comment",
-    text: remarkText(`${author}: ${body}`.trim(), reviewLineComments(comment, pullRequest)),
+    text: `${author}: ${body}`.trim(),
     diff: "",
     ...(comment.path === null
       ? {}
       : { fenceLanguage: inferReviewCommentFenceLanguage(comment.path) }),
   };
-}
-
-/**
- * The record keeps only the first COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS, so a long summary gives
- * up its tail, never more than half, before the review link and line comments that follow it.
- */
-function remarkText(remark: string, review: ReadonlyArray<string>): string {
-  if (review.length === 0) return remark;
-  const after = review.join("\n\n");
-  const room = Math.max(
-    COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS / 2,
-    COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS - after.length - 200,
-  );
-  if (remark.length <= room) return `${remark}\n\n${after}`;
-  // Cut on a whole grapheme, so a flag or joined emoji at the cut is not left in half.
-  const characters = Array.from(remark);
-  let end = 0;
-  for (let units = 0; end < characters.length; end++) {
-    units += characters[end]!.length;
-    if (units > room) break;
-  }
-  end = graphemeCutIndex(characters, end);
-  const kept = trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "");
-  const omitted = remark.length - kept.length;
-  return `${kept}\n… ${omitted} more characters of the review summary are omitted; read it at the review link.\n\n${after}`;
-}
-
-/** A GitHub review summary's link and the line comments it posted, which live in other threads. */
-function reviewLineComments(
-  comment: PullRequestComment,
-  pullRequest: {
-    readonly reviewThreads: ReadonlyArray<PullRequestReviewThread>;
-    readonly reviewThreadsTruncated?: boolean | undefined;
-  },
-): ReadonlyArray<string> {
-  const reviewThreads = pullRequest.reviewThreads;
-  const anchor = comment.kind === "review" ? parsePullRequestAnchor(comment.url) : null;
-  // Only GitHub links line comments to their review, so no other host can say it posted none.
-  if (anchor?.kind !== "timeline" || !/^pullrequestreview-\d+$/i.test(anchor.anchor)) return [];
-  const posted = reviewThreads.flatMap((thread) =>
-    thread.comments.flatMap((lineComment) => {
-      const body = readableBody(lineComment.body);
-      if (body === null || !pullRequestAnchorMatchesUrl(anchor.anchor, lineComment.reviewUrl)) {
-        return [];
-      }
-      const line = reviewThreadLine(thread);
-      const at = line === null ? "" : ` line ${line}`;
-      return [`${lineComment.author?.login ?? "ghost"} on \`${thread.path}\`${at}: ${body}`];
-    }),
-  );
-  // Threads or their replies can be partly loaded; then an empty match proves nothing.
-  const complete =
-    pullRequest.reviewThreadsTruncated === false &&
-    reviewThreads.every((thread) => thread.nextCommentsCursor === undefined);
-  const more = complete ? [] : ["More may exist; see the review link."];
-  return [
-    `Review: ${comment.url}`,
-    ...(posted.length === 0
-      ? [
-          complete
-            ? "This review posted no line comments."
-            : "No line comments from this review were loaded.",
-          ...more,
-        ]
-      : [`Line comments in this review:\n\n${posted.join("\n\n")}`, ...more]),
-  ];
 }
 
 const ANSWER_INSTRUCTIONS = [
@@ -1581,7 +1504,6 @@ export function buildAskAboutGuideStopHandoff(input: {
       {
         id: `pull-request-guide-stop:${input.url}:${stop.index}`,
         sectionId: `pull-request:${input.number}`,
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- context title sent to the agent
         sectionTitle: `PR #${input.number} review guide`,
         filePath: `Guide stop ${stop.index + 1}`,
         startIndex: 0,

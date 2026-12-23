@@ -172,7 +172,7 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
         const store = yield* makeEventNdjsonLogStore(basePath);
         yield* store.logger("native").write(
           {
-            provider: "codex",
+            provider: "opencode",
             event: {
               direction: "incoming",
               stage: "decoded",

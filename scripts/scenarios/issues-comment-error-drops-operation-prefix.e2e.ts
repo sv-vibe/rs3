@@ -49,12 +49,12 @@ test(
           tracker,
           scope,
           key,
-          host: "github.com",
+          host: "gitlab.com",
           displayKey: "#42",
           projectTitle: "demo",
           title: "Locked issue",
           body: "",
-          url: "https://github.com/example/demo/issues/42",
+          url: "https://gitlab.com/example/demo/-/issues/42",
           author: null,
           state: { category: "open", name: "Open" },
           createdAt: "2026-10-01T00:00:00.000Z",
@@ -94,7 +94,7 @@ test(
       };
     });
 
-    await t3.open("/issues?selectedProjectId=demo&tracker=github&scope=example/demo&key=42");
+    await t3.open("/issues?selectedProjectId=demo&tracker=gitlab&scope=example/demo&key=42");
     await screen.getByRole("textbox", "Add a comment", { exact: true }).fill("Please reopen");
     await screen.getByRole("button", "Comment", { exact: true }).tap();
     await screen.getByText("The comment could not be posted", { exact: true }).waitFor();

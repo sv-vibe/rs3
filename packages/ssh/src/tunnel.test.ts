@@ -1383,12 +1383,6 @@ const canBind = (port) =>
       process.kill(runtime.pid, 0);
       return process.stdout.write(runtime.pid + " " + runtime.port);
     } catch {}
-  } else if (helper === "keep-server") {
-    try {
-      const runtime = JSON.parse(fs.readFileSync(a, "utf8"));
-      const order = runtime.serverVersion.localeCompare(version, "en", { numeric: true });
-      if (String(runtime.pid) === b && order >= 0) return;
-    } catch {}
   }
   process.exitCode = 1;
 })();
@@ -1510,16 +1504,15 @@ const canBind = (port) =>
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.live.skipIf(windowsHost)("a newer client waits for the replacement server to migrate", () =>
+  it.live.skipIf(windowsHost)("a newer client reconnects to an older managed server", () =>
     Effect.gen(function* () {
       const launch = yield* prepareLaunch(["0.1.5", "0.1.6"]);
       const olderPid = yield* launch.connect("0.1.5");
 
-      yield* launch.timeoutDuringMigration(1);
-      const newerPid = yield* launch.connect("0.1.6");
-      assert.notEqual(newerPid, olderPid);
-      assert.isFalse(isAlive(olderPid));
-      assert.equal(yield* launch.readServerVersion, "0.1.6");
+      const reconnectedPid = yield* launch.connect("0.1.6");
+      assert.equal(reconnectedPid, olderPid);
+      assert.isTrue(isAlive(olderPid));
+      assert.equal(yield* launch.readServerVersion, "0.1.5");
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -1540,25 +1533,10 @@ const canBind = (port) =>
   );
 });
 
-describe("SSH launch during desktop update", () => {
-  it.effect("archive launcher reuses the replacement without host Node", () =>
-    Effect.gen(function* () {
-      const script = yield* captureLauncherFor({ archiveVersion: "1.2.3" });
-      const result = runLauncher(script, {
-        archive: true,
-        marker: { startedAt: 0, expiresAt: 60_000 },
-        readyAt: 2_000,
-      });
-      assert.deepEqual(result.output, { remotePort: 4888, serverKind: "external" });
-      assert.equal(result.now, 2_000);
-      assert.isFalse(result.events.some((event) => event.startsWith("start ")));
-    }),
-  );
-
-  it.effect("reuses a recorded managed server without runtime metadata or an update wait", () =>
+describe("SSH remote launch and ownership", () => {
+  it.effect("reuses a recorded managed server without runtime metadata", () =>
     Effect.gen(function* () {
       const result = runLauncher(yield* captureLauncher, {
-        marker: { startedAt: 0, expiresAt: 60_000 },
         recordedKind: "managed",
       });
       assert.deepEqual(result.output, { remotePort: 5999, serverKind: "managed" });
@@ -1753,13 +1731,12 @@ describe("SSH launch during desktop update", () => {
       }),
   );
 
-  it.effect("starts immediately without a marker", () =>
+  it.effect("starts immediately when no server owns the home", () =>
     Effect.gen(function* () {
       const result = runLauncher(yield* captureLauncher, {});
       assert.deepEqual(result.output, { remotePort: 5999, serverKind: "managed" });
       assert.equal(result.now, 0);
       assert.equal(result.events.filter((event) => event.startsWith("start ")).length, 1);
-      assert.equal(result.events.filter((event) => event.startsWith("marker ")).length, 1);
       assert.equal(result.events.filter((event) => event.startsWith("runtime ")).length, 1);
     }),
   );

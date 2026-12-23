@@ -31,8 +31,8 @@ layer("077_RepairBooleanSettledOverride", (it) => {
           id,
           projectId: "project-1",
           title: id,
-          providerInstanceId: "codex",
-          modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+          providerInstanceId: "opencode",
+          modelSelection: { instanceId: "opencode", model: "gpt-5.4" },
           runtimeMode: "full-access",
           interactionMode: "default",
           createdBy: "user",
@@ -54,7 +54,7 @@ layer("077_RepairBooleanSettledOverride", (it) => {
             thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
             created_at, updated_at, payload_json
           ) VALUES (
-            ${id}, 'project-1', ${id}, 'codex', 'full-access', 'default',
+            ${id}, 'project-1', ${id}, 'opencode', 'full-access', 'default',
             ${createdAt}, ${createdAt}, ${JSON.stringify(payload)}
           )
         `;

@@ -256,7 +256,7 @@ describe("assertCheckoutIdle", () => {
         const taskFolderStore = yield* TaskFolderStore.TaskFolderStore;
         const nowIso = "2026-08-01T00:00:00.000Z";
         const now = DateTime.makeUnsafe(nowIso);
-        const instanceId = ProviderInstanceId.make("codex");
+        const instanceId = ProviderInstanceId.make("opencode");
         const modelSelection = { instanceId, model: "gpt-5" };
 
         for (const [index, project] of projectsToSeed.entries()) {

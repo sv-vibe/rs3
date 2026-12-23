@@ -40,7 +40,7 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
       reportMarkdownActionFailure({ operation: "copy-table", format }, cause),
   });
   const copyLabel = copied ? gt`Copied` : gt`Copy table`;
-  // Insecure origins (plain http over a LAN or tailnet) have no async clipboard for images.
+  // Insecure origins (plain http over a LAN) have no async clipboard for images.
   const canCopyPng =
     typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
 

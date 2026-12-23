@@ -3,11 +3,10 @@ export function providerAuthReturnUrl(value: string | undefined): string | undef
   try {
     const url = new URL(value);
     const desktop = ["t3code:", "t3code-dev:"].includes(url.protocol) && url.host === "app";
-    const web = ["http:", "https:"].includes(url.protocol) && url.origin === "https://app.t3.codes";
     if (
       url.username ||
       url.password ||
-      (!desktop && !web) ||
+      !desktop ||
       (url.pathname !== "/welcome" &&
         url.pathname !== "/settings" &&
         !url.pathname.startsWith("/settings/"))

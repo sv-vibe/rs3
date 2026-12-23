@@ -41,12 +41,6 @@ export const PROVIDER_THREAD_RESUME_SECOND_PROMPT =
   "Using the conversation history available in this resumed thread, first repeat the exact final answer you gave in the previous turn. Then on a new line write exactly: provider thread resume fixture second turn complete";
 export const TOOL_CALL_READ_ONLY_WORKSPACE_ROOT = "/tmp/claude-replay-tool_call_read_only";
 export const TOOL_CALL_READ_ONLY_PROMPT = `Read ${TOOL_CALL_READ_ONLY_WORKSPACE_ROOT}/package.json and ${TOOL_CALL_READ_ONLY_WORKSPACE_ROOT}/tsconfig.json, then answer exactly: read only tool fixture complete`;
-export const CLAUDE_LOCAL_BASH_TASK_PROMPT =
-  "Run a local Bash typecheck command, then answer exactly: claude local bash task fixture complete";
-export const CLAUDE_RESULT_IS_ERROR_PROMPT = "Say hello before the credentials expire.";
-export const CLAUDE_RESULT_IS_ERROR_FOLLOW_UP = "Try again now that auth is back.";
-export const TOOL_CALL_WRITE_PROMPT =
-  "Create or overwrite .codex-probe-write-action.txt with exactly this text: codex app-server approval fixture. Use a local shell command or file edit only, then briefly report what happened. Do not read package metadata, use GitHub, use web, or use MCP.";
 export const MESSAGE_STEERING_INITIAL_PROMPT =
   "Respond with exactly: steering fixture initial response";
 export const SUBAGENT_PROMPT =
@@ -134,7 +128,6 @@ export const PROPOSED_PLAN_PROMPT =
 export const WEB_SEARCH_PROMPT =
   "Search the web for FIFA World Cup ticket pricing, then answer exactly: web search fixture complete";
 export const SKILL_INVOCATION_PROMPT = "$review README.md";
-export const SKILL_INVOCATION_CURSOR_MESSAGE = "/review README.md";
 
 export type OrchestratorFixtureInputStep =
   | {
@@ -283,38 +276,6 @@ export interface FixtureIds {
   readonly projectId: ProjectId;
 }
 
-export const CODEX_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("codex"),
-  model: "gpt-6-luna",
-} satisfies ModelSelection;
-
-export const CLAUDE_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("claudeAgent"),
-  model: "claude-sonnet-4-6",
-} satisfies ModelSelection;
-
-export const CURSOR_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("cursor"),
-  model: "composer-2.5",
-} satisfies ModelSelection;
-
-export const MUSE_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("muse"),
-  model: "muse-spark-1.3-contributor",
-} satisfies ModelSelection;
-
-/** fx fixtures run on fx's Default; the replay adapter has no probed model, so it writes none. */
-export const FX_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("fx"),
-  model: "default",
-} satisfies ModelSelection;
-
-/** Kiro's cheapest listed model, so recordings stay cheap and do not depend on "auto" routing. */
-export const KIRO_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("kiro"),
-  model: "claude-haiku-4.5",
-} satisfies ModelSelection;
-
 export const OPENCODE_MODEL_SELECTION = {
   instanceId: ProviderInstanceId.make("opencode"),
   model: "openai/gpt-5.4-mini",
@@ -325,16 +286,6 @@ export const OPENCODE2_MODEL_SELECTION = {
   instanceId: ProviderInstanceId.make("opencode"),
   model: "opencode/space-bunny-free",
   options: [{ id: "variant", value: "high" }],
-} satisfies ModelSelection;
-
-export const PI_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("pi"),
-  model: "openrouter/deepseek/deepseek-v4-flash",
-} satisfies ModelSelection;
-
-export const ACP_REGISTRY_MODEL_SELECTION = {
-  instanceId: ProviderInstanceId.make("acpRegistry"),
-  model: "default",
 } satisfies ModelSelection;
 
 export const READ_ONLY_ON_REQUEST_POLICY = {

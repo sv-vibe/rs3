@@ -28,8 +28,8 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import {
   type CapturedTurn,
-  makeCapturingCodexAdapter,
-} from "../../testkit/CapturingCodexAdapter.ts";
+  makeCapturingTestAdapter,
+} from "../../testkit/CapturingTestAdapter.ts";
 import {
   makeMessage,
   makeProviderThread,
@@ -59,14 +59,14 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
     const sentNow: Array<RunId> = [];
     const sql = yield* SqlClient.SqlClient;
     const modelSelection = {
-      instanceId: ProviderInstanceId.make("codex"),
+      instanceId: ProviderInstanceId.make("opencode"),
       model: "gpt-5.4",
     } as const;
 
     const serviceLayer = makeScheduledTaskServiceLayer({
       sql,
       adapters: [
-        makeCapturingCodexAdapter(capturedTurns, {
+        makeCapturingTestAdapter(capturedTurns, {
           response: "ok",
           modelSelection,
           holdTurn: Effect.never,
@@ -166,7 +166,7 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
         projectId,
         threadId,
         workspaceStrategy: { type: "root" },
-        modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+        modelSelection: { instanceId: "opencode", model: "gpt-5.4" },
         runtimeMode: "full-access",
         interactionMode: "default",
       });
@@ -319,7 +319,7 @@ it.effect("keeps one queued occurrence of a recurring task while its bound threa
           projectId,
           threadId,
           workspaceStrategy: { type: "root" },
-          modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+          modelSelection: { instanceId: "opencode", model: "gpt-5.4" },
           runtimeMode: "full-access",
           interactionMode: "default",
         }),
@@ -361,7 +361,7 @@ it.effect(
             schedule: { type: "interval", everyMs: 3e14 },
             projectId: "project-idle-poll",
             workspaceStrategy: { type: "root" },
-            modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+            modelSelection: { instanceId: "opencode", model: "gpt-5.4" },
             runtimeMode: "full-access",
             interactionMode: "default",
           }),
@@ -374,7 +374,7 @@ it.effect(
             schedule: { type: "interval", everyMs: 60_000 },
             projectId: "project-idle-poll",
             workspaceStrategy: { type: "root" },
-            modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+            modelSelection: { instanceId: "opencode", model: "gpt-5.4" },
             runtimeMode: "full-access",
             interactionMode: "default",
           }),
@@ -429,7 +429,7 @@ it.effect("a fixed-time slot missed while the server was off shows on the task",
             schedule: { type: "fixed_time", timeOfDay: "09:00" },
             projectId: "project-missed-slot",
             workspaceStrategy: { type: "root" },
-            modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+            modelSelection: { instanceId: "opencode", model: "gpt-5.4" },
             runtimeMode: "full-access",
             interactionMode: "default",
           }),
@@ -669,7 +669,7 @@ it.effect("a dispatch that never returns does not stop other due tasks", () =>
           schedule: { type: "interval", everyMs: 60_000 },
           projectId: "project-hung-dispatch",
           workspaceStrategy: { type: "root" },
-          modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+          modelSelection: { instanceId: "opencode", model: "gpt-5.4" },
           runtimeMode: "full-access",
           interactionMode: "default",
         }).pipe(Effect.flatMap(service.upsert));

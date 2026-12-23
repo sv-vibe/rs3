@@ -1,4 +1,3 @@
-import { DESKTOP_RENDERER_GONE_REASONS, type DesktopRendererGoneReport } from "@t3tools/contracts";
 import type * as Electron from "electron";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -7,9 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
-import * as Stream from "effect/Stream";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import { makeRotatingLogFileWriter } from "../app/DesktopObservability.ts";
@@ -28,8 +25,6 @@ export class DesktopRendererHistory extends Context.Service<
     ) => Effect.Effect<void>;
     readonly recordMetrics: (metrics: ReadonlyArray<Electron.ProcessMetric>) => Effect.Effect<void>;
     readonly shutdown: Effect.Effect<void>;
-    /** Why the main window's renderer process died, each time it does. */
-    readonly mainRendererGone: Stream.Stream<DesktopRendererGoneReport["reason"]>;
   }
 >()("@t3tools/desktop/telemetry/DesktopRendererHistory") {}
 
@@ -91,7 +86,6 @@ const make = Effect.fn("DesktopRendererHistory.make")(function* () {
   const runFork = Effect.runForkWith(context);
   const mainSessionStartedAtUnixMs = clock.currentTimeMillisUnsafe();
   const records = yield* Queue.sliding<RendererRecord>(256);
-  const mainRendererGone = yield* PubSub.sliding<DesktopRendererGoneReport["reason"]>(16);
   const active = new Map<number, TrackedRenderer>();
   let accepting = true;
   const writer = yield* makeRotatingLogFileWriter({
@@ -217,10 +211,6 @@ const make = Effect.fn("DesktopRendererHistory.make")(function* () {
         readPid(renderer);
         renderer.gone = true;
         record(renderer, "render-process-gone", details);
-        const reason = DESKTOP_RENDERER_GONE_REASONS.find((known) => known === details.reason);
-        if (renderer.identity.surface === "main" && reason !== undefined) {
-          PubSub.publishUnsafe(mainRendererGone, reason);
-        }
       };
       const onDestroyed = () => {
         record(renderer, "destroyed");
@@ -302,7 +292,6 @@ const make = Effect.fn("DesktopRendererHistory.make")(function* () {
     register,
     recordMetrics,
     shutdown,
-    mainRendererGone: Stream.fromPubSub(mainRendererGone),
   });
 });
 

@@ -25,16 +25,16 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
-import { AcpProviderCapabilities } from "@t3tools/provider-acp/server/adapter";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ProviderAuthService from "./ProviderAuthService.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import { makeProviderSession, makeThread } from "../../testkit/PersistenceFixtures.ts";
 
-const instanceId = ProviderInstanceId.make("antigravity-personal");
-const otherInstanceId = ProviderInstanceId.make("antigravity-work");
-const unsupportedInstanceId = ProviderInstanceId.make("codex");
-const driverKind = ProviderDriverKind.make("antigravity");
+const instanceId = ProviderInstanceId.make("opencode-personal");
+const otherInstanceId = ProviderInstanceId.make("opencode-work");
+const unsupportedInstanceId = ProviderInstanceId.make("opencode");
+const driverKind = ProviderDriverKind.make("opencode");
 const owner = "paired-client-owner";
 const otherOwner = "paired-client-other";
 const flowId = "test-sign-in-flow";
@@ -140,7 +140,7 @@ function makeSession(
     status,
     cwd: "/workspace",
     model: null,
-    capabilities: AcpProviderCapabilities,
+    capabilities: TestProviderCapabilities,
   });
 }
 

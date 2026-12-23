@@ -104,7 +104,7 @@ function nativeThreadCreated(projectId: ProjectId, threadId: ThreadId) {
     makeThread(threadId, DateTime.makeUnsafe("2026-01-01T00:00:00.000Z"), {
       projectId,
       title: threadId,
-      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+      modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
     }),
   );
 }
@@ -263,7 +263,7 @@ it.effect(
         runtime_mode, interaction_mode, branch, worktree_path, latest_turn_id,
         created_at, updated_at, archived_at, deleted_at
       ) VALUES (
-        ${threadId}, ${projectId}, 'Legacy thread', '{"instanceId":"codex","model":"gpt-5.4"}',
+        ${threadId}, ${projectId}, 'Legacy thread', '{"instanceId":"opencode","model":"gpt-5.4"}',
         'full-access', 'default', NULL, NULL, NULL,
         '2026-01-01T00:00:00.000Z', '2026-01-04T00:00:00.000Z', NULL, NULL
       )
@@ -373,7 +373,7 @@ it.effect("deletes a project without force once its imported threads were delete
         runtime_mode, interaction_mode, branch, worktree_path, latest_turn_id,
         created_at, updated_at, archived_at, deleted_at
       ) VALUES (
-        ${threadId}, ${projectId}, 'Imported thread', '{"instanceId":"codex","model":"gpt-5.4"}',
+        ${threadId}, ${projectId}, 'Imported thread', '{"instanceId":"opencode","model":"gpt-5.4"}',
         'full-access', 'default', NULL, NULL, NULL,
         '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', NULL, NULL
       )
@@ -445,7 +445,7 @@ it.effect.each([
   ({ worktreeCleanup }) =>
     Effect.gen(function* () {
       const projectId = ProjectId.make("project:overrides-cleanup");
-      const instanceId = ProviderInstanceId.make("codex_work");
+      const instanceId = ProviderInstanceId.make("opencode_work");
       yield* seedProject(projectId);
 
       yield* Effect.gen(function* () {
@@ -539,7 +539,7 @@ it.effect("force-deletes a project without reading its threads' finished-run his
       yield* sql`INSERT INTO orchestration_v2_projection_run_attempts
         (attempt_id, thread_id, run_id, attempt_ordinal, root_node_id, provider,
           provider_thread_id, status, payload_json)
-        VALUES ('obsolete-attempt', ${threadId}, 'old-run', 1, 'old-node', 'codex',
+        VALUES ('obsolete-attempt', ${threadId}, 'old-run', 1, 'old-node', 'opencode',
           'old-provider-thread', 'completed', '{"obsolete":true}')`;
       yield* sql`INSERT INTO orchestration_v2_projection_nodes
         (node_id, thread_id, run_id, root_node_id, kind, status, payload_json)

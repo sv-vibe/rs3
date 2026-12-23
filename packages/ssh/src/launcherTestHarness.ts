@@ -69,11 +69,8 @@ function holdLock(path: string, held = true) {
 export function runLauncher(
   script: string,
   options: {
-    readonly marker?: unknown;
     readonly archive?: boolean;
-    readonly clearMarkerOnReady?: boolean;
     readonly recordedKind?: "managed" | "external";
-    readonly clockJump?: number;
     readonly readyAt?: number;
     readonly initialPort?: number;
     // How ps reports the recorded server: exited but unreaped, or run by another account.
@@ -108,12 +105,6 @@ export function runLauncher(
     const runtime = NodePath.join(home, ".t3/runtime");
     NodeFS.mkdirSync(bin);
     NodeFS.mkdirSync(runtime, { recursive: true });
-    const markerPath = NodePath.join(runtime, "desktop-update-in-progress");
-    if (options.marker)
-      NodeFS.writeFileSync(
-        markerPath,
-        typeof options.marker === "string" ? options.marker : JSON.stringify(options.marker),
-      );
     NodeFS.writeFileSync(NodePath.join(home, "clock"), "0");
     NodeFS.writeFileSync(NodePath.join(home, "events"), "");
     const executable = (name: string, body: string) =>
@@ -148,7 +139,6 @@ case "\${2:-}" in
     elif [ "$TEST_PUBLISH_AFTER_FIRST_READ" = 1 ]; then
       mkdir -p "\${2%/*}"
       printf '{}' > "$2"
-      rm -f "$HOME/.t3/runtime/desktop-update-in-progress"
       exit 1
     elif [ -n "$TEST_INITIAL_PORT" ]; then printf '%s %s' "$TEST_SERVER_PID" "$TEST_INITIAL_PORT"
     else exit 1; fi ;;
@@ -160,9 +150,6 @@ case "\${2:-}" in
     NOW="$(cat "$HOME/clock")"
     printf 'probe %s %s\\n' "$2" "$NOW" >> "$HOME/events"
     [ "$2" = 5999 ] || { [ "$2" = 4888 ] && { [ "$NOW" -ge "$TEST_READY_AT" ] || [ -e "$HOME/.t3/userdata/server-runtime.json" ]; }; } ;;
-  */desktop-update-in-progress)
-    printf 'marker %s\\n' "$(cat "$HOME/clock")" >> "$HOME/events"
-    exec "$TEST_REAL_NODE" --require "$HOME/clock.cjs" "$@" ;;
   *) exec "$TEST_REAL_NODE" --require "$HOME/clock.cjs" "$@" ;;
 esac`,
     );
@@ -170,13 +157,6 @@ esac`,
       "sleep",
       `awk -v seconds="$1" '{ printf "%.0f", $1 + seconds * 1000 }' "$HOME/clock" > "$HOME/clock.next"
 mv "$HOME/clock.next" "$HOME/clock"
-if [ "$TEST_CLEAR_MARKER" = 1 ] && [ "$(cat "$HOME/clock")" -ge "$TEST_READY_AT" ]; then
-  rm -f "$HOME/.t3/runtime/desktop-update-in-progress"
-fi
-if [ -n "$TEST_CLOCK_JUMP" ] && [ ! -e "$HOME/jumped" ]; then
-  printf '%s' "$TEST_CLOCK_JUMP" > "$HOME/clock"
-  touch "$HOME/jumped"
-fi
 if [ -n "$TEST_RELEASE_LOCKS_AT" ] && [ ! -e "$HOME/released-locks" ] && [ "$(cat "$HOME/clock")" -ge "$TEST_RELEASE_LOCKS_AT" ]; then
   rm -f "$HOME/.t3/ssh-launch/.launch.lock" "$HOME/.t3/ssh-launch/.launch.lock.break"
   touch "$HOME/released-locks"
@@ -246,7 +226,6 @@ set -eu
 if [ "$1" = --version ]; then printf 1.2.3; exit; fi
 [ "$1" = __ssh-helper ]
 case "$2" in
-  update-remaining) printf 'marker %s\\n' "$(cat "$HOME/clock")" >> "$HOME/events"; exec "$TEST_REAL_NODE" --require "$HOME/clock.cjs" "$HOME/helper.ts" "$2" "$3" ;;
   home-owned | owner-elsewhere) exec "$TEST_REAL_NODE" "$HOME/helper.ts" "$2" "$3" ;;
   runtime-port | pick-port | wait-ready) exec "$HOME/bin/test-node" - "$3" ;;
   *) exit 1 ;;
@@ -288,8 +267,6 @@ ${script}`,
         HOME: home,
         PATH: `${bin}:/usr/bin:/bin`,
         TEST_REAL_NODE: process.execPath,
-        TEST_CLEAR_MARKER: options.clearMarkerOnReady ? "1" : "0",
-        TEST_CLOCK_JUMP: options.clockJump === undefined ? "" : String(options.clockJump),
         TEST_SERVER_PID: String(process.pid),
         TEST_READY_AT: String(options.readyAt ?? 1_000_000),
         TEST_INITIAL_PORT: options.initialPort === undefined ? "" : String(options.initialPort),
@@ -315,7 +292,6 @@ ${script}`,
       output: result.status === 0 ? JSON.parse(result.stdout.trim()) : undefined,
       events: NodeFS.readFileSync(NodePath.join(home, "events"), "utf8").trim().split("\n"),
       now: Number(NodeFS.readFileSync(NodePath.join(home, "clock"), "utf8")),
-      markerExists: NodeFS.existsSync(markerPath),
       breakLockExists: NodeFS.existsSync(NodePath.join(sshLaunchDir, ".launch.lock.break")),
     };
   } finally {

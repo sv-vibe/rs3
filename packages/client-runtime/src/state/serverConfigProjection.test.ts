@@ -352,7 +352,7 @@ describe("applyServerConfigProjection discoveryUpdated", () => {
       type: "discoveryUpdated",
       payload: {
         remoteOpenTargets: [{ kind: "mdns", host: "box.local" }],
-        directEndpoints: [{ kind: "tailnet", httpBaseUrl: "https://box.ts.net/" }],
+        directEndpoints: [{ kind: "lan", httpBaseUrl: "https://box.example.com/" }],
       },
     });
     const afterEndpoints = Option.getOrThrow(withEndpoints).config;
@@ -360,14 +360,14 @@ describe("applyServerConfigProjection discoveryUpdated", () => {
     expect(afterEndpoints.shellRevealInFileManagerKind).toBe("file-explorer");
     expect(afterEndpoints.remoteOpenTargets).toEqual([{ kind: "mdns", host: "box.local" }]);
     expect(afterEndpoints.directEndpoints).toEqual([
-      { kind: "tailnet", httpBaseUrl: "https://box.ts.net/" },
+      { kind: "lan", httpBaseUrl: "https://box.example.com/" },
     ]);
 
     const repeated = applyServerConfigProjection(withEndpoints, {
       version: 1,
       type: "discoveryUpdated",
       payload: {
-        directEndpoints: [{ kind: "tailnet", httpBaseUrl: "https://box.ts.net/" }],
+        directEndpoints: [{ kind: "lan", httpBaseUrl: "https://box.example.com/" }],
       },
     });
     expect(Option.getOrThrow(repeated).config).toBe(afterEndpoints);
@@ -390,9 +390,9 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
     const models = [{ slug: "gpt-5", name: "GPT-5", isCustom: false, capabilities: null }];
     const slashCommands = [{ name: "compact" }];
     const skills = [{ name: "review", path: "/skills/review", enabled: true }];
-    const codex = {
-      instanceId: "codex",
-      driver: "codex",
+    const opencode = {
+      instanceId: "opencode",
+      driver: "opencode",
       enabled: true,
       installed: true,
       version: "1.0.0",
@@ -413,14 +413,14 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
       },
     } as unknown as ServerConfig["providers"][number];
     const claude = {
-      ...codex,
+      ...opencode,
       instanceId: "claudeAgent",
       driver: "claudeAgent",
     } as unknown as ServerConfig["providers"][number];
     const hubAccounts = [
       {
         id: "acc-1",
-        driver: "codex",
+        driver: "opencode",
         models: ["gpt-5"],
         usageLimits: {
           checkedAt: "2026-10-25T00:00:00.000Z",
@@ -438,7 +438,7 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
     ];
     const initial = Option.some({
       config: {
-        providers: [codex, claude],
+        providers: [opencode, claude],
         usageLimitSources: [
           {
             id: "hub",
@@ -460,7 +460,7 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
       payload: {
         providers: [
           {
-            instanceId: "codex" as ServerConfig["providers"][number]["instanceId"],
+            instanceId: "opencode" as ServerConfig["providers"][number]["instanceId"],
             checkedAt: "2026-10-25T00:05:00.000Z",
             usageLimitsCheckedAt: "2026-10-25T00:05:00.000Z",
             versionAdvisoryCheckedAt: "2026-10-25T00:05:00.000Z",
@@ -497,7 +497,7 @@ describe("applyServerConfigProjection checkStampsUpdated", () => {
       payload: {
         providers: [
           {
-            instanceId: "codex" as ServerConfig["providers"][number]["instanceId"],
+            instanceId: "opencode" as ServerConfig["providers"][number]["instanceId"],
             checkedAt: "2026-10-25T00:05:00.000Z",
           },
         ],
@@ -518,7 +518,7 @@ describe("applyServerConfigProjection usageLimitSourcesUpdated", () => {
       accounts: [
         {
           id: "acc-1",
-          driver: "codex",
+          driver: "opencode",
           usageLimits: {
             checkedAt: "2026-10-25T00:00:00.000Z",
             windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent }],

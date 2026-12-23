@@ -39,31 +39,6 @@ const split = (body: string) =>
   });
 
 describe("pull request body segmentation", () => {
-  it("lifts a GitHub upload without guessing its type and keeps the prose around it", () => {
-    expect(
-      split(
-        "Before\n\nhttps://github.com/user-attachments/assets/2f8c1a90-1b2c-4d5e-8f90-abcdef123456\n\nAfter",
-      ),
-    ).toEqual([
-      { id: "markdown:0", kind: "markdown", text: "Before", sourceOffset: 0 },
-      {
-        id: "attachment:1",
-        kind: "attachment",
-        url: "https://github.com/user-attachments/assets/2f8c1a90-1b2c-4d5e-8f90-abcdef123456",
-        media: "unknown",
-      },
-      { id: "markdown:2", kind: "markdown", text: "After", sourceOffset: 89 },
-    ]);
-    expect(split("https://github.com/owner/repo/assets/45952064/1a1842fb")).toEqual([
-      {
-        id: "attachment:0",
-        kind: "attachment",
-        url: "https://github.com/owner/repo/assets/45952064/1a1842fb",
-        media: "unknown",
-      },
-    ]);
-  });
-
   it("places each prose run at its offset in the body, including inside a media table", () => {
     const body =
       '\n\n- [ ] Before\r\n\nhttps://example.com/shot.png\n\n\n<video controls>\n  <source src="https://example.com/a.mp4">\n</video>\n    - [ ] code\n- [x] After\n\r\n<table>\r\n<tr><td>\r\n\r\n- [ ] In a cell\r\n\r\n</td><td>\r\n\r\nhttps://example.com/b.mp4\r\n\r\n</td></tr>\r\n</table>\r\n- [ ] Last\n';
@@ -221,14 +196,18 @@ describe("pull request body segmentation", () => {
   });
 
   it("does not open a backtick fence whose info string holds a backtick", () => {
-    const upload =
-      "https://github.com/user-attachments/assets/2f8c1a90-1b2c-4d5e-8f90-abcdef123456";
+    const upload = "https://gitlab.com/demo.mp4";
     const prose = "``` and ` are handled differently now.";
     const code = "```\nhttps://example.com/demo.mp4\n```";
     expect(split(`${prose}\n\n${upload}\n\n${code}`)).toEqual([
       { id: "markdown:0", kind: "markdown", text: prose, sourceOffset: 0 },
-      { id: "attachment:1", kind: "attachment", url: upload, media: "unknown" },
-      { id: "markdown:2", kind: "markdown", text: code, sourceOffset: 121 },
+      { id: "attachment:1", kind: "attachment", url: upload, media: "video" },
+      {
+        id: "markdown:2",
+        kind: "markdown",
+        text: code,
+        sourceOffset: prose.length + upload.length + 4,
+      },
     ]);
     for (const literal of [
       "```foo`\nhttps://example.com/demo.mp4\nbar```",
@@ -399,8 +378,7 @@ describe("extensionless pull request media", () => {
 });
 
 describe("reference links around lifted media", () => {
-  const recording =
-    "https://github.com/user-attachments/assets/2f8c1a90-1b2c-4d5e-8f90-abcdef123456";
+  const recording = "https://gitlab.com/demo.mp4";
   const parser = unified().use(remarkParse).use(remarkGfm);
   const prose = (segments: ReadonlyArray<PullRequestBodySegment>): string[] =>
     segments.flatMap((segment) =>
@@ -481,10 +459,10 @@ describe("media on custom hosts", () => {
 });
 
 describe("media tables", () => {
-  const before = "https://github.com/user-attachments/assets/c69c7c1c-ef2f-47dd-97e8-fe42e40712eb";
-  const after = "https://github.com/user-attachments/assets/1867b6ec-4f88-4248-b2df-6b0f9808105b";
+  const before = "https://gitlab.com/before.mp4";
+  const after = "https://gitlab.com/after.mp4";
 
-  it("keeps GitHub's before/after video table together, splitting each cell on its own", () => {
+  it("keeps a before/after video table together, splitting each cell on its own", () => {
     const segments = split(
       `Intro\n\n<table>\n<tr><th>Before</th><th>After</th></tr>\n<tr>\n<td>\n\n${before}\n\n</td>\n<td>\n\n${after}\n\n</td>\n</tr>\n</table>\n\nOutro`,
     );
@@ -516,9 +494,9 @@ describe("change request reference autolinks", () => {
     changeRequestReferenceAutolinker({ provider, url })?.(text).map((link) => link.url) ?? null;
 
   it("links references against the change request's own repository", () => {
-    expect(urls("github", "https://ghe.example.com/acme/web/pull/7", "Fixes #5")).toEqual([
-      "https://ghe.example.com/acme/web/issues/5",
-    ]);
+    expect(
+      urls("gitlab", "https://code.example.com/acme/web/-/merge_requests/7", "Fixes #5"),
+    ).toEqual(["https://code.example.com/acme/web/-/issues/5"]);
   });
 });
 
@@ -532,24 +510,16 @@ it("resolves relative links against the open report and leaves absolute links to
 });
 
 describe("change request media urls", () => {
-  // regression: GitCafe's `/api/attachments/<id>` uploads rendered as missing local files
+  // regression: Root-relative uploads rendered as missing local files
   it.each([
-    ["/api/attachments/attach_1", "https://git.cafe/api/attachments/attach_1"],
+    ["/api/attachments/attach_1", "https://gitlab.com/api/attachments/attach_1"],
     ["docs/a.png", "docs/a.png"],
   ])("resolves %s against the forge", (url, expected) => {
     const changeRequest = {
-      provider: "gitcafe",
-      url: "https://git.cafe/pingdotgg/t3code/pulls/31251",
+      provider: "gitlab",
+      url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/31251",
     };
     expect(resolveChangeRequestMediaUrl(url, changeRequest)).toBe(expected);
-  });
-
-  // regression: images written relative to a GitHub pull request page rendered as missing local files
-  it("resolves GitHub's page-relative links against the pull request", () => {
-    const changeRequest = { provider: "github", url: "https://github.com/acme/web/pull/7" };
-    expect(resolveChangeRequestMediaUrl("../blob/abc123/shot.png?raw=true", changeRequest)).toBe(
-      "https://github.com/acme/web/blob/abc123/shot.png?raw=true",
-    );
   });
 
   // regression: GitLab's project-relative `/uploads/<secret>/<name>` resolved against the origin

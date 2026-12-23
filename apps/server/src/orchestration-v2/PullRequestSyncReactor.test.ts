@@ -84,10 +84,10 @@ function makeLink(
   overrides: Partial<ThreadPullRequestLink> = {},
 ): ThreadPullRequestLink {
   return {
-    host: "github.com",
+    host: "gitlab.com",
     repository: "owner/repository",
     number,
-    url: `https://github.com/owner/repository/pull/${number}`,
+    url: `https://gitlab.com/owner/repository/-/merge_requests/${number}`,
     source: "manual",
     linkedAt: "2026-08-10T00:00:00.000Z",
     snapshot:
@@ -113,12 +113,12 @@ function makeSummary(
   overrides: Partial<PullRequestSummary> = {},
 ): PullRequestSummary {
   return {
-    provider: SourceControlProviderKind.make("github"),
+    provider: SourceControlProviderKind.make("gitlab"),
     projectId: input.projectId,
     repository: input.repository,
     number: input.number,
     title: "Pull request",
-    url: `https://github.com/${input.repository}/pull/${input.number}`,
+    url: `https://gitlab.com/${input.repository}/-/merge_requests/${input.number}`,
     state: "open",
     headBranch: "feature",
     baseBranch: "main",
@@ -339,7 +339,7 @@ function runUpdated(
     `event:${threadId}:${status}`,
     "run.updated",
     makeRun(threadId, runId, at, {
-      modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+      modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
       userMessageId: MessageId.make(`message:${threadId}:1`),
       status,
       startedAt: at,
@@ -379,7 +379,7 @@ const linksFrom = Effect.fn("linksFrom")(function* (
   yield* Ref.set(fixture.linkCommands, []);
   yield* Queue.offerAll(fixture.domainEvents, [
     ...events,
-    commandRan(MERGING_THREAD, "gh pr merge 7", undefined, "merge"),
+    commandRan(MERGING_THREAD, "glab mr merge 7", undefined, "merge"),
   ]);
   yield* Queue.take(fixture.snapshotReads);
   yield* Queue.take(fixture.snapshotReads);
@@ -407,7 +407,7 @@ describe("PullRequestSyncReactor", () => {
         assert.deepStrictEqual(yield* Ref.get(fixture.summaryCalls), [
           {
             projectId: PROJECT_ID,
-            host: "github.com",
+            host: "gitlab.com",
             repository: "owner/repository",
             number: 42,
           },
@@ -418,7 +418,7 @@ describe("PullRequestSyncReactor", () => {
             {
               type: "thread.pull-request-link.sync",
               threadId: ThreadId.make("one"),
-              host: "github.com",
+              host: "gitlab.com",
               repository: "owner/repository",
               number: 42,
               snapshot: {
@@ -493,44 +493,6 @@ describe("PullRequestSyncReactor", () => {
     }),
   );
 
-  it.effect("keeps the known mergeability while the host recomputes it", () =>
-    Effect.gen(function* () {
-      const answers = yield* Ref.make<ReadonlyArray<"unknown" | "mergeable">>([
-        "unknown",
-        "mergeable",
-      ]);
-      const fixture = yield* makeHarness({
-        threads: [
-          makeSyncThread("one", {
-            pullRequests: [makeLink(42, { mergeability: "conflicting" })],
-          }),
-        ],
-        summary: (input) =>
-          Ref.modify(answers, ([next = "mergeable", ...rest]) => [
-            makeSummary(input, { mergeability: next }),
-            rest,
-          ]),
-      });
-
-      yield* Effect.gen(function* () {
-        const reactor = yield* startAndSweep(fixture);
-        assert.deepStrictEqual(yield* Ref.get(fixture.syncCommands), []);
-
-        // An unchanged old PR uses main's five-minute quiet polling cadence.
-        yield* TestClock.adjust("5 minutes");
-        yield* Queue.take(fixture.snapshotReads);
-        yield* reactor.drain;
-        assert.strictEqual((yield* Ref.get(fixture.summaryCalls)).length, 2);
-
-        const commands = yield* Ref.get(fixture.syncCommands);
-        assert.deepStrictEqual(
-          commands.map((command) => command.snapshot.mergeability),
-          ["mergeable"],
-        );
-      }).pipe(Effect.provide(fixture.layer));
-    }),
-  );
-
   it.effect("stops asking the host once a pull request is merged", () =>
     Effect.gen(function* () {
       const fixture = yield* makeHarness({
@@ -549,7 +511,7 @@ describe("PullRequestSyncReactor", () => {
         assert.deepStrictEqual(yield* Ref.get(fixture.syncCommands), []);
 
         yield* reactor.requestSync({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "owner/repository",
           number: 1,
         });
@@ -585,7 +547,7 @@ describe("PullRequestSyncReactor", () => {
         yield* Ref.set(state, "merged");
 
         yield* Queue.offer(fixture.stateChanges, {
-          host: "github.com",
+          host: "gitlab.com",
           repository: "owner/repository",
           number: 7,
         });
@@ -623,7 +585,7 @@ describe("PullRequestSyncReactor", () => {
         yield* seedThreads([
           makeSyncThread("closed", { pullRequests: [makeLink(2, { state: "closed" })] }),
         ]);
-        const key = { host: "github.com", repository: "owner/repository", number: 2 };
+        const key = { host: "gitlab.com", repository: "owner/repository", number: 2 };
         yield* reactor.requestSync(key);
         yield* Deferred.await(reading);
         yield* reactor.requestSync(key);
@@ -777,7 +739,7 @@ describe("PullRequestSyncReactor", () => {
       const stack: PullRequestStack = {
         id: "stack-1",
         number: 42,
-        url: "https://github.com/owner/repository/stack/1",
+        url: "https://gitlab.com/owner/repository/stack/1",
         base: "main",
         layers: [
           { number: 41, headBranch: "layer-1", state: "merged" },
@@ -819,10 +781,10 @@ describe("PullRequestSyncReactor", () => {
             {
               type: "thread.pull-request.link",
               threadId: ThreadId.make("one"),
-              host: "github.com",
+              host: "gitlab.com",
               repository: "owner/repository",
               number: 43,
-              url: "https://github.com/owner/repository/pull/43",
+              url: "https://gitlab.com/owner/repository/-/merge_requests/43",
               source: "stack",
             },
           ],
@@ -927,7 +889,7 @@ describe("PullRequestSyncReactor", () => {
 
   it.effect("reads open links fresh only for a thread that ran a merge command", () =>
     Effect.gen(function* () {
-      const mergeCommand = "gh pr merge 7 --squash 2>&1 | tail -3";
+      const mergeCommand = "glab mr merge 7 --squash 2>&1 | tail -3";
       const state = yield* Ref.make<PullRequestSummary["state"]>("open");
       const invalidated = yield* Ref.make<ReadonlyArray<number>>([]);
       const fixture = yield* makeHarness({
@@ -951,7 +913,7 @@ describe("PullRequestSyncReactor", () => {
         yield* Ref.set(fixture.summaryCalls, []);
 
         yield* Queue.offerAll(fixture.domainEvents, [
-          commandRan(ThreadId.make("other"), "gh pr view 9"),
+          commandRan(ThreadId.make("other"), "glab mr view 9"),
           runUpdated(ThreadId.make("other"), "completed"),
           commandRan(ThreadId.make("agent"), mergeCommand),
           runUpdated(ThreadId.make("agent"), "completed"),
@@ -1020,7 +982,7 @@ describe("PullRequestSyncReactor", () => {
             "heredoc",
           ),
           commandRan(agentPush, "cd app && git -C . push --force-with-lease", undefined, "push"),
-          commandRan(agentStack, '/bin/zsh -lc "gh stack submit --auto"', undefined, "stack"),
+          commandRan(agentStack, '/bin/zsh -lc "git push origin feature"', undefined, "stack"),
         ]);
         for (const [threadId, item] of [
           [ThreadId.make("unread"), "unread-push"],
@@ -1043,25 +1005,25 @@ describe("PullRequestSyncReactor", () => {
     {
       name: "a plain create",
       input:
-        'gh pr create --base main --head feature --title "fix: 7 things" --body-file /tmp/body.md',
-      output: "https://github.com/owner/repository/pull/124\n",
+        'glab mr create --base main --head feature --title "fix: 7 things" --body-file /tmp/body.md',
+      output: "https://gitlab.com/owner/repository/-/merge_requests/124\n",
       linked: [124],
     },
     {
-      name: "a Codex shell wrapper after a push",
-      input: '/bin/zsh -lc "git push -u origin feature 2>&1 | tail -2 && gh pr create --fill"',
+      name: "a OpenCode shell wrapper after a push",
+      input: '/bin/zsh -lc "git push -u origin feature 2>&1 | tail -2 && glab mr create --fill"',
       output: [
-        "remote: Create a pull request for 'feature' on GitHub by visiting:",
-        "remote:      https://github.com/owner/repository/pull/new/feature",
-        "https://github.com/owner/repository/pull/124",
+        "remote: Create a pull request for 'feature' on GitLab by visiting:",
+        "remote:      https://gitlab.com/owner/repository/-/merge_requests/new/feature",
+        "https://gitlab.com/owner/repository/-/merge_requests/124",
       ].join("\n"),
       linked: [124],
     },
     {
       name: "an older pull request read in the same command",
-      input: "gh pr view 120 --json url --jq .url && gh pr create --fill",
+      input: "glab mr view 120 --json url --jq .url && glab mr create --fill",
       output:
-        "https://github.com/owner/repository/pull/120\nhttps://github.com/owner/repository/pull/124",
+        "https://gitlab.com/owner/repository/-/merge_requests/120\nhttps://gitlab.com/owner/repository/-/merge_requests/124",
       linked: [124],
     },
     {
@@ -1074,21 +1036,21 @@ describe("PullRequestSyncReactor", () => {
     {
       name: "a create whose quoted heredoc body has a lone quote and mentions a listing command",
       input:
-        'gh pr create --title "x" --body "$(cat <<\'EOF\'\nA 5" margin; see gh pr status\nuses gh api\nEOF\n)"',
-      output: "https://github.com/owner/repository/pull/42",
+        'glab mr create --title "x" --body "$(cat <<\'EOF\'\nA 5" margin; see glab mr status\nuses glab api\nEOF\n)"',
+      output: "https://gitlab.com/owner/repository/-/merge_requests/42",
       linked: [42],
     },
     {
       name: "a read with no create",
-      input: "gh pr view 124 --json url --jq .url",
-      output: "https://github.com/owner/repository/pull/124",
+      input: "glab mr view 124 --json url --jq .url",
+      output: "https://gitlab.com/owner/repository/-/merge_requests/124",
       linked: [],
     },
     {
       name: "more URLs than create commands",
-      input: "gh pr view --json url --jq .url && gh pr create --fill",
+      input: "glab mr view --json url --jq .url && glab mr create --fill",
       output:
-        "https://github.com/owner/repository/pull/120\nhttps://github.com/owner/repository/pull/124",
+        "https://gitlab.com/owner/repository/-/merge_requests/120\nhttps://gitlab.com/owner/repository/-/merge_requests/124",
       linked: [],
     },
   ])("links what the command created: $name", ({ input, output, linked }) =>
@@ -1116,8 +1078,8 @@ describe("PullRequestSyncReactor", () => {
         const reactor = yield* startAndSweep(fixture);
         const settled = commandRan(
           ThreadId.make("agent"),
-          "gh pr create --fill",
-          "https://github.com/owner/repository/pull/124",
+          "glab mr create --fill",
+          "https://gitlab.com/owner/repository/-/merge_requests/124",
         );
         assert.strictEqual(settled.type, "turn-item.updated");
         if (settled.type !== "turn-item.updated") return;

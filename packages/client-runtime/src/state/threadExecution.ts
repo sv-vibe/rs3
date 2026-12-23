@@ -1101,16 +1101,10 @@ export function providerGoalControls(input: {
   readonly driver: ProviderDriverKind | null | undefined;
   readonly busy: boolean;
 }) {
-  const { driver, goal } = input;
-  const canClear = driver !== "antigravity";
+  const { goal } = input;
   return {
-    canClear,
-    canResume:
-      canClear &&
-      driver !== "claudeAgent" &&
-      !input.busy &&
-      goal.status !== "active" &&
-      goal.status !== "complete",
+    canClear: true,
+    canResume: !input.busy && goal.status !== "active" && goal.status !== "complete",
   };
 }
 

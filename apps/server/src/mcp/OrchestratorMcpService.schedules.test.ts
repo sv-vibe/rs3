@@ -3,7 +3,7 @@ import { EnvironmentId, ProjectId, ProviderInstanceId } from "@t3tools/contracts
 import * as Effect from "effect/Effect";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
-import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
+import { descriptorOf } from "../environment/ServerEnvironment.testkit.ts";
 import * as Schedules from "../scheduledTasks/ScheduledTaskService.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import * as Mcp from "./OrchestratorMcpService.ts";

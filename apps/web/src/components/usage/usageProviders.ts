@@ -1,8 +1,6 @@
 import type { UsageProviderKind } from "@t3tools/contracts";
 
-import { PROVIDER_DISPLAY_NAMES, ProviderDriverKind } from "@t3tools/contracts";
-
-import type { UsageMetric } from "./usageShortcuts";
+import { ProviderDriverKind } from "@t3tools/contracts";
 
 type UsageProviderPresentation = {
   readonly label: string;
@@ -22,12 +20,12 @@ export const PROVIDER_PRESENTATION = {
     driverKind: ProviderDriverKind.make("claudeAgent"),
   },
   grok: {
-    label: PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make("grok")] ?? "Grok",
+    label: "Grok",
     color: "color-mix(in oklab, var(--contrast-foreground) 72%, var(--background))",
     driverKind: ProviderDriverKind.make("grok"),
   },
   cursor: {
-    label: PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make("cursor")] ?? "Grok Build",
+    label: "Cursor",
     color: "#8b8b8b",
     driverKind: ProviderDriverKind.make("cursor"),
   },
@@ -56,31 +54,19 @@ export const PROVIDER_PRESENTATION = {
 export const PROVIDER_ORDER = Object.keys(PROVIDER_PRESENTATION) as UsageProviderKind[];
 
 export function providersWithUsage(
-  totals: readonly {
-    readonly provider: UsageProviderKind;
-    readonly costUsd: number;
-    readonly totalTokens: number;
-  }[],
+  totals: readonly { readonly provider: UsageProviderKind; readonly totalTokens: number }[],
 ): readonly UsageProviderKind[] {
   const active = new Set(
-    totals
-      .filter((entry) => entry.totalTokens > 0 || entry.costUsd > 0)
-      .map((entry) => entry.provider),
+    totals.filter((entry) => entry.totalTokens > 0).map((entry) => entry.provider),
   );
   return PROVIDER_ORDER.filter((provider) => active.has(provider));
 }
 
-export function rankProvidersByMetric(
+export function rankProvidersByTokens(
   providers: readonly UsageProviderKind[],
-  totals: readonly {
-    readonly provider: UsageProviderKind;
-    readonly costUsd: number;
-    readonly totalTokens: number;
-  }[],
-  metric: UsageMetric,
+  totals: readonly { readonly provider: UsageProviderKind; readonly totalTokens: number }[],
 ): readonly UsageProviderKind[] {
-  const field = metric === "cost" ? "costUsd" : "totalTokens";
   const value = (provider: UsageProviderKind) =>
-    totals.find((entry) => entry.provider === provider)?.[field] ?? 0;
+    totals.find((entry) => entry.provider === provider)?.totalTokens ?? 0;
   return providers.toSorted((left, right) => value(right) - value(left));
 }

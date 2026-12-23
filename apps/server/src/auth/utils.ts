@@ -9,8 +9,6 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeNet from "node:net";
 import {
   isPrivateNetworkHost,
-  isSharedAddressSpaceHost,
-  isTailnetHost,
   normalizeHostname,
 } from "@t3tools/shared/hostClassification";
 import * as Mac from "effect/crypto/Mac";
@@ -176,7 +174,7 @@ function readRemoteAddressFromSource(source: unknown): string | undefined {
 const isLoopbackIpAddress = (address: string): boolean =>
   (NodeNet.isIPv4(address) && address.startsWith("127.")) || address === "::1";
 
-// A loopback peer is a local reverse proxy (Tailscale Serve); trust only the entry it appended.
+// A loopback peer is a local reverse proxy; trust only the entry it appended.
 function resolveClientIpAddress(request: HttpServerRequest.HttpServerRequest): string | undefined {
   const peer = readRemoteAddressFromSource(request.source);
   if (!peer || !isLoopbackIpAddress(peer)) {
@@ -197,24 +195,8 @@ export function isDirectRouteRequest(request: HttpServerRequest.HttpServerReques
   if (request.headers["cf-ray"] !== undefined) return false;
   const address = resolveClientIpAddress(request);
   if (address === undefined || NodeNet.isIP(address) === 0) return false;
-  // A proxy can carry public traffic even on loopback. Tailscale Serve forwards a tailnet IP.
-  if (isForwarded(request)) {
-    return isTailnetHost(address) || isSharedAddressSpaceHost(address);
-  }
+  if (isForwarded(request)) return false;
   return isPrivateNetworkHost(address);
-}
-
-/**
- * Whether the peer itself has a Tailscale address and nothing forwarded the request. The client
- * is then on a direct Tailscale route whatever host name it dialed, such as a short MagicDNS name.
- */
-export function isTailscalePeerRequest(request: HttpServerRequest.HttpServerRequest): boolean {
-  const peer = readRemoteAddressFromSource(request.source);
-  return (
-    peer !== undefined &&
-    (isTailnetHost(peer) || isSharedAddressSpaceHost(peer)) &&
-    !isForwarded(request)
-  );
 }
 
 export function deriveAuthClientMetadata(input: {

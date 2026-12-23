@@ -367,7 +367,7 @@ it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
   Effect.gen(function* () {
     const runs: TransferBudgetRun[] = [];
     for (const provider of [
-      ProviderDriverKind.make("codex"),
+      ProviderDriverKind.make("opencode"),
       ProviderDriverKind.make("claudeAgent"),
     ]) {
       const counter = makeSqlStatementCounter();

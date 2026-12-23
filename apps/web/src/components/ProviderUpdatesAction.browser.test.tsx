@@ -75,8 +75,8 @@ import { toastManager } from "./ui/toast";
 import { useCheckProviderUpdates, useProviderUpdates } from "./ProviderUpdatesAction";
 
 const provider: ServerProvider = {
-  instanceId: ProviderInstanceId.make("codex"),
-  driver: ProviderDriverKind.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
+  driver: ProviderDriverKind.make("opencode"),
   enabled: true,
   installed: true,
   version: "1.0.0",
@@ -90,7 +90,7 @@ const provider: ServerProvider = {
     status: "behind_latest",
     currentVersion: "1.0.0",
     latestVersion: "1.1.0",
-    updateCommand: "npm install -g @openai/codex",
+    updateCommand: "npm install -g opencode-ai",
     canUpdate: true,
     checkedAt: "2026-10-21T00:00:00.000Z",
     message: "Update available.",

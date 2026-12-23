@@ -24,8 +24,8 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
 /**
- * Sends `/compact` to an idle Claude thread shortly before its prompt cache expires, or right
- * away when its scheduled task fires again after expiry (Codex's cache never expires). Timers
+ * Sends `/compact` to an idle thread shortly before its prompt cache expires, or right
+ * away when its scheduled task fires again after expiry. Timers
  * live in memory, so a restart skips compactions still waiting.
  */
 export const make = Effect.gen(function* () {
@@ -67,12 +67,12 @@ export const make = Effect.gen(function* () {
       while (true) {
         const current = yield* settings.getSettings;
         const thread = yield* projections.getThread(threadId);
-        const claudeInstance = Object.hasOwn(current.providerInstances, thread.providerInstanceId)
-          ? current.providerInstances[thread.providerInstanceId]?.driver === "claudeAgent"
-          : thread.providerInstanceId === "claudeAgent";
+        const openCodeInstance = Object.hasOwn(current.providerInstances, thread.providerInstanceId)
+          ? current.providerInstances[thread.providerInstanceId]?.driver === "opencode"
+          : thread.providerInstanceId === "opencode";
         const mode = resolveIdleCompaction(current, thread.providerInstanceId);
         if (
-          !claudeInstance ||
+          !openCodeInstance ||
           mode === "off" ||
           !resolveProjectProviderInstanceEnabled(
             current,

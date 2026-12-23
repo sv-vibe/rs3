@@ -57,8 +57,8 @@ function snapshot(
       pid: CHILD_PID,
       ppid: SERVER_PID,
       startTimeMs: 30,
-      name: "codex",
-      command: "codex app-server --label example",
+      name: "opencode",
+      command: "opencode app-server --label example",
       cpuTimeMs: childCpuTimeMs,
       ioWriteBytes: childWriteBytes,
     }),
@@ -154,7 +154,7 @@ describe("buildResourceTelemetryHistory", () => {
     const child = history.topProcesses.find((process) => process.identity.pid === CHILD_PID);
     const electron = history.topProcesses.find((process) => process.identity.pid === ELECTRON_PID);
     expect(child?.sampleCount).toBe(2);
-    expect(child).toMatchObject({ name: "codex", command: "codex" });
+    expect(child).toMatchObject({ name: "opencode", command: "opencode" });
     expect(child?.cpuTimeMs).toBe(250);
     expect(child?.ioWriteBytes).toBe(4_000);
     expect(electron?.category).toBe("electron-main");
@@ -1114,7 +1114,7 @@ describe("buildResourceTelemetryHistory tree replay", () => {
           ppid,
           startTimeMs: pid * 100,
           name,
-          command: name === "node" ? "codex" : name,
+          command: name === "node" ? "opencode" : name,
           cpuTimeMs: sequence * (pid % 7) * 40,
           residentBytes: pid * 1_000 + sequence,
           ioReadBytes: sequence * pid,

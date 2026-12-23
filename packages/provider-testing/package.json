@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./capabilities": "./src/capabilities.ts",
     "./adapterContract": "./src/adapterContract.ts",
     "./adapterHarness": "./src/adapterHarness.ts",
     "./fakeCli": "./src/fakeCli.ts",

@@ -1,3 +1,4 @@
+import { StoredScopes } from "../auth/storedScopes.ts";
 import * as Context from "effect/Context";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
@@ -151,7 +152,7 @@ export class AuthSessionRepository extends Context.Service<
 const AuthSessionDbRow = Schema.Struct({
   sessionId: AuthSessionId,
   subject: Schema.String,
-  scopes: Schema.fromJsonString(AuthEnvironmentScopes),
+  scopes: Schema.fromJsonString(StoredScopes),
   method: ServerAuthSessionMethod,
   clientLabel: Schema.NullOr(Schema.String),
   clientIpAddress: Schema.NullOr(Schema.String),
@@ -288,7 +289,7 @@ export const make = Effect.gen(function* () {
           last_connected_at AS "lastConnectedAt",
           revoked_at AS "revokedAt"
         FROM auth_sessions
-        WHERE session_id = ${sessionId}
+        WHERE subject <> 'cloud-connect' AND session_id = ${sessionId}
       `,
   });
 
@@ -332,7 +333,7 @@ export const make = Effect.gen(function* () {
           last_connected_at AS "lastConnectedAt",
           revoked_at AS "revokedAt"
         FROM auth_sessions
-        WHERE revoked_at IS NULL
+        WHERE subject <> 'cloud-connect' AND revoked_at IS NULL
           AND (expires_at > ${now} OR ${sql.in("session_id", connectedSessionIds)})
         ORDER BY issued_at DESC, session_id DESC
       `,
@@ -384,7 +385,7 @@ export const make = Effect.gen(function* () {
       sql`
         SELECT proof_key_thumbprint AS "proofKeyThumbprint"
         FROM auth_sessions
-        WHERE session_id = ${sessionId}
+        WHERE subject <> 'cloud-connect' AND session_id = ${sessionId}
           AND proof_key_thumbprint IS NOT NULL
       `,
   });

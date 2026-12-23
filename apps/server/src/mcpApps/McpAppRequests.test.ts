@@ -27,7 +27,7 @@ import {
   threadCreatedEvent,
   turnItemUpdatedEvent,
 } from "../../testkit/PersistenceFixtures.ts";
-import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as LegacyV1ThreadImporter from "../orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -41,8 +41,8 @@ import * as McpAppRequests from "./McpAppRequests.ts";
 
 const now = DateTime.makeUnsafe(0);
 const projectId = ProjectId.make("project-app");
-const instanceId = ProviderInstanceId.make("codex");
-const driver = ProviderDriverKind.make("codex");
+const instanceId = ProviderInstanceId.make("opencode");
+const driver = ProviderDriverKind.make("opencode");
 const modelSelection = { instanceId, model: "gpt-5.4" };
 const threadId = ThreadId.make("thread-app");
 const itemId = TurnItemId.make("item-app");
@@ -83,7 +83,7 @@ const makeAdapter = (
 ): ProviderAdapter.ProviderAdapter["Service"] => ({
   instanceId,
   driver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: (input) => {
     const unsupported = () => Effect.die("unused in McpAppRequests.test");

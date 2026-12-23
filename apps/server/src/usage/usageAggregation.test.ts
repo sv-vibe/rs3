@@ -6,30 +6,7 @@ import {
   resolveModelAliases,
   UsageAggregator,
 } from "./usageAggregation.ts";
-import type { RateTable } from "./usagePricing.ts";
 import type { UsageRecord } from "@t3tools/provider-core/server/usage";
-
-const rates: RateTable = new Map([
-  [
-    "claude-fable-5",
-    {
-      inputCostPerToken: 1e-5,
-      outputCostPerToken: 5e-5,
-      cacheReadCostPerToken: 1e-6,
-      cacheCreationCostPerToken: 1.25e-5,
-      cacheCreation1hCostPerToken: 2e-5,
-      fast: {
-        inputCostPerToken: 2e-5,
-        outputCostPerToken: 1e-4,
-        cacheReadCostPerToken: 2e-6,
-        cacheCreationCostPerToken: 2.5e-5,
-        cacheCreation1hCostPerToken: 4e-5,
-      },
-      ultrafast: null,
-      contextTiers: [],
-    },
-  ],
-]);
 
 function record(overrides: Partial<UsageRecord> = {}): UsageRecord {
   return {
@@ -44,8 +21,6 @@ function record(overrides: Partial<UsageRecord> = {}): UsageRecord {
       outputTokens: 50,
       reasoningTokens: 0,
     },
-    reportedCostUsd: null,
-    speed: "standard",
     dedupeKey: null,
     ...overrides,
   };
@@ -69,30 +44,12 @@ function aggregate(
     untilDay: "2026-08-31",
     resolution,
     ...hourlyBounds,
-    rates,
   });
   for (const item of records) aggregator.add(item);
   return aggregator.finish();
 }
 
 describe("UsageAggregator", () => {
-  it("splits a bucket's cost by category and speed", () => {
-    const [bucket] = aggregate([record(), record({ speed: "fast" })]).buckets;
-
-    expect(bucket).toMatchObject({
-      costUsd: expect.closeTo(0.016875),
-      categoryCostUsd: {
-        input: expect.closeTo(0.003),
-        cacheRead: expect.closeTo(0.003),
-        cacheWrite: expect.closeTo(0.000375),
-        output: expect.closeTo(0.0075),
-      },
-      fastCostUsd: expect.closeTo(0.01125),
-      speedPremiumUsd: expect.closeTo(0.005625),
-    });
-    expect(bucket).not.toHaveProperty("ultrafastCostUsd");
-  });
-
   it("merges partial copies of a key by channel maximum in the first copy's bucket", () => {
     const zeroTotals = {
       uncachedInputTokens: 0,
@@ -103,8 +60,6 @@ describe("UsageAggregator", () => {
     };
     const partial = record({
       dedupeKey: "msg_1:",
-      speed: "fast",
-      reportedCostUsd: 1,
       totals: { ...record().totals, cachedInputTokens: 1200, outputTokens: 3, reasoningTokens: 5 },
     });
     const complete = record({
@@ -112,7 +67,6 @@ describe("UsageAggregator", () => {
       model: "claude-fable-5[1m]",
       timestampMs: Date.parse("2026-08-08T12:00:00Z"),
       sessionId: "session-fork",
-      reportedCostUsd: 2,
       totals: {
         uncachedInputTokens: 2,
         cachedInputTokens: 1000,
@@ -121,9 +75,8 @@ describe("UsageAggregator", () => {
         reasoningTokens: 135,
       },
     });
-    const zero = { ...partial, totals: zeroTotals, reportedCostUsd: null };
+    const zero = { ...partial, totals: zeroTotals };
     const merged = {
-      reportedCostUsd: 2,
       totals: { ...complete.totals, uncachedInputTokens: 100, cachedInputTokens: 1200 },
     };
 
@@ -135,7 +88,6 @@ describe("UsageAggregator", () => {
         timeZone: "UTC",
         sinceDay: "2026-08-01",
         untilDay: "2026-08-31",
-        rates,
       });
       copies.forEach((copy, index) => aggregator.add(copy, `${index}.jsonl`));
       const result = aggregator.finish();
@@ -169,49 +121,24 @@ describe("UsageAggregator", () => {
     ]);
   });
 
-  it("keeps reported costs separate from cache savings coverage without a model rate", () => {
-    const result = aggregate([record({ model: "kimi-k3" })]);
-
-    expect(result.buckets[0]?.costUsd).toBe(0);
-    expect(result.buckets[0]?.costSource).toBe("unpriced");
-    expect(result.buckets[0]?.unpricedRecords).toBe(1);
-    expect(result.buckets[0]?.totals.outputTokens).toBe(50);
-
-    const reported = record({ model: "kimi-k3", reportedCostUsd: 2 });
-    const rows = [reported, { ...reported, rateModel: "claude-fable-5" }];
-    const options = { timeZone: "UTC", rates, sinceDay: "2026-08-01", untilDay: "2026-08-31" };
+  it("folds a mapped model into its target, pre-aggregated or not", () => {
+    const rows = [record(), record({ model: "example-preview" })];
+    const options = {
+      timeZone: "UTC",
+      sinceDay: "2026-08-01",
+      untilDay: "2026-08-31",
+      modelAliases: resolveModelAliases({ "example-preview": "claude-fable-5" }),
+    };
+    const aggregator = new UsageAggregator(options);
+    for (const row of rows) aggregator.add(row);
+    const direct = aggregator.finish().buckets;
     const cached = new UsageAggregator(options);
     for (const entry of preAggregateFileRecords(rows, options).buckets) {
       cached.addPreAggregated(entry);
     }
-    const direct = aggregate(rows).buckets;
+
+    expect(direct.map((bucket) => [bucket.model, bucket.records])).toEqual([["claude-fable-5", 2]]);
     expect(cached.finish().buckets).toEqual(direct);
-    expect(direct[0]).toMatchObject({
-      costUsd: 4,
-      unpricedRecords: 0,
-      pricedCachedInputTokens: 1000,
-      cacheSavingsUsd: expect.closeTo(0.009),
-    });
-  });
-
-  it("folds a mapped model into its target and prices it there", () => {
-    const aggregator = new UsageAggregator({
-      timeZone: "UTC",
-      sinceDay: "2026-08-01",
-      untilDay: "2026-08-31",
-      rates,
-      modelAliases: resolveModelAliases({ "example-preview": "claude-fable-5" }),
-      rateModel: () => "claude-fable",
-    });
-    aggregator.add(record());
-    aggregator.add(record({ model: "example-preview", rateModel: "example-preview-high" }));
-    const result = aggregator.finish();
-
-    expect(result.buckets).toHaveLength(1);
-    expect(result.buckets[0]?.model).toBe("claude-fable-5");
-    expect(result.buckets[0]?.records).toBe(2);
-    expect(result.buckets[0]?.costUsd).toBeCloseTo(0.00925, 9);
-    expect(result.buckets[0]?.unpricedRecords).toBe(0);
   });
 
   it("keeps sessions when a file switches model and then returns", () => {
@@ -221,7 +148,7 @@ describe("UsageAggregator", () => {
       record({ model: "other" }),
       record({ sessionId: "s3" }),
     ];
-    const { buckets } = preAggregateFileRecords(rows, { rates, timeZone: "UTC" });
+    const { buckets } = preAggregateFileRecords(rows, { timeZone: "UTC" });
     expect(buckets.map((b) => [b.model, b.records, b.sessionIds])).toEqual([
       ["claude-fable-5", 3, ["session-a", "s2", "s3"]],
       ["other", 1, ["session-a"]],

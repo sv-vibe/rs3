@@ -5,7 +5,6 @@ import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
-import * as TestClock from "effect/testing/TestClock";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -107,8 +106,6 @@ const runningConfig = {
     t3Home: "/tmp/t3",
     host: "127.0.0.1",
     desktopBootstrapToken: "token",
-    tailscaleServeEnabled: false,
-    tailscaleServePort: 443,
   },
   bootstrapDelivery: "fd3",
   extendEnv: true,
@@ -145,7 +142,6 @@ function layerPool(
           appPath: "/repo",
           isPackaged: true,
           resourcesPath: "/missing/resources",
-          runningUnderArm64Translation: false,
         }).pipe(
           Layer.provide(
             Layer.mergeAll(Path.layer, DesktopConfig.layerTest({ T3CODE_HOME: "/test-home" })),
@@ -187,10 +183,6 @@ function layerPool(
           encoded: Stream.empty,
           handleControlForSource: () => Effect.void,
           removeControlSource: () => Effect.void,
-          publishUpdateReport: () => Effect.void,
-          updateRequests: Stream.empty,
-          updateCommits: Stream.empty,
-          updateCancellations: Stream.empty,
         }),
         Layer.mock(NetService.NetService, {}),
         Layer.succeed(DesktopBackendConfiguration.DesktopBackendConfiguration, {
@@ -242,149 +234,7 @@ function layerPool(
   );
 }
 
-const markerPath = "/test-home/runtime/desktop-update-in-progress";
-const runtimePath = "/test-home/userdata/server-runtime.json";
-
-const makeUpdateMarkerFixture = () =>
-  Effect.gen(function* () {
-    const allowReady = yield* Deferred.make<void>();
-    const runtimeChecked = yield* Deferred.make<void>();
-    const markerRemoved = yield* Deferred.make<void>();
-    const readyRuns = yield* Queue.unbounded<void>();
-    let nextPid = 123;
-    const files = new Map([[markerPath, JSON.stringify({ startedAt: 0, expiresAt: 60_000 })]]);
-    const removed: string[] = [];
-    const config: DesktopBackendStartConfig = {
-      executablePath: "/electron",
-      args: [],
-      entryPath: "/server/bin.mjs",
-      cwd: "/server",
-      env: {},
-      bootstrap: {
-        mode: "desktop",
-        noBrowser: true,
-        port: 3774,
-        t3Home: "/test-home",
-        host: "127.0.0.1",
-        desktopBootstrapToken: "token",
-        tailscaleServeEnabled: false,
-        tailscaleServePort: 443,
-      },
-      bootstrapDelivery: "fd3",
-      extendEnv: true,
-      httpBaseUrl: new URL("http://127.0.0.1:3774"),
-      captureOutput: false,
-      preflightFailure: Option.none(),
-    };
-    const layer = layerPool(Ref.makeUnsafe("Local"), {
-      config,
-      fileSystem: {
-        exists: (path) => Effect.succeed(files.has(path) || path === config.entryPath),
-        readFileString: (path) =>
-          (path === runtimePath ? Deferred.succeed(runtimeChecked, undefined) : Effect.void).pipe(
-            Effect.andThen(Effect.sync(() => files.get(path) ?? "")),
-          ),
-        remove: (path) =>
-          Effect.sync(() => {
-            removed.push(path);
-            files.delete(path);
-          }).pipe(
-            Effect.andThen(
-              path === markerPath ? Deferred.succeed(markerRemoved, undefined) : Effect.void,
-            ),
-            Effect.asVoid,
-          ),
-      },
-      spawner: ChildProcessSpawner.make(() =>
-        Effect.gen(function* () {
-          const exited = yield* Deferred.make<ChildProcessSpawner.ExitCode>();
-          const exit = Deferred.succeed(exited, ChildProcessSpawner.ExitCode(0)).pipe(
-            Effect.asVoid,
-          );
-          // Like the real spawner, closing the run's scope ends the process.
-          yield* Effect.addFinalizer(() => exit);
-          return ChildProcessSpawner.makeHandle({
-            pid: ChildProcessSpawner.ProcessId(nextPid++),
-            stdout: Stream.empty,
-            stderr: Stream.empty,
-            all: Stream.empty,
-            exitCode: Deferred.await(exited),
-            exitStatus: Effect.map(Deferred.await(exited), (code) => ({
-              _tag: "Exited",
-              code,
-            })),
-            isRunning: Effect.succeed(true),
-            kill: () => exit,
-            stdin: Sink.drain,
-            getInputFd: () => Sink.drain,
-            getOutputFd: () => Stream.empty,
-            unref: Effect.succeed(Effect.void),
-          });
-        }),
-      ),
-      httpClient: HttpClient.make((request) =>
-        Deferred.await(allowReady).pipe(
-          Effect.as(HttpClientResponse.fromWeb(request, new Response(null, { status: 200 }))),
-        ),
-      ),
-      onReady: Queue.offer(readyRuns, undefined).pipe(Effect.asVoid),
-    });
-    const publishRuntime = (pid: number) =>
-      files.set(
-        runtimePath,
-        JSON.stringify({
-          version: 1,
-          pid,
-          port: 3774,
-          origin: "http://127.0.0.1:3774",
-          startedAt: "2026-10-27T00:00:00.000Z",
-        }),
-      );
-    return {
-      layer,
-      files,
-      removed,
-      allowReady,
-      readyRuns,
-      runtimeChecked,
-      markerRemoved,
-      publishRuntime,
-    };
-  });
-
 describe("DesktopBackendPool", () => {
-  it.effect(
-    "keeps the update marker after HTTP readiness until the backend publishes its runtime",
-    () =>
-      Effect.gen(function* () {
-        const fixture = yield* makeUpdateMarkerFixture();
-        yield* Effect.gen(function* () {
-          const pool = yield* DesktopBackendPool.DesktopBackendPool;
-          const primary = yield* pool.primary;
-          yield* primary.start;
-          yield* Deferred.succeed(fixture.allowReady, undefined);
-          yield* Queue.take(fixture.readyRuns);
-          assert.isTrue(
-            fixture.files.has(markerPath),
-            "a launcher could neither wait nor adopt between readiness and publication",
-          );
-          yield* Deferred.await(fixture.runtimeChecked);
-          yield* TestClock.adjust(Duration.seconds(5));
-          assert.isTrue(fixture.files.has(markerPath));
-          fixture.publishRuntime(456);
-          yield* TestClock.adjust(Duration.seconds(1));
-          assert.isTrue(
-            fixture.files.has(markerPath),
-            "another process's runtime is not the replacement",
-          );
-          fixture.publishRuntime(123);
-          yield* TestClock.adjust(Duration.seconds(1));
-          yield* Deferred.await(fixture.markerRemoved);
-          assert.deepEqual(fixture.removed, [markerPath]);
-        }).pipe(Effect.provide(fixture.layer));
-      }),
-  );
-
   it.effect("names the WSL distro's T3 home when a WSL primary finds it owned", () =>
     Effect.gen(function* () {
       const errorBox = yield* Deferred.make<string>();

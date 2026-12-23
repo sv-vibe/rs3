@@ -263,8 +263,6 @@ const cancelPendingOpens = new Set<() => void>();
  */
 export async function openThreadPopout(
   threadRef: ScopedThreadRef,
-  // The caller imports the chat. The EPUB preview page bundles this store too, and an import()
-  // here makes Rolldown move the main page's modules into extra eagerly loaded chunks.
   loadChat: () => Promise<typeof import("./components/threadPopoutChat")>,
 ): Promise<boolean> {
   if (revealThreadPopout(threadRef)) return true;

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
-import { __resetClientSettingsPersistenceForTests } from "../../hooks/useSettings";
 import {
   CUSTOM_THEMES_STORAGE_KEY,
   getCustomThemes,
@@ -13,13 +12,7 @@ import {
 import { parseVsCodeThemeFile } from "@t3tools/shared/vscodeThemeImport";
 import { ThemeImportDialog } from "./ThemeImportDialog";
 
-const searchOpenVsxThemes = vi.hoisted(() => vi.fn());
-
 vi.mock("../../hooks/useEnvironmentTheme", () => ({ useEnvironmentThemeDefinitions: () => [] }));
-vi.mock("@t3tools/shared/openVsxThemes", () => ({
-  searchOpenVsxThemes,
-  importOpenVsxThemeExtension: vi.fn(),
-}));
 
 function isolateThemes() {
   const previous = localStorage.getItem(CUSTOM_THEMES_STORAGE_KEY);

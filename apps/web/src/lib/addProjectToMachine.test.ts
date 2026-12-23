@@ -16,9 +16,10 @@ vi.mock("@t3tools/client-runtime/state/runtime", async () => {
   return {
     executeAtomQuery: vi.fn(),
     squashAtomCommandFailure: vi.fn(),
-    runAtomCommand: vi.fn(async () =>
-      AsyncResult.success({ projectId: startReply.projectId, cwd: "/work/repo" }),
-    ),
+    runAtomCommand: vi.fn(async () => {
+      startHandled.resolve();
+      return AsyncResult.success({ projectId: startReply.projectId, cwd: "/work/repo" });
+    }),
   };
 });
 vi.mock("../state/projectClones", async () => {
@@ -28,9 +29,6 @@ vi.mock("../state/projectClones", async () => {
 });
 vi.mock("../state/sourceControl", () => ({ sourceControlEnvironment: {} }));
 vi.mock("../state/projects", () => ({ projectEnvironment: {} }));
-vi.mock("../components/sourceControlAppAccessToast", () => ({
-  suggestAppAccessForRemote: vi.fn(() => startHandled.resolve()),
-}));
 
 describe("withDecodedBom", () => {
   it.each([

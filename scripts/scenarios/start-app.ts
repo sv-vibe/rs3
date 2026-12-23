@@ -24,20 +24,14 @@ import { ScenarioError } from "./shell.ts";
 const BASE_WEB_PORT = 5733;
 // The replay agent `vp run dev` registers: free, recorded turns through the real adapter.
 const REPLAY = { instanceId: "devReplay", model: "showcase" };
-// Generated text (titles) cannot go to the replay agent: the server swaps an ACP agent for the
-// first enabled real provider, else its default, Codex. So every provider it could fall back to
-// is off and Codex is a command that only fails: no run reaches a paid model.
+// Keep title generation offline in scenarios, including when a model falls back.
 // Mirror of TEXT_GENERATION_FALLBACK_DRIVERS in shared/serverSettings.
-const REAL_PROVIDERS = ["codex", "claudeAgent", "cursor", "muse", "pi", "opencode", "antigravity"];
+const REAL_PROVIDERS = ["opencode"];
 
 /** Captures must not depend on, or show, the machine that made them. */
-/** Where a scenario serves a fake Linear API; nothing listens there unless one does. */
-export const SCENARIO_LINEAR_PORT = 13_997;
-
 export const SCENARIO_MACHINE_ENV = {
   T3CODE_ENVIRONMENT_LABEL: "Scenario",
   T3CODE_ENVIRONMENT_MACHINE_KIND: "laptop",
-  T3CODE_LINEAR_API_URL: `http://127.0.0.1:${SCENARIO_LINEAR_PORT}/graphql`,
 };
 
 const encodeSettings = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -75,7 +69,7 @@ export const prepareHome = Effect.fn("startApp.prepareHome")(function* (home: st
           {
             driver,
             enabled: false,
-            ...(driver === "codex" ? { config: { binaryPath: noModel } } : {}),
+            config: {binaryPath:noModel},
           },
         ]),
       ),

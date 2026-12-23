@@ -1,4 +1,4 @@
-// A fake GitHub Enterprise host for the server-metrics soak: the GitHub API the server polls for a
+// A fake GitLab host for the server-metrics soak: the GitLab API the server polls for a
 // web client, and a git remote it fetches from, both over HTTPS on loopback. client-metrics also
 // gives the branch PR a body, files, commits and comments, so its panel renders real content.
 // oxlint-disable effecttsgo/node-builtin-import -- NodeHttpServer takes a node:http2 server; the proxy is raw.
@@ -6,6 +6,7 @@ import * as NodeHttp from "node:http";
 import * as NodeHttp2 from "node:http2";
 import * as NodeNet from "node:net";
 
+import { writeFakeCli } from "@t3tools/provider-testing/fakeCli";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type {
@@ -28,31 +29,18 @@ import { run, ScenarioError } from "../../scenarios/shell.ts";
 
 const OWNER = "bench";
 const REPO = "project";
-const TOKEN = "ghp_bench_fake";
-/**
- * The host the project's origin names. It carries no port because pull request listings key a
- * GitHub host without one, so the server reaches it on 443 through a proxy that tunnels it here.
- */
-const HOST = "bench.test";
+const HOST = "gitlab.bench.test";
 
 export interface ForgeRequest {
   readonly at: number;
   readonly method: string;
   readonly path: string;
-  /** The GraphQL operation name, for GraphQL requests. */
+  /** The merge request operation, for list and detail requests. */
   readonly operation: string | undefined;
   readonly status: number;
 }
 
-const GraphQlRequest = Schema.Struct({
-  query: Schema.optional(Schema.String),
-  operationName: Schema.optional(Schema.NullOr(Schema.String)),
-  variables: Schema.optional(Schema.NullOr(Schema.Record(Schema.String, Schema.Unknown))),
-});
-const decodeGraphQl = Schema.decodeUnknownEffect(Schema.fromJsonString(GraphQlRequest));
-
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-const sum = (values: ReadonlyArray<number>) => values.reduce((total, value) => total + value, 0);
 /** FNV-1a, enough to tell bodies apart. */
 const hash = (text: string) => {
   let value = 0x811c9dc5;
@@ -76,7 +64,7 @@ export interface FakePullRequestFile {
   readonly path: string;
   readonly additions: number;
   readonly deletions: number;
-  /** A unified diff hunk, as GitHub's REST files list returns it. */
+  /** A unified diff hunk, as GitLab's REST diff returns it. */
   readonly patch: string;
 }
 
@@ -89,7 +77,7 @@ export interface FakePullRequestDetail {
 }
 
 /** Serves the fake host until the scope closes. */
-export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(function* (
+export const serveFakeGitLab = Effect.fn("serverMetrics.serveFakeGitLab")(function* (
   options: { readonly detail?: FakePullRequestDetail } = {},
 ) {
   const detail = options.detail;
@@ -130,293 +118,79 @@ export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(functi
     })),
   ];
 
-  const actor = { __typename: "User", id: "U_bench", login: OWNER, name: "Bench", avatarUrl: "" };
-  /** Every field any of the polled reads selects; decoders ignore the ones a read did not ask for. */
-  const pullRequestNode = (pr: FakePullRequest, now: number) => {
+  const actor = { id: 1, username: OWNER, name: "Bench", avatar_url: null };
+  const restAnswer = (url: URL, now: number): unknown => {
+    const route = decodeURIComponent(url.pathname).replace(/^\/api\/v4\//, "");
+    if (route === "user") return actor;
+    const project = { id: 1, path_with_namespace: OWNER + "/" + REPO, default_branch: "main" };
+    const base = "projects/" + project.path_with_namespace;
+    if (route === base) return project;
     const minute = Math.floor(now / 60_000);
-    const at = (offsetMinutes: number) =>
-      DateTime.formatIso(DateTime.makeUnsafe((minute - offsetMinutes) * 60_000));
-    // The branch PR's CI reruns every other minute, so checks and their rollup keep changing.
-    const running = pr.number === 1 && minute % 2 === 0;
-    const detailed = pr.number === 1 ? detail : undefined;
-    return {
-      __typename: "PullRequest",
-      id: `PR_bench_${pr.number}`,
-      number: pr.number,
-      title: `Bench change ${pr.number}`,
-      url: `https://${host}/${OWNER}/${REPO}/pull/${pr.number}`,
-      body: detailed?.body ?? "A pull request the soak polls.",
-      baseRefName: "main",
-      headRefName: pr.head,
-      headRefOid: pr.oid,
-      state: "OPEN",
-      isDraft: false,
-      mergeable: "MERGEABLE",
-      mergeStateStatus: running ? "BLOCKED" : "CLEAN",
-      reviewDecision: null,
-      additions: detailed ? sum(detailed.files.map((file) => file.additions)) : 1,
-      deletions: detailed ? sum(detailed.files.map((file) => file.deletions)) : 0,
-      changedFiles: detailed?.files.length ?? 1,
-      createdAt: at(600 + pr.number),
-      updatedAt: at(0),
-      mergedAt: null,
-      mergeCommit: null,
-      mergedBy: null,
-      closedAt: null,
-      isCrossRepository: false,
-      maintainerCanModify: false,
-      headRepository: { name: REPO, nameWithOwner: `${OWNER}/${REPO}`, viewerPermission: "ADMIN" },
-      headRepositoryOwner: { __typename: "User", login: OWNER },
-      headRef: { id: `REF_bench_${pr.number}` },
-      repository: { nameWithOwner: `${OWNER}/${REPO}` },
+    const at = (age: number) => DateTime.formatIso(DateTime.makeUnsafe((minute - age) * 60_000));
+    const row = (pr: FakePullRequest) => ({
+      id: pr.number,
+      iid: pr.number,
+      title: "Bench change " + pr.number,
+      state: "opened",
+      web_url:
+        "https://" + host + "/" + project.path_with_namespace + "/-/merge_requests/" + pr.number,
+      description: pr.number === 1 ? (detail?.body ?? "Benchmark merge request") : "",
+      source_branch: pr.head,
+      target_branch: "main",
+      sha: pr.oid,
       author: actor,
-      autoMergeRequest: null,
-      isInMergeQueue: false,
-      mergeQueueEntry: null,
-      viewerCanUpdate: true,
-      viewerDidAuthor: true,
-      viewerCanUpdateBranch: false,
-      baseRef: { compare: { behindBy: 0 } },
-      reviewRequests: { nodes: [] },
-      latestReviews: { nodes: [] },
-      labels: { nodes: [] },
-      commits: {
-        nodes: [
-          {
-            commit: {
-              statusCheckRollup: {
-                state: running ? "PENDING" : "SUCCESS",
-                contexts: {
-                  nodes: [
-                    {
-                      __typename: "CheckRun",
-                      name: "test",
-                      status: running ? "IN_PROGRESS" : "COMPLETED",
-                      conclusion: running ? null : "SUCCESS",
-                      startedAt: at(1),
-                      completedAt: running ? null : at(0),
-                      detailsUrl: `https://${host}/${OWNER}/${REPO}/actions/runs/${minute}`,
-                      checkSuite: {
-                        workflowRun: {
-                          event: "pull_request",
-                          runNumber: minute,
-                          workflow: { id: "W_bench", name: "CI" },
-                        },
-                      },
-                    },
-                    {
-                      __typename: "StatusContext",
-                      context: "lint",
-                      state: "SUCCESS",
-                      targetUrl: null,
-                      createdAt: at(5),
-                      description: "Lint passed",
-                    },
-                  ],
-                  pageInfo: { hasNextPage: false, endCursor: null },
-                },
-              },
-            },
-          },
-        ],
+      source_project_id: 1,
+      target_project_id: 1,
+      detailed_merge_status: "mergeable",
+      created_at: at(600 + pr.number),
+      updated_at: at(0),
+      head_pipeline: {
+        id: pr.number,
+        project_id: 1,
+        status: pr.number === 1 && minute % 2 === 0 ? "running" : "success",
       },
-    };
-  };
-  const repositorySettings = {
-    mergeCommitAllowed: true,
-    squashMergeAllowed: true,
-    rebaseMergeAllowed: true,
-    autoMergeAllowed: false,
-    viewerPermission: "ADMIN",
-  };
-  const page = <A>(nodes: ReadonlyArray<A>) => ({
-    pageInfo: { hasNextPage: false, endCursor: null },
-    nodes,
-  });
-  /** The detailed PR's activity: commits, comments and one approving review. */
-  const activity = (pr: FakePullRequest, now: number, value: FakePullRequestDetail) => {
-    const at = (offsetMinutes: number) =>
-      DateTime.formatIso(DateTime.makeUnsafe(now - offsetMinutes * 60_000));
-    const url = `https://${host}/${OWNER}/${REPO}/pull/${pr.number}`;
-    return {
-      author: actor,
-      commits: {
-        nodes: Array.from({ length: value.commits }, (_, index) => ({
-          commit: {
-            id: `C_bench_${index}`,
-            oid: index === value.commits - 1 ? pr.oid : index.toString(16).padStart(40, "a"),
-            messageHeadline: `Bench commit ${index + 1}: move the next helper`,
-            committedDate: at(500 - index),
-            parents: { totalCount: 1 },
-            authors: {
-              nodes: [{ name: "Bench", email: "bench@t3.codes", user: { login: OWNER } }],
-            },
-          },
-        })),
-      },
-      comments: page(
-        value.comments.map((body, index) => ({
-          id: `IC_bench_${index}`,
-          body,
-          createdAt: at(400 - index),
-          lastEditedAt: null,
-          url: `${url}#issuecomment-${index}`,
-          isMinimized: false,
-          author: actor,
-        })),
-      ),
-      reviews: page([
-        {
-          id: "PRR_bench_0",
-          body: "Looks good once the last helper moves.",
-          state: "APPROVED",
-          submittedAt: at(10),
-          lastEditedAt: null,
-          url: `${url}#pullrequestreview-0`,
-          isMinimized: false,
-          author: actor,
-        },
-      ]),
-    };
+    });
+    if (route === base + "/merge_requests") {
+      const branch = url.searchParams.get("source_branch");
+      return pullRequests.filter((pr) => !branch || pr.head === branch).map(row);
+    }
+    const match = /\/merge_requests\/(\d+)(?:\/(.*))?$/.exec(route);
+    const pr = pullRequests.find((item) => item.number === Number(match?.[1]));
+    if (!match || !pr) return [];
+    if (!match[2]) return row(pr);
+    if (!detail || pr.number !== 1) return [];
+    const size = Number(url.searchParams.get("per_page") ?? 20);
+    const start = (Number(url.searchParams.get("page") ?? 1) - 1) * size;
+    switch (match[2]) {
+      case "notes":
+        return detail.comments
+          .map((body, id) => ({ id: id + 1, body, author: actor, created_at: at(id) }))
+          .slice(start, start + size);
+      case "diffs":
+        return detail.files
+          .map((file) => ({
+            old_path: file.path,
+            new_path: file.path,
+            diff: file.patch,
+            new_file: false,
+            deleted_file: false,
+            renamed_file: false,
+          }))
+          .slice(start, start + size);
+      case "commits":
+        return Array.from({ length: detail.commits }, (_, i) => ({
+          id: (i + 1).toString(16).padStart(40, "0"),
+          title: "Bench commit " + (i + 1),
+          author_name: actor.name,
+          created_at: at(i),
+          committed_date: at(i),
+        })).slice(start, start + size);
+      default:
+        return [];
+    }
   };
 
-  /** The `data` of a GraphQL answer, each aliased slice (`_0_repository`) answered on its own. */
-  const answer = (
-    operation: string,
-    variables: Readonly<Record<string, unknown>>,
-    now: number,
-  ): Record<string, unknown> | undefined => {
-    const prefixes = new Set(
-      Object.keys(variables).map((name) => /^(_\d+_)?/.exec(name)?.[1] ?? ""),
-    );
-    if (prefixes.size === 0) prefixes.add("");
-    const data: Record<string, unknown> = {};
-    for (const prefix of prefixes) {
-      const variable = (name: string) => variables[`${prefix}${name}`];
-      const byNumber = pullRequests.find((pr) => pr.number === variable("number"));
-      const single = byNumber === undefined ? null : pullRequestNode(byNumber, now);
-      const all = pullRequests.map((pr) => pullRequestNode(pr, now));
-      switch (operation) {
-        case "PullRequestsByHead":
-        case "PullRequestHeads":
-          data[`${prefix}repository`] = {
-            pullRequests: page(all.filter((pr) => pr.headRefName === variable("head"))),
-          };
-          break;
-        case "PullRequestList":
-          data[`${prefix}repository`] = { pullRequests: page(all) };
-          break;
-        case "PullRequestSearch":
-          data[`${prefix}search`] = page(all);
-          break;
-        case "PullRequestByNumber":
-        case "PullRequestSummary":
-        case "PullRequestStats":
-        case "PullRequestCheckContexts":
-          data[`${prefix}repository`] = { pullRequest: single };
-          break;
-        // Hosts other than github.com, like this one, now read details with the Enterprise query;
-        // older checkouts still ask for PullRequestCore.
-        case "PullRequestCore":
-        case "PullRequestCoreEnterprise":
-          data[`${prefix}repository`] = { ...repositorySettings, pullRequest: single };
-          break;
-        case "PullRequestActivity":
-          if (detail === undefined || byNumber?.number !== 1) return undefined;
-          data[`${prefix}repository`] = { pullRequest: activity(byNumber, now, detail) };
-          break;
-        case "PullRequestFileStats":
-        case "PullRequestFilesViewed":
-          if (detail === undefined || byNumber?.number !== 1) return undefined;
-          data[`${prefix}repository`] = {
-            pullRequest: {
-              files: page(
-                detail.files.map((file) => ({
-                  path: file.path,
-                  additions: file.additions,
-                  deletions: file.deletions,
-                  viewerViewedState: "UNVIEWED",
-                })),
-              ),
-            },
-          };
-          break;
-        case "RoutingIdentityViewer":
-          data[`${prefix}viewer`] = { databaseId: 1, login: OWNER };
-          break;
-        case "ActorAvatars": {
-          const ids = variable("ids");
-          data[`${prefix}nodes`] = (Array.isArray(ids) ? ids : []).map(() => actor);
-          break;
-        }
-        default:
-          return undefined;
-      }
-    }
-    return data;
-  };
-
-  /** REST answers by path under /api/v3; the body moves each minute where real polling sees change. */
-  const restAnswer = (path: string, search: URLSearchParams, now: number): unknown => {
-    const minute = Math.floor(now / 60_000);
-    const repository = `repos/${OWNER}/${REPO}`;
-    if (path === "user")
-      return { login: OWNER, id: 1, name: "Bench", avatar_url: "", type: "User" };
-    if (path === repository) {
-      return {
-        id: 1,
-        node_id: "R_bench",
-        name: REPO,
-        full_name: `${OWNER}/${REPO}`,
-        private: false,
-        default_branch: "main",
-        html_url: `https://${host}/${OWNER}/${REPO}`,
-        owner: { login: OWNER, id: 1, type: "User" },
-        permissions: { admin: true, maintain: true, push: true, triage: true, pull: true },
-      };
-    }
-    const branchPullRequest = pullRequests[0];
-    if (detail !== undefined && branchPullRequest !== undefined) {
-      if (path === `${repository}/pulls/1`) {
-        return {
-          number: 1,
-          base: { sha: publishedMain ?? "0".repeat(40), ref: "main" },
-          head: { sha: branchPullRequest.oid, ref: branchPullRequest.head },
-        };
-      }
-      if (path === `${repository}/pulls/1/files`) {
-        // One page holds every file; the next page ends the listing.
-        if (Number(search.get("page") ?? "1") > 1) return [];
-        return detail.files.map((file) => ({
-          filename: file.path,
-          status: "modified",
-          additions: file.additions,
-          deletions: file.deletions,
-          changes: file.additions + file.deletions,
-          patch: file.patch,
-        }));
-      }
-    }
-    if (path === `${repository}/actions/runs`) {
-      return {
-        total_count: minute % 2 === 0 ? 1 : 0,
-        workflow_runs:
-          minute % 2 === 0
-            ? [
-                {
-                  id: minute,
-                  name: "CI",
-                  html_url: `https://${host}/${OWNER}/${REPO}/actions/runs/${minute}`,
-                  status: "in_progress",
-                },
-              ]
-            : [],
-      };
-    }
-    return undefined;
-  };
-
-  const serveGit = Effect.fn("serverMetrics.fakeGitHub.git")(function* (relative: string) {
+  const serveGit = Effect.fn("serverMetrics.fakeGitLab.git")(function* (relative: string) {
     if (relative.split("/").includes("..")) return HttpServerResponse.empty({ status: 404 });
     const file = path.join(bare, relative);
     const body = yield* fs.readFile(file).pipe(Effect.option);
@@ -434,44 +208,11 @@ export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(functi
     if (url.pathname.startsWith(gitPrefix)) {
       // Dumb HTTP: a static info/refs makes git fall back to reading the bare repository's files.
       response = yield* serveGit(url.pathname.slice(gitPrefix.length));
-    } else if (url.pathname === "/api/graphql") {
-      const raw = yield* request.text;
-      const body = yield* decodeGraphQl(raw).pipe(
-        Effect.orElseSucceed((): typeof GraphQlRequest.Type => ({})),
-      );
-      operation =
-        body.operationName ??
-        /\b(?:query|mutation)\s+(\w+)/.exec(body.query ?? "")?.[1] ??
-        "anonymous";
-      const data = answer(operation, body.variables ?? {}, yield* Clock.currentTimeMillis);
-      response =
-        data === undefined
-          ? HttpServerResponse.jsonUnsafe({ message: "Not Found" }, { status: 404 })
-          : HttpServerResponse.jsonUnsafe({ data });
-    } else if (
-      detail !== undefined &&
-      url.pathname === `/api/v3/repos/${OWNER}/${REPO}/pulls/1` &&
-      (request.headers.accept ?? "").includes("application/vnd.github.diff")
-    ) {
-      // GitHub refuses large diffs with 406, which sends the provider to the paged files list.
-      response = HttpServerResponse.jsonUnsafe(
-        { message: "Sorry, the diff exceeded the maximum number of files (300)." },
-        { status: 406 },
-      );
     } else {
-      const body = url.pathname.startsWith("/api/v3/")
-        ? restAnswer(
-            url.pathname.slice("/api/v3/".length),
-            url.searchParams,
-            yield* Clock.currentTimeMillis,
-          )
-        : undefined;
-      if (body === undefined) {
-        response = HttpServerResponse.jsonUnsafe(
-          { message: "Not Found", documentation_url: "https://docs.github.com/rest" },
-          { status: 404 },
-        );
-      } else {
+      const body = restAnswer(url, yield* Clock.currentTimeMillis);
+      if (url.pathname.endsWith("/merge_requests")) operation = "list";
+      if (/\/merge_requests\/\d+$/.test(url.pathname)) operation = "detail";
+      {
         // A weak validator of the body, so an unchanged answer revalidates as a 304.
         const text = encodeJson(body);
         const etag = `W/"${text.length.toString(16)}-${hash(text)}"`;
@@ -537,7 +278,7 @@ export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(functi
     Effect.callback<number, ScenarioError>((resume) => {
       proxy.once("error", (error) =>
         resume(
-          Effect.fail(new ScenarioError({ message: `the fake GitHub proxy: ${error.message}` })),
+          Effect.fail(new ScenarioError({ message: `the fake GitLab proxy: ${error.message}` })),
         ),
       );
       proxy.listen(0, "127.0.0.1", () => {
@@ -552,10 +293,29 @@ export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(functi
         proxy.close(() => resume(Effect.void));
       }),
   );
+  writeFakeCli({
+    directory: dir,
+    name: "glab",
+    source: `
+      import https from "node:https";
+      const args = process.argv.slice(2);
+      const host = "${host}";
+      if (args[0] === "--version") console.log("glab 1.99.0");
+      else if (args[0] === "auth") console.log(host + "\\n  ✓ Logged in to " + host + " as ${OWNER}");
+      else {
+        const projects = "projects/${OWNER}%2F${REPO}";
+        const index = args.indexOf("--source-branch");
+        const route = args[0] === "mr"
+          ? projects + "/merge_requests" + (args[1] === "view" ? "/" + args.at(-1) : index < 0 ? "" : "?source_branch=" + encodeURIComponent(args[index+1]))
+          : (args.find(x => x.startsWith("projects/") || x === "user") ?? "graphql").replace(":fullpath", "${OWNER}%2F${REPO}");
+        https.get({ hostname: "127.0.0.1", servername: host, port: ${port}, path: "/api/v4/" + route }, res => res.pipe(process.stdout));
+      }
+    `,
+  });
   const proxyUrl = `http://127.0.0.1:${proxyPort}`;
 
   /** Publishes the project to the fake remote and checks out a branch with an open PR. */
-  const setupProject = Effect.fn("serverMetrics.fakeGitHub.setupProject")(function* (
+  const setupProject = Effect.fn("serverMetrics.fakeGitLab.setupProject")(function* (
     project: string,
   ) {
     const git = (args: ReadonlyArray<string>) => run("git", args, { cwd: project });
@@ -629,7 +389,7 @@ export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(functi
    * then the branch PR's summary and checks, every 30 s until interrupted. Failures are kept, not
    * thrown, so one bad answer does not end the soak.
    */
-  const pollLikeWebClient = Effect.fn("serverMetrics.fakeGitHub.poll")(function* (rpc: {
+  const pollLikeWebClient = Effect.fn("serverMetrics.fakeGitLab.poll")(function* (rpc: {
     readonly list: (input: PullRequestListInput) => Effect.Effect<PullRequestListResult, Failure>;
     readonly summary: (input: PullRequestRef) => Effect.Effect<unknown, Failure>;
     readonly checks: (input: PullRequestRef) => Effect.Effect<unknown, Failure>;
@@ -670,15 +430,11 @@ export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(functi
 
   return {
     host,
-    /** The server's view of the host: the fake token and CA, and none of the developer's logins. */
+    bin: dir,
+    /** The server's view of the host: the fake CLI and CA, and none of the developer's logins. */
     env: {
-      GH_HOST: host,
-      GH_ENTERPRISE_TOKEN: TOKEN,
-      GITHUB_ENTERPRISE_TOKEN: "",
-      GH_TOKEN: "",
-      GITHUB_TOKEN: "",
-      // An empty gh config, so a gh the server runs has no login for any host.
-      GH_CONFIG_DIR: path.join(dir, "gh"),
+      GITLAB_HOST: host,
+      GLAB_CONFIG_DIR: dir,
       NODE_EXTRA_CA_CERTS: certFile,
       // Overrides a developer's own GIT_SSL_CAINFO, which would win over the repository's setting.
       GIT_SSL_CAINFO: certFile,
@@ -719,27 +475,22 @@ export const serveFakeGitHub = Effect.fn("serverMetrics.serveFakeGitHub")(functi
         if (key !== undefined) counts.set(key, (counts.get(key) ?? 0) + 1);
       }
       const listed = [...counts].map(([key, count]) => `${key} ×${count}`).join(", ");
-      yield* Console.error(`fake GitHub served ${requests.length} requests: ${listed}`);
+      yield* Console.error(`fake GitLab served ${requests.length} requests: ${listed}`);
       if (failures.length > 0) {
         yield* Console.error(
-          `fake GitHub: ${failures.length} client polls failed, first: ${failures[0]}`,
+          `fake GitLab: ${failures.length} client polls failed, first: ${failures[0]}`,
         );
       }
-      const missing = ["PullRequestsByHead", "PullRequestSearch", "git fetch"].filter(
-        (key) => !counts.has(key),
-      );
-      if (!counts.has("PullRequestCore") && !counts.has("PullRequestCoreEnterprise")) {
-        missing.push("PullRequestCore");
-      }
+      const missing = ["list", "detail", "git fetch"].filter((key) => !counts.has(key));
       if (pushes > 0 && !fetchedPush) missing.push("a fetch that brought in a pushed commit");
       if (completedPolls === 0) missing.push("one full client poll (list, summary, checks)");
       if (missing.length > 0) {
         return yield* new ScenarioError({
-          message: `the soak never reached the fake GitHub for ${missing.join(", ")}`,
+          message: `the soak never reached the fake GitLab for ${missing.join(", ")}`,
         });
       }
     }),
   };
 });
 
-export type FakeGitHub = Effect.Success<ReturnType<typeof serveFakeGitHub>>;
+export type FakeGitLab = Effect.Success<ReturnType<typeof serveFakeGitLab>>;

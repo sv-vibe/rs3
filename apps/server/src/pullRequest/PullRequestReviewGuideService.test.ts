@@ -38,13 +38,13 @@ import * as PullRequestReviewGuideService from "./PullRequestReviewGuideService.
 
 const projectId = ProjectId.make("project-1");
 const ACME_APP: RepositoryIdentity = {
-  canonicalKey: "github.com/acme/app",
+  canonicalKey: "gitlab.com/acme/app",
   locator: {
     source: "git-remote",
     remoteName: "origin",
-    remoteUrl: "https://github.com/acme/app.git",
+    remoteUrl: "https://gitlab.com/acme/app.git",
   },
-  provider: SourceControlProviderKind.make("github"),
+  provider: SourceControlProviderKind.make("gitlab"),
   displayName: "acme/app",
   owner: "acme",
   name: "app",
@@ -52,7 +52,7 @@ const ACME_APP: RepositoryIdentity = {
 
 const reference: PullRequestRef = {
   projectId,
-  host: "github.com",
+  host: "gitlab.com",
   repository: "acme/app",
   number: 7,
 };
@@ -101,7 +101,7 @@ const makeRepositories = Effect.gen(function* () {
 const changeRequestDetail = (headSha: string): ProviderChangeRequestDetail => ({
   number: 7,
   title: "Add the feature",
-  url: "https://github.com/acme/app/pull/7",
+  url: "https://gitlab.com/acme/app/-/merge_requests/7",
   author: { login: "octocat", name: null, avatarUrl: null },
   body: "Adds the feature.",
   baseBranch: "stack-base",
@@ -208,7 +208,7 @@ const makeService = (input: {
         },
       ],
       providers: [
-        fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+        fakePullRequestProvider(SourceControlProviderKind.make("gitlab"), {
           getChangeRequest: () =>
             Effect.succeed({ ...changeRequestDetail(input.headSha), ...input.detail }),
           getChangeRequestActivity: () => Effect.succeed(input.activity ?? activity),
@@ -339,7 +339,7 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
         stored,
         identity: {
           ...ACME_APP,
-          canonicalKey: "github.com/acme/refused-head",
+          canonicalKey: "gitlab.com/acme/refused-head",
           displayName: "acme/refused-head",
           name: "refused-head",
         },
@@ -489,10 +489,10 @@ it.layer(layerBase, { excludeTestServices: true })("PullRequestReviewGuideServic
         stored,
         identity: {
           ...ACME_APP,
-          canonicalKey: "github.com/parent/app",
+          canonicalKey: "gitlab.com/parent/app",
           displayName: "parent/app",
           owner: "parent",
-          origin: { canonicalKey: "github.com/acme/app", remoteUrl: repositories.remote },
+          origin: { canonicalKey: "gitlab.com/acme/app", remoteUrl: repositories.remote },
         },
         locator: { source: "git-remote", remoteName: "upstream", remoteUrl: parent },
         generate: () => Effect.succeed({ stops: [] }),

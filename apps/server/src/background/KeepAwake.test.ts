@@ -123,7 +123,7 @@ it.effect(
             thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
             created_at, updated_at, archived_at, deleted_at, payload_json
           ) VALUES (
-            ${id}, 'project-1', ${id}, 'codex', 'full-access', 'default', ${at}, ${at},
+            ${id}, 'project-1', ${id}, 'opencode', 'full-access', 'default', ${at}, ${at},
             ${options.archived ? at : null}, ${options.deleted ? at : null},
             ${JSON.stringify({
               pullRequests: [
@@ -147,7 +147,7 @@ it.effect(
       yield* sql`INSERT INTO orchestration_v2_projection_threads (
         thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
         created_at, updated_at, payload_json
-      ) VALUES ('not-json', 'project-1', 'not-json', 'codex', 'full-access', 'default',
+      ) VALUES ('not-json', 'project-1', 'not-json', 'opencode', 'full-access', 'default',
         ${at}, ${at}, 'not json')`;
       expect(yield* KeepAwake.hasActiveWork).toBe(false);
 
@@ -235,7 +235,7 @@ it.effect("only preparing, starting, and running runs keep the machine awake", (
         INSERT INTO orchestration_v2_projection_runs (
           run_id, thread_id, ordinal, provider, status, requested_at, payload_json
         ) VALUES (
-          ${id}, 'thread-1', ${ordinal}, 'codex', ${status}, ${at}, '{}'
+          ${id}, 'thread-1', ${ordinal}, 'opencode', ${status}, ${at}, '{}'
         )
       `;
 
@@ -321,8 +321,8 @@ it.effect("a large unrelated event between work changes does not overflow the wo
             id: runId,
             threadId,
             ordinal: 1,
-            providerInstanceId: ProviderInstanceId.make("codex"),
-            modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+            providerInstanceId: ProviderInstanceId.make("opencode"),
+            modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
             providerThreadId: null,
             userMessageId: MessageId.make("message-1"),
             rootNodeId: NodeId.make("node-1"),
@@ -340,7 +340,7 @@ it.effect("a large unrelated event between work changes does not overflow the wo
     yield* sql`
       INSERT INTO orchestration_v2_projection_runs (
         run_id, thread_id, ordinal, provider, status, requested_at, payload_json
-      ) VALUES (${runId}, ${threadId}, 1, 'codex', 'running', ${at}, '{}')
+      ) VALUES (${runId}, ${threadId}, 1, 'opencode', 'running', ${at}, '{}')
     `;
     yield* store.publishCommitted([streaming!, runCreated!]);
 

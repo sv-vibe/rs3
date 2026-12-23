@@ -1,5 +1,4 @@
-import { md5, sha1 } from "@noble/hashes/legacy";
-import { sha256 } from "@noble/hashes/sha2";
+import { sha1 } from "@noble/hashes/legacy";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
 
 export interface PullRequestAnchorRange {
@@ -32,20 +31,10 @@ function pullRequestUrlHash(url: string | null | undefined): string {
   }
 }
 
-function normalizePullRequestCommentAnchor(anchor: string): string {
-  return anchor
-    .toLowerCase()
-    .replace(/^(?:r|discussion-diff-)(\d+)(?:[lr]\d+(?:-[lr]\d+)?)?$/, "discussion_r$1");
-}
-
 const COMMIT_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 
-// GitHub pull request tabs and their GitLab merge request equivalents. Forgejo and Gitea spell the
-// path `/pulls/`; Bitbucket spells it `/pull-requests/` and its code tab `diff`.
 function pullRequestPathTab(pathname: string): PullRequestAnchor | null {
-  const tab = /\/(?:pulls?|pull-requests|-\/merge_requests)\/\d+\/([a-z]+)(?:\/(.*))?$/i.exec(
-    pathname,
-  );
+  const tab = /\/-\/merge_requests\/\d+\/([a-z]+)(?:\/(.*))?$/i.exec(pathname);
   const rest = tab?.[2] ?? "";
   switch (tab?.[1]?.toLowerCase()) {
     case "files":
@@ -62,13 +51,6 @@ function pullRequestPathTab(pathname: string): PullRequestAnchor | null {
     default:
       return null;
   }
-}
-
-// Azure DevOps names a pull request's tab in the `_a` query, not the path. Its provider states
-// no commit list, so `_a=commits` has nothing to open.
-function azureDevOpsQueryTab({ pathname, searchParams }: URL): PullRequestAnchor | null {
-  if (!/\/pullrequest\/\d+\/?$/i.test(pathname)) return null;
-  return searchParams.get("_a")?.toLowerCase() === "files" ? { kind: "code" } : null;
 }
 
 const isLine = (line: number) => Number.isSafeInteger(line) && line >= 1;
@@ -88,6 +70,7 @@ function gitLabDiffAnchor(anchor: string, file: string | null): PullRequestAncho
   const rapid = /^line_([a-f0-9]{9})_(A?)(\d+)$/i.exec(anchor);
   if (rapid) {
     const line = Number(rapid[3]);
+    if (!isLine(line)) return null;
     return {
       kind: "diff",
       digest: (rapid[1] ?? "").toLowerCase(),
@@ -127,7 +110,7 @@ export function parsePullRequestAnchor(url: string | null | undefined): PullRequ
   } catch {
     return null;
   }
-  const fallback = pullRequestPathTab(parsed.pathname) ?? azureDevOpsQueryTab(parsed);
+  const fallback = pullRequestPathTab(parsed.pathname);
   const anchor = pullRequestUrlHash(url);
   const isGitLabMergeRequest = /\/-\/merge_requests\/\d+(?:\/|$)/i.test(parsed.pathname);
   const gitLab = isGitLabMergeRequest
@@ -140,40 +123,8 @@ export function parsePullRequestAnchor(url: string | null | undefined): PullRequ
     : null;
   if (gitLab) return gitLab;
   if (!anchor) return fallback;
-  // GitHub line ranges may cross diff sides; file digests were MD5 before SHA-256. Only digest
-  // lengths `pullRequestDiffPathMatches` can match name a file; `#diff-a` is a heading.
-  const diff =
-    /^diff-([a-f0-9]{9}|[a-f0-9]{32}|[a-f0-9]{40}|[a-f0-9]{64})(?:([LR])(\d+)(?:-([LR])(\d+))?)?$/i.exec(
-      anchor,
-    );
-  if (diff) {
-    const start = Number(diff[3]);
-    const end = Number(diff[5] ?? diff[3]);
-    if (
-      diff[2] &&
-      (!Number.isSafeInteger(start) || start < 1 || !Number.isSafeInteger(end) || end < 1)
-    )
-      return fallback;
-    return {
-      kind: "diff",
-      digest: (diff[1] ?? "").toLowerCase(),
-      range: diff[2]
-        ? {
-            start,
-            side: diff[2].toUpperCase() === "L" ? "left" : "right",
-            end,
-            endSide: (diff[4] ?? diff[2]).toUpperCase() === "L" ? "left" : "right",
-          }
-        : null,
-    };
-  }
-  if (
-    (isGitLabMergeRequest && /^note_\d+$/i.test(anchor)) ||
-    /^(?:(?:issuecomment-|pullrequestreview-|discussion_r|r|commitcomment-|event-|comment-)\d+|discussion-diff-\d+(?:[LR]\d+(?:-[LR]\d+)?)?)$/i.test(
-      anchor,
-    )
-  ) {
-    return { kind: "timeline", anchor: normalizePullRequestCommentAnchor(anchor) };
+  if (isGitLabMergeRequest && /^note_\d+$/i.test(anchor)) {
+    return { kind: "timeline", anchor: anchor.toLowerCase() };
   }
   return fallback ?? { kind: "summary", anchor };
 }
@@ -182,40 +133,7 @@ export function pullRequestAnchorMatchesUrl(
   anchor: string,
   url: string | null | undefined,
 ): boolean {
-  return (
-    normalizePullRequestCommentAnchor(pullRequestUrlHash(url)) ===
-    normalizePullRequestCommentAnchor(anchor)
-  );
-}
-
-interface AnchoredComment {
-  readonly url: string | null;
-  readonly createdAt: string;
-  readonly reviewUrl?: string | null | undefined;
-}
-
-/**
- * A review with no text of its own appears only through the line comments it posted, so its link
- * resolves to the earliest of those. Any other anchor, or a review shown in its own right, is kept.
- */
-export function resolvePullRequestReviewAnchor(
-  anchor: string,
-  comments: ReadonlyArray<Pick<AnchoredComment, "url">>,
-  reviewThreads: ReadonlyArray<{ readonly comments: ReadonlyArray<AnchoredComment> }>,
-): string {
-  if (!/^pullrequestreview-\d+$/i.test(anchor)) return anchor;
-  const target = normalizePullRequestCommentAnchor(anchor);
-  const matches = (url: string | null | undefined) =>
-    normalizePullRequestCommentAnchor(pullRequestUrlHash(url)) === target;
-  if (comments.some((comment) => matches(comment.url))) return anchor;
-  // The earliest comment the review posted; `toSorted` is missing from Hermes.
-  let posted: AnchoredComment | undefined;
-  for (const comment of reviewThreads.flatMap((thread) => thread.comments)) {
-    if (comment.url === null || !matches(comment.reviewUrl)) continue;
-    if (posted === undefined || comment.createdAt < posted.createdAt) posted = comment;
-  }
-  const own = posted ? normalizePullRequestCommentAnchor(pullRequestUrlHash(posted.url)) : "";
-  return own || anchor;
+  return pullRequestUrlHash(url).toLowerCase() === anchor.toLowerCase();
 }
 
 export function pullRequestDiffPathMatches(digest: string, path: string): boolean {
@@ -223,7 +141,7 @@ export function pullRequestDiffPathMatches(digest: string, path: string): boolea
   // GitLab uses SHA-1, abbreviated to 9 characters in Rapid Diffs line anchors.
   if (digest.length === 40 || digest.length === 9)
     return bytesToHex(sha1(bytes)).startsWith(digest);
-  return digest === bytesToHex(digest.length === 32 ? md5(bytes) : sha256(bytes));
+  return false;
 }
 
 export function pullRequestLinkCommit(url: string | null | undefined): string | null {
@@ -232,9 +150,7 @@ export function pullRequestLinkCommit(url: string | null | undefined): string | 
     const { pathname, searchParams } = new URL(url);
     const commit = /\/-\/merge_requests\/\d+\/diffs\/?$/i.test(pathname)
       ? searchParams.get("commit_id")
-      : /\/(?:(?:pulls?|pull-requests)\/\d+\/commits|pull\/\d+\/changes)\/([a-f0-9]+)\/?$/i.exec(
-          pathname,
-        )?.[1];
+      : null;
     return commit && COMMIT_ID.test(commit) ? commit.toLowerCase() : null;
   } catch {
     return null;

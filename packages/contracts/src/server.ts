@@ -1,12 +1,10 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { AcpRegistryUrlAuthAction } from "./acpRegistry.ts";
 import {
   type EnvironmentMachineKind,
   ExecutionEnvironmentDescriptor,
-  ServerSelfUpdateMethod,
 } from "./environment.ts";
-import { AuthClientPresentationMetadata, ServerAuthDescriptor } from "./auth.ts";
+import {ServerAuthDescriptor} from "./auth.ts";
 import {
   ForwardCompatibleArray,
   IsoDateTime,
@@ -41,10 +39,8 @@ import {
   ServerSettingsFullWire,
   ServerSettingsWirePatch,
   SparseServerSettings,
-  TelemetryTier,
   decodeSparseServerSettings,
 } from "./settings.ts";
-import { DesktopUpdateChannelSchema } from "./ipc.ts";
 
 const KeybindingsMalformedConfigIssue = Schema.Struct({
   kind: Schema.Literal("keybindings.malformed-config"),
@@ -80,7 +76,6 @@ export const ServerProviderAuth = Schema.Struct({
   type: Schema.optional(TrimmedNonEmptyString),
   label: Schema.optional(TrimmedNonEmptyString),
   email: Schema.optional(TrimmedNonEmptyString),
-  action: Schema.optional(AcpRegistryUrlAuthAction),
   canLogout: Schema.optional(Schema.Boolean),
   subscriptionSharing: Schema.optional(Schema.Boolean),
   profileId: Schema.optional(TrimmedNonEmptyString),
@@ -146,9 +141,9 @@ export const ServerProviderSkill = Schema.Struct({
   enabled: Schema.Boolean,
   displayName: Schema.optional(TrimmedNonEmptyString),
   shortDescription: Schema.optional(TrimmedNonEmptyString),
-  /** Claude disable-model-invocation: only users can invoke; composers must offer a slash command. */
+  /** disable-model-invocation: only users can invoke; composers must offer a slash command. */
   userInvocationOnly: Schema.optional(Schema.Boolean),
-  /** Claude user-invocable:false: only agents can invoke; composers must hide the slash command. */
+  /** user-invocable:false: only agents can invoke; composers must hide the slash command. */
   userInvocable: Schema.optional(Schema.Boolean),
 });
 export type ServerProviderSkill = typeof ServerProviderSkill.Type;
@@ -764,88 +759,6 @@ export const isProviderCheckoutInvestigationCapable = (snapshot: ServerProvider)
 export const OtlpEndpointSource = Schema.Literals(["environment", "bootstrap", "settings"]);
 export type OtlpEndpointSource = typeof OtlpEndpointSource.Type;
 
-export const TelemetryLockSource = Schema.Literals(["managed_policy", "environment"]);
-export type TelemetryLockSource = typeof TelemetryLockSource.Type;
-
-export const ServerTelemetryStatus = Schema.Struct({
-  /** The tier this host runs at, after managed policy and environment variables. */
-  effectiveTier: TelemetryTier,
-  /** The saved choice. It differs from `effectiveTier` while a lock overrides it. */
-  configuredTier: TelemetryTier,
-  /** Present while a managed policy or the environment decides the tier. */
-  lockedBy: Schema.optionalKey(TelemetryLockSource),
-  /** The environment variable (such as `DO_NOT_TRACK`) or the policy's organization. */
-  lockDetail: Schema.optionalKey(TrimmedNonEmptyString),
-  /**
-   * True while a desktop host waits for the user's login shell, which can hold an opt-out.
-   * Nothing leaves the host until then. Not a saved choice and not a lock.
-   */
-  paused: Schema.optionalKey(Schema.Boolean),
-});
-export type ServerTelemetryStatus = typeof ServerTelemetryStatus.Type;
-
-/** What telemetry may leave a host right now. */
-export const sendingTelemetryTier = (status: ServerTelemetryStatus): TelemetryTier =>
-  status.paused === true ? "off" : status.effectiveTier;
-
-export class TelemetryLockedError extends Schema.TaggedError<TelemetryLockedError>()(
-  "TelemetryLockedError",
-  {
-    lockedBy: TelemetryLockSource,
-    lockDetail: Schema.optionalKey(TrimmedNonEmptyString),
-    effectiveTier: TelemetryTier,
-  },
-) {
-  override get message(): string {
-    return `Telemetry is locked to ${this.effectiveTier} by ${
-      this.lockDetail ??
-      (this.lockedBy === "managed_policy" ? "a managed policy" : "the environment")
-    }.`;
-  }
-}
-
-export const ServerSetTelemetryTierInput = Schema.Struct({
-  tier: TelemetryTier,
-  /** When the user made the choice. Defaults to now. */
-  updatedAt: Schema.optionalKey(IsoDateTime),
-  /**
-   * `fleet_sync` carries a choice from another device or host. It can only lower the tier, and
-   * it loses to a newer choice saved on this host.
-   */
-  source: Schema.optionalKey(Schema.Literal("fleet_sync")),
-  /**
-   * True when the user reviewed this host and chose to send more from it. Without it the host
-   * keeps its tier when the write would raise it, also when the host was lowered in the meantime.
-   */
-  raise: Schema.optionalKey(Schema.Boolean),
-});
-export type ServerSetTelemetryTierInput = typeof ServerSetTelemetryTierInput.Type;
-
-export const ClientErrorSource = Schema.Literals([
-  "window.error",
-  "window.unhandledrejection",
-  "router.error",
-  "react.error_boundary",
-]);
-export type ClientErrorSource = typeof ClientErrorSource.Type;
-
-/** An automatic client error report: closed categories and app frames, never free text. */
-export const ServerReportClientErrorInput = Schema.Struct({
-  runtime: Schema.Literals(["web", "desktop"]),
-  source: ClientErrorSource,
-  /** An error class name such as `TypeError`, never its message. */
-  errorTag: Schema.String.check(Schema.isPattern(/^[A-Za-z_$][\w$.]{0,63}$/)),
-  /** App source files or bundle chunks with a line, such as `assets/index-abc.js:1`. */
-  appFrames: Schema.optionalKey(
-    Schema.Array(
-      Schema.String.check(
-        Schema.isPattern(/^(?:apps|packages|dist|assets)\/[A-Za-z0-9_./-]{1,200}(?::\d{1,7})?$/),
-      ),
-    ).check(Schema.isMaxLength(8)),
-  ),
-});
-export type ServerReportClientErrorInput = typeof ServerReportClientErrorInput.Type;
-
 export const ServerObservability = Schema.Struct({
   logsDirectoryPath: TrimmedNonEmptyString,
   localTracingEnabled: Schema.Boolean,
@@ -868,10 +781,6 @@ export const ServerObservability = Schema.Struct({
       sampleRoutineSpans: Schema.Boolean,
     }),
   ),
-  /** Relay tracing policy for browsers opened from this server. */
-  relayTracingAllowed: Schema.optionalKey(Schema.Boolean),
-  /** This host's telemetry tier and any lock. Absent on servers from before the three tiers. */
-  telemetry: Schema.optionalKey(ServerTelemetryStatus),
 });
 export type ServerObservability = typeof ServerObservability.Type;
 
@@ -890,33 +799,6 @@ export const OtlpEndpointCheckResult = Schema.Union([
   Schema.TaggedStruct("Unreachable", { timedOut: Schema.Boolean }),
 ]);
 export type OtlpEndpointCheckResult = typeof OtlpEndpointCheckResult.Type;
-
-/** The client tells the server what it is, so the triage context can name it. */
-export const ServerPrepareTriageInput = Schema.Struct({
-  client: AuthClientPresentationMetadata,
-});
-export type ServerPrepareTriageInput = typeof ServerPrepareTriageInput.Type;
-
-export const ServerPrepareTriageResult = Schema.Struct({
-  /** Composer text that links the session's prompt file. */
-  prompt: Schema.String,
-});
-export type ServerPrepareTriageResult = typeof ServerPrepareTriageResult.Type;
-
-/**
- * The prompt file links as a chip in the user's message; clients spot a triage
- * draft by it.
- */
-export const TRIAGE_PROMPT_FILE_NAME = "triage-playbook.md";
-
-export class ServerPrepareTriageError extends Schema.TaggedError<ServerPrepareTriageError>()(
-  "ServerPrepareTriageError",
-  { cause: Schema.optional(Schema.Defect()) },
-) {
-  override get message(): string {
-    return "Could not write the triage session files.";
-  }
-}
 
 export const ServerTraceDiagnosticsErrorKind = Schema.Literals([
   "trace-file-not-found",
@@ -1174,8 +1056,7 @@ export function environmentThemeFileHasColors(file: EnvironmentThemeFile): boole
   );
 }
 
-/** tailnet means this machine's Tailscale interface; other private addresses are lan. */
-export const ServerDirectEndpointKind = Schema.Literals(["lan", "tailnet"]);
+export const ServerDirectEndpointKind = Schema.Literal("lan");
 export type ServerDirectEndpointKind = typeof ServerDirectEndpointKind.Type;
 
 export const ServerDirectEndpoint = Schema.Struct({
@@ -1196,12 +1077,6 @@ export const ServerEventLoopStall = Schema.Struct({
   cpuCount: PositiveInt,
 });
 export type ServerEventLoopStall = typeof ServerEventLoopStall.Type;
-
-/** The boolean `T3CODE_FEATURE_FLAGS` a server started with. Unset flags are off. */
-export const ServerFeatureFlags = Schema.Struct({
-  secretProviders: Schema.optionalKey(Schema.Boolean),
-});
-export type ServerFeatureFlags = typeof ServerFeatureFlags.Type;
 
 export const ServerConfig = Schema.Struct({
   environment: ExecutionEnvironmentDescriptor,
@@ -1244,17 +1119,8 @@ export const ServerConfig = Schema.Struct({
   threadFindProgressive: Schema.optionalKey(Schema.Boolean),
   /** Server resolves skill labels from its provider catalog when `searchThread` omits `skills`. */
   threadFindServerSkills: Schema.optionalKey(Schema.Boolean),
-  featureFlags: Schema.optionalKey(ServerFeatureFlags),
-  /** Settings patches may carry `secretProviders`; older servers drop the key without an error. */
-  secretProviderSettings: Schema.optionalKey(Schema.Boolean),
-  /** Secret settings may point at a secret provider; older servers drop the reference. */
-  secretReferences: Schema.optionalKey(Schema.Boolean),
-  /** A secret request card may be answered with a secret provider reference. */
-  secretRequestReferences: Schema.optionalKey(Schema.Boolean),
   /** `secrets.storePasted` keeps a key pasted into the composer out of chat. */
   pastedSecretFiles: Schema.optionalKey(Schema.Boolean),
-  /** `secrets.storePasted` may read the key through a secret provider reference. */
-  pastedSecretReferences: Schema.optionalKey(Schema.Boolean),
   scratchWorkspaceRoot: Schema.optionalKey(TrimmedNonEmptyString),
   newProjectsRoot: Schema.optionalKey(TrimmedNonEmptyString),
   /**
@@ -1390,15 +1256,8 @@ export const ServerConfigProviderStatusDeltasPayload = Schema.Struct({
 export type ServerConfigProviderStatusDeltasPayload =
   typeof ServerConfigProviderStatusDeltasPayload.Type;
 
-/** Sent with a settings push when the host's telemetry status changes. Older servers send none. */
-const TelemetryStatusPush = {
-  telemetry: Schema.optionalKey(ServerTelemetryStatus),
-  relayTracingAllowed: Schema.optionalKey(Schema.Boolean),
-};
-
 export const ServerConfigSettingsUpdatedPayload = Schema.Struct({
   settings: ServerSettingsFullWire,
-  ...TelemetryStatusPush,
 });
 export type ServerConfigSettingsUpdatedPayload = typeof ServerConfigSettingsUpdatedPayload.Type;
 
@@ -1565,7 +1424,7 @@ export type ServerConfigStreamSettingsUpdatedEvent =
 export const ServerConfigStreamSettingsPatchedEvent = Schema.Struct({
   version: Schema.Literal(1),
   type: Schema.Literal("settingsPatched"),
-  payload: Schema.Struct({ ...ServerSettingsWirePatch.fields, ...TelemetryStatusPush }),
+  payload: ServerSettingsWirePatch,
 });
 export type ServerConfigStreamSettingsPatchedEvent =
   typeof ServerConfigStreamSettingsPatchedEvent.Type;
@@ -1655,19 +1514,9 @@ export const ServerConfigStreamEvent = Schema.Union([
 ]);
 export type ServerConfigStreamEvent = typeof ServerConfigStreamEvent.Type;
 
-export const ServerSelfUpdateOutcome = Schema.Struct({
-  id: TrimmedNonEmptyString,
-  fromVersion: TrimmedNonEmptyString,
-  targetVersion: TrimmedNonEmptyString,
-  status: Schema.Literals(["committed", "rolled-back", "failed"]),
-  reason: Schema.optionalKey(TrimmedNonEmptyString),
-});
-export type ServerSelfUpdateOutcome = typeof ServerSelfUpdateOutcome.Type;
-
 export const ServerLifecycleReadyPayload = Schema.Struct({
   at: IsoDateTime,
   environment: ExecutionEnvironmentDescriptor,
-  updateOutcome: Schema.optionalKey(ServerSelfUpdateOutcome),
 });
 export type ServerLifecycleReadyPayload = typeof ServerLifecycleReadyPayload.Type;
 
@@ -1759,84 +1608,3 @@ export const ServerStartupStatus = Schema.Struct({
   migration: Schema.NullOr(DatabaseMigrationProgress),
 });
 export type ServerStartupStatus = typeof ServerStartupStatus.Type;
-
-export const ServerNpmReleaseInput = Schema.Struct({
-  spec: Schema.String.check(
-    Schema.isMaxLength(64),
-    Schema.isPattern(/^(?:latest|nightly|\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/),
-  ),
-});
-export type ServerNpmReleaseInput = typeof ServerNpmReleaseInput.Type;
-
-export const ServerNpmRelease = Schema.Struct({
-  version: Schema.String,
-  databaseMigration: Schema.optionalKey(Schema.Int),
-});
-export type ServerNpmRelease = typeof ServerNpmRelease.Type;
-
-export class ServerNpmReleaseError extends Schema.TaggedError<ServerNpmReleaseError>()(
-  "ServerNpmReleaseError",
-  { reason: Schema.String },
-) {
-  override get message(): string {
-    return `Could not check the configured npm registry: ${this.reason}`;
-  }
-}
-
-export const ServerSelfUpdateInput = Schema.Struct({
-  /** Exact npm version, never a dist-tag, so server and client agree on the request. */
-  targetVersion: TrimmedNonEmptyString,
-  /** Desktop-managed hosts move their app to this update track first. Sent only for a track switch. */
-  channel: Schema.optionalKey(DesktopUpdateChannelSchema),
-  /** The target release's highest migration; the host refuses to leave Nightly without it. */
-  targetDatabaseMigration: Schema.optionalKey(Schema.Int),
-  stageOnly: Schema.optionalKey(Schema.Boolean),
-});
-export type ServerSelfUpdateInput = typeof ServerSelfUpdateInput.Type;
-
-export const ServerSelfUpdateResult = Schema.Struct({
-  targetVersion: TrimmedNonEmptyString,
-  method: ServerSelfUpdateMethod,
-  updateId: Schema.optionalKey(TrimmedNonEmptyString),
-  desktopUpdateToken: Schema.optionalKey(TrimmedNonEmptyString),
-});
-export type ServerSelfUpdateResult = typeof ServerSelfUpdateResult.Type;
-
-export const DesktopUpdateCommitInput = Schema.Struct({
-  requestId: TrimmedNonEmptyString,
-});
-export type DesktopUpdateCommitInput = typeof DesktopUpdateCommitInput.Type;
-
-export const ServerSelfUpdateProgressStage = Schema.Literals(["downloading", "installing"]);
-export type ServerSelfUpdateProgressStage = typeof ServerSelfUpdateProgressStage.Type;
-
-export const ServerSelfUpdateProgressEvent = Schema.Union([
-  Schema.Struct({
-    type: Schema.Literal("progress"),
-    stage: ServerSelfUpdateProgressStage,
-  }),
-  Schema.Struct({
-    type: Schema.Literal("complete"),
-    result: ServerSelfUpdateResult,
-  }),
-]);
-export type ServerSelfUpdateProgressEvent = typeof ServerSelfUpdateProgressEvent.Type;
-
-export class ServerSelfUpdateError extends Schema.TaggedError<ServerSelfUpdateError>()(
-  "ServerSelfUpdateError",
-  {
-    reason: TrimmedNonEmptyString,
-    /** Set when the host's desktop app refused only because its build and saved tracks differ. */
-    trackMismatch: Schema.optionalKey(
-      Schema.Struct({
-        buildChannel: DesktopUpdateChannelSchema,
-        savedChannel: DesktopUpdateChannelSchema,
-      }),
-    ),
-    cause: Schema.optional(Schema.Defect()),
-  },
-) {
-  override get message(): string {
-    return `Server update failed: ${this.reason}`;
-  }
-}

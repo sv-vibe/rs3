@@ -39,28 +39,14 @@ export function referencedThreadContexts(draft: {
 interface ThreadReaders {
   readonly threadContexts: ReadonlyArray<ThreadContextRecord>;
   readonly candidateEnvironmentIds: ReadonlyArray<EnvironmentId>;
-  /** The draft's machine and the machines it links to, which the send guard also checks. */
-  readonly draftEnvironmentId: EnvironmentId | null;
-  readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
 }
 
 /**
- * The candidates whose agent can read every attached thread. A machine holding all of them
- * comes first; only without one does the draft's machine count through its links.
+ * The candidate environments containing every attached thread.
  */
 export function environmentsReadingEveryThread(input: ThreadReaders): EnvironmentId[] {
-  const owners = input.candidateEnvironmentIds.filter((environmentId) =>
+  return input.candidateEnvironmentIds.filter((environmentId) =>
     input.threadContexts.every((record) => record.environmentId === environmentId),
-  );
-  if (owners.length > 0) return owners;
-  return input.candidateEnvironmentIds.filter(
-    (environmentId) =>
-      environmentId === input.draftEnvironmentId &&
-      input.threadContexts.every(
-        (record) =>
-          record.environmentId === environmentId ||
-          input.linkedEnvironments.has(record.environmentId),
-      ),
   );
 }
 

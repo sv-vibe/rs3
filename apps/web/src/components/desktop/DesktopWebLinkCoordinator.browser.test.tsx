@@ -114,17 +114,17 @@ const project = {
   workspaceRoot: "/workspace/effect",
   environmentId,
   repositoryIdentity: {
-    provider: "github",
+    provider: "gitlab",
     displayName: "Effect-TS/effect",
-    canonicalKey: "github.com/effect-ts/effect",
+    canonicalKey: "gitlab.com/effect-ts/effect",
     locator: {
       source: "git-remote",
       remoteName: "origin",
-      remoteUrl: "https://github.com/Effect-TS/effect.git",
+      remoteUrl: "https://gitlab.com/Effect-TS/effect.git",
     },
   },
 } as EnvironmentProject;
-const pullRequestUrl = "https://github.com/Effect-TS/effect/pull/9339";
+const pullRequestUrl = "https://gitlab.com/Effect-TS/effect/-/merge_requests/9339";
 const pullRequestView = {
   to: "/pull-requests",
   search: {
@@ -132,7 +132,7 @@ const pullRequestView = {
     state: "all",
     repository: "effect-ts/effect",
     number: 9339,
-    selectedHost: "github.com",
+    selectedHost: "gitlab.com",
     selectedProjectId: projectId,
     selectedEnvironmentId: environmentId,
   },
@@ -204,7 +204,7 @@ it("holds a launch PR link until project discovery settles, then opens the PR vi
 const sha = "a".repeat(40);
 const threadRef = scopeThreadRef(environmentId, ThreadId.make("thread"));
 
-it.each([["github.com", "pull/9339/commits"]])(
+it.each([["gitlab.com", "pull/9339/commits"]])(
   "opens a %s/%s commit in the active thread's Diff pane after discovery",
   async (host, path) => {
     setup();

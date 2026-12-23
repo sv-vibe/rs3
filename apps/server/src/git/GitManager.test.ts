@@ -116,7 +116,7 @@ interface FakeProviderScenario {
   syncCheckoutWithPullHead?: boolean;
   /**
    * The host's `headBranchProbe`. By default the fake probes bare branch names, a hundred at a
-   * time, or only the owner-qualified default branch, as GitHub does, so tests see GitManager
+   * time, or only the owner-qualified default branch, as GitLab does, so tests see GitManager
    * defer to the hook; null leaves the probe to GitManager.
    */
   headBranchProbe?: SourceControlProvider["Service"]["headBranchProbe"] | null;
@@ -379,7 +379,7 @@ function createFakeSourceControlProvider(scenario: FakeProviderScenario = {}): {
   service: SourceControlProvider["Service"];
   calls: FakeProviderCall[];
 } {
-  const kind = SourceControlProviderKind.make(scenario.kind ?? "github");
+  const kind = SourceControlProviderKind.make(scenario.kind ?? "gitlab");
   const prListQueue = [...(scenario.prListSequence ?? [])];
   const prListQueueByHeadSelector = new Map(
     Object.entries(scenario.prListSequenceByHeadSelector ?? {}).map(([headSelector, values]) => [
@@ -420,7 +420,7 @@ function createFakeSourceControlProvider(scenario: FakeProviderScenario = {}): {
     scenario.pullRequest ?? {
       number: 101,
       title: "Pull request",
-      url: "https://github.com/pingdotgg/codething-mvp/pull/101",
+      url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/101",
       baseRefName: "main",
       headRefName: "feature/pull-request",
       state: "open",
@@ -438,7 +438,7 @@ function createFakeSourceControlProvider(scenario: FakeProviderScenario = {}): {
       runGitSyncForFakeCheckout(cwd, [
         "fetch",
         "origin",
-        `refs/pull/${scenario.pullRequest?.number}/head`,
+        `refs/merge-requests/${scenario.pullRequest?.number}/head`,
       ]);
       if (existingBranch.status === 0) {
         runGitSyncForFakeCheckout(cwd, ["checkout", headBranch]);
@@ -529,7 +529,7 @@ function createFakeSourceControlProvider(scenario: FakeProviderScenario = {}): {
             const repository = input.host ? `${input.host}/${input.repository}` : input.repository;
             const cloneUrls =
               scenario.repositoryCloneUrls?.[repository] ??
-              (input.host === "github.com"
+              (input.host === "gitlab.com"
                 ? scenario.repositoryCloneUrls?.[input.repository]
                 : undefined);
             return cloneUrls
@@ -591,7 +591,7 @@ const readFakeChangeRequestTemplate = Effect.fnUntraced(function* (input: {
     .execute({
       operation: "GitManager.test.readTemplate",
       cwd: input.cwd,
-      args: ["show", `${input.treeish}:.github/pull_request_template.md`],
+      args: ["show", `${input.treeish}:.gitlab/pull_request_template.md`],
       allowNonZeroExit: true,
     })
     .pipe(Effect.orDie);
@@ -629,12 +629,12 @@ function preparePullRequestThread(
 
 function makePullRequestSummary(overrides: Partial<PullRequestSummary> = {}): PullRequestSummary {
   return {
-    provider: SourceControlProviderKind.make("github"),
+    provider: SourceControlProviderKind.make("gitlab"),
     projectId: ProjectId.make("project-1"),
     repository: "pingdotgg/codething-mvp",
     number: 7,
     title: "Feature",
-    url: "https://github.com/pingdotgg/codething-mvp/pull/7",
+    url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/7",
     state: "open",
     isDraft: false,
     headBranch: "feature/unpushed",
@@ -646,7 +646,7 @@ function makePullRequestSummary(overrides: Partial<PullRequestSummary> = {}): Pu
 
 function makePullRequestDetail(overrides: Partial<PullRequestDetail> = {}): PullRequestDetail {
   return {
-    provider: SourceControlProviderKind.make("github"),
+    provider: SourceControlProviderKind.make("gitlab"),
     capabilities: {
       diff: true,
       comment: true,
@@ -670,7 +670,7 @@ function makePullRequestDetail(overrides: Partial<PullRequestDetail> = {}): Pull
     number: 1,
     title: "Pull request",
     body: "",
-    url: "https://github.com/acme/app/pull/1",
+    url: "https://gitlab.com/acme/app/-/merge_requests/1",
     author: null,
     state: "open",
     isDraft: false,
@@ -882,14 +882,14 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 14,
                 title: "Another branch",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/14",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/14",
                 baseRefName: "main",
                 headRefName: "feature/another-branch",
               },
               {
                 number: 15,
                 title: "Valid PR title",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/15",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/15",
                 baseRefName: "main",
                 headRefName: "feature/status-valid-pr-entry",
               },
@@ -903,7 +903,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(status.pr).toEqual({
         number: 15,
         title: "Valid PR title",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/15",
+        url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/15",
         baseRef: "main",
         headRef: "feature/status-valid-pr-entry",
         state: "open",
@@ -1013,7 +1013,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         {
           number,
           title: headRefName,
-          url: `https://github.com/pingdotgg/codething-mvp/pull/${number}`,
+          url: `https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/${number}`,
           baseRefName: "main",
           headRefName,
           state: "open",
@@ -1065,7 +1065,12 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["commit", "--allow-empty", "-m", "Reviewed work"]);
       const commit = (yield* runGit(repoDir, ["rev-parse", "HEAD"])).stdout.trim();
       // A tag on the same commit is not a pull request, whatever number its name holds.
-      yield* runGit(repoDir, ["push", "origin", "HEAD:refs/tags/v9", "HEAD:refs/pull/42/head"]);
+      yield* runGit(repoDir, [
+        "push",
+        "origin",
+        "HEAD:refs/tags/v9",
+        "HEAD:refs/merge-requests/42/head",
+      ]);
       const { manager, providerCalls } = yield* makeManager();
       const references = () =>
         providerCalls.flatMap((call) =>
@@ -1091,7 +1096,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const pullRequest = (number: number, state: "open" | "merged"): FakeChangeRequest => ({
         number,
         title: "Settled",
-        url: `https://github.com/pingdotgg/codething-mvp/pull/${number}`,
+        url: `https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/${number}`,
         baseRefName: "main",
         headRefName: "feature/settled",
         state,
@@ -1175,7 +1180,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 216,
                 title: "Saved branch PR",
-                url: "https://github.com/pingdotgg/t3code/pull/216",
+                url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/216",
                 baseRefName: "main",
                 headRefName: "feature/saved-branch",
                 headSha: "a".repeat(40),
@@ -1195,7 +1200,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(pullRequest).toMatchObject({
         number: 216,
         title: "Saved branch PR",
-        url: "https://github.com/pingdotgg/t3code/pull/216",
+        url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/216",
         baseRef: "main",
         headRef: "feature/saved-branch",
         headSha: "a".repeat(40),
@@ -1243,7 +1248,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 217,
                 title: "Deleted local branch PR",
-                url: "https://github.com/pingdotgg/t3code/pull/217",
+                url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/217",
                 baseRefName: "main",
                 headRefName: "feature/deleted-local-branch",
                 state: "merged",
@@ -1383,7 +1388,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     Effect.gen(function* () {
       const cwd = yield* makeTempDir("t3code-git-manager-");
       yield* initRepo(cwd);
-      yield* runGit(cwd, ["remote", "add", "origin", "git@github.com:owner/repo.git"]);
+      yield* runGit(cwd, ["remote", "add", "origin", "git@gitlab.com:owner/repo.git"]);
       const branches = ["a", "b", "c", "d", "e"];
       for (const branch of branches) {
         yield* runGit(cwd, ["update-ref", `refs/remotes/origin/${branch}`, "HEAD"]);
@@ -1422,7 +1427,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "origin",
-        "git@github.com:old-owner/old-repository.git",
+        "git@gitlab.com:old-owner/old-repository.git",
         originalRemoteDir,
       );
       const { manager, providerCalls } = yield* makeManager({
@@ -1434,7 +1439,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 219,
                 title: "Old repository PR",
-                url: "https://github.com/old-owner/old-repository/pull/219",
+                url: "https://gitlab.com/old-owner/old-repository/-/merge_requests/219",
                 baseRefName: "main",
                 headRefName: "feature/repointed-lookup",
                 state: "merged",
@@ -1450,7 +1455,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const repoint = configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "origin",
-        "git@github.com:new-owner/new-repository.git",
+        "git@gitlab.com:new-owner/new-repository.git",
         replacementRemoteDir,
       );
 
@@ -1591,7 +1596,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 215,
                 title: "Merged branch was deleted",
-                url: "https://github.com/pingdotgg/t3code/pull/215",
+                url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/215",
                 baseRefName: "main",
                 headRefName: "feature/merged-branch-deleted",
                 state: "merged",
@@ -1609,7 +1614,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(status.pr).toEqual({
         number: 215,
         title: "Merged branch was deleted",
-        url: "https://github.com/pingdotgg/t3code/pull/215",
+        url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/215",
         baseRef: "main",
         headRef: "feature/merged-branch-deleted",
         state: "merged",
@@ -1644,7 +1649,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
   const squashMergedPr = (branch: string, headSha: string): FakeChangeRequest => ({
     number: 217,
     title: "Feature work",
-    url: "https://github.com/pingdotgg/t3code/pull/217",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/217",
     baseRefName: "main",
     headRefName: branch,
     headSha,
@@ -1706,10 +1711,10 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
 
   it.each([
     [
-      "https://github.example.com/team/repository/pull/42?tab=files",
-      "github.example.com/team/repository",
+      "https://gitlab.example.com/team/repository/-/merge_requests/42?tab=files",
+      "gitlab.example.com/team/repository",
     ],
-    ["https://github.example.com/team/repository/issues/42", null],
+    ["https://gitlab.example.com/team/repository/-/issues/42", null],
   ] as const)("reads the repository from the returned PR URL %s", (url, expected) => {
     expect(GitManager.pullRequestRepositoryKey(url)).toBe(expected);
   });
@@ -1728,19 +1733,19 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "origin",
-        "git@github.example.com:team/repository.git",
+        "git@gitlab.example.com:team/repository.git",
         originDir,
       );
       // Git 2.46+ treats the empty value as a reset and fetches from Alice; older Git fetches from Bob.
       yield* runGit(repoDir, [
         "config",
         "remote.fork.url",
-        "git@github.example.com:bob/repository.git",
+        "git@gitlab.example.com:bob/repository.git",
       ]);
       for (const url of [
         "",
-        "git@github.example.com:alice/repository.git",
-        "git@github.example.com:mirror/repository.git",
+        "git@gitlab.example.com:alice/repository.git",
+        "git@gitlab.example.com:mirror/repository.git",
       ]) {
         yield* runGit(repoDir, ["config", "--add", "remote.fork.url", url]);
       }
@@ -1749,7 +1754,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         {
           number: 2,
           title: "Another fork",
-          url: "https://github.example.com/team/repository/pull/2",
+          url: "https://gitlab.example.com/team/repository/-/merge_requests/2",
           baseRefName: "main",
           headRefName: "feature",
           state: "open",
@@ -1761,7 +1766,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         {
           number: 1,
           title: "This fork",
-          url: "https://github.example.com/team/repository/pull/1",
+          url: "https://gitlab.example.com/team/repository/-/merge_requests/1",
           baseRefName: "main",
           headRefName: "feature",
           state: "open",
@@ -1781,7 +1786,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const expected = { number: fetchUrl.includes(":alice/") ? 1 : 2 };
       expect(yield* manager.branchPullRequest({ cwd: repoDir, branch: "feature" })).toMatchObject({
         ...expected,
-        repositoryKey: "github.example.com/team/repository",
+        repositoryKey: "gitlab.example.com/team/repository",
       });
       expect(
         yield* manager.branchPullRequest(
@@ -1882,7 +1887,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 1661,
                   title: "Fork PR from main",
-                  url: "https://github.com/pingdotgg/t3code/pull/1661",
+                  url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/1661",
                   baseRefName: "main",
                   headRefName: "main",
                   state: "open",
@@ -1913,7 +1918,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         "remote",
         "add",
         "origin",
-        "git@github.com:pingdotgg/codething-mvp.git",
+        "git@gitlab.com:pingdotgg/codething-mvp.git",
       ]);
       yield* runGit(repoDir, ["checkout", "-b", "statemachine"]);
       NodeFS.writeFileSync(NodePath.join(repoDir, "fork-pr.txt"), "fork pr\n");
@@ -1925,7 +1930,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "fork-seed",
-        "git@github.com:jasonLaster/codething-mvp.git",
+        "git@gitlab.com:jasonLaster/codething-mvp.git",
         forkDir,
       );
 
@@ -1936,7 +1941,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 488,
                 title: "Rebase this PR on latest main",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/488",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/488",
                 baseRefName: "main",
                 headRefName: "statemachine",
                 state: "open",
@@ -1955,7 +1960,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(status.pr).toEqual({
         number: 488,
         title: "Rebase this PR on latest main",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/488",
+        url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/488",
         baseRef: "main",
         headRef: "statemachine",
         state: "open",
@@ -1986,7 +1991,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "fork-seed",
-        "git@github.com:contributor/codething-mvp.git",
+        "git@gitlab.com:contributor/codething-mvp.git",
         forkDir,
       );
 
@@ -1997,7 +2002,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 777,
                 title: "Fork PR from main",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/777",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/777",
                 baseRefName: "main",
                 headRefName: "main",
                 state: "open",
@@ -2016,7 +2021,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(status.pr).toEqual({
         number: 777,
         title: "Fork PR from main",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/777",
+        url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/777",
         baseRef: "main",
         headRef: "main",
         state: "open",
@@ -2043,7 +2048,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 23,
                 title: "Merged PR",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/23",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/23",
                 baseRefName: "feature/status-default-branch-target",
                 headRefName: "main",
                 state: "merged",
@@ -2078,7 +2083,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 54,
                 title: "Reverse merge from main",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/54",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/54",
                 baseRefName: "je-filter-list",
                 headRefName: "main",
                 state: "merged",
@@ -2107,7 +2112,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         "remote",
         "add",
         "upstream",
-        "git@github.com:pingdotgg/codething-mvp.git",
+        "git@gitlab.com:pingdotgg/codething-mvp.git",
       ]);
       yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
       yield* runGit(repoDir, ["remote", "set-head", "origin", "main"]);
@@ -2127,7 +2132,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "origin",
-        "git@github.com:contributor/codething-mvp.git",
+        "git@gitlab.com:contributor/codething-mvp.git",
         forkDir,
       );
 
@@ -2143,7 +2148,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             {
               number: 12,
               title: "Merged inside the fork",
-              url: "https://github.com/contributor/codething-mvp/pull/12",
+              url: "https://gitlab.com/contributor/codething-mvp/-/merge_requests/12",
               baseRefName: "main",
               headRefName: "feature/fork-merged",
               state: "merged",
@@ -2154,7 +2159,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             {
               number: 13,
               title: "Open inside the fork",
-              url: "https://github.com/contributor/codething-mvp/pull/13",
+              url: "https://gitlab.com/contributor/codething-mvp/-/merge_requests/13",
               baseRefName: "main",
               headRefName: "feature/fork-open",
               state: "open",
@@ -2170,7 +2175,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               ...forkPullRequest,
               number: 300,
               title: "Fork main",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/300",
+              url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/300",
               headRefName: "main",
               state: "merged",
             },
@@ -2180,7 +2185,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               ...forkPullRequest,
               number: 224,
               title: "Fork feature",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/224",
+              url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/224",
               headRefName: "feature/published",
               state: "open",
             },
@@ -2226,7 +2231,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(mergedInFork).toMatchObject({
         number: 12,
         state: "merged",
-        repositoryKey: "github.com/contributor/codething-mvp",
+        repositoryKey: "gitlab.com/contributor/codething-mvp",
       });
       expect(
         yield* manager.branchPullRequest(
@@ -2258,7 +2263,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 49,
                   title: "Release dev to main",
-                  url: "https://github.com/pingdotgg/codething-mvp/pull/49",
+                  url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/49",
                   baseRefName: "main",
                   headRefName: "dev",
                   state: "merged",
@@ -2294,7 +2299,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 88,
                 title: "Pushed without -u",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/88",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/88",
                 baseRefName: "main",
                 headRefName: "feature/pushed-plain",
                 state: "open",
@@ -2321,7 +2326,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         "remote",
         "add",
         "origin",
-        "https://github.com/pingdotgg/codething-mvp.git",
+        "https://gitlab.com/pingdotgg/codething-mvp.git",
       ]);
 
       const { manager } = yield* makeManager({
@@ -2331,7 +2336,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 45,
                 title: "Merged PR",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/45",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/45",
                 baseRefName: "main",
                 headRefName: "feature/status-open-over-merged",
                 state: "merged",
@@ -2341,7 +2346,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 46,
                 title: "Open PR",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/46",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/46",
                 baseRefName: "main",
                 headRefName: "feature/status-open-over-merged",
                 state: "open",
@@ -2357,7 +2362,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(status.pr).toEqual({
         number: 46,
         title: "Open PR",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/46",
+        url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/46",
         baseRef: "main",
         headRef: "feature/status-open-over-merged",
         state: "open",
@@ -2378,7 +2383,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const existingPr = {
         number: 214,
         title: "Sticky PR",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/214",
+        url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/214",
         baseRefName: "main",
         headRefName: "feature/pr-sticky",
       };
@@ -2559,6 +2564,12 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
 
       const { manager } = yield* makeManager({
         serverSettings: {
+          providerInstances: {
+            [ProviderInstanceId.make("opencode_work")]: {
+              driver: ProviderDriverKind.make("opencode"),
+              enabled: true,
+            },
+          },
           projectSettingsOverrides: {
             [projectId]: {
               providerInstances: { [disabledInstanceId]: { enabled: false } },
@@ -2580,7 +2591,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         projectId,
       });
 
-      expect(generatedModelSelection?.instanceId).toBe(ProviderInstanceId.make("claudeAgent"));
+      expect(generatedModelSelection?.instanceId).toBe(ProviderInstanceId.make("opencode_work"));
     }),
   );
 
@@ -2695,7 +2706,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         description: "Implement stacked git actions",
         cta: {
           kind: "run_action",
-          label: "Create PR",
+          label: "Create MR",
           action: {
             kind: "create_pr",
           },
@@ -2836,7 +2847,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 77,
                   title: "Add no-upstream PR flow",
-                  url: "https://github.com/pingdotgg/codething-mvp/pull/77",
+                  url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/77",
                   baseRefName: "main",
                   headRefName: "feature/no-upstream-pr",
                 },
@@ -3070,7 +3081,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 505,
                 title: "Master default",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/505",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/505",
                 baseRefName: "master",
                 headRefName: "feature/master-default",
               },
@@ -3155,7 +3166,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 506,
                   title: "Feature",
-                  url: "https://github.com/pingdotgg/codething-mvp/pull/506",
+                  url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/506",
                   baseRefName: "develop",
                   headRefName: "t3code/feature",
                 },
@@ -3195,7 +3206,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 42,
                 title: "Existing PR",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/42",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/42",
                 baseRefName: "main",
                 headRefName: "feature/existing-pr",
               },
@@ -3212,12 +3223,12 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       expect(result.pr.status).toBe("opened_existing");
       expect(result.pr.number).toBe(42);
       expect(result.toast).toEqual({
-        title: "Opened PR #42",
+        title: "Opened MR #42",
         description: "Existing PR",
         cta: {
           kind: "open_pr",
-          label: "View PR",
-          url: "https://github.com/pingdotgg/codething-mvp/pull/42",
+          label: "View MR",
+          url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/42",
         },
       });
       expect(providerCalls.some((call) => call.operation === "getChangeRequest")).toBe(false);
@@ -3238,7 +3249,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           {
             number: 41,
             title: "Same-repo PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/41",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/41",
             baseRefName: "main",
             headRefName: "statemachine",
             state: "open",
@@ -3256,7 +3267,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           {
             number: 142,
             title: "Fork PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/142",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/142",
             baseRefName: "main",
             headRefName: "statemachine",
             state: "open",
@@ -3285,7 +3296,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           {
             number: 2284,
             title: "Improve branch mismatch warnings",
-            url: "https://github.com/pingdotgg/t3code/pull/2284",
+            url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/2284",
             baseRefName: "main",
             headRefName: "t3code/git-audit-stability",
             state: "open",
@@ -3501,9 +3512,9 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
-  const claudeWorkProvider: ServerProvider = {
-    instanceId: ProviderInstanceId.make("claude_work"),
-    driver: ProviderDriverKind.make("claudeAgent"),
+  const openCodeWorkProvider: ServerProvider = {
+    instanceId: ProviderInstanceId.make("opencode_work"),
+    driver: ProviderDriverKind.make("opencode"),
     displayName: "Work account",
     enabled: true,
     installed: true,
@@ -3651,7 +3662,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         },
       },
       textGeneration: { generatePrContent: writer.generatePrContent },
-      providers: [claudeWorkProvider],
+      providers: [openCodeWorkProvider],
       seed: seed(repoDir),
     });
     yield* manager.runStackedAction({
@@ -3666,7 +3677,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
   it.effect("create_pr tells the writer which model and harness made the change", () =>
     Effect.gen(function* () {
       const threadId = ThreadId.make("thread:pr-thread-model");
-      const instanceId = claudeWorkProvider.instanceId;
+      const instanceId = openCodeWorkProvider.instanceId;
       const prompt = yield* createPrPrompt(
         (worktreePath) =>
           seedPrThread({
@@ -3695,7 +3706,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       );
 
       expect(prompt).toContain("Add the thread model file");
-      expect(prompt).toContain('- model "claude-opus-5-5", harness Claude\n');
+      expect(prompt).toContain('- model "claude-opus-5-5", harness OpenCode\n');
       expect(prompt).toContain('- model "claude-sonnet-5-5", harness unknown\n');
       expect(prompt).not.toContain("Work account");
       expect(prompt).not.toContain("claude_removed");
@@ -3934,7 +3945,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const open = {
         number: 7,
         title: "Feature",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/7",
+        url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/7",
         baseRefName: "main",
         headRefName: branch,
       };
@@ -4106,7 +4117,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const open = {
         number: 7,
         title: "Feature",
-        url: "https://github.com/pingdotgg/codething-mvp/pull/7",
+        url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/7",
         baseRefName: "main",
         headRefName: "feature/unpushed",
       };
@@ -4152,7 +4163,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const intoDevelop = {
         ...open,
         number: 8,
-        url: "https://github.com/pingdotgg/codething-mvp/pull/8",
+        url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/8",
         baseRefName: "develop",
       };
       const otherBaseActions: Array<PullRequestActionInput> = [];
@@ -4240,7 +4251,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             Effect.fail(
               new PullRequestOperationError({
                 operation: "runAction",
-                detail: "This Forgejo server does not treat the WIP title prefix as a draft.",
+                detail: "This server does not treat the WIP title prefix as a draft.",
               }),
             ),
         },
@@ -4313,19 +4324,19 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       NodeFS.writeFileSync(NodePath.join(repoDir, "limited.txt"), "limited\n");
       yield* runGit(repoDir, ["add", "limited.txt"]);
       yield* runGit(repoDir, ["commit", "-m", "Rate limited"]);
-      const { service: github } = createFakeSourceControlProvider();
+      const { service: gitlab } = createFakeSourceControlProvider();
       const limited = yield* makeManager({
         sourceControlProvider: {
-          ...github,
+          ...gitlab,
           listChangeRequests: (input) =>
             Effect.gen(function* () {
               expect(yield* SourceControlRateLimit.Interactive).toBe(true);
               return yield* new SourceControlProviderFailure({
-                provider: github.kind,
+                provider: gitlab.kind,
                 operation: "listChangeRequests",
                 cwd: input.cwd,
                 detail:
-                  "GitHub API rate limit exceeded. Requests resume at 2026-11-30 18:05:00 UTC.",
+                  "GitLab API rate limit exceeded. Requests resume at 2026-11-30 18:05:00 UTC.",
               });
             }),
         },
@@ -4397,7 +4408,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         // A host without private pull requests refuses before anything is pushed.
         const unsupported = yield* makeManager({ providerScenario: { prListSequence: [[]] } });
         const refused = yield* Effect.flip(createPrivate(unsupported.manager));
-        expect(refused.message).toContain("has no private pull requests");
+        expect(refused.message).toContain("has no private merge requests");
         expect(yield* heads("origin")).toEqual(["refs/heads/main"]);
         expect(created(unsupported.providerCalls)).toEqual([]);
 
@@ -4405,7 +4416,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         const open = {
           number: 9,
           title: "Fix",
-          url: "https://source.tanstack.com/@pingdotgg/codething-mvp/pull/9",
+          url: "https://mock.example/pingdotgg/codething-mvp/-/merge_requests/9",
           baseRefName: "main",
           headRefName: "sec/fix",
           headRepositoryNameWithOwner: privateRemote.repository,
@@ -4533,13 +4544,13 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "origin",
-        "git@github.com:pingdotgg/codething-mvp.git",
+        "git@gitlab.com:pingdotgg/codething-mvp.git",
         originDir,
       );
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "fork",
-        "git@github.com:octocat/codething-mvp.git",
+        "git@gitlab.com:octocat/codething-mvp.git",
         forkDir,
       );
       yield* runGit(repoDir, ["config", "remote.pushDefault", "fork"]);
@@ -4565,9 +4576,9 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["remote", "add", "upstream", upstreamDir]);
       yield* runGit(repoDir, ["checkout", "-b", "fork-release"]);
       NodeFS.writeFileSync(NodePath.join(repoDir, "fork.txt"), "fork-only work\n");
-      NodeFS.mkdirSync(NodePath.join(repoDir, ".github"));
+      NodeFS.mkdirSync(NodePath.join(repoDir, ".gitlab"));
       NodeFS.writeFileSync(
-        NodePath.join(repoDir, ".github/pull_request_template.md"),
+        NodePath.join(repoDir, ".gitlab/pull_request_template.md"),
         "Fork template",
       );
       yield* runGit(repoDir, ["add", "."]);
@@ -4575,9 +4586,9 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(repoDir, ["push", "origin", "HEAD:refs/heads/release"]);
       yield* runGit(repoDir, ["checkout", "-b", "stable", "main"]);
       NodeFS.writeFileSync(NodePath.join(repoDir, "upstream.txt"), "upstream-only work\n");
-      NodeFS.mkdirSync(NodePath.join(repoDir, ".github"));
+      NodeFS.mkdirSync(NodePath.join(repoDir, ".gitlab"));
       NodeFS.writeFileSync(
-        NodePath.join(repoDir, ".github/pull_request_template.md"),
+        NodePath.join(repoDir, ".gitlab/pull_request_template.md"),
         "Upstream template",
       );
       yield* runGit(repoDir, ["add", "."]);
@@ -4661,9 +4672,9 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* runGit(peerDir, ["config", "user.email", "peer@example.com"]);
       yield* runGit(peerDir, ["config", "user.name", "Peer User"]);
       NodeFS.writeFileSync(NodePath.join(peerDir, "remote.txt"), "remote\n");
-      NodeFS.mkdirSync(NodePath.join(peerDir, ".github"));
+      NodeFS.mkdirSync(NodePath.join(peerDir, ".gitlab"));
       NodeFS.writeFileSync(
-        NodePath.join(peerDir, ".github/pull_request_template.md"),
+        NodePath.join(peerDir, ".gitlab/pull_request_template.md"),
         "Updated main template",
       );
       yield* runGit(peerDir, ["add", "."]);
@@ -4749,7 +4760,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 1661,
                   title: "Fork PR with same branch name",
-                  url: "https://github.com/pingdotgg/t3code/pull/1661",
+                  url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/1661",
                   baseRefName: "main",
                   headRefName: "feature/no-fork-match",
                   state: "open",
@@ -4762,7 +4773,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                 {
                   number: 188,
                   title: "Add stacked git actions",
-                  url: "https://github.com/pingdotgg/codething-mvp/pull/188",
+                  url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/188",
                   baseRefName: "main",
                   headRefName: "feature/no-fork-match",
                   state: "open",
@@ -4780,12 +4791,12 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         expect(result.pr.status).toBe("created");
         expect(result.pr.number).toBe(188);
         expect(result.toast).toEqual({
-          title: "Created PR #188",
+          title: "Created MR #188",
           description: "Add stacked git actions",
           cta: {
             kind: "open_pr",
-            label: "View PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/188",
+            label: "View MR",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/188",
           },
         });
         expect(
@@ -4796,7 +4807,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       }),
   );
 
-  it.effect.each(["github", "gitlab"] as const)(
+  it.effect.each(["mock", "gitlab"] as const)(
     "creates fork requests with provider-specific source identity (%s)",
     (kind) =>
       Effect.gen(function* () {
@@ -4837,7 +4848,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
                   {
                     number: 188,
                     title: "Add stacked git actions",
-                    url: "https://github.com/pingdotgg/codething-mvp/pull/188",
+                    url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/188",
                     baseRefName: "main",
                     headRefName: "statemachine",
                     state: "open",
@@ -4890,7 +4901,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         "remote",
         "add",
         "upstream",
-        "git@github.com:pingdotgg/codething-mvp.git",
+        "git@gitlab.com:pingdotgg/codething-mvp.git",
       ]);
       yield* runGit(repoDir, ["config", "remote.upstream.gh-resolved", "base"]);
       yield* runGit(repoDir, ["checkout", "-b", "feature/fork-only"]);
@@ -4901,7 +4912,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       yield* configureVisibleRemoteUrlWithLocalRewrite(
         repoDir,
         "origin",
-        "git@github.com:octocat/codething-mvp.git",
+        "git@gitlab.com:octocat/codething-mvp.git",
         forkDir,
       );
 
@@ -4922,164 +4933,6 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     }),
   );
 
-  it.effect("reads a TanStack Source pull request URL with Source in a GitHub checkout", () =>
-    Effect.gen(function* () {
-      const repoDir = yield* makeTempDir("t3code-git-manager-");
-      yield* initRepo(repoDir);
-      const url = "https://source.tanstack.com/@pingdotgg/t3code/pull/49038";
-      const source = createFakeSourceControlProvider({
-        kind: "tanstack-source",
-        pullRequest: {
-          number: 49038,
-          title: "Private fix",
-          url,
-          baseRefName: "main",
-          headRefName: "t3/fix",
-          state: "open",
-        },
-      });
-      const { manager, providerCalls } = yield* makeManager({
-        providersByKind: { "tanstack-source": source.service },
-      });
-      const { pullRequest } = yield* manager.resolvePullRequest({ cwd: repoDir, reference: url });
-      expect(pullRequest.url).toBe(url);
-      expect(source.calls.map((call) => call.operation)).toContain("getChangeRequest");
-      expect(providerCalls).toEqual([]);
-    }),
-  );
-
-  it.effect(
-    "finds a branch's TanStack Source PR when it tracks a Source remote in a GitHub checkout",
-    () =>
-      Effect.gen(function* () {
-        const repoDir = yield* makeTempDir("t3code-git-manager-");
-        yield* initRepo(repoDir);
-        const originDir = yield* createBareRemote();
-        const companionDir = yield* createBareRemote();
-        const companionUrl = "https://source.tanstack.com/@pingdotgg/t3code.private.git";
-        yield* configureVisibleRemoteUrlWithLocalRewrite(
-          repoDir,
-          "origin",
-          "https://github.com/pingdotgg/t3code.git",
-          originDir,
-        );
-        yield* runGit(repoDir, ["push", "origin", "main"]);
-        yield* configureVisibleRemoteUrlWithLocalRewrite(
-          repoDir,
-          "pingdotgg",
-          companionUrl,
-          companionDir,
-        );
-        yield* runGit(repoDir, [
-          "config",
-          "remote.pingdotgg.fetch",
-          "+refs/heads/*:refs/remotes/pingdotgg/*",
-        ]);
-        yield* runGit(repoDir, ["checkout", "-b", "t3/private-fix"]);
-        NodeFS.writeFileSync(NodePath.join(repoDir, "private.txt"), "private\n");
-        yield* runGit(repoDir, ["add", "private.txt"]);
-        yield* runGit(repoDir, ["commit", "-m", "Private fix"]);
-        yield* runGit(repoDir, ["push", "-u", "pingdotgg", "t3/private-fix"]);
-        const url = "https://source.tanstack.com/@pingdotgg/t3code/pull/42";
-        const source = createFakeSourceControlProvider({
-          kind: "tanstack-source",
-          prListOtherwise: [
-            {
-              number: 42,
-              title: "Private fix",
-              url,
-              baseRefName: "main",
-              headRefName: "t3/private-fix",
-              state: "open",
-              isCrossRepository: true,
-              headRepositoryNameWithOwner: "pingdotgg/t3code.private",
-              headRepositoryOwnerLogin: "pingdotgg",
-            },
-          ],
-        });
-        const { manager, providerCalls } = yield* makeManager({
-          providersByKind: {
-            "tanstack-source": {
-              ...source.service,
-              // Source spells the owner `@owner` in its URLs; its provider reads past that.
-              repositoryNameFromRemoteUrl: (remoteUrl) =>
-                remoteUrl === companionUrl ? "pingdotgg/t3code.private" : null,
-            },
-          },
-        });
-        const remote = yield* manager.remoteStatus({ cwd: repoDir });
-        expect(remote?.pr).toMatchObject({ number: 42, url });
-        expect(providerCalls.some((call) => call.operation === "listChangeRequests")).toBe(false);
-      }),
-  );
-
-  // regression: a Source PR synced from a fork names its head only by Source's pull ref, and the
-  // same number on a GitHub checkout's origin is an unrelated pull request
-  it.effect("fetches a Source pull ref head from Source in a GitHub checkout's worktree", () =>
-    Effect.gen(function* () {
-      const repoDir = yield* makeTempDir("t3code-git-manager-");
-      yield* initRepo(repoDir);
-      const originDir = yield* createBareRemote();
-      const sourceDir = yield* createBareRemote();
-      yield* configureVisibleRemoteUrlWithLocalRewrite(
-        repoDir,
-        "origin",
-        "https://github.com/acme/web.git",
-        originDir,
-      );
-      yield* runGit(repoDir, ["push", "origin", "main"]);
-      yield* runGit(repoDir, ["checkout", "-b", "github-pr-42"]);
-      NodeFS.writeFileSync(NodePath.join(repoDir, "github.txt"), "unrelated\n");
-      yield* runGit(repoDir, ["add", "github.txt"]);
-      yield* runGit(repoDir, ["commit", "-m", "Unrelated GitHub PR"]);
-      yield* runGit(repoDir, ["push", "origin", "HEAD:refs/pull/42/head"]);
-      yield* runGit(repoDir, ["checkout", "main"]);
-      yield* runGit(repoDir, ["checkout", "-b", "source-pr-42"]);
-      NodeFS.writeFileSync(NodePath.join(repoDir, "source.txt"), "source head\n");
-      yield* runGit(repoDir, ["add", "source.txt"]);
-      yield* runGit(repoDir, ["commit", "-m", "Source PR head"]);
-      const expectedHead = (yield* runGit(repoDir, ["rev-parse", "HEAD"])).stdout.trim();
-      const sourceUrl = "https://source.tanstack.com/@acme/web.git";
-      yield* runGit(repoDir, ["config", `url.${sourceDir}.insteadOf`, sourceUrl]);
-      yield* runGit(repoDir, ["push", sourceUrl, "HEAD:refs/pull/42/head"]);
-      yield* runGit(repoDir, ["checkout", "main"]);
-      yield* runGit(repoDir, ["branch", "-D", "github-pr-42", "source-pr-42"]);
-
-      const url = "https://source.tanstack.com/@acme/web/pull/42";
-      const source = createFakeSourceControlProvider({
-        kind: "tanstack-source",
-        pullRequest: {
-          number: 42,
-          title: "Synced fork PR",
-          url,
-          baseRefName: "main",
-          headRefName: "refs/pull/42/head",
-          state: "open",
-          isCrossRepository: true,
-          headRepositoryNameWithOwner: "fork/web",
-          headRepositoryOwnerLogin: "fork",
-        },
-        repositoryCloneUrls: {
-          "source.tanstack.com/acme/web": { url: sourceUrl, sshUrl: sourceUrl },
-          "source.tanstack.com/fork/web": { url: sourceUrl, sshUrl: sourceUrl },
-        },
-      });
-      const { manager } = yield* makeManager({
-        providersByKind: { "tanstack-source": source.service },
-      });
-      const result = yield* preparePullRequestThread(manager, {
-        cwd: repoDir,
-        reference: url,
-        mode: "worktree",
-      });
-      const head = (yield* runGit(result.worktreePath ?? repoDir, [
-        "rev-parse",
-        "HEAD",
-      ])).stdout.trim();
-      expect(head).toBe(expectedHead);
-    }),
-  );
-
   const setUpLocalCheckoutPullRequest = Effect.fnUntraced(function* (
     syncCheckoutWithPullHead = true,
     gitSpawnGate?: NonNullable<Parameters<typeof makeManager>[0]>["gitSpawnGate"],
@@ -5097,7 +4950,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     NodeFS.writeFileSync(NodePath.join(repoDir, "pr.txt"), "second\n");
     yield* runGit(repoDir, ["commit", "-am", "PR second"]);
     const pullHead = (yield* runGit(repoDir, ["rev-parse", "HEAD"])).stdout.trim();
-    yield* runGit(repoDir, ["push", "origin", "HEAD:refs/pull/91/head"]);
+    yield* runGit(repoDir, ["push", "origin", "HEAD:refs/merge-requests/91/head"]);
     yield* runGit(repoDir, ["reset", "--hard", firstCommit]);
     const { manager, providerCalls } = yield* makeManager({
       ...(gitSpawnGate ? { gitSpawnGate } : {}),
@@ -5105,7 +4958,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         pullRequest: {
           number: 91,
           title: "Safe checkout PR",
-          url: "https://github.com/pingdotgg/codething-mvp/pull/91",
+          url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/91",
           baseRefName: "main",
           headRefName: "feature/pr-safe",
           state: "open",
@@ -5314,7 +5167,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         );
         expect(
           (yield* runGit(repoDir, ["config", "branch.feature/pr-safe.t3-pull-request"])).stdout,
-        ).toBe("https://github.com/pingdotgg/codething-mvp/pull/91\n");
+        ).toBe("https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/91\n");
       }),
   );
 
@@ -5369,7 +5222,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             pullRequest: {
               number: 65,
               title: "Local upstream PR",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/65",
+              url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/65",
               baseRefName: "main",
               headRefName: "feature/pr-local-upstream",
               state: "open",
@@ -5415,7 +5268,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       const headSha = (yield* runGit(repoDir, ["rev-parse", "HEAD"])).stdout.trim();
       yield* runGit(repoDir, ["checkout", "main"]);
       yield* runGit(repoDir, ["branch", "-D", "feature/no-pull-ref"]);
-      const remoteUrl = "https://dev.azure.com/org/project/_git/repo";
+      const remoteUrl = "https://gitlab.company/org/project/repo";
       yield* runGit(repoDir, ["remote", "set-url", "origin", remoteUrl]);
       yield* runGit(repoDir, ["config", `url.${remoteDir}.insteadOf`, remoteUrl]);
 
@@ -5424,7 +5277,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 79,
             title: "Another repository's PR",
-            url: "https://dev.azure.com/org/project/_git/other/pullrequest/79",
+            url: "https://gitlab.company/org/project/other/-/merge_requests/79",
             baseRefName: "main",
             headRefName: "feature/no-pull-ref",
             state: "open",
@@ -5444,7 +5297,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 77,
             title: "Merged PR",
-            url: "https://dev.azure.com/org/project/_git/repo/pullrequest/77",
+            url: "https://gitlab.company/org/project/repo/-/merge_requests/77",
             baseRefName: "main",
             headRefName: "feature/no-pull-ref",
             state: "merged",
@@ -5466,8 +5319,8 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         providerScenario: {
           pullRequest: {
             number: 78,
-            title: "Azure DevOps PR",
-            url: "https://dev.azure.com/org/project/_git/repo/pullrequest/78",
+            title: "Hosted change",
+            url: "https://gitlab.company/org/project/repo/-/merge_requests/78",
             baseRefName: "main",
             headRefName: "feature/no-pull-ref",
             state: "open",
@@ -5518,7 +5371,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 81,
             title: "Fork PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/81",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/81",
             baseRefName: "main",
             headRefName: "feature/pr-fork",
             state: "open",
@@ -5629,7 +5482,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         yield* runGit(repoDir, ["checkout", "main"]);
 
         if (localBranch === "wrong-ref") {
-          yield* runGit(repoDir, ["push", "origin", "main:refs/pull/88/head"]);
+          yield* runGit(repoDir, ["push", "origin", "main:refs/merge-requests/88/head"]);
         }
         const gate = {
           matches: (args: ReadonlyArray<string>) =>
@@ -5644,7 +5497,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             pullRequest: {
               number: 88,
               title: "Existing branch PR",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/88",
+              url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/88",
               baseRefName: "main",
               headRefName: "feature/pr-existing",
               state: localBranch.startsWith("settled") ? "merged" : "open",
@@ -5724,7 +5577,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 84,
             title: "Reused stale PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/84",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/84",
             baseRefName: "main",
             headRefName: "feature/pr-reused-stale",
             state: "open",
@@ -5791,7 +5644,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 86,
             title: "Force-pushed PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/86",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/86",
             baseRefName: "main",
             headRefName: "feature/pr-force-pushed",
             state: "open",
@@ -5870,7 +5723,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 87,
             title: "Local commit PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/87",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/87",
             baseRefName: "main",
             headRefName: "feature/pr-local-commit",
             state: "open",
@@ -5945,7 +5798,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 89,
             title: "Dirty worktree PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/89",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/89",
             baseRefName: "main",
             headRefName: "feature/pr-dirty-worktree",
             state: "open",
@@ -5987,7 +5840,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         yield* runGit(repoDir, ["push", "-u", "origin", "main"]);
         const localBranch = "pr-pagination";
         yield* runGit(repoDir, ["branch", localBranch]);
-        yield* runGit(repoDir, ["push", "origin", `${localBranch}:refs/pull/78/head`]);
+        yield* runGit(repoDir, ["push", "origin", `${localBranch}:refs/merge-requests/78/head`]);
         const worktreePath = NodePath.join(repoDir, "existing-pr");
         yield* runGit(repoDir, ["worktree", "add", worktreePath, localBranch]);
         const { manager } = yield* makeManager({
@@ -5995,7 +5848,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
             pullRequest: {
               number: 78,
               title: "Paginated PR worktree",
-              url: "https://github.com/pingdotgg/codething-mvp/pull/78",
+              url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/78",
               baseRefName: "main",
               headRefName: localBranch,
               state: "open",
@@ -6032,14 +5885,16 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       NodeFS.writeFileSync(NodePath.join(repoDir, "ref-only.txt"), "ref only\n");
       yield* runGit(repoDir, ["add", "ref-only.txt"]);
       yield* runGit(repoDir, ["commit", "-m", "Pull ref only PR branch"]);
-      yield* runGit(repoDir, ["push", "origin", "HEAD:refs/pull/90/head"]);
+      yield* runGit(repoDir, ["push", "origin", "HEAD:refs/merge-requests/90/head"]);
       yield* runGit(repoDir, ["checkout", "main"]);
       yield* runGit(repoDir, ["branch", "-D", "feature/pr-ref-only"]);
 
       let reopening = false;
       const gate = {
         matches: (args: ReadonlyArray<string>) =>
-          reopening && args[0] === "fetch" && args.some((arg) => arg.includes("refs/pull/90/head")),
+          reopening &&
+          args[0] === "fetch" &&
+          args.some((arg) => arg.includes("refs/merge-requests/90/head")),
         reached: yield* Deferred.make<void>(),
         release: yield* Deferred.make<void>(),
       };
@@ -6049,7 +5904,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 90,
             title: "Pull ref only PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/90",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/90",
             baseRefName: "main",
             headRefName: "feature/pr-ref-only",
             state: "open",
@@ -6067,16 +5922,16 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         (yield* runGit(worktreePath, ["rev-parse", "--abbrev-ref", "@{upstream}"], true)).exitCode,
       ).not.toBe(0);
 
-      yield* runGit(repoDir, ["fetch", "origin", "refs/pull/90/head"]);
+      yield* runGit(repoDir, ["fetch", "origin", "refs/merge-requests/90/head"]);
       yield* runGit(repoDir, ["checkout", "-b", "ref-only-author", "FETCH_HEAD"]);
       NodeFS.writeFileSync(NodePath.join(repoDir, "ref-only.txt"), "ref only again\n");
       yield* runGit(repoDir, ["add", "ref-only.txt"]);
       yield* runGit(repoDir, ["commit", "-m", "New pull ref head"]);
-      yield* runGit(repoDir, ["push", "origin", "ref-only-author:refs/pull/90/head"]);
+      yield* runGit(repoDir, ["push", "origin", "ref-only-author:refs/merge-requests/90/head"]);
       const updatedHead = (yield* runGit(repoDir, ["rev-parse", "ref-only-author"])).stdout.trim();
       NodeFS.writeFileSync(NodePath.join(repoDir, "ref-only.txt"), "changes from PR 91\n");
       yield* runGit(repoDir, ["commit", "-am", "Another pull request"]);
-      yield* runGit(repoDir, ["push", "origin", "HEAD:refs/pull/91/head"]);
+      yield* runGit(repoDir, ["push", "origin", "HEAD:refs/merge-requests/91/head"]);
       yield* runGit(repoDir, ["checkout", "main"]);
 
       reopening = true;
@@ -6084,7 +5939,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         preparePullRequestThread(manager, { cwd: repoDir, reference: "90", mode: "worktree" }),
       );
       yield* Deferred.await(gate.reached);
-      yield* runGit(worktreePath, ["fetch", "origin", "refs/pull/91/head"]);
+      yield* runGit(worktreePath, ["fetch", "origin", "refs/merge-requests/91/head"]);
       yield* Deferred.succeed(gate.release, undefined);
       const result = yield* Fiber.join(preparing);
 
@@ -6175,7 +6030,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 94,
             title: "Fork main collision PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/94",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/94",
             baseRefName: "main",
             headRefName: "main",
             state: "open",
@@ -6275,7 +6130,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 83,
             title: "Reused Fork PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/83",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/83",
             baseRefName: "main",
             headRefName: "feature/pr-reused-fork",
             state: "open",
@@ -6322,7 +6177,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
           pullRequest: {
             number: 79,
             title: "Root-only PR",
-            url: "https://github.com/pingdotgg/codething-mvp/pull/79",
+            url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/79",
             baseRefName: "main",
             headRefName: "feature/pr-root-only",
             state: "open",
@@ -6377,7 +6232,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
               {
                 number: 201,
                 title: "PR only branch",
-                url: "https://github.com/pingdotgg/codething-mvp/pull/201",
+                url: "https://gitlab.com/pingdotgg/codething-mvp/-/merge_requests/201",
                 baseRefName: "main",
                 headRefName: "feature/pr-only-follow-up",
                 state: "open",
@@ -6424,17 +6279,17 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
         expect.objectContaining({
           kind: "phase_started",
           phase: "pr",
-          label: "Preparing PR...",
+          label: "Preparing MR...",
         }),
         expect.objectContaining({
           kind: "phase_started",
           phase: "pr",
-          label: "Generating PR content...",
+          label: "Generating MR content...",
         }),
         expect.objectContaining({
           kind: "phase_started",
           phase: "pr",
-          label: "Creating pull request...",
+          label: "Creating merge request...",
         }),
       ]);
     }),

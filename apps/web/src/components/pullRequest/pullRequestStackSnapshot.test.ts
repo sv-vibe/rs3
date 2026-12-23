@@ -6,15 +6,15 @@ import { pullRequestStackView } from "./pullRequestStackSnapshot";
 
 const reference = {
   projectId: ProjectId.make("project"),
-  host: "github.com",
+  host: "gitlab.com",
   repository: "acme/web",
   number: 2,
 };
 const link: ThreadPullRequestLink = {
-  host: "github.com",
+  host: "gitlab.com",
   repository: "acme/web",
   number: 2,
-  url: "https://github.com/acme/web/pull/2",
+  url: "https://gitlab.com/acme/web/-/merge_requests/2",
   source: "manual",
   linkedAt: "2026-09-09T10:00:00Z",
   snapshot: {
@@ -30,7 +30,7 @@ const link: ThreadPullRequestLink = {
     kind: "native",
     id: "stack",
     number: 3,
-    url: "https://github.com/acme/web/pull/3",
+    url: "https://gitlab.com/acme/web/-/merge_requests/3",
     base: "main",
     layers: [
       { number: 1, headBranch: "bottom", state: "open" },

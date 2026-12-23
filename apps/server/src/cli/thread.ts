@@ -40,7 +40,7 @@ import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
-import { mcpToolSession, type McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
+import { mcpToolSession, type McpToolSession } from "../mcp/McpToolSession.ts";
 import { isNativeMaintenanceCommand } from "../orchestration-v2/CommandPolicy.ts";
 import { expandHomePath } from "../os-jank.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -297,7 +297,6 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
         // The CLI runs as the machine's owner. New threads still start at
         // the project's default mode, never at this ceiling by default.
         access: "full-access",
-        peerLink: false,
         client: { deviceType: "bot" },
       }),
       (session) =>
@@ -1049,7 +1048,7 @@ const providerFlag = Flag.String("provider").pipe(
 );
 const modelOptionFlag = Flag.String("option").pipe(
   Flag.withDescription(
-    "Model option as id=value (Codex: reasoningEffort=high; Claude: effort=high). Ids depend on the model. Repeat for more. Needs --provider and --model.",
+    "Model option as id=value (for example, reasoningEffort=high). Ids depend on the model. Repeat for more. Needs --provider and --model.",
   ),
   Flag.atLeast(0),
 );

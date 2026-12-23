@@ -75,10 +75,10 @@ function setupThreadWithLinkedPullRequest() {
     environmentId: EnvironmentId.make("local"),
     pullRequests: [
       {
-        host: "github.com",
+        host: "gitlab.com",
         repository: "acme/app",
         number: 1,
-        url: "https://github.com/acme/app/pull/1",
+        url: "https://gitlab.com/acme/app/-/merge_requests/1",
         source: "manual",
         linkedAt: "2026-03-01T00:00:00.000Z",
         snapshot: null,

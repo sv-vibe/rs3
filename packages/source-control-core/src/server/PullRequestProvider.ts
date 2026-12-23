@@ -235,16 +235,6 @@ export interface ProviderCheckRerun {
   readonly detail: string | null;
 }
 
-/** The job id of a GitHub Actions check run, from its run link or its job link. */
-export function gitHubActionsJobId(url: string | null): string | null {
-  if (url === null) return null;
-  return (
-    /\/runs\/\d+\/jobs?\/(\d+)(?:[/?#]|$)/.exec(url)?.[1] ??
-    /^https:\/\/[^/]+\/[^/]+\/[^/]+\/runs\/(\d+)(?:[/?#]|$)/.exec(url)?.[1] ??
-    null
-  );
-}
-
 /** Keeps one minified or progress-bar line from filling the agent's context. */
 const LOG_TAIL_MAX_CHARS = 32_000;
 

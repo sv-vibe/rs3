@@ -37,14 +37,14 @@ test(
         };
         const entry = (number: number, title: string, names: (keyof typeof labels)[]) =>
           ({
-            provider: "github",
-            host: "github.com",
+            provider: "gitlab",
+            host: "gitlab.com",
             projectId,
             projectTitle: "demo",
             repository: "example/demo",
             number,
             title,
-            url: `https://github.com/example/demo/pull/${number}`,
+            url: `https://gitlab.com/example/demo/-/merge_requests/${number}`,
             author: null,
             headBranch: `change-${number}`,
             baseBranch: "main",
@@ -89,11 +89,11 @@ test(
           if (request.tag === "pullRequests.list") {
             const groups = request.payload.filters?.labels ?? [];
             reply({
-              viewers: { "github.com": "demo" },
+              viewers: { "gitlab.com": "demo" },
               providers: [
                 {
-                  host: "github.com",
-                  kind: "github",
+                  host: "gitlab.com",
+                  kind: "gitlab",
                   searchesOnHost: true,
                   projectCount: 1,
                   configured: true,

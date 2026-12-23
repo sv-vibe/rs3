@@ -11,12 +11,10 @@ import {
   ServerProcessResourceHistoryInput,
   ServerProcessResourceHistoryResult,
   ServerProviderUpdatedPayload,
-  ServerSelfUpdateError,
   UsageLimitSourceId,
   WS_METHODS,
   type ServerConfig,
   type ServerLifecycleLegacyThreadMigrationPayload,
-  type ServerSelfUpdateOutcome,
   type ServerSettings,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -28,20 +26,6 @@ import * as Story from "../testkit/story/Story.ts";
 
 const { Server } = Story;
 type HostRef = ReturnType<typeof Server.host>;
-
-const TRACK_MISMATCH = new ServerSelfUpdateError({
-  reason:
-    "This Stable build can't update from the Nightly track on its own. Switch the update track back to Stable, or use Review beside Update track to retry the switch to Nightly.",
-  trackMismatch: { buildChannel: "latest", savedChannel: "nightly" },
-});
-
-const UNCOMMITTED_RESUME = {
-  status: "failed",
-  stage: "resuming",
-  fromVersion: "0.0.30",
-  targetVersion: "0.0.31",
-  message: "The service launcher resumed without committing the requested server version.",
-} as const;
 
 const providersFor = (claudeDigest = "d1") => [
   Server.provider("claudeAgent", "claudeAgent", { catalogDigest: claudeDigest }),
@@ -93,7 +77,6 @@ const mcpFixture = () => {
     disabledSkills: [],
     mcpGatewayEnabled: false,
     projectSettingsOverrides: {},
-    secretProviders: {},
     mcpServers: {
       linear: {
         enabled: true,
@@ -219,207 +202,6 @@ const historyBasePayload = (count: number) => {
     buckets: spec.buckets.map(([s, e, cpu]) => makeHistoryBucket(s, e, cpu)),
   };
 };
-
-describe("Spec: Server Self-Update Recovery", () => {
-  it.effect("cancels an in-flight boot-service update without entering resume observation", () => {
-    const host = Server.updateHost("env-update-boot-cancel", "boot-service");
-
-    return Story.make({ name: "update-boot-cancel", hosts: [host] })(
-      Server.connect(host),
-      Server.startUpdate(host, "0.0.31", { mode: "loss", loss: "cancel", awaitInstalling: true }),
-      Server.cancelUpdate(host),
-    );
-  });
-
-  it.effect("fails without resuming when a boot-service update closes with no progress", () => {
-    const host = Server.updateHost("env-update-boot-no-progress", "boot-service");
-
-    return Story.make({ name: "update-boot-no-progress", hosts: [host] })(
-      Server.connect(host),
-      Server.startUpdate(host, "0.0.31", { mode: "loss", loss: "no_progress" }),
-      Server.expectUpdateFailed(host, { assertNotObserving: true }),
-    );
-  });
-
-  it.effect("fails without resuming on a boot-service archive verification error", () => {
-    const host = Server.updateHost("env-update-boot-error", "boot-service");
-
-    return Story.make({ name: "update-boot-server-error", hosts: [host] })(
-      Server.connect(host),
-      Server.startUpdate(host, "0.0.31", {
-        mode: "loss",
-        loss: "server_error",
-        awaitInstalling: true,
-      }),
-      Server.releaseUpdateLoss(host),
-      Server.expectUpdateFailed(host, { assertNotObserving: true }),
-    );
-  });
-
-  it.effect(
-    "resumes a boot-service update after stream interrupt and ignores stale ready versions",
-    () => {
-      const host = Server.updateHost("env-update-boot-interrupt", "boot-service");
-
-      return Story.make({ name: "update-boot-interrupt-resume", hosts: [host] })(
-        Server.connect(host),
-        Server.startUpdate(host, "0.0.31", {
-          mode: "loss",
-          loss: "interrupt",
-          awaitInstalling: true,
-        }),
-        Server.releaseUpdateLoss(host),
-        Server.awaitUpdateObserving(host),
-        Server.expectUpdateState(host, { status: "running", stage: "resuming" }),
-        Server.pushUpdateReady(host, "0.0.30"),
-        Server.expectUpdateState(host, { status: "running" }),
-        Server.pushUpdateReady(host, "0.0.31"),
-        Server.expectUpdateSucceeded(host),
-      );
-    },
-  );
-
-  it.effect("resumes a boot-service update across socket drop and reconnect", () => {
-    const host = Server.updateHost("env-update-boot-socket", "boot-service");
-
-    return Story.make({ name: "update-boot-socket-resume", hosts: [host] })(
-      Server.connect(host),
-      Server.startUpdate(host, "0.0.31", { mode: "loss", loss: "socket", awaitInstalling: true }),
-      Server.releaseUpdateLoss(host, { reconnect: true }),
-      Server.awaitUpdateObserving(host),
-      Server.expectUpdateState(host, { status: "running", stage: "resuming" }),
-      Server.pushUpdateReady(host, "0.0.30"),
-      Server.expectUpdateState(host, { status: "running" }),
-      Server.pushUpdateReady(host, "0.0.31"),
-      Server.expectUpdateSucceeded(host),
-    );
-  });
-
-  it.effect("resumes a respawn update across socket drop and reconnect", () => {
-    const host = Server.updateHost("env-update-respawn-socket", "respawn");
-
-    return Story.make({ name: "update-respawn-socket-resume", hosts: [host] })(
-      Server.connect(host),
-      Server.startUpdate(host, "0.0.31", { mode: "loss", loss: "socket", awaitInstalling: true }),
-      Server.releaseUpdateLoss(host, { reconnect: true }),
-      Server.awaitUpdateObserving(host),
-      Server.expectUpdateState(host, { status: "running", stage: "resuming" }),
-      Server.pushUpdateReady(host, "0.0.30"),
-      Server.expectUpdateState(host, { status: "running" }),
-      Server.pushUpdateReady(host, "0.0.31"),
-      Server.expectUpdateSucceeded(host),
-    );
-  });
-
-  it.effect(
-    "reports localized track mismatch on desktop-managed streaming updates without resuming",
-    () => {
-      const host = Server.updateHost("env-update-desktop-stream-mismatch", "desktop-managed");
-
-      return Story.make({ name: "update-desktop-stream-track-mismatch", hosts: [host] })(
-        Server.connect(host),
-        Server.startUpdate(host, "0.0.31", {
-          mode: "loss",
-          loss: "track_mismatch",
-          trackMismatch: TRACK_MISMATCH,
-          awaitInstalling: true,
-        }),
-        Server.releaseUpdateLoss(host),
-        Server.expectUpdateFailed(host, {
-          assertNotObserving: true,
-          trackMismatchMessage: TRACK_MISMATCH.message,
-        }),
-      );
-    },
-  );
-
-  it.effect(
-    "reports localized track mismatch on desktop-managed unary updates without resuming",
-    () => {
-      const host = Server.updateHost("env-update-desktop-unary-mismatch", "desktop-managed", false);
-
-      return Story.make({ name: "update-desktop-unary-track-mismatch", hosts: [host] })(
-        Server.connect(host),
-        Server.startUpdate(host, "0.0.31", {
-          mode: "loss",
-          loss: "track_mismatch",
-          trackMismatch: TRACK_MISMATCH,
-        }),
-        Server.expectUpdateFailed(host, {
-          assertNotObserving: true,
-          trackMismatchMessage: TRACK_MISMATCH.message,
-        }),
-      );
-    },
-  );
-
-  it.effect(
-    "fails a desktop-managed update on socket drop without entering resume observation",
-    () => {
-      const host = Server.updateHost("env-update-desktop-socket", "desktop-managed");
-
-      return Story.make({ name: "update-desktop-socket-no-resume", hosts: [host] })(
-        Server.connect(host),
-        Server.startUpdate(host, "0.0.31", { mode: "loss", loss: "socket", awaitInstalling: true }),
-        Server.releaseUpdateLoss(host),
-        Server.expectUpdateFailed(host, { assertNotObserving: true, allowInterruptIdle: true }),
-      );
-    },
-  );
-
-  it.effect(
-    "fails a launcher update promptly when the replacement server resumes without a matching outcome",
-    () => {
-      const host = Server.updateHost("env-launcher-uncommitted", "boot-service");
-
-      return Story.make({ name: "launcher-uncommitted-resume", hosts: [host] })(
-        Server.connect(host),
-        Server.startUpdate(host, "0.0.31", {
-          mode: "launcher",
-          baselineAt: "2026-08-01T00:00:00.000Z",
-        }),
-        Server.awaitUpdateObserving(host),
-        Server.pushUpdateReady(host, "0.0.30", { at: "2026-08-01T00:00:00.000Z" }),
-        Server.expectUpdateState(host, { status: "running", stage: "resuming" }),
-        Server.pushUpdateReady(host, "0.0.31", { at: "2026-08-01T00:05:00.000Z" }),
-        Server.expectUpdateFailed(host, { exactState: UNCOMMITTED_RESUME }),
-      );
-    },
-  );
-
-  it.effect(
-    "waits for a committed launcher outcome after a supervisor reconnect between baseline read and update request",
-    () => {
-      const host = Server.updateHost("env-launcher-reconnect", "boot-service");
-      const committedOutcome: ServerSelfUpdateOutcome = {
-        id: "update-1",
-        fromVersion: "0.0.30",
-        targetVersion: "0.0.31",
-        status: "committed",
-      };
-
-      return Story.make({ name: "launcher-baseline-reconnect", hosts: [host] })(
-        Server.connect(host, { interceptLifecycleClose: true }),
-        Server.startUpdate(host, "0.0.31", {
-          mode: "launcher",
-          baselineAt: "2026-08-01T00:00:00.000Z",
-          interceptBaseline: true,
-        }),
-        Server.reconnectDuringBaselineClose(host),
-        Server.awaitUpdateObserving(host, { expectedRequestSockets: [1] }),
-        // Baseline timestamp was discarded across reconnect, so a different ready.at without
-        // an outcome does not abort the wait before the committed outcome arrives.
-        Server.pushUpdateReady(host, "0.0.30", { at: "2026-08-01T00:01:00.000Z" }),
-        Server.expectUpdateState(host, { status: "running", stage: "resuming" }),
-        Server.pushUpdateReady(host, "0.0.31", {
-          at: "2026-08-01T00:05:00.000Z",
-          updateOutcome: committedOutcome,
-        }),
-        Server.expectUpdateSucceeded(host),
-      );
-    },
-  );
-});
 
 describe("Spec: Server Config Cache and Provider Catalog Digests", () => {
   it.effect(
@@ -700,13 +482,6 @@ describe("Spec: Server Lifecycle Stream and Host Resources", () => {
         label: "Lifecycle Host",
         httpBaseUrl: "https://lifecycle.example.test",
       });
-      const outcome: ServerSelfUpdateOutcome = {
-        id: "update-1",
-        fromVersion: "0.0.30",
-        targetVersion: "0.0.31",
-        status: "rolled-back",
-        reason: "prepared-timeout",
-      };
       const migration: ServerLifecycleLegacyThreadMigrationPayload = {
         status: "running",
         totalThreadCount: 4,
@@ -734,7 +509,7 @@ describe("Spec: Server Lifecycle Stream and Host Resources", () => {
           version: 1,
           sequence: 2,
           type: "ready",
-          payload: { at: "2026-08-01T00:00:00.000Z", environment, updateOutcome: outcome },
+          payload: { at: "2026-08-01T00:00:00.000Z", environment },
         })),
         Server.pushLifecycleEvent(host, 1, () => ({
           version: 1,
@@ -742,10 +517,6 @@ describe("Spec: Server Lifecycle Stream and Host Resources", () => {
           type: "legacyThreadMigration",
           payload: migration,
         })),
-        Server.expectAtom(host, "updateOutcome", {
-          predicate: (v) => v.id === outcome.id,
-          check: (v) => expect(v).toEqual(outcome),
-        }),
         Server.expectAtom(host, "legacyThreadMigration", {
           predicate: (v) => v.totalThreadCount === migration.totalThreadCount,
           check: (v) => expect(v).toEqual(migration),

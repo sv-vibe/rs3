@@ -19,9 +19,7 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
-  ThreadId,
 } from "@t3tools/contracts";
-import { threadContextRecord } from "@t3tools/shared/composerContextReferences";
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
@@ -45,13 +43,6 @@ const resources = vi.hoisted(() => ({
       ) => Atom.Atom<AsyncResult.AsyncResult<ProjectReadFileResult, never>>
     >(),
   refreshSelection: vi.fn<(ids: readonly EnvironmentId[]) => Promise<EnvironmentId | null>>(),
-  links: new Map<EnvironmentId, ReadonlyMap<EnvironmentId, string>>(),
-}));
-// The machines each environment links to, as the composer's send guard reads them.
-vi.mock(import("../../state/peerLinks"), async (original) => ({
-  ...(await original()),
-  useLinkedEnvironments: (environmentId: EnvironmentId | null) =>
-    (environmentId && resources.links.get(environmentId)) || new Map(),
 }));
 vi.mock("../../hooks/useLoadBalancedEnvironment", () => ({
   useLoadBalancedEnvironment: (
@@ -175,7 +166,6 @@ function setup() {
   resources.beforeRefs.mockReset().mockResolvedValue(undefined);
   resources.projects = [];
   resources.projectListeners.clear();
-  resources.links.clear();
   const a = EnvironmentId.make("machine-a");
   const b = EnvironmentId.make("machine-b");
   const draftId = DraftId.make("fresh-routing-draft");
@@ -188,8 +178,8 @@ function setup() {
   });
   store.setPrompt(draftId, "Keep this prompt");
   const provider: ServerProvider = {
-    instanceId: ProviderInstanceId.make("codex"),
-    driver: ProviderDriverKind.make("codex"),
+    instanceId: ProviderInstanceId.make("opencode"),
+    driver: ProviderDriverKind.make("opencode"),
     enabled: true,
     installed: true,
     status: "ready",
@@ -220,7 +210,6 @@ function setup() {
           environmentId: id,
           label: id,
           displayUrl: null,
-          relayManaged: false,
           pinned: false,
           entry: {
             target: new PrimaryConnectionTarget({
@@ -430,7 +419,7 @@ it("refreshes a stored automatic choice before sending an unsent draft", async (
   const { a, b, draftId, input, store } = fanoutSetup();
   resources.refs = [{ name: "main", current: true, isDefault: true, worktreePath: null }];
   const selections = ["model-a", "model-b"].map((model) =>
-    createModelSelection(ProviderInstanceId.make("codex"), model),
+    createModelSelection(ProviderInstanceId.make("opencode"), model),
   );
   const threadId = input.draftThread!.threadId;
   const destinationSelections = draftFanoutSelectionsAtom(
@@ -488,26 +477,6 @@ it.each(["manual", "attachments", "promoted"] as const)(
   },
 );
 
-it("routes to a machine that reads the other attached threads through a link", async () => {
-  const { a, b, draftId, input, store } = setup();
-  resources.links.set(a, new Map([[b, "machine-b"]]));
-  resources.refreshSelection.mockImplementation(async (ids) => ids[0] ?? null);
-  const onPrepared = vi.fn<NonNullable<HarnessProps["onPrepared"]>>();
-  const attached = {
-    ...input,
-    referencedThreadContexts: [
-      threadContextRecord(scopeThreadRef(a, ThreadId.make("thread-on-a")), "On A"),
-      threadContextRecord(scopeThreadRef(b, ThreadId.make("thread-on-b")), "On B"),
-    ],
-  };
-  await using screen = await render(<Harness input={attached} onPrepared={onPrepared} />);
-  await screen.getByRole("button", { name: "Send" }).click();
-  await vi.waitFor(() => expect(onPrepared).toHaveBeenCalled());
-  expect(resources.refreshSelection).toHaveBeenCalledWith([a]);
-  expect(onPrepared).toHaveBeenCalledWith(true);
-  expect(store.getDraftSession(draftId)?.environmentId).toBe(a);
-});
-
 function fanoutSetup() {
   const routing = setup();
   const { a, b, draftId, input, store } = routing;
@@ -525,7 +494,7 @@ function fanoutSetup() {
   const selectionsOn = (environmentId: EnvironmentId) =>
     draftFanoutSelectionsAtom(scopedThreadKey(scopeThreadRef(environmentId, threadId)));
   const models = (...names: string[]) =>
-    names.map((model) => createModelSelection(ProviderInstanceId.make("codex"), model));
+    names.map((model) => createModelSelection(ProviderInstanceId.make("opencode"), model));
   appAtomRegistry.set(selectionsOn(b), null);
   appAtomRegistry.set(selectionsOn(a), models("gpt-6.1-sol", "gpt-6.1-luna"));
   store.setDraftThreadContext(draftId, {
@@ -606,14 +575,14 @@ it.each([
   { name: "keeps a model the user picked", explicit: true, remoteDefault: true, model: "sol" },
 ])("$name when the draft switches machine by hand", async ({ explicit, remoteDefault, model }) => {
   const { b, draftId, input, store } = fanoutSetup();
-  const codex = ProviderInstanceId.make("codex");
+  const opencode = ProviderInstanceId.make("opencode");
   resources.projects = resources.projects.map((project) =>
     project.environmentId === b && remoteDefault
-      ? { ...project, defaultModelSelection: createModelSelection(codex, "luna") }
+      ? { ...project, defaultModelSelection: createModelSelection(opencode, "luna") }
       : project,
   );
-  store.setStickyModelSelection(createModelSelection(codex, "sol"));
-  store.setModelSelection(draftId, createModelSelection(codex, "sol"), { explicit });
+  store.setStickyModelSelection(createModelSelection(opencode, "sol"));
+  store.setModelSelection(draftId, createModelSelection(opencode, "sol"), { explicit });
   await using screen = await render(
     <Harness
       input={{ ...input, automaticEnvironment: false, draftThread: store.getDraftSession(draftId) }}
@@ -622,8 +591,8 @@ it.each([
   await screen.getByRole("button", { name: `Switch to ${b}` }).click();
   await expect.element(screen.getByText(b)).toBeInTheDocument();
   const draft = store.getComposerDraft(draftId);
-  expect(draft?.activeProvider).toBe(codex);
-  expect(draft?.modelSelectionByProvider[codex]?.model).toBe(model);
+  expect(draft?.activeProvider).toBe(opencode);
+  expect(draft?.modelSelectionByProvider[opencode]?.model).toBe(model);
   expect(draft?.modelSelectionExplicit === true).toBe(explicit);
 });
 

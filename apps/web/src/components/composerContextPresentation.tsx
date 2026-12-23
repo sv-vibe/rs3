@@ -50,7 +50,6 @@ import { isQueuedFileAttachment, isQueuedImageAttachment } from "./chat/queuedMe
 import { ComposerPendingTerminalContextChip } from "./chat/ComposerPendingTerminalContexts";
 import { EnvironmentContextChip } from "./EnvironmentContextChip";
 import { ThreadContextChip } from "./ThreadContextChip";
-import { useLinkedEnvironments } from "~/state/peerLinks";
 import {
   createContextPresentationRegistry,
   type ContextPresentationCapability,
@@ -402,14 +401,12 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
 
 function ComposerThreadContextChip(props: { record: ThreadContextRecord }) {
   const { environmentId } = use(ComposerContextActionsContext);
-  const linkedEnvironments = useLinkedEnvironments(environmentId);
   return (
     <ThreadContextChip
       record={props.record}
       unreadable={
         environmentId !== null &&
-        props.record.environmentId !== environmentId &&
-        !linkedEnvironments.has(props.record.environmentId)
+        props.record.environmentId !== environmentId
       }
     />
   );

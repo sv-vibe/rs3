@@ -12,7 +12,6 @@ import "../index.css";
 import { filesystemEnvironment } from "../state/filesystem";
 import { hostRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
-import { HostImageUrlContext } from "./chat/hostImageUrl";
 import { markdownTree } from "../markdown/wordsHast";
 
 const { workspaceSearch, filesystemMetadata } = vi.hoisted(() => ({
@@ -20,21 +19,7 @@ const { workspaceSearch, filesystemMetadata } = vi.hoisted(() => ({
   filesystemMetadata: vi.fn(),
 }));
 const parsedSources = vi.hoisted(() => [] as string[]);
-const resolvedFaviconUrls = vi.hoisted(() => new Set<string>());
 const nativeFileDrag = vi.hoisted(() => ({ enabled: false }));
-vi.mock(import("@t3tools/shared/favicon"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    faviconUrlForOrigin: (...args: Parameters<typeof actual.faviconUrlForOrigin>) => {
-      const resolved = actual.faviconUrlForOrigin(...args);
-      if (resolved === null) return null;
-      resolvedFaviconUrls.add(resolved);
-      // Avoid live favicon fetches (and empty-404 onError races) in browser tests.
-      return "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
-    },
-  };
-});
 vi.mock(import("../useNativeFileDrag"), async (original) => {
   const actual = await original();
   return {
@@ -218,7 +203,6 @@ import {
 function setup() {
   appearance.value = "light";
   parsedSources.length = 0;
-  resolvedFaviconUrls.clear();
   settingsOverrides.mathRenderingEnabled = false;
   nativeFileDrag.enabled = false;
   renderDiagram.mockReset();
@@ -240,26 +224,6 @@ function buttonsLabelled(container: HTMLElement, label: string) {
 
 const USER_MESSAGE = { userMessage: true };
 
-it("loads a host image through the page's own route when there is no environment", async () => {
-  setup();
-  const pixel =
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
-  const hostImageUrl = vi.fn((_path: string) => pixel);
-  await using screen = await render(
-    <HostImageUrlContext value={hostImageUrl}>
-      <ChatMarkdown cwd={undefined} text="![Shot](</work/my shot.png>)" />
-    </HostImageUrlContext>,
-  );
-  await expect.element(screen.getByAltText("Shot")).toHaveAttribute("src", pixel);
-  // Loaded images can be dragged out of the thread into other apps.
-  await expect
-    .poll(() => (screen.getByAltText("Shot").element() as HTMLImageElement).draggable)
-    .toBe(true);
-  expect(new Set(hostImageUrl.mock.calls.map(([path]) => path))).toEqual(
-    new Set(["/work/my shot.png"]),
-  );
-});
-
 it("treats a thread link on the app's own origin as a thread, not a web page", async () => {
   setup();
   const origin = window.location.origin;
@@ -269,7 +233,7 @@ it("treats a thread link on the app's own origin as a thread, not a web page", a
     <ChatMarkdown
       cwd={undefined}
       text={[
-        "- [Hosted](https://app.t3.codes/threads/env-1/thread-1)",
+        "- [Hosted](t3code://threads/env-1/thread-1)",
         `- [Short](${origin}/env-1/thread-1)`,
         `- [Canonical](${origin}/threads/env-1/thread-1)`,
         `- [Elsewhere](${otherPort.origin}/threads/env-1/thread-1)`,
@@ -400,26 +364,17 @@ describe("ChatMarkdown raw HTML code block", () => {
   });
 });
 
-describe("ChatMarkdown favicon privacy", () => {
-  it("suppresses private link images while preserving public links across updates", async () => {
+describe("ChatMarkdown link icons", () => {
+  it("shows a built-in icon beside links without requesting an image", async () => {
     setup();
     const markdown = (url: string) => <ChatMarkdown cwd="/tmp/project" text={`[Link](${url})`} />;
     await using screen = await render(markdown("https://example.com"));
     const { container, rerender } = screen;
-    const expectedExampleFaviconUrl =
-      "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&nfrp=2&url=http%3A%2F%2Fexample.com&size=32";
-    expect([...resolvedFaviconUrls]).toEqual([expectedExampleFaviconUrl]);
-    expect(container.querySelectorAll("img")).toHaveLength(1);
-    for (const url of ["http://192.168.1.10:8080", "http://localhost:3000", "http://home.arpa"]) {
+    for (const url of ["https://example.com", "http://home.arpa", "https://gitlab.com/group/app"]) {
       await rerender(markdown(url));
       expect(container.querySelectorAll("img")).toHaveLength(0);
+      expect(container.querySelector("a svg")).not.toBeNull();
     }
-    expect([...resolvedFaviconUrls]).toEqual([expectedExampleFaviconUrl]);
-    await rerender(markdown("https://example.com"));
-    expect(container.querySelectorAll("img")).toHaveLength(1);
-    await rerender(markdown("https://github.com/pingdotgg/t3code/pull/1"));
-    expect(container.querySelectorAll("img")).toHaveLength(0);
-    expect(container.querySelector("a svg")).not.toBeNull();
   });
 });
 
@@ -1092,9 +1047,6 @@ describe("ChatMarkdown copy", () => {
     expect(pasted.container.querySelector("p")!.textContent).toBe(paragraph.textContent);
   });
 
-  const PIXEL =
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
-
   function copiedMarkdown(container: HTMLElement): string | undefined {
     const paragraph = container.querySelector("p")!;
     const range = document.createRange();
@@ -1110,14 +1062,12 @@ describe("ChatMarkdown copy", () => {
     readonly markdown: string;
     readonly copy: string;
     readonly pastedCopy?: string;
-    readonly target?: string;
     readonly theme?: "dark";
   }> = [
     {
       label: "a literal character reference in a file name",
       markdown: "See ![Shot](Q&amp;amp;A.png) now.",
       copy: "![Shot](Q&amp;amp;A.png)",
-      target: "/tmp/project/Q&amp;A.png",
     },
     {
       label: "an ordinary query ampersand in a URL",
@@ -1128,7 +1078,6 @@ describe("ChatMarkdown copy", () => {
       label: "a drive path with a space and parentheses",
       markdown: String.raw`See ![Shot](<C:\My (Shots)\a.png>) now.`,
       copy: String.raw`![Shot](<C:\My%20(Shots)\a.png>)`,
-      target: "C:/My (Shots)/a.png",
     },
     {
       label: "a non-drive backslash in a theme image",
@@ -1136,22 +1085,16 @@ describe("ChatMarkdown copy", () => {
       markdown: String.raw`See <picture><source media="(prefers-color-scheme: dark)" srcset="dir\.t3\shot.png"><img src="fallback.png" alt="Shot"></picture> now.`,
       copy: String.raw`![Shot](dir\\.t3\\shot.png)`,
       pastedCopy: "![Shot](dir%5C.t3%5Cshot.png)",
-      target: String.raw`/tmp/project/dir\.t3\shot.png`,
     },
   ];
 
   it.each(imageSourceCases)(
     "copies $label so the pasted image keeps its source",
-    async ({ markdown, copy, pastedCopy = copy, target, theme }) => {
+    async ({ markdown, copy, pastedCopy = copy, theme }) => {
       setup();
       if (theme !== undefined) appearance.value = theme;
-      const hostImageUrl = vi.fn((_path: string) => PIXEL);
       const renderImageMessage = (text: string) =>
-        render(
-          <HostImageUrlContext value={hostImageUrl}>
-            <ChatMarkdown cwd="/tmp/project" text={text} />
-          </HostImageUrlContext>,
-        );
+        render(<ChatMarkdown cwd="/tmp/project" text={text} />);
       const copyAttribute = (container: HTMLElement) =>
         container.querySelector("[data-markdown-copy]")?.getAttribute("data-markdown-copy");
 
@@ -1163,9 +1106,6 @@ describe("ChatMarkdown copy", () => {
       await using pasted = await renderImageMessage(`See ${copy} now.`);
       expect(copyAttribute(pasted.container)).toBe(pastedCopy);
       expect(copiedMarkdown(pasted.container)).toBe(`See ${pastedCopy} now.`);
-      expect(new Set(hostImageUrl.mock.calls.map(([path]) => path))).toEqual(
-        target === undefined ? new Set() : new Set([target]),
-      );
     },
   );
 

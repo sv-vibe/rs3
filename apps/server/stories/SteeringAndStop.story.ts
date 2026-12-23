@@ -28,7 +28,7 @@ describe("Spec: Steering & Completion Races", () => {
   // Launch notices are steered only into sessions whose steer receipts prove the model read them.
   const receipts = Story.make({
     name: "launch-receipts",
-    providers: { codex: { driver: "codex", reportsSteerAcceptance: true } },
+    providers: { opencode: { driver: "opencode", reportsSteerAcceptance: true } },
   });
 
   it.effect("[#59277] steers launch completions while other system notices stay queued", () =>
@@ -119,8 +119,8 @@ describe("Spec: Steering & Completion Races", () => {
     const interrupting = Story.make({
       name: "interrupting-steer",
       providers: {
-        codex: {
-          driver: "codex",
+        opencode: {
+          driver: "opencode",
           reportsSteerAcceptance: true,
           capabilities: { turns: { activeSteeringInterruptsTools: true } },
         },
@@ -218,8 +218,8 @@ describe("Spec: Steering & Completion Races", () => {
       const noSteerStory = Story.make({
         name: "no-native-steer",
         providers: {
-          codex: {
-            driver: "codex",
+          opencode: {
+            driver: "opencode",
             capabilities: {
               turns: {
                 supportsActiveSteering: false,
@@ -250,8 +250,8 @@ describe("Spec: Steering & Completion Races", () => {
       const restartStory = Story.make({
         name: "steer-interrupt-restart",
         providers: {
-          codex: {
-            driver: "codex",
+          opencode: {
+            driver: "opencode",
             capabilities: {
               turns: {
                 supportsActiveSteering: false,
@@ -337,8 +337,8 @@ describe("Spec: Steering & Completion Races", () => {
       const ownTurnStory = Story.make({
         name: "needs-own-turn",
         providers: {
-          codex: {
-            driver: "codex",
+          opencode: {
+            driver: "opencode",
             needsOwnTurn: ({ text }) => Effect.succeed(text.startsWith("/review")),
           },
         },
@@ -609,7 +609,7 @@ describe("Spec: Thread Stop & Held Queues", () => {
 
   const claudeStory = Story.make({
     name: "thread-stop-claude",
-    providers: { claudeAgent: { driver: "claudeAgent" } },
+    providers: { testDriver: { driver: "testDriver" } },
   });
 
   it.effect("settles a stopped native subagent only when the provider confirms its outcome", () => {
@@ -672,7 +672,7 @@ describe("Spec: Thread Stop & Held Queues", () => {
 describe("Regressions: Steering & Stop Safety", () => {
   const story = Story.make({
     name: "steering-stop-regressions",
-    providers: { codex: { prefersMessageReferences: true } },
+    providers: { opencode: { prefersMessageReferences: true } },
   });
 
   it.effect(
@@ -909,8 +909,8 @@ describe("Regressions: Steering & Stop Safety", () => {
     "requeues an unread steer between older and newer queued messages, preserving its model even when promoted again",
     () => {
       const t1 = Thread.ref("unread-steer-order");
-      const codex = ProviderInstanceId.make("codex");
-      const altModel = { instanceId: codex, model: "alt-model" };
+      const opencode = ProviderInstanceId.make("opencode");
+      const altModel = { instanceId: opencode, model: "alt-model" };
       return story(
         Story.runningTurn(t1, "first"),
         Story.when(Thread.queue(t1, "before")),
@@ -1033,8 +1033,8 @@ describe("Regressions: Steering & Stop Safety", () => {
     "holds queued messages including an unread steer in order when the provider stream ends",
     () => {
       const t1 = Thread.ref("unread-steer-stream-exit");
-      const codex = ProviderInstanceId.make("codex");
-      const altModel = { instanceId: codex, model: "alt-model" };
+      const opencode = ProviderInstanceId.make("opencode");
+      const altModel = { instanceId: opencode, model: "alt-model" };
       return story(
         Story.runningTurn(t1, "first"),
         Story.when(Thread.queue(t1, "before")),

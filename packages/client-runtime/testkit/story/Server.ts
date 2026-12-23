@@ -2,12 +2,9 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   ServerLifecycleStreamEvent,
-  ServerSelfUpdateError,
-  ServerSelfUpdateProgressEvent,
   ServerSettings,
   USAGE_CONTRACT_VERSION,
   UsageDay,
-  UsagePricing,
   UsageReadError,
   UsageSummary,
   UsageSummaryInput,
@@ -16,56 +13,28 @@ import {
   type ExecutionEnvironmentDescriptor,
   type ServerConfig,
   type ServerLifecycleStreamEvent as ServerLifecycleStreamEventType,
-  type ServerLifecycleStreamReadyEvent,
-  type ServerSelfUpdateOutcome,
   type UsageSource,
 } from "@t3tools/contracts";
 import { expect } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
-import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { vi } from "vite-plus/test";
 
-import { errorDisplayMessage, errorI18nMessage } from "../../src/errors/translatable.ts";
-import { EnvironmentRpcSubscriptionObserver } from "../../src/rpc/client.ts";
 import { bumpMcpGatewayRevision } from "../../src/state/mcpGatewayRevision.ts";
 import { runAtomCommand } from "../../src/state/runtime.ts";
 import { refreshUsage } from "../../src/state/usage.ts";
 import * as EnvironmentServers from "../../src/state/environmentServers.ts";
-import {
-  createServerEnvironmentAtoms,
-  serverUpdateFailureText,
-  serverUpdateStateAtom,
-} from "../../src/state/server.ts";
+import { createServerEnvironmentAtoms } from "../../src/state/server.ts";
 import { createEnvironmentSessionAtoms } from "../../src/state/session.ts";
 import { makeDefaultServerConfig, type FakeHostOptions } from "../FakeHost.ts";
 import { Client, Host, doStep, expectStep } from "./Actors.ts";
-import {
-  ClientStoryStepError,
-  atomRegistry,
-  awaitAtom,
-  awaitAtomSuccess,
-  createStoryStore,
-  dropSocketsSafe,
-  makeAtomRuntime,
-  reconnectHost,
-  recordRpcStream,
-  useFakePollingTimers,
-  type ClientStoryState,
-  type HostRef,
-  type RpcStreamRecorder,
-  type StoryStep,
-} from "./Runner.ts";
+import { ClientStoryStepError, atomRegistry, awaitAtom, awaitAtomSuccess, createStoryStore, makeAtomRuntime, reconnectHost, recordRpcStream, useFakePollingTimers, type ClientStoryState, type HostRef, type RpcStreamRecorder, type StoryStep } from "./Runner.ts";
 
 const encodeLifecycleEvent = Schema.encodeSync(ServerLifecycleStreamEvent);
-const encodeUpdateProgress = Schema.encodeSync(ServerSelfUpdateProgressEvent);
-const encodeUpdateError = Schema.encodeSync(ServerSelfUpdateError);
-const encodeUsagePricing = Schema.encodeSync(UsagePricing);
 // Story hosts stay connected while a manual Usage refresh runs.
 const connectedPresentation = Atom.make({
   connection: { phase: "connected" as const, error: null, traceId: null },
@@ -75,27 +44,12 @@ const encodeUsageSummary = Schema.encodeSync(UsageSummary);
 const decodeUsageSummaryInput = Schema.decodeUnknownSync(UsageSummaryInput);
 const sameServerSettings = Schema.toEquivalence(ServerSettings);
 
-const TEST_PRICING: UsagePricing = {
-  status: "unavailable",
-  source: "test",
-  fetchedAt: null,
-  knownModels: 0,
-};
-
 type ServerAtoms = ReturnType<typeof createServerEnvironmentAtoms>;
 type ServerAtomOptions = Omit<
   Parameters<typeof createServerEnvironmentAtoms>[1],
   "initialConfigValueAtom"
 > &
   EnvironmentServers.ServerConfigSubscriptionOptions;
-type UpdateLossMode =
-  | "cancel"
-  | "no_progress"
-  | "server_error"
-  | "interrupt"
-  | "socket"
-  | "track_mismatch";
-
 type ServerQueryKey =
   | "liveHostResources"
   | "toolsList"
@@ -104,10 +58,9 @@ type ServerQueryKey =
   | "resourceTelemetryHistory"
   | "processResourceHistory"
   | "welcome"
-  | "updateOutcome"
   | "legacyThreadMigration";
 
-type ServerCommandKey = "refreshProviders" | "mcpGatewaySignInComplete" | "refreshUsageRates";
+type ServerCommandKey = "refreshProviders" | "mcpGatewaySignInComplete";
 
 type ServerQueryInput<K extends ServerQueryKey> = Parameters<ServerAtoms[K]>[0]["input"];
 type ServerQueryValue<K extends ServerQueryKey> =
@@ -120,15 +73,10 @@ type ServerCommandInput<K extends ServerCommandKey> = Parameters<ServerAtoms[K][
   ? I
   : never;
 
-const STREAM_ATOM_KEYS = new Set<ServerQueryKey>([
-  "welcome",
-  "updateOutcome",
-  "legacyThreadMigration",
-]);
+const STREAM_ATOM_KEYS = new Set<ServerQueryKey>(["welcome", "legacyThreadMigration"]);
 
 interface ServerBootOptions {
   readonly atomOptions?: ServerAtomOptions;
-  readonly interceptLifecycleClose?: boolean;
   readonly microtaskScheduler?: boolean;
 }
 
@@ -138,15 +86,6 @@ interface ServerHostContext {
     ServerQueryKey,
     { readonly atom: Atom.Atom<AsyncResult.AsyncResult<unknown, unknown>>; detach: () => void }
   >;
-  update?: {
-    readonly fiber: Fiber.Fiber<AsyncResult.AsyncResult<unknown, unknown>>;
-    readonly beforeGen: number;
-    readonly lifecycle: RpcStreamRecorder<ServerLifecycleStreamEventType>;
-    readonly observing: Deferred.Deferred<void>;
-    readonly releasePostProgress: Deferred.Deferred<void>;
-    readonly cancelObserved: Deferred.Deferred<void>;
-    readonly requestSockets: Array<number>;
-  };
   configGate?: Deferred.Deferred<void> | null;
   lifecycle?: {
     readonly stream: RpcStreamRecorder<ServerLifecycleStreamEventType>;
@@ -169,18 +108,12 @@ interface ServerHostContext {
 interface ServerStoryContext {
   registry: AtomRegistry.AtomRegistry | null;
   atoms: ServerAtoms | null;
-  interceptBaseline: boolean;
-  baselineClosing: Deferred.Deferred<void> | null;
-  reconnectedGate: Deferred.Deferred<void> | null;
   readonly hosts: Map<EnvironmentId, ServerHostContext>;
 }
 
 const storyStore = createStoryStore<ServerStoryContext>(() => ({
   registry: null,
   atoms: null,
-  interceptBaseline: false,
-  baselineClosing: null,
-  reconnectedGate: null,
   hosts: new Map(),
 }));
 
@@ -225,22 +158,6 @@ const resolveQueryAtom = <K extends ServerQueryKey>(
   return factory({ environmentId, input });
 };
 
-const makeReadyEvent = (
-  descriptor: ExecutionEnvironmentDescriptor,
-  serverVersion: string,
-  at = "2026-09-01T00:00:00.000Z",
-  updateOutcome?: ServerSelfUpdateOutcome,
-): ServerLifecycleStreamReadyEvent => ({
-  version: 1,
-  sequence: 1,
-  type: "ready",
-  payload: {
-    at,
-    environment: { ...descriptor, serverVersion },
-    ...(updateOutcome === undefined ? {} : { updateOutcome }),
-  },
-});
-
 const bootAtomsImpl = Effect.fn("ServerStory.bootAtoms")(function* (
   state: ClientStoryState,
   options?: ServerBootOptions,
@@ -250,36 +167,9 @@ const bootAtomsImpl = Effect.fn("ServerStory.bootAtoms")(function* (
   story.registry = null;
   story.atoms = null;
 
-  const observerLayer =
-    options?.interceptLifecycleClose === true
-      ? Layer.succeed(EnvironmentRpcSubscriptionObserver, {
-          observe: (sub) =>
-            Effect.succeed(
-              sub.method === WS_METHODS.subscribeServerLifecycle && story.interceptBaseline
-                ? Effect.suspend(() => {
-                    story.interceptBaseline = false;
-                    return story.baselineClosing !== null && story.reconnectedGate !== null
-                      ? Deferred.succeed(story.baselineClosing, undefined).pipe(
-                          Effect.andThen(Deferred.await(story.reconnectedGate)),
-                        )
-                      : Effect.void;
-                  })
-                : Effect.void,
-            ),
-        })
-      : undefined;
-
   const { omitRefreshedProviders, ...subscription } = options?.atomOptions ?? {};
   // The config subscription opens with these options, as an app's EnvironmentServers layer does.
-  // Provide the observer into EnvironmentServers so its RcMap lookups capture it in context.
-  const serversLayer =
-    observerLayer === undefined
-      ? EnvironmentServers.layer(subscription)
-      : EnvironmentServers.layer(subscription).pipe(Layer.provide(observerLayer));
-  const atomRuntime = yield* makeAtomRuntime(
-    state,
-    observerLayer === undefined ? serversLayer : Layer.mergeAll(serversLayer, observerLayer),
-  );
+  const atomRuntime = yield* makeAtomRuntime(state, EnvironmentServers.layer(subscription));
   const sessions = createEnvironmentSessionAtoms(atomRuntime);
   const atoms = createServerEnvironmentAtoms(atomRuntime, {
     ...(omitRefreshedProviders === undefined ? {} : { omitRefreshedProviders }),
@@ -335,7 +225,7 @@ const cursorSource = (refreshing: boolean): UsageSource => ({
 
 const makeUsageSummary = (
   input: UsageSummaryInput,
-  price: number,
+  model = "custom-model",
   overrides: Partial<UsageSummary> = {},
 ): UsageSummary => ({
   contractVersion: USAGE_CONTRACT_VERSION,
@@ -344,8 +234,8 @@ const makeUsageSummary = (
   buckets: [
     {
       day: input.sinceDay,
-      provider: "codex",
-      model: "custom-model",
+      provider: "opencode",
+      model,
       totals: {
         uncachedInputTokens: 1_000_000,
         cachedInputTokens: 0,
@@ -353,16 +243,11 @@ const makeUsageSummary = (
         outputTokens: 0,
         reasoningTokens: 0,
       },
-      costUsd: price,
-      cacheSavingsUsd: 0,
-      costSource: price === 0 ? "unpriced" : "modelPriced",
       records: 1,
-      unpricedRecords: price === 0 ? 1 : 0,
       sessions: 1,
     },
   ],
   sources: [],
-  pricing: TEST_PRICING,
   scanDurationMs: 0,
   ...overrides,
 });
@@ -395,24 +280,6 @@ const runCommandImpl = <Payload, A, E>(
 export const Server = {
   host(id: string, extra?: Partial<Omit<FakeHostOptions, "environmentId">>): HostRef {
     return Host.define(id, { label: id, httpBaseUrl: `https://${id}.example.test`, ...extra });
-  },
-
-  updateHost(
-    id: string,
-    serverSelfUpdate: "boot-service" | "respawn" | "desktop-managed",
-    serverSelfUpdateProgress = true,
-  ): HostRef {
-    return Host.define(id, {
-      label: `Update Host (${id})`,
-      httpBaseUrl: `https://${id}.example.test`,
-      serverVersion: "0.0.30",
-      capabilities: {
-        repositoryIdentity: true,
-        connectionProbe: true,
-        serverSelfUpdate,
-        serverSelfUpdateProgress,
-      },
-    });
   },
 
   provider(
@@ -673,290 +540,6 @@ export const Server = {
     });
   },
 
-  startUpdate(
-    host: HostRef,
-    targetVersion: string,
-    options:
-      | {
-          readonly mode: "loss";
-          readonly loss: UpdateLossMode;
-          readonly trackMismatch?: ServerSelfUpdateError;
-          readonly awaitInstalling?: boolean;
-        }
-      | {
-          readonly mode: "launcher";
-          readonly baselineAt?: string;
-          readonly interceptBaseline?: boolean;
-        },
-  ): StoryStep {
-    return doStep(
-      `start ${options.mode === "loss" ? options.loss : "launcher"} update to ${targetVersion} on ${host.environmentId}`,
-      (state) =>
-        Effect.gen(function* () {
-          const { atoms, registry } = booted(state);
-          const h = state.host(host);
-          const story = storyStore.get(state);
-          const baselineAt =
-            options.mode === "launcher"
-              ? (options.baselineAt ?? "2026-08-01T00:00:00.000Z")
-              : undefined;
-          const observing = yield* Deferred.make<void>();
-          const releasePostProgress = yield* Deferred.make<void>();
-          const cancelObserved = yield* Deferred.make<void>();
-          const requestSockets: Array<number> = [];
-          let requested = false;
-
-          if (options.mode === "launcher" && options.interceptBaseline === true) {
-            story.baselineClosing = yield* Deferred.make<void>();
-            story.reconnectedGate = yield* Deferred.make<void>();
-            story.interceptBaseline = true;
-          }
-
-          const lifecycle = yield* recordRpcStream<ServerLifecycleStreamEventType>(
-            h,
-            WS_METHODS.subscribeServerLifecycle,
-            {
-              encode: encodeLifecycleEvent,
-              onSub: (sub) => {
-                if (!requested) sub.send(makeReadyEvent(h.descriptor, "0.0.30", baselineAt));
-                else Deferred.doneUnsafe(observing, Exit.void);
-              },
-            },
-          );
-
-          if (options.mode === "launcher") {
-            h.setRpcHandler(WS_METHODS.serverUpdateServerWithProgress, ({ socket, request }) =>
-              Effect.sync(() => {
-                requested = true;
-                requestSockets.push(h.sockets.indexOf(socket));
-                socket.sendChunk(request.id, [
-                  encodeUpdateProgress({
-                    type: "complete",
-                    result: { targetVersion, method: "boot-service", updateId: "update-1" },
-                  }),
-                ]);
-                socket.sendExitSuccess(request.id, null);
-              }),
-            );
-          } else {
-            if (options.trackMismatch !== undefined) {
-              const err = encodeUpdateError(options.trackMismatch);
-              h.setRpcHandler(WS_METHODS.serverUpdateServer, ({ socket, request }) =>
-                Effect.sync(() => {
-                  requested = true;
-                  socket.sendExitFail(request.id, err);
-                }),
-              );
-            }
-            h.setRpcHandler(
-              WS_METHODS.serverUpdateServerWithProgress,
-              ({ socket, request, interrupted }) =>
-                Effect.gen(function* () {
-                  requested = true;
-                  if (options.loss === "no_progress") {
-                    return socket.sendExitSuccess(request.id, null);
-                  }
-                  socket.sendChunk(request.id, [
-                    encodeUpdateProgress({ type: "progress", stage: "installing" }),
-                  ]);
-                  if (options.loss === "cancel") {
-                    yield* Deferred.await(interrupted).pipe(
-                      Effect.ensuring(Deferred.succeed(cancelObserved, undefined)),
-                    );
-                    return;
-                  }
-                  yield* Deferred.await(releasePostProgress);
-                  if (options.loss === "interrupt") return socket.sendExitInterrupt(request.id);
-                  if (options.loss === "socket") return yield* dropSocketsSafe(h, { code: 1006 });
-                  const err =
-                    options.loss === "track_mismatch"
-                      ? options.trackMismatch!
-                      : new ServerSelfUpdateError({ reason: "Archive verification failed." });
-                  socket.sendExitFail(request.id, encodeUpdateError(err));
-                }),
-            );
-          }
-
-          const beforeGen = (yield* state.currentState(host.environmentId))?.generation ?? 0;
-          const fiber = yield* Effect.promise((signal) =>
-            runAtomCommand(
-              registry,
-              atoms.updateServer,
-              { environmentId: host.environmentId, input: { targetVersion } },
-              { reportFailure: false, reportDefect: false, signal },
-            ),
-          ).pipe(Effect.forkChild);
-
-          hostCtx(state, host).update = {
-            fiber,
-            beforeGen,
-            lifecycle,
-            observing,
-            releasePostProgress,
-            cancelObserved,
-            requestSockets,
-          };
-
-          if (options.mode === "loss" && options.awaitInstalling === true) {
-            yield* awaitAtom(
-              registry,
-              serverUpdateStateAtom(host.environmentId),
-              (c) => c.status === "running" && c.stage === "installing",
-            );
-          }
-        }),
-    );
-  },
-
-  cancelUpdate(host: HostRef): StoryStep {
-    return expectStep(`cancel update on ${host.environmentId} and reset to idle`, (state) =>
-      Effect.gen(function* () {
-        const update = hostCtx(state, host).update!;
-        yield* Fiber.interrupt(update.fiber);
-        const exit = yield* Fiber.await(update.fiber);
-        yield* Deferred.await(update.cancelObserved);
-        expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true);
-        expect(booted(state).registry.get(serverUpdateStateAtom(host.environmentId))).toEqual({
-          status: "idle",
-        });
-        expect(yield* Deferred.isDone(update.observing)).toBe(false);
-      }),
-    );
-  },
-
-  releaseUpdateLoss(host: HostRef, options?: { readonly reconnect?: boolean }): StoryStep {
-    return doStep(`release update loss on ${host.environmentId}`, (state) =>
-      Effect.gen(function* () {
-        const update = hostCtx(state, host).update!;
-        yield* Deferred.succeed(update.releasePostProgress, undefined);
-        if (options?.reconnect !== true) return;
-        const nextGen = update.beforeGen + 1;
-        const settled = yield* state.awaitState(
-          host.environmentId,
-          (s) => s.phase === "backoff" || (s.phase === "connected" && s.generation >= nextGen),
-          "backoff or reconnected",
-        );
-        if (settled.phase === "backoff") {
-          yield* state.registry().retryNow(host.environmentId);
-          yield* state.awaitState(
-            host.environmentId,
-            (s) => s.phase === "connected" && s.generation >= nextGen,
-            `connected gen >= ${nextGen}`,
-          );
-        }
-      }),
-    );
-  },
-
-  reconnectDuringBaselineClose(host: HostRef): StoryStep {
-    return doStep(`reconnect ${host.environmentId} during baseline lifecycle close`, (state) =>
-      Effect.gen(function* () {
-        const story = storyStore.get(state);
-        yield* Deferred.await(story.baselineClosing!);
-        yield* reconnectHost(state, host);
-        yield* Deferred.succeed(story.reconnectedGate!, undefined);
-      }),
-    );
-  },
-
-  awaitUpdateObserving(
-    host: HostRef,
-    options?: { readonly expectedRequestSockets?: ReadonlyArray<number> },
-  ): StoryStep {
-    return doStep(`await post-update lifecycle resume on ${host.environmentId}`, (state) => {
-      const update = hostCtx(state, host).update!;
-      return Deferred.await(update.observing).pipe(
-        Effect.map(() => {
-          if (options?.expectedRequestSockets !== undefined) {
-            expect(update.requestSockets).toEqual(options.expectedRequestSockets);
-          }
-        }),
-      );
-    });
-  },
-
-  pushUpdateReady(
-    host: HostRef,
-    version: string,
-    options?: { readonly at?: string; readonly updateOutcome?: ServerSelfUpdateOutcome },
-  ): StoryStep {
-    return doStep(`push ready (${version}) during resume on ${host.environmentId}`, (state) => {
-      hostCtx(state, host)
-        .update!.lifecycle.all.at(-1)!
-        .send(
-          makeReadyEvent(state.host(host).descriptor, version, options?.at, options?.updateOutcome),
-        );
-      return Effect.yieldNow.pipe(Effect.andThen(Effect.yieldNow));
-    });
-  },
-
-  expectUpdateState(host: HostRef, expected: Record<string, unknown>): StoryStep {
-    return expectStep(`${host.environmentId} update state`, (state) => {
-      expect(booted(state).registry.get(serverUpdateStateAtom(host.environmentId))).toMatchObject(
-        expected,
-      );
-    });
-  },
-
-  expectUpdateSucceeded(host: HostRef): StoryStep {
-    return expectStep(`${host.environmentId} update succeeds and returns to idle`, (state) =>
-      Fiber.join(hostCtx(state, host).update!.fiber).pipe(
-        Effect.map((result) => {
-          expect(AsyncResult.isSuccess(result)).toBe(true);
-          expect(booted(state).registry.get(serverUpdateStateAtom(host.environmentId))).toEqual({
-            status: "idle",
-          });
-        }),
-      ),
-    );
-  },
-
-  expectUpdateFailed(
-    host: HostRef,
-    options?: {
-      readonly assertNotObserving?: boolean;
-      readonly allowInterruptIdle?: boolean;
-      readonly trackMismatchMessage?: string;
-      readonly exactState?: Record<string, unknown>;
-    },
-  ): StoryStep {
-    return expectStep(`${host.environmentId} update fails`, (state) =>
-      Effect.gen(function* () {
-        const update = hostCtx(state, host).update!;
-        const failure = yield* Fiber.join(update.fiber);
-        if (options?.assertNotObserving === true) {
-          expect(yield* Deferred.isDone(update.observing)).toBe(false);
-        }
-        expect(AsyncResult.isFailure(failure)).toBe(true);
-        const failedState = booted(state).registry.get(serverUpdateStateAtom(host.environmentId));
-        if (options?.exactState !== undefined)
-          return expect(failedState).toEqual(options.exactState);
-        if (
-          options?.allowInterruptIdle === true &&
-          AsyncResult.isFailure(failure) &&
-          Cause.hasInterruptsOnly(failure.cause)
-        ) {
-          // Socket teardown interrupts the stream before SocketCloseError propagates;
-          // desktop-managed does not resume and interrupt-only exits reset to idle.
-          return expect(failedState).toEqual({ status: "idle" });
-        }
-        expect(failedState).toMatchObject({ status: "failed" });
-        if (
-          options?.trackMismatchMessage !== undefined &&
-          AsyncResult.isFailure(failure) &&
-          failedState.status === "failed"
-        ) {
-          const cause = Cause.squash(failure.cause);
-          const marked = errorI18nMessage(cause);
-          expect(marked).toHaveLength(2);
-          expect(failedState.i18nMessage).toEqual(marked);
-          expect(errorDisplayMessage(cause)).toBe(options.trackMismatchMessage);
-          expect(serverUpdateFailureText(failedState)).toBe(options.trackMismatchMessage);
-        }
-      }),
-    );
-  },
-
   releaseConfig(host: HostRef): StoryStep {
     return doStep(`release initialConfig on ${host.environmentId}`, (state) =>
       Effect.gen(function* () {
@@ -1093,7 +676,6 @@ export const Server = {
         const target = { environmentId: host.environmentId, input: {} };
         const welcomeAtom = atoms.welcome(target);
         yield* AtomRegistry.mount(registry, welcomeAtom);
-        yield* AtomRegistry.mount(registry, atoms.updateOutcome(target));
         yield* AtomRegistry.mount(registry, atoms.legacyThreadMigration(target));
         const unwatch = registry.subscribe(welcomeAtom, () => {
           lifecycle.welcomeNotifications += 1;
@@ -1186,9 +768,7 @@ export const Server = {
                 encodeUsageSummary(options.respond(req, index)),
               );
             }
-            const price =
-              h.serverConfig.settings.usagePriceOverrides["custom-model"]
-                ?.inputCostPerMillionTokens ?? 0;
+            const model = h.serverConfig.settings.usageModelAliases["custom-model"];
             const sources =
               options.refreshingSource !== undefined && options.refreshingSource !== false
                 ? [
@@ -1202,7 +782,7 @@ export const Server = {
                 : [];
             socket.sendExitSuccess(
               request.id,
-              encodeUsageSummary(makeUsageSummary(req, price, { sources })),
+              encodeUsageSummary(makeUsageSummary(req, model, { sources })),
             );
           }),
         );
@@ -1224,26 +804,17 @@ export const Server = {
     );
   },
 
-  /** With `refreshRates`, runs the Usage tab's manual Refresh; without, an automatic refetch. */
-  refreshUsageSummary(
-    host: HostRef,
-    options?: { readonly refreshRates?: UsagePricing },
-  ): StoryStep {
+  /** With `manual`, runs the Usage tab's manual Refresh; without, an automatic refetch. */
+  refreshUsageSummary(host: HostRef, options?: { readonly manual?: boolean }): StoryStep {
     return doStep(`refresh usageSummary on ${host.environmentId}`, (state) =>
       Effect.gen(function* () {
         const { atoms, registry } = booted(state);
         const usage = hostCtx(state, host).usage!;
         usage.requestCountSnapshot = usage.requests.length;
-        if (options?.refreshRates === undefined) {
+        if (options?.manual !== true) {
           registry.refresh(usage.queryAtom);
           return;
         }
-        const pricing = options.refreshRates;
-        state
-          .host(host)
-          .setRpcHandler(WS_METHODS.serverRefreshUsageRates, ({ socket, request }) =>
-            Effect.sync(() => socket.sendExitSuccess(request.id, encodeUsagePricing(pricing))),
-          );
         yield* Effect.promise(() =>
           refreshUsage({
             registry,
@@ -1259,16 +830,13 @@ export const Server = {
 
   /**
    * A Usage window rolls over: Refresh (clicked twice) asks for `input`, and its view mounts
-   * while the new rates are still pending. An optional unrelated window mounts during that same
+   * while the rescan is still pending. An optional unrelated window mounts during that same
    * wait to verify it is neither blocked nor given the forced flag.
    */
   rollOverUsageSummary(
     host: HostRef,
     input: UsageSummaryInput,
-    options: {
-      readonly refreshRates: UsagePricing;
-      readonly concurrentWindow?: UsageSummaryInput;
-    },
+    options: { readonly concurrentWindow?: UsageSummaryInput } = {},
   ): StoryStep {
     return doStep(`roll usageSummary over on ${host.environmentId}`, (state) =>
       Effect.gen(function* () {
@@ -1281,15 +849,6 @@ export const Server = {
           queryAtom,
           requestCountSnapshot: usage.requests.length,
         };
-        const ratesRequested = yield* Deferred.make<void>();
-        const ratesRelease = yield* Deferred.make<void>();
-        state.host(host).setRpcHandler(WS_METHODS.serverRefreshUsageRates, ({ socket, request }) =>
-          Effect.gen(function* () {
-            yield* Deferred.succeed(ratesRequested, undefined);
-            yield* Deferred.await(ratesRelease);
-            socket.sendExitSuccess(request.id, encodeUsagePricing(options.refreshRates));
-          }),
-        );
         const refresh = () =>
           refreshUsage({
             registry,
@@ -1299,7 +858,6 @@ export const Server = {
             input,
           });
         const refreshes = [refresh(), refresh()];
-        yield* Deferred.await(ratesRequested);
         const unmount = registry.mount(queryAtom);
         usage.unmount();
         hostCtx(state, host).usage = {
@@ -1313,10 +871,7 @@ export const Server = {
           });
           yield* AtomRegistry.mount(registry, otherAtom);
           yield* awaitAtomSuccess(registry, otherAtom);
-        } else {
-          yield* Effect.yieldNow;
         }
-        yield* Deferred.succeed(ratesRelease, undefined);
         for (const refreshing of refreshes) yield* Effect.promise(() => refreshing);
       }),
     );

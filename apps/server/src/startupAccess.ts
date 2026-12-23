@@ -14,7 +14,6 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { QrCode } from "@t3tools/shared/qrCode";
 import { buildPairingAppLink } from "@t3tools/shared/remote";
 import * as Clock from "effect/Clock";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
@@ -22,7 +21,6 @@ import * as NetAddress from "effect/net/NetAddress";
 import * as ServerConfig from "./config.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { hostShellWord } from "./cli/invocation.ts";
-import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import { resolveBaseDir } from "./os-jank.ts";
 
 export interface HeadlessServeAccessInfo {
@@ -69,7 +67,7 @@ export const isVirtualInterface = (name: string, platform: NodeJS.Platform): boo
   VIRTUAL_INTERFACE.test(name) || (platform === "linux" && LINUX_CONTAINER_INTERFACE.test(name));
 
 /**
- * Loopback or private-range IPv4 (LAN, tailnet, CGNAT), not link-local, in
+ * Loopback or private-range IPv4 (LAN, CGNAT), not link-local, in
  * plain or IPv4-mapped IPv6 form.
  */
 export const isPrivateNetworkAddress = (address: string): boolean => {
@@ -79,7 +77,7 @@ export const isPrivateNetworkAddress = (address: string): boolean => {
 
 /**
  * A private-network listener binds every interface but serves only
- * connections that stay on loopback, a LAN, or the tailnet. Both ends must be
+ * connections that stay on loopback, a LAN,. Both ends must be
  * private: a cloud VM or a router port forward hands public clients to a
  * private local address.
  */
@@ -176,6 +174,7 @@ const resolveHeadlessConnectionHost = (
     (entry) =>
       !entry.internal &&
       isIpv4Family(entry.family) &&
+      !isSharedAddressSpaceHost(entry.address) &&
       (!privateNetworkOnly ||
         (isPrivateNetworkAddress(entry.address) &&
           !(platform === "win32" && WINDOWS_HOST_ADAPTER_MAC.test(entry.mac)))),
@@ -187,11 +186,7 @@ const resolveHeadlessConnectionHost = (
   );
   const externalIpv4Entries =
     routableIpv4Entries.length > 0 ? routableIpv4Entries : eligibleIpv4Entries;
-  // A tailnet or other CGNAT address reaches fewer devices than the LAN one.
-  const externalIpv4 = privateNetworkOnly
-    ? (externalIpv4Entries.find((entry) => !isSharedAddressSpaceHost(entry.address)) ??
-      externalIpv4Entries[0])
-    : externalIpv4Entries[0];
+  const externalIpv4 = externalIpv4Entries[0];
   if (externalIpv4) {
     return externalIpv4.address;
   }
@@ -278,7 +273,7 @@ const formatHeadlessServeOutput = (accessInfo: HeadlessServeAccessInfo): string 
       : [
           "",
           "Warning: this address uses plain HTTP. Anyone on the same network can read the",
-          "token and control this machine. Use it over a VPN or tailnet you trust.",
+          "token and control this machine. Use it over a VPN you trust.",
         ]),
     "",
     renderTerminalQrCode(accessInfo.pairingUrl),
@@ -296,43 +291,9 @@ const resolveServeConnectionString = Effect.gen(function* () {
   );
 });
 
-// Tailscale's first HTTPS request may take seconds to provision a certificate.
-const TAILSCALE_SERVE_ENDPOINT_ATTEMPTS = 5;
-const TAILSCALE_SERVE_ENDPOINT_RETRY_DELAY = Duration.seconds(1);
-
-/**
- * The Tailscale Serve HTTPS origin once Serve setup has ended and the address answers as this
- * server. Setup runs beside startup, so reading the address before it ends finds nothing.
- */
-const resolveTailscaleServeConnectionString = Effect.fn("resolveTailscaleServeConnectionString")(
-  function* (awaitPublished: Effect.Effect<boolean>) {
-    const serverConfig = yield* ServerConfig.ServerConfig;
-    if (!serverConfig.tailscaleServeEnabled || !(yield* awaitPublished)) {
-      return undefined;
-    }
-    const directEndpoints = yield* DirectEndpoints.DirectEndpoints;
-    for (let attempt = 0; attempt < TAILSCALE_SERVE_ENDPOINT_ATTEMPTS; attempt += 1) {
-      if (attempt > 0) {
-        yield* Effect.sleep(TAILSCALE_SERVE_ENDPOINT_RETRY_DELAY);
-      }
-      const served = (yield* directEndpoints.resolve()).find(
-        (endpoint) => endpoint.kind === "tailnet" && endpoint.httpBaseUrl.startsWith("https://"),
-      );
-      if (served) {
-        return new URL(served.httpBaseUrl).origin;
-      }
-    }
-    return undefined;
-  },
-);
-
-const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(function* (
-  awaitTailscaleServePublished: Effect.Effect<boolean>,
-) {
+const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(function* () {
   const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
-  const connectionString =
-    (yield* resolveTailscaleServeConnectionString(awaitTailscaleServePublished)) ??
-    (yield* resolveServeConnectionString);
+  const connectionString = yield* resolveServeConnectionString;
   const issued = yield* serverAuth.issueStartupPairingCredential();
 
   return {
@@ -348,14 +309,10 @@ const issueHeadlessServeAccessInfo = Effect.fn("issueHeadlessServeAccessInfo")(f
  */
 export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (options: {
   readonly serviceManaged: boolean;
-  /** Ends with whether Tailscale Serve setup published this server. */
-  readonly awaitTailscaleServePublished?: Effect.Effect<boolean>;
 }) {
   if (!options.serviceManaged) {
     return formatHeadlessServeOutput(
-      yield* issueHeadlessServeAccessInfo(
-        options.awaitTailscaleServePublished ?? Effect.succeed(true),
-      ),
+      yield* issueHeadlessServeAccessInfo(),
     );
   }
   const { baseDir } = yield* ServerConfig.ServerConfig;

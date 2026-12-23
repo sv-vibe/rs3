@@ -47,13 +47,13 @@ it.effect("returns 200 JSON without 304 on POST pull request diffs and enforces 
             defaultModelSelection: null,
             scripts: [],
             repositoryIdentity: {
-              canonicalKey: "github.com/owner/repo",
+              canonicalKey: "gitlab.com/owner/repo",
               locator: {
                 source: "git-remote",
                 remoteName: "origin",
-                remoteUrl: "https://github.com/owner/repo.git",
+                remoteUrl: "https://gitlab.com/owner/repo.git",
               },
-              provider: SourceControlProviderKind.make("github"),
+              provider: SourceControlProviderKind.make("gitlab"),
               displayName: "owner/repo",
               owner: "owner",
               name: "repo",
@@ -63,7 +63,7 @@ it.effect("returns 200 JSON without 304 on POST pull request diffs and enforces 
           },
         ],
         providers: [
-          fakePullRequestProvider("github", {
+          fakePullRequestProvider("gitlab", {
             getDiff: () => Effect.succeed(currentDiff),
           }),
         ],

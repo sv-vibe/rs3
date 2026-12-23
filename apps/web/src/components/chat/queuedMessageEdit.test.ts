@@ -25,7 +25,7 @@ const environmentId = EnvironmentId.make("remote-environment");
 const threadTarget = scopeThreadRef(environmentId, ThreadId.make("thread:edit"));
 const editTarget = DraftId.make("queued-edit:test");
 const originalModelSelection = {
-  instanceId: ProviderInstanceId.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
   model: "original-model",
 };
 const changedModelSelection = { ...originalModelSelection, model: "changed-model" };

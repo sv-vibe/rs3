@@ -35,7 +35,7 @@ const hostAvailability = (hosts: ReadonlyMap<string, boolean>) => ({
 
 const provider = (host: string, configured: boolean): PullRequestProviderSummary => ({
   host,
-  kind: "bitbucket" as PullRequestProviderSummary["kind"],
+  kind: "gitlab" as PullRequestProviderSummary["kind"],
   searchesOnHost: false,
   projectCount: 1,
   configured,
@@ -47,20 +47,20 @@ describe("host read results", () => {
 
   it("remembers a failed host after the assignment stops requesting it", () => {
     const failed = rememberPullRequestHosts(new Map(), [
-      [environmentId, { providers: [provider("BITBUCKET.org", false)] }, 100],
+      [environmentId, { providers: [provider("GITLAB.internal.test", false)] }, 100],
     ]);
     const next = rememberPullRequestHosts(failed, [
-      [environmentId, { providers: [provider("github.com", true)] }, 200],
+      [environmentId, { providers: [provider("gitlab.com", true)] }, 200],
     ]);
     expect(
       [...next.get(environmentId)!.hosts].map(([host, read]) => [host, read.configured]),
     ).toEqual([
-      ["bitbucket.org", false],
-      ["github.com", true],
+      ["gitlab.internal.test", false],
+      ["gitlab.com", true],
     ]);
     expect(
       [...failed.get(environmentId)!.hosts].map(([host, read]) => [host, read.configured]),
-    ).toEqual([["bitbucket.org", false]]);
+    ).toEqual([["gitlab.internal.test", false]]);
   });
 });
 
@@ -68,10 +68,10 @@ describe("one server per repository", () => {
   it("lets the first server list a repository both hold", () => {
     const assignment = assignProjectsToEnvironments(
       [
-        project("a1", "env-1", "github.com/acme/app"),
-        project("b1", "env-1", "github.com/acme/tools"),
-        project("a2", "env-2", "github.com/acme/app"),
-        project("c2", "env-2", "github.com/acme/site"),
+        project("a1", "env-1", "gitlab.com/acme/app"),
+        project("b1", "env-1", "gitlab.com/acme/tools"),
+        project("a2", "env-2", "gitlab.com/acme/app"),
+        project("c2", "env-2", "gitlab.com/acme/site"),
       ],
       envs("env-1", "env-2"),
       "env-1" as EnvironmentId,
@@ -82,8 +82,8 @@ describe("one server per repository", () => {
   it("prefers the named server over the first one", () => {
     const assignment = assignProjectsToEnvironments(
       [
-        project("a1", "env-1", "github.com/acme/app"),
-        project("a2", "env-2", "github.com/acme/app"),
+        project("a1", "env-1", "gitlab.com/acme/app"),
+        project("a2", "env-2", "gitlab.com/acme/app"),
       ],
       envs("env-1", "env-2"),
       "env-2" as EnvironmentId,
@@ -94,9 +94,9 @@ describe("one server per repository", () => {
   it("lets a reachable server list a repository an unreachable one also holds", () => {
     const assignment = assignProjectsToEnvironments(
       [
-        project("a1", "env-1", "github.com/acme/app"),
-        project("b1", "env-1", "github.com/acme/tools"),
-        project("a2", "env-2", "github.com/acme/app"),
+        project("a1", "env-1", "gitlab.com/acme/app"),
+        project("b1", "env-1", "gitlab.com/acme/tools"),
+        project("a2", "env-2", "gitlab.com/acme/app"),
       ],
       envs("env-1", "env-2"),
       "env-1" as EnvironmentId,
@@ -106,12 +106,12 @@ describe("one server per repository", () => {
     expect(plain(assignment)).toEqual({ "env-1": ["b1"], "env-2": ["a2"] });
     const unreadableHost = assignProjectsToEnvironments(
       [
-        project("a1", "env-1", "github.com/acme/app"),
-        project("a2", "env-2", "github.com/acme/app"),
+        project("a1", "env-1", "gitlab.com/acme/app"),
+        project("a2", "env-2", "gitlab.com/acme/app"),
       ],
       envs("env-1", "env-2"),
       "env-1" as EnvironmentId,
-      new Map([["env-2" as EnvironmentId, hostAvailability(new Map([["github.com", false]]))]]),
+      new Map([["env-2" as EnvironmentId, hostAvailability(new Map([["gitlab.com", false]]))]]),
       new Set(envs("env-1")),
     );
     expect(plain(unreadableHost)).toEqual({ "env-2": ["a2"] });
@@ -120,14 +120,16 @@ describe("one server per repository", () => {
   it("falls back from an unreadable host without moving other repositories", () => {
     const assignment = assignProjectsToEnvironments(
       [
-        project("a1", "env-1", "bitbucket.org/acme/app"),
-        project("b1", "env-1", "github.com/acme/tools"),
-        project("a2", "env-2", "bitbucket.org/acme/app"),
-        project("b2", "env-2", "github.com/acme/tools"),
+        project("a1", "env-1", "gitlab.internal.test/acme/app"),
+        project("b1", "env-1", "gitlab.com/acme/tools"),
+        project("a2", "env-2", "gitlab.internal.test/acme/app"),
+        project("b2", "env-2", "gitlab.com/acme/tools"),
       ],
       envs("env-1", "env-2"),
       "env-1" as EnvironmentId,
-      new Map([["env-1" as EnvironmentId, hostAvailability(new Map([["bitbucket.org", false]]))]]),
+      new Map([
+        ["env-1" as EnvironmentId, hostAvailability(new Map([["gitlab.internal.test", false]]))],
+      ]),
     );
     expect(plain(assignment)).toEqual({ "env-1": ["b1"], "env-2": ["a2"] });
   });
@@ -135,9 +137,9 @@ describe("one server per repository", () => {
   it("keeps a server's own worktrees of the repository it lists", () => {
     const assignment = assignProjectsToEnvironments(
       [
-        project("a1", "env-1", "github.com/acme/app"),
-        project("a1-wt", "env-1", "GitHub.com/acme/app"),
-        project("a2", "env-2", "github.com/acme/app"),
+        project("a1", "env-1", "gitlab.com/acme/app"),
+        project("a1-wt", "env-1", "GitLab.com/acme/app"),
+        project("a2", "env-2", "gitlab.com/acme/app"),
       ],
       envs("env-1", "env-2"),
       "env-1" as EnvironmentId,
@@ -159,9 +161,9 @@ describe("where a pull request can be acted on", () => {
     const pickable = resolvePickableEnvironments(
       on("env-2", "a2"),
       [
-        project("a1", "env-1", "github.com/acme/app"),
-        project("a2", "env-2", "github.com/acme/app"),
-        project("c3", "env-3", "github.com/acme/site"),
+        project("a1", "env-1", "gitlab.com/acme/app"),
+        project("a2", "env-2", "gitlab.com/acme/app"),
+        project("c3", "env-3", "gitlab.com/acme/site"),
       ],
       connected("env-1", "env-2", "env-3"),
     );
@@ -185,9 +187,9 @@ describe("where a pull request can be acted on", () => {
     const pickable = resolvePickableEnvironments(
       on("env-1", "a1-wt"),
       [
-        project("a1", "env-1", "github.com/acme/app"),
-        project("a1-wt", "env-1", "github.com/acme/app"),
-        project("a2", "env-2", "github.com/acme/app"),
+        project("a1", "env-1", "gitlab.com/acme/app"),
+        project("a1-wt", "env-1", "gitlab.com/acme/app"),
+        project("a2", "env-2", "gitlab.com/acme/app"),
       ],
       connected("env-1", "env-2"),
     );

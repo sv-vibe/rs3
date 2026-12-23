@@ -169,7 +169,6 @@ type Connect = (push: (message: Message) => void) => ReturnType<typeof connectSt
 export interface StdioServer {
   name: string;
   transport: McpStdioTransport;
-  fromClaude: boolean;
 }
 
 export class StdioRoutes extends Map<string, StdioRoute> {
@@ -241,7 +240,7 @@ export const makeStdioRoute = Effect.fn("McpGateway.makeStdioRoute")(function* <
     // Partial updates must not extend the lifetime of the untouched lists.
     let unrefreshed = new Set(Object.keys(pages));
     // Publish a refresh only after every requested list has a replacement.
-    // A change notification invalidates the previous request until Claude asks again.
+    // A change notification invalidates the previous request until The client asks again.
     const pending = new Map<string, Message | undefined>();
     let calls = 0;
     let closed = false;
@@ -263,7 +262,7 @@ export const makeStdioRoute = Effect.fn("McpGateway.makeStdioRoute")(function* <
       if (saved && complete) unrefreshed = new Set(Object.keys(pages));
       if (saved && !closed && !pending.size) latest = value;
     });
-    // Claude can request templates without requesting resources, or skip advertised lists.
+    // The client can request templates without requesting resources, or skip advertised lists.
     // Serialize the snapshots so a slow earlier write cannot replace a later one.
     const record = Effect.fn("McpGateway.recordPage")(
       (message: Message, reply: Pick<Message, "result" | "error">) => {
@@ -358,7 +357,7 @@ export const makeStdioRoute = Effect.fn("McpGateway.makeStdioRoute")(function* <
         Effect.timeout(startupMs),
         Effect.tap((child) =>
           Effect.gen(function* () {
-            // A full refresh replaces only lists Claude still requests. Don't renew skipped pages.
+            // A full refresh replaces only lists The client still requests. Don't renew skipped pages.
             const refreshing = catalog && refresh && pending.size > 0;
             let removed = false;
             for (const method of lists.keys()) {
@@ -431,7 +430,7 @@ export const makeStdioRoute = Effect.fn("McpGateway.makeStdioRoute")(function* <
           hello = message;
           return reply({ result: lastHandshake });
         }
-        // Claude retries HTTP connections in the background. Direct stdio tries discovery
+        // The client retries HTTP connections in the background. Direct stdio tries discovery
         // once, then initialize (on the same child unless the probe exited).
         if (attempted && (discover || attempted === "initialize"))
           return HttpServerResponse.empty({ status: 502 });
@@ -440,7 +439,7 @@ export const makeStdioRoute = Effect.fn("McpGateway.makeStdioRoute")(function* <
         const response = yield* Effect.tryPromise({
           try: async (signal) => {
             if (!attempt || attempt.closed) live = attempt = spawn();
-            // Claude may reuse the cancelled probe's id for initialize on the same child.
+            // The client may reuse the cancelled probe's id for initialize on the same child.
             if (!discover) return attempt.ask(message, signal);
             const probe = await attempt.ask({ ...message, id: `probe:${session}` }, signal);
             return { ...probe, id: message.id };
@@ -450,7 +449,7 @@ export const makeStdioRoute = Effect.fn("McpGateway.makeStdioRoute")(function* <
           Effect.timeout(startupMs),
           Effect.onError((cause) =>
             Effect.sync(() => {
-              // Claude cancels a slow discovery probe before falling back to initialize.
+              // The client cancels a slow discovery probe before falling back to initialize.
               if (discover && Cause.hasInterruptsOnly(cause)) return;
               if (attempt && !attempt.closed) attempted = "initialize";
               attempt?.close();
@@ -486,7 +485,7 @@ export const makeStdioRoute = Effect.fn("McpGateway.makeStdioRoute")(function* <
         return HttpServerResponse.empty({ status: 202 });
       }
       if (message.method === "ping") return reply({ result: {} });
-      // Claude subscribes to list changes while idle. Attach its listener to stdio on first use.
+      // The client subscribes to list changes while idle. Attach its listener to stdio on first use.
       if (stateless && message.method === "subscriptions/listen") {
         subscription = message;
         if (live && !live.closed && handshake) live.send(message);

@@ -5,41 +5,39 @@ import { T3_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { makeState, runPromise, test, WEB } from "./t3.ts";
 
-const HOST = "forgejo.scenario.invalid";
+const HOST = "gitlab.scenario.invalid";
 const REPOSITORY = "demo/release";
-const forgejoCli = `
+const gitlabCli = String.raw`
+
 const args = process.argv.slice(2);
 const host = "${HOST}";
-const repository = "${REPOSITORY}";
-const user = { login: "scenario-user" };
+const user = { id: 1, username: "scenario-user" };
+if (args[0] === "--version") { console.log("glab 1.99.0"); process.exit(0); }
 if (args[0] === "auth") {
-  console.log(JSON.stringify([{ host: "https://" + host, user: user.login, active: true }]));
+  console.log(host + "\n  ✓ Logged in to " + host + " as " + user.username);
   process.exit(0);
 }
-if (args[0] !== "api") process.exit(0);
-const url = new URL(args.at(-1));
-const base = "/api/v1/repos/" + repository;
-const repo = { full_name: repository, permissions: { push: true, admin: true } };
-const branch = { ref: "main", sha: "a".repeat(40), repo };
-const date = "2026-10-01T00:00:00Z";
-const pull = {
-  number: 1, title: "Document the release", body: "Release notes",
-  html_url: "https://" + host + "/" + repository + "/pulls/1", user, state: "open", merged: false,
-  head: { ...branch, ref: "release-notes" }, base: branch, created_at: date, updated_at: date,
-  closed_at: null, merged_at: null, labels: [],
+const send = (body, status = 200) => {
+  console.log(JSON.stringify(body));
+  process.exit(status === 200 ? 0 : 1);
 };
-const other = { ...pull, number: 2, title: "Fix the parser", html_url: pull.html_url.replace(/1$/, "2") };
-const reply = (value) => {
-  console.error("HTTP/1.1 200");
-  console.error("Link: <" + url.href + ">; rel=last");
-  console.log(JSON.stringify(value));
-};
-switch (url.pathname) {
-  case "/api/v1/user": reply(user); break;
-  case base: reply(repo); break;
-  case base + "/pulls": reply([pull, other]); break;
-  default: reply([]);
-}
+if (args.includes("user")) send(user);
+const url = new URL(args.find(x => x.startsWith("projects/")) ?? "", "https://" + host);
+const [, name, pulls] = /^\/projects\/(demo\/[^/]+)(\/merge_requests)?$/.exec(decodeURIComponent(url.pathname)) ?? [];
+if (!name) send([]);
+if (!pulls) send({id: 1, path_with_namespace: name, default_branch: "main"});
+const count = 2, start = 0, size = 2;
+const rows = Array.from({ length: Math.max(0, Math.min(size, count - start)) }, (_, i) => {
+  const number = start + i + 1;
+  const date = new Date(Date.UTC(2026, 9, 1, 0, 0, -number)).toISOString();
+  return {
+    iid: number, title: number === 1 ? "Document the release" : "Fix the parser",
+    web_url: "https://" + host + "/" + name + "/-/merge_requests/" + number,
+    author: user, state: "opened", sha: "a".repeat(40), source_branch: "feature", target_branch: "main",
+    created_at: date, updated_at: date, labels: [],
+  };
+});
+send(rows);
 `;
 
 test(
@@ -48,7 +46,7 @@ test(
   async ({ t3, app, screen }) => {
     const seed = await t3.project("Search fixture");
     const repository = `${seed}/../release`;
-    writeFakeCli({ directory: `${T3_HOME}/bin`, name: "gt", source: forgejoCli });
+    writeFakeCli({ directory: `${T3_HOME}/bin`, name: "glab", source: gitlabCli });
     await runPromise(run("git", ["clone", "--quiet", seed, repository]));
     await runPromise(
       run("git", ["remote", "set-url", "origin", `https://${HOST}/${REPOSITORY}.git`], {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Measures a checkout's server process (CPU, wakeups, memory, time to the API) against a fake
-// Anthropic API and the real `claude` CLI. See docs/internals/16_performance-regressions.md.
+// Anthropic API and the OpenCode CLI. See docs/internals/16_performance-regressions.md.
 
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -51,7 +51,7 @@ import * as Scope from "effect/Scope";
 import * as Socket from "effect/socket/Socket";
 
 import { run } from "../../scenarios/shell.ts";
-import { serveFakeGitHub, type FakeGitHub } from "../core/forge.ts";
+import { serveFakeGitLab, type FakeGitLab } from "../core/forge.ts";
 import { describeFailure, loadWarnings, round } from "../core/report.ts";
 import {
   descendantsOf,
@@ -243,8 +243,7 @@ const serveFakeAnthropic = Effect.fn("serverMetrics.serveFakeAnthropic")(functio
       `event: ${name}\ndata: ${encodeJson({ type: name, ...data })}\n\n`;
     const slow = raw.includes(SLOW_MARKER);
     // An editing turn streams a longer first reply, then writes a file in the agent's directory.
-    const cwd = /Primary working directory: ([^\\"\n]+)/.exec(raw)?.[1]?.trim();
-    const edit = entry.agent && raw.includes(EDIT_MARKER) && !toolResult && cwd !== undefined;
+    const edit = entry.agent && raw.includes(EDIT_MARKER) && !toolResult;
     const words = slow ? 2_000 : edit ? 150 : 40;
     const deltas = Stream.range(0, words - 1).pipe(
       Stream.mapEffect((word) =>
@@ -266,7 +265,7 @@ const serveFakeAnthropic = Effect.fn("serverMetrics.serveFakeAnthropic")(functio
             content_block: {
               type: "tool_use",
               id: `toolu_bench_${requests.length}`,
-              name: "Write",
+              name: "write",
               input: {},
             },
           }),
@@ -275,7 +274,7 @@ const serveFakeAnthropic = Effect.fn("serverMetrics.serveFakeAnthropic")(functio
             delta: {
               type: "input_json_delta",
               partial_json: encodeJson({
-                file_path: `${cwd}/bench/${entry.marker ?? `turn-${requests.length}`}.md`,
+                filePath: `bench/${entry.marker ?? `turn-${requests.length}`}.md`,
                 content: Array.from({ length: 40 }, (_, line) => `line ${line} of ${id}`).join(
                   "\n",
                 ),
@@ -568,8 +567,8 @@ interface Environment {
 interface ServerOptions {
   /** A base dir `migrate-dev-db` prepared; the server starts on a copy of its database. */
   readonly seed?: string;
-  /** A fake GitHub host the project's origin points at. */
-  readonly forge?: FakeGitHub;
+  /** A fake GitLab host the project's origin points at. */
+  readonly forge?: FakeGitLab;
 }
 
 /** Transcript text: paths there are words in a conversation, which the server never acts on. */
@@ -793,7 +792,7 @@ const startServer = Effect.fn("serverMetrics.startServer")(function* (
   }
   if (options.forge !== undefined) yield* options.forge.setupProject(project);
   const baseDir = path.join(directory, "base");
-  // Branch names come from Claude too, so a worktree launch's naming call reaches the fake API.
+  // Branch names come from OpenCode too, so a worktree launch's naming call reaches the fake API.
   yield* fs.makeDirectory(path.join(baseDir, "userdata"), { recursive: true });
   const seeded =
     options.seed === undefined
@@ -803,12 +802,15 @@ const startServer = Effect.fn("serverMetrics.startServer")(function* (
   const largest = seeded?.largest;
   yield* fs.writeFileString(
     path.join(baseDir, "userdata/settings.json"),
-    encodeJson({ textGenerationModelSelection: { instanceId: "claudeAgent", model: MODEL } }),
+    encodeJson({
+      textGenerationModelSelection: { instanceId: "opencode", model: `anthropic/${MODEL}` },
+    }),
   );
   const dropped = new Set([
     "ANTHROPIC_AUTH_TOKEN",
     "T3CODE_HOME",
-    "CLAUDE_CONFIG_DIR",
+    "OPENCODE_CONFIG",
+    "OPENCODE_CONFIG_DIR",
     ...(environment.noAgentScope ? ["XDG_RUNTIME_DIR"] : []),
   ]);
   const env: Record<string, string> = {
@@ -821,9 +823,20 @@ const startServer = Effect.fn("serverMetrics.startServer")(function* (
     USERPROFILE: environment.home,
     ANTHROPIC_BASE_URL: `http://127.0.0.1:${environment.apiPort}`,
     ANTHROPIC_API_KEY: "sk-bench",
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    OPENCODE_CONFIG_CONTENT: encodeJson({
+      enabled_providers: ["anthropic"],
+      provider: {
+        anthropic: {
+          options: { apiKey: "sk-bench", baseURL: `http://127.0.0.1:${environment.apiPort}/v1` },
+        },
+      },
+      autoupdate: false,
+    }),
     OTEL_SDK_DISABLED: "true",
     T3CODE_DEV_SEED: "0",
+    ...(options.forge && {
+      PATH: [options.forge.bin, hostEnvironment.PATH ?? ""].join(path.sep === "\\" ? ";" : ":"),
+    }),
     ...options.forge?.env,
   };
   const port = yield* freePort;
@@ -1043,9 +1056,9 @@ const startServer = Effect.fn("serverMetrics.startServer")(function* (
         "thread",
         "start",
         "--provider",
-        "claudeAgent",
+        "opencode",
         "--model",
-        MODEL,
+        `anthropic/${MODEL}`,
         ...extra,
         root,
         message,
@@ -1548,7 +1561,7 @@ const workingWindow = Effect.fn("serverMetrics.workingWindow")(function* (
       const last = forTurn.findLast((request) => request.toolResult);
       if (first === undefined || last?.endedAt === undefined) {
         return yield* new MetricsError({
-          message: `turn ${marker} never called its Write tool; is the Claude CLI's tool set unchanged?`,
+          message: `turn ${marker} never called its Write tool; is OpenCode's tool set unchanged?`,
         });
       }
       turns.push({
@@ -1904,7 +1917,7 @@ const runOnce = Effect.fn("serverMetrics.runOnce")(function* (options: RunOption
     );
   }
   if (options.soakMinutes > 0) {
-    const forge = yield* serveFakeGitHub();
+    const forge = yield* serveFakeGitLab();
     yield* withServer(
       "soak",
       (server) =>
@@ -2070,9 +2083,9 @@ const metaFor = Effect.fn("serverMetrics.metaFor")(function* (options: RunOption
   const architecture = yield* HostProcess.Architecture;
   const environment = yield* HostProcess.Environment;
   const node = yield* HostProcess.ExecutablePath;
-  const claude = yield* output("claude", ["--version"]);
-  if (Option.isNone(claude)) {
-    return yield* new MetricsError({ message: "The real `claude` CLI must be on PATH." });
+  const openCode = yield* output("opencode", ["--version"]);
+  if (Option.isNone(openCode)) {
+    return yield* new MetricsError({ message: "The OpenCode CLI must be on PATH." });
   }
   if (options.noAgentScope && platform !== "linux") {
     return yield* new MetricsError({
@@ -2087,7 +2100,7 @@ const metaFor = Effect.fn("serverMetrics.metaFor")(function* (options: RunOption
     platform: `${platform}-${architecture}`,
     cpus: Option.getOrNull(Option.map(cpus, Number)),
     node: Option.getOrNull(yield* output(node, ["--version"])),
-    claude: claude.value,
+    opencode: openCode.value,
     commit: Option.getOrNull(
       yield* output("git", ["rev-parse", "--short=12", "HEAD"], options.checkout),
     ),
@@ -2212,7 +2225,7 @@ const runFlags = {
   soak: Flag.Int("soak").pipe(
     Flag.withSchema(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
     Flag.withDescription(
-      "Minutes of soak: 10 threads under one web client, a short turn every 30 s in a project with 3,000 loose remote refs that gains one per turn. From minute 2, every 2 minutes a new thread replaces the oldest (archived, then deleted), the client reconnects and a fake GitHub remote gains a commit; the client polls that host's pull requests and checks. Reports heap, RSS and child-process slopes per hour, the constructors that grew, and the objects whose retained size grew at each of three snapshots with the path that holds them. Needs openssl on PATH and Node 24.5 or later. Runs alone unless --only names more.",
+      "Minutes of soak: 10 threads under one web client, a short turn every 30 s in a project with 3,000 loose remote refs that gains one per turn. From minute 2, every 2 minutes a new thread replaces the oldest (archived, then deleted), the client reconnects and a fake GitLab remote gains a commit; the client polls that host's pull requests and checks. Reports heap, RSS and child-process slopes per hour, the constructors that grew, and the objects whose retained size grew at each of three snapshots with the path that holds them. Needs openssl on PATH and Node 24.5 or later. Runs alone unless --only names more.",
     ),
     Flag.withDefault(0),
   ),
@@ -2321,7 +2334,7 @@ const runCommand = Command.make(
   }, Effect.scoped),
 ).pipe(
   Command.withDescription(
-    "Measure a checkout's server: startup, rest and first word on one server, then quiet threads (with their cost per thread), clients, many threads working, the turn pipeline, streaming and an optional soak on servers of their own. Needs the real claude CLI on PATH; on Windows the native claude.exe from claude.ai/install.ps1, since an npm claude.cmd shim cannot be started without a shell.",
+    "Measure a checkout's server: startup, rest and first word on one server, then quiet threads (with their cost per thread), clients, many threads working, the turn pipeline, streaming and an optional soak on servers of their own. Requires OpenCode on PATH.",
   ),
 );
 
@@ -2448,7 +2461,7 @@ const noiseCommand = Command.make(
 
 const serverMetricsCommand = Command.make("server-metrics").pipe(
   Command.withDescription(
-    `Measure the server process against a fake Anthropic API and the real claude CLI, on Linux, macOS and Windows.
+    `Measure the server process against a fake Anthropic API and the OpenCode CLI, on Linux, macOS and Windows.
 
 Which scenario answers what:
   working     Many threads editing files at once, one client watching all: steer performance work by its loop delay, turn end and turns per minute.

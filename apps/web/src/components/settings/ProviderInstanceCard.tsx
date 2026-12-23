@@ -1,3 +1,4 @@
+import { SecretInput } from "./SecretInput";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { Spinner } from "~/components/ui/spinner";
 
@@ -25,11 +26,9 @@ import {
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   type ProviderInstanceId,
-  type AcpRegistryUrlAuthAction,
   type EnvironmentId,
   type ProjectId,
   type ProviderDriverKind,
-  type SecretReference,
   type ServerProvider,
   type ServerProviderModel,
 } from "@t3tools/contracts";
@@ -46,7 +45,6 @@ import { normalizeProviderAccentColor } from "../../providerInstances";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
-import { SecretSourceInput, type SecretSource } from "./SecretSourceInput";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
 import { ManagedControl, ManagedNotice } from "../ManagedPolicy";
@@ -70,9 +68,7 @@ import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { PROVIDER_PRESENTATION } from "../usage/usageProviders";
 import { UsageAccessReads } from "../usage/UsageAccessReads";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
-import { AcpSessionManagementSection } from "./AcpSessionManagementSection";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
-import { readCodexSetupMode } from "./CodexSetupSection.logic";
 import {
   type CustomModelSave,
   customModelsKey,
@@ -348,30 +344,13 @@ export function nextProviderEnvironmentWithFieldValue(
   return next;
 }
 
-export function nextProviderEnvironmentWithFieldSecret(
-  environment: ReadonlyArray<ProviderInstanceEnvironmentVariable> | undefined,
-  field: ProviderEnvironmentField,
-  secret: SecretReference | undefined,
-): ReadonlyArray<ProviderInstanceEnvironmentVariable> {
-  const others = providerEnvironmentWithoutNames(environment, new Set([field.name]));
-  return secret === undefined
-    ? others
-    : [...others, { name: field.name, value: secret, sensitive: true }];
-}
-
 function ProviderEnvironmentFieldRow(props: {
   readonly field: ProviderEnvironmentField;
   readonly variable: ProviderInstanceEnvironmentVariable | undefined;
   readonly idPrefix: string;
   readonly onCommit: (field: ProviderEnvironmentField, value: string) => void;
-  readonly onSecretChange: (
-    field: ProviderEnvironmentField,
-    secret: SecretReference | undefined,
-  ) => void;
   readonly onRemove: (field: ProviderEnvironmentField) => void;
   readonly managedReason?: string | undefined;
-  readonly secretSources: ReadonlyArray<SecretSource>;
-  readonly environmentId?: EnvironmentId | undefined;
 }) {
   const gt = useGT();
   const inputId = `${props.idPrefix}-environment-${props.field.name}`;
@@ -397,19 +376,16 @@ function ProviderEnvironmentFieldRow(props: {
               spellCheck={false}
             />
           ) : (
-            <SecretSourceInput
+            <SecretInput
               id={inputId}
               size="sm"
               className="min-w-0 flex-1"
-              value={value}
+              value={typeof value === "string" ? value : ""}
               onCommit={(next) => props.onCommit(props.field, next)}
               placeholder={props.field.placeholder}
               configured={props.variable?.valueRedacted === true}
               spellCheck={false}
               aria-label={props.field.label}
-              sources={props.secretSources}
-              environmentId={props.environmentId}
-              onSecretChange={(secret) => props.onSecretChange(props.field, secret)}
             />
           )}
           {props.variable ? (
@@ -434,7 +410,6 @@ export function ProviderEnvironmentSection(props: {
   readonly onChange: (environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>) => void;
   /** Variables an administrator's policy pins: listed by name, never editable or removable. */
   readonly managed?: { readonly names: ReadonlySet<string>; readonly reason: string } | undefined;
-  readonly secretSources?: ReadonlyArray<SecretSource>;
   readonly environmentId?: EnvironmentId | undefined;
 }) {
   const gt = useGT();
@@ -488,16 +463,6 @@ export function ProviderEnvironmentSection(props: {
           }
         : row,
     );
-    setRows(nextRows);
-    publishRows(nextRows);
-  };
-
-  const setVariableSecret = (id: string, secret: SecretReference | undefined) => {
-    const nextRows = rows.map((row) => {
-      if (row.id !== id) return row;
-      const { valueRedacted: _valueRedacted, ...rest } = row;
-      return { ...rest, value: secret ?? "" };
-    });
     setRows(nextRows);
     publishRows(nextRows);
   };
@@ -617,47 +582,47 @@ export function ProviderEnvironmentSection(props: {
             );
             return (
               <Fragment key={variable.id}>
-                {variable.sensitive ? (
-                  <SecretSourceInput
-                    size="sm"
-                    font="mono"
-                    className="min-w-0 flex-1"
-                    value={variable.valueRedacted ? "" : variable.value}
-                    onCommit={(value) => updateVariable(variable.id, { value })}
-                    placeholder={gt({
-                      context: "placeholder for an environment variable value",
-                    })`value`}
-                    configured={variable.valueRedacted === true}
-                    spellCheck={false}
-                    aria-label={gt`Environment variable value ${{ number: index + 1 }}`}
-                    sources={props.secretSources ?? []}
-                    environmentId={props.environmentId}
-                    onSecretChange={(secret) => setVariableSecret(variable.id, secret)}
-                  >
-                    {(parts) => layout(parts.source, parts.value)}
-                  </SecretSourceInput>
-                ) : (
-                  layout(
-                    null,
-                    <DraftInput
-                      size="sm"
-                      font="mono"
-                      className="min-w-0 flex-1"
-                      value={
-                        variable.valueRedacted || typeof variable.value !== "string"
-                          ? ""
-                          : variable.value
-                      }
-                      onCommit={(value) => updateVariable(variable.id, { value })}
-                      autoComplete="off"
-                      placeholder={gt({
-                        context: "placeholder for an environment variable value",
-                      })`value`}
-                      spellCheck={false}
-                      aria-label={gt`Environment variable value ${{ number: index + 1 }}`}
-                    />,
-                  )
-                )}
+                {variable.sensitive
+                  ? layout(
+                      null,
+                      <SecretInput
+                        size="sm"
+                        font="mono"
+                        className="min-w-0 flex-1"
+                        value={
+                          variable.valueRedacted || typeof variable.value !== "string"
+                            ? ""
+                            : variable.value
+                        }
+                        onCommit={(value) => updateVariable(variable.id, { value })}
+                        placeholder={gt({
+                          context: "placeholder for an environment variable value",
+                        })`value`}
+                        configured={variable.valueRedacted === true}
+                        spellCheck={false}
+                        aria-label={gt`Environment variable value ${{ number: index + 1 }}`}
+                      />,
+                    )
+                  : layout(
+                      null,
+                      <DraftInput
+                        size="sm"
+                        font="mono"
+                        className="min-w-0 flex-1"
+                        value={
+                          variable.valueRedacted || typeof variable.value !== "string"
+                            ? ""
+                            : variable.value
+                        }
+                        onCommit={(value) => updateVariable(variable.id, { value })}
+                        autoComplete="off"
+                        placeholder={gt({
+                          context: "placeholder for an environment variable value",
+                        })`value`}
+                        spellCheck={false}
+                        aria-label={gt`Environment variable value ${{ number: index + 1 }}`}
+                      />,
+                    )}
               </Fragment>
             );
           })}
@@ -792,21 +757,10 @@ interface ProviderInstanceCardProps {
   readonly onRunUpdate?: (() => void) | undefined;
   readonly onInstallRecommended?: (() => void) | undefined;
   readonly isUpdating?: boolean | undefined;
-  readonly onAcceptUrlAuth?: ((action: AcpRegistryUrlAuthAction) => void) | undefined;
   readonly environmentId?: EnvironmentId | undefined;
-  readonly secretSources?: ReadonlyArray<SecretSource>;
   readonly projectOverride?: ProjectOverrideControl | undefined;
-  readonly acpProjects?:
-    | ReadonlyArray<{
-        readonly id: ProjectId;
-        readonly title: string;
-        readonly workspaceRoot: string;
-      }>
-    | undefined;
 }
 
-const EMPTY_ACP_PROJECTS: NonNullable<ProviderInstanceCardProps["acpProjects"]> = [];
-const NO_SECRET_SOURCES: ReadonlyArray<SecretSource> = [];
 const NO_CUSTOM_MODELS: ReadonlyArray<CustomModelDefinition> = [];
 
 /**
@@ -863,10 +817,7 @@ export function ProviderInstanceCard({
   onRunUpdate,
   onInstallRecommended,
   isUpdating = false,
-  onAcceptUrlAuth,
   environmentId,
-  acpProjects = EMPTY_ACP_PROJECTS,
-  secretSources = NO_SECRET_SOURCES,
   projectOverride,
 }: ProviderInstanceCardProps) {
   const gt = useGT();
@@ -930,7 +881,6 @@ export function ProviderInstanceCard({
     : versionAdvisory?.targetVersion
       ? onInstallRecommended
       : onRunUpdate;
-  const urlAuthAction = liveProvider?.auth.action;
   const displayName =
     instance.displayName?.trim() || driverOption?.label || String(instance.driver);
   const accentColor = normalizeProviderAccentColor(instance.accentColor);
@@ -969,9 +919,7 @@ export function ProviderInstanceCard({
       ? (instance.config as Record<string, unknown>).customModels
       : undefined;
   const [customModels, updateCustomModels] = useCustomModelSaves(
-    instance.driver === "antigravity"
-      ? NO_CUSTOM_MODELS
-      : readCustomModelEntries(storedCustomModels),
+    readCustomModelEntries(storedCustomModels),
     (next) => {
       const nextConfig = nextConfigBlobWithValue(
         instance.config,
@@ -1055,12 +1003,6 @@ export function ProviderInstanceCard({
   const updateEnvironmentField = (field: ProviderEnvironmentField, value: string) => {
     updateEnvironment(nextProviderEnvironmentWithFieldValue(instance.environment, field, value));
   };
-  const updateEnvironmentFieldSecret = (
-    field: ProviderEnvironmentField,
-    secret: SecretReference | undefined,
-  ) => {
-    updateEnvironment(nextProviderEnvironmentWithFieldSecret(instance.environment, field, secret));
-  };
   const removeEnvironmentField = (field: ProviderEnvironmentField) => {
     updateEnvironment(providerEnvironmentWithoutNames(instance.environment, new Set([field.name])));
   };
@@ -1070,16 +1012,6 @@ export function ProviderInstanceCard({
       driverKind={driverKind ?? instance.driver}
       displayName={displayName}
       accentColor={accentColor}
-      acpRegistryAgentId={
-        readConfigString(instance.config, "source") === "local"
-          ? undefined
-          : (readConfigString(instance.config, "agentId") ?? undefined)
-      }
-      acpRegistryIconUrl={
-        readConfigString(instance.config, "source") === "local"
-          ? undefined
-          : (readConfigString(instance.config, "registryIconUrl") ?? undefined)
-      }
       showBadge={Boolean(accentColor)}
       className="h-5 min-w-5"
       size="compact"
@@ -1306,11 +1238,7 @@ export function ProviderInstanceCard({
           <ManagedControl reason={enabled ? undefined : managedDriverReason}>
             <Switch
               checked={enabled}
-              disabled={
-                instance.driver === "grok" ||
-                readOnly ||
-                (projectOverride !== undefined && !canWriteSettings)
-              }
+              disabled={readOnly || (projectOverride !== undefined && !canWriteSettings)}
               onCheckedChange={(checked) => updateEnabled(Boolean(checked))}
               aria-label={gt`Enable ${{ provider: displayName }}`}
             />
@@ -1381,29 +1309,6 @@ export function ProviderInstanceCard({
           />
         </div>
       ) : null}
-      {urlAuthAction && onAcceptUrlAuth ? (
-        <div className="grid max-w-xl gap-1.5 pt-1 text-xs">
-          <p>{urlAuthAction.message}</p>
-          <code className="break-all text-2xs">{urlAuthAction.url}</code>
-          <Button
-            render={
-              <a
-                href={urlAuthAction.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => onAcceptUrlAuth(urlAuthAction)}
-              />
-            }
-            size="xs"
-            variant="outline"
-            className="w-fit"
-            disabled={readOnly}
-          >
-            <ExternalLinkIcon />
-            <T>Continue authentication</T>
-          </Button>
-        </div>
-      ) : null}
     </>
   );
 
@@ -1420,7 +1325,7 @@ export function ProviderInstanceCard({
     <SettingsRow
       title={gt`Driver`}
       description={
-        (instance.driver === "grok" ? liveProvider?.unavailableReason : undefined) ?? (
+        liveProvider?.unavailableReason ?? (
           <span>
             <T>
               This instance uses{" "}
@@ -1501,7 +1406,6 @@ export function ProviderInstanceCard({
                   variable={readProviderEnvironmentVariable(instance.environment, field.name)}
                   idPrefix={`provider-instance-${instanceId}`}
                   onCommit={updateEnvironmentField}
-                  onSecretChange={updateEnvironmentFieldSecret}
                   onRemove={removeEnvironmentField}
                   managedReason={
                     instanceLocks?.wholeEnvironment ||
@@ -1509,8 +1413,6 @@ export function ProviderInstanceCard({
                       ? instanceLocks.reason
                       : undefined
                   }
-                  secretSources={secretSources}
-                  environmentId={environmentId}
                 />
               ))}
             </div>
@@ -1518,22 +1420,7 @@ export function ProviderInstanceCard({
         </SettingsSection>
       ) : null}
 
-      {instance.driver === "codex" && readCodexSetupMode(instance.config) === "managed" ? (
-        <div
-          inert={readOnly}
-          aria-disabled={readOnly || undefined}
-          className={readOnly ? "opacity-50 select-none" : undefined}
-        >
-          <FoldedSettingsSection
-            key={instanceId}
-            id={`provider-instance-${instanceId}-runtime`}
-            title={gt`Runtime`}
-            headerPlacement="outside"
-          >
-            {runtime ?? runtimeFields}
-          </FoldedSettingsSection>
-        </div>
-      ) : !driverOption || deriveProviderSettingsFields(driverOption, undefined, m).length > 0 ? (
+      {!driverOption || deriveProviderSettingsFields(driverOption, undefined, m).length > 0 ? (
         <SettingsSection
           title={gt`Runtime`}
           inert={readOnly}
@@ -1557,7 +1444,6 @@ export function ProviderInstanceCard({
           <ProviderEnvironmentSection
             environment={genericEnvironment}
             onChange={updateGenericEnvironment}
-            secretSources={secretSources}
             environmentId={environmentId}
             managed={
               instanceLocks && {
@@ -1568,15 +1454,6 @@ export function ProviderInstanceCard({
           />
         </div>
       </SettingsSection>
-      {environmentId !== undefined && liveProvider?.driver === "acpRegistry" ? (
-        <AcpSessionManagementSection
-          environmentId={environmentId}
-          instanceId={instanceId}
-          provider={liveProvider}
-          projects={acpProjects}
-          readOnly={readOnly}
-        />
-      ) : null}
 
       {driverOption !== undefined ? (
         <SettingsSection title={gt`Models`}>

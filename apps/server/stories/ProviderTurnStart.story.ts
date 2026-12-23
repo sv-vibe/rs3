@@ -10,7 +10,7 @@ import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 describe("Spec: Provider turn startup", () => {
   const story = Story.make({
     name: "provider-turn-start",
-    providers: { codex: { supportsResumeTurn: true } },
+    providers: { opencode: { supportsResumeTurn: true } },
   });
 
   it.effect.each([true, false])(
@@ -137,7 +137,7 @@ describe("Spec: Provider turn startup", () => {
       const forkStory = Story.make({
         name: "busy-parent-fork",
         providers: {
-          codex: { capabilities: { threads: { canForkWhileSourceRunning } } },
+          opencode: { capabilities: { threads: { canForkWhileSourceRunning } } },
         },
       });
       const parent = Thread.ref("fork-parent");
@@ -191,7 +191,7 @@ describe("Spec: Provider turn startup", () => {
   it.effect("retries session-open failures across backoff delays before failing the run", () => {
     const scripted = Story.make({
       name: "provider-turn-start-open-retry",
-      providers: { codex: { scriptOpenSession: true } },
+      providers: { opencode: { scriptOpenSession: true } },
     });
     const retryDelays = [100, 200, 400, 800].map(Duration.millis);
     const openError = Story.fail(
@@ -237,29 +237,29 @@ describe("Spec: Provider turn startup", () => {
         const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-turn-start-shared-" });
         const concurrent = Story.make({
           name: "shared-checkout-start",
-          providers: { codex: { driver: "codex" }, claude: { driver: "claudeAgent" } },
+          providers: { opencode: { driver: "opencode" }, alternate: { driver: "testDriver" } },
         });
         const first = Thread.ref("first");
         const second = Thread.ref("second");
-        const { codex, claude } = concurrent.providers;
+        const { opencode, alternate } = concurrent.providers;
         yield* concurrent(
           Story.when(Thread.create(first, { worktreePath: cwd })),
           Story.when(Thread.send(first, "First provider")),
-          Story.call(codex.startTurn, { threadId: first, text: "First provider" }),
+          Story.call(opencode.startTurn, { threadId: first, text: "First provider" }),
           Story.runs(first, ["running"]),
 
           Story.when(
             Thread.create(second, {
               worktreePath: cwd,
               modelSelection: {
-                instanceId: ProviderInstanceId.make("claude"),
+                instanceId: ProviderInstanceId.make("alternate"),
                 model: "claude-test",
               },
             }),
           ),
           Story.when(Thread.send(second, "Second provider")),
-          Story.turnStarts(second, "Second provider", { provider: claude }),
-          Story.succeed(codex.startTurn),
+          Story.turnStarts(second, "Second provider", { provider: alternate }),
+          Story.succeed(opencode.startTurn),
           Story.runs(second, ["running"]),
         );
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -268,7 +268,7 @@ describe("Spec: Provider turn startup", () => {
 
 const scripted = Story.make({
   name: "provider-turn-start-errors",
-  providers: { codex: { scriptOpenSession: true, scriptResumeThread: true } },
+  providers: { opencode: { scriptOpenSession: true, scriptResumeThread: true } },
 });
 const retryDelays = [100, 200, 400, 800].map(Duration.millis);
 
@@ -302,7 +302,7 @@ describe("Regressions: Provider turn startup", () => {
       const thread = Thread.ref("resume-older-prompts");
       return Story.make({
         name: "resume-older-prompts",
-        providers: { codex: { scriptResumeThread: true } },
+        providers: { opencode: { scriptResumeThread: true } },
       })(
         Story.runningTurn(parent, "Original constraints"),
         Story.emit(Provider.turnCompleted(parent)),
@@ -356,11 +356,11 @@ describe("Regressions: Provider turn startup", () => {
 
   it.effect("[PR #21045] does not replace a native conversation held by another client", () => {
     const thread = Thread.ref("native-in-use");
-    const detail = "This conversation is open in another Codex client.";
+    const detail = "This conversation is open in another OpenCode client.";
     const held = [
       Story.call(Provider.resumeThread, {
         threadId: thread,
-        nativeThreadId: `native:codex:${thread}`,
+        nativeThreadId: `native:opencode:${thread}`,
       }),
       Story.fail(
         Provider.resumeThread,
@@ -391,7 +391,7 @@ describe("Regressions: Provider turn startup", () => {
       Story.projection(thread, ({ contextHandoffs, providerThreads, turnItems }) => {
         assert.deepEqual(
           providerThreads.map((item) => item.nativeThreadRef?.nativeId),
-          [`native:codex:${thread}`],
+          [`native:opencode:${thread}`],
         );
         assert.isEmpty(contextHandoffs);
         assert.equal(turnItems.findLast((item) => item.type === "error")?.failure?.message, detail);
@@ -414,7 +414,7 @@ describe("Regressions: Provider turn startup", () => {
     );
   });
 
-  // Codex keeps a rejected input in its native thread, so every later turn on it fails too.
+  // OpenCode keeps a rejected input in its native thread, so every later turn on it fails too.
   it.effect.each([
     {
       name: "encrypted history",
@@ -439,7 +439,7 @@ describe("Regressions: Provider turn startup", () => {
       message:
         '{"error":{"code":"invalid_value","message":"Audio input is not supported by this model.","param":"input","type":"invalid_request_error"}}',
     },
-  ])("leaves the native thread after Codex rejects its stored input ($name)", (row) => {
+  ])("leaves the native thread after OpenCode rejects its stored input ($name)", (row) => {
     const thread = Thread.ref("rejected-native-input");
     return Story.make({ name: "rejected-native-input" })(
       Story.runningTurn(thread, "Baseline"),
@@ -454,19 +454,19 @@ describe("Regressions: Provider turn startup", () => {
       Story.projection(thread, ({ providerThreads }) => {
         assert.match(
           providerThreads[0]?.nativeThreadRef?.nativeId ?? "",
-          new RegExp(`^native:codex:${thread}:fresh-\\d+$`),
+          new RegExp(`^native:opencode:${thread}:fresh-\\d+$`),
           "the follow-up must leave the native thread that holds the rejected input",
         );
       }),
     );
   });
 
-  it.effect("[#59206] Codex does not get another thread's full message as user input", () => {
+  it.effect("[#59206] OpenCode does not get another thread's full message as user input", () => {
     const thread = Thread.ref("inter-thread-receiver");
     const body = `MARKER_UPDATE_BODY ${"recognizable update text ".repeat(80)}`;
     return Story.make({
       name: "inter-thread-receiver",
-      providers: { codex: { prefersMessageReferences: true } },
+      providers: { opencode: { prefersMessageReferences: true } },
     })(
       Story.runningTurn(thread, "Baseline"),
       Story.emit(Provider.turnCompleted(thread)),
@@ -477,7 +477,7 @@ describe("Regressions: Provider turn startup", () => {
           senderThreadId: Thread.ref("inter-thread-sender"),
         }),
       ),
-      // Codex keeps every user message verbatim across compactions, so the body must not be one.
+      // OpenCode keeps every user message verbatim across compactions, so the body must not be one.
       Story.turnStarts(
         thread,
         /^(?![\s\S]*MARKER_UPDATE_BODY)[\s\S]*t3_thread_read .*"itemId":"turn-item:message:/,

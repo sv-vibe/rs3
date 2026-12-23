@@ -29,7 +29,7 @@ import * as ResourceTelemetry from "./ResourceTelemetry.ts";
 // ResourceTelemetry classifies process.pid as the server, so fixture PIDs are
 // offsets from it. Fixed PIDs collide whenever the test worker is assigned one.
 const SERVER_PID = process.pid;
-const CODEX_PID = SERVER_PID + 1;
+const OPENCODE_PID = SERVER_PID + 1;
 const ELECTRON_PID = SERVER_PID + 3;
 const MONITOR_PID = SERVER_PID + 4;
 
@@ -68,11 +68,11 @@ function nativeSnapshot(input: {
       cpuTimeMs: input.sequence * 10,
     }),
     processSample({
-      pid: CODEX_PID,
+      pid: OPENCODE_PID,
       ppid: SERVER_PID,
       startTimeMs: 200,
-      name: "codex",
-      command: "codex app-server",
+      name: "opencode",
+      command: "opencode app-server",
       cpuTimeMs: input.childCpuTimeMs,
       ioWriteBytes: input.childWriteBytes,
     }),

@@ -39,7 +39,7 @@ import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
+import { descriptorOf } from "../environment/ServerEnvironment.testkit.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import type * as McpInvocationContext from "./McpInvocationContext.ts";
 import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
@@ -406,10 +406,10 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
           state: "open" | "merged",
           watched: boolean,
         ): ThreadPullRequestLink => ({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/web",
           number,
-          url: `https://github.com/acme/web/pull/${number}`,
+          url: `https://gitlab.com/acme/web/-/merge_requests/${number}`,
           source: "agent",
           linkedAt: `2026-08-04T11:0${number}:00.000Z`,
           snapshot: {

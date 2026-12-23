@@ -7,7 +7,7 @@ const decodeEnvironmentVariable = Schema.decodeUnknownSync(ProviderInstanceEnvir
 
 describe("ProviderInstanceEnvironmentVariable", () => {
   it("treats a stored reference as sensitive even when the flag is missing or false", () => {
-    const secret = { provider: "onepassword", reference: "op://Private/item/field" };
+    const secret = { provider: "vault", reference: "item/field" };
     expect(decodeEnvironmentVariable({ name: "API_KEY", secret })).toMatchObject({
       value: secret,
       sensitive: true,

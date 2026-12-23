@@ -12,7 +12,7 @@ import {
 const stack: PullRequestStack = {
   id: "stack",
   number: 10,
-  url: "https://github.com/acme/web/pull/10",
+  url: "https://gitlab.com/acme/web/-/merge_requests/10",
   base: "main",
   layers: [1, 2, 3].map((number) => ({
     number,
@@ -24,15 +24,15 @@ const stack: PullRequestStack = {
 };
 const reference = {
   projectId: ProjectId.make("project"),
-  host: "github.com",
+  host: "gitlab.com",
   repository: "acme/web",
   number: 2,
 };
 const link: ThreadPullRequestLink = {
-  host: "github.com",
+  host: "gitlab.com",
   repository: "acme/web",
   number: 2,
-  url: "https://github.com/acme/web/pull/2",
+  url: "https://gitlab.com/acme/web/-/merge_requests/2",
   source: "manual",
   linkedAt: "2026-10-08T10:00:00Z",
   snapshot: {
@@ -133,15 +133,15 @@ describe("stack layer navigation", () => {
       environmentId: "environment",
       projectId: "project",
       repository: "acme/web",
-      host: "github.com",
+      host: "gitlab.com",
       number: 2,
-      initialSummary: { number: 2, url: "https://github.com/acme/web/pull/2" },
+      initialSummary: { number: 2, url: "https://gitlab.com/acme/web/-/merge_requests/2" },
     };
     expect(pullRequestLayerParams(route, 3)).toEqual({
       environmentId: "environment",
       projectId: "project",
       repository: "acme/web",
-      host: "github.com",
+      host: "gitlab.com",
       number: 3,
     });
   });

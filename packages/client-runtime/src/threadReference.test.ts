@@ -14,10 +14,10 @@ const thread = {
 };
 
 const crossRepositoryPullRequest: ThreadPullRequestLink = {
-  host: "github.com",
+  host: "gitlab.com",
   repository: "other/repo",
   number: 42,
-  url: "https://github.com/other/repo/pull/42",
+  url: "https://gitlab.com/other/repo/-/merge_requests/42",
   source: "manual",
   linkedAt: "2026-01-01T00:00:00.000Z",
   snapshot: null,
@@ -29,13 +29,13 @@ describe("resolveThreadReferenceCopyTarget", () => {
     expect(
       resolveThreadReferenceCopyTarget({
         ...thread,
-        openPanelPullRequestUrl: "https://github.com/t3/pr/14",
+        openPanelPullRequestUrl: "https://gitlab.com/t3/pr/14",
         pullRequests: [crossRepositoryPullRequest],
-        linkedPullRequestUrl: "https://github.com/t3/pr/12",
+        linkedPullRequestUrl: "https://gitlab.com/t3/pr/12",
       }),
     ).toMatchObject({
       kind: "pull-request",
-      value: "https://github.com/t3/pr/14",
+      value: "https://gitlab.com/t3/pr/14",
       successTitle: "PR link copied",
     });
   });
@@ -62,7 +62,7 @@ describe("resolveThreadReferenceCopyTarget", () => {
       ],
     });
     // The plain text opens the thread anywhere and pastes back as the copied record's chip.
-    expect(target!.value).toBe("https://app.t3.codes/threads/env-1/thread-1");
+    expect(target!.value).toBe("t3code://threads/env-1/thread-1");
     expect(threadLinkContextReferences(target!.value, pasted!.records, () => undefined)).toEqual({
       text: `[Fix the login flow](t3-context://v1/thread/${pasted!.records[0]!.contextId})`,
       records: pasted!.records,

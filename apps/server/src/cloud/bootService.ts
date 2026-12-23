@@ -1,4 +1,4 @@
-import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@t3tools/contracts";
+
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -1438,28 +1438,8 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
     return problems;
   });
 
-  // Reuse the desktop marker so already released servers recognize the restart.
-  const restartMarker = path.join(input.baseDir, "runtime", DESKTOP_UPDATE_RESTART_MARKER_FILE);
-  const markRestart = fs.writeFileString(restartMarker, "", { mode: 0o600 }).pipe(
-    Effect.as(true),
-    Effect.catch((error) =>
-      Effect.logWarning("Could not mark the service restart to preserve its relay tunnel", {
-        errorTag: error._tag,
-      }).pipe(Effect.as(false)),
-    ),
-  );
-  const stopForRestart = (steps: ReadonlyArray<BootServiceStep>, queued = false) =>
-    Effect.acquireUseRelease(
-      markRestart,
-      () => runSteps(steps),
-      (marked, exit) =>
-        // When a restart is queued, the outgoing server still needs to read the marker.
-        marked && (!queued || Exit.isFailure(exit))
-          ? fs.remove(restartMarker, { force: true }).pipe(Effect.ignore)
-          : Effect.void,
-    );
   const handOffRestart = (handoff: BootServiceHandoff) =>
-    runSteps(handoff.prepare).pipe(Effect.andThen(stopForRestart(handoff.restart, true)));
+    runSteps(handoff.prepare).pipe(Effect.andThen(runSteps(handoff.restart)));
   // `bootout` from inside the launch agent kills this process before `bootstrap` runs, so a
   // one-shot agent runs the command outside that job. Only a reload picks up a rewritten plist.
   const handOffToLaunchAgent = Effect.fn("cloud.boot_service.hand_off_to_launch_agent")(function* (
@@ -1641,7 +1621,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
         ? manager.handoff
         : undefined;
     if (installed && start && handoff === undefined) {
-      yield* stopForRestart(manager.stop);
+      yield* runSteps(manager.stop);
     }
 
     // State first, then unit. The launcher acquires only one at a time, and a
@@ -1663,7 +1643,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
               : undefined;
             if (
               pendingUpdate !== undefined &&
-              (currentlyInstalled ||
+              ((currentlyInstalled && (!start || handoff !== undefined)) ||
                 pendingUpdate === null ||
                 (yield* fs.exists(restoreMarkerPath(input.baseDir, pendingUpdate.id))))
             ) {
@@ -1672,7 +1652,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
               const launcher = (version: string) =>
                 quote(pinnedRuntimePaths(path, input.baseDir, version, platform).entryPath);
               return yield* new BootServiceUpdatePendingError(
-                !currentlyInstalled && installedVersion !== undefined
+                installedVersion !== undefined && pendingUpdate !== null
                   ? {
                       // PowerShell has no inline variable assignment; the launcher takes a flag.
                       recoveryCommand: windows
@@ -1789,8 +1769,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
           domainTarget,
           unitPath,
         ],
-        // Marked like the other queued restarts, so the outgoing server keeps its relay tunnel.
-        (steps) => stopForRestart(steps, true),
+
       );
       return "queued" as const;
     }
@@ -1800,7 +1779,7 @@ export const make = Effect.fn("cloud.boot_service.make")(function* (input: {
       yield* handOffRestart(manager.handoff);
       return "queued" as const;
     }
-    yield* stopForRestart(manager.stop);
+    yield* runSteps(manager.stop);
     yield* runSteps(manager.activate).pipe(
       Effect.tapError(() => runSteps(manager.restart).pipe(Effect.ignore)),
     );

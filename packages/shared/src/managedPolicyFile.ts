@@ -281,20 +281,26 @@ export const WINDOWS_POLICY_VALUES = {
   SupportUrl: { type: "string", path: ["supportUrl"] },
   Settings: { type: "json", path: ["settings"] },
   MaxRuntimeMode: { type: "string", path: ["limits", "maxRuntimeMode"] },
-  Connect: { type: "boolean", path: ["limits", "connect"] },
+
   WebhookTasks: { type: "boolean", path: ["limits", "webhookTasks"] },
-  Telemetry: { type: "boolean", path: ["limits", "telemetry"] },
   PreviewTunnel: { type: "boolean", path: ["limits", "previewTunnel"] },
   WorktreeLayoutCommands: { type: "boolean", path: ["limits", "worktreeLayoutCommands"] },
-  LinkedEnvironments: { type: "boolean", path: ["limits", "linkedEnvironments"] },
   ProviderInstances: { type: "json", path: ["limits", "providers", "instances"] },
-  UpdatesMode: { type: "string", path: ["limits", "updates", "mode"] },
-  UpdatesFeedUrl: { type: "string", path: ["limits", "updates", "feedUrl"] },
-  AllowNightly: { type: "boolean", path: ["limits", "updates", "allowNightly"] },
 } as const satisfies Record<
   string,
   { readonly type: "string" | "json" | "boolean"; readonly path: ReadonlyArray<string> }
 >;
+
+/** Values deployed Group Policies may still write; they no longer restrict anything. */
+const RETIRED_WINDOWS_POLICY_VALUES: ReadonlySet<string> = new Set([
+  "allownightly",
+  "connect",
+  "linkedenvironments",
+  "telemetry",
+  "updates",
+  "updatesfeedurl",
+  "updatesmode",
+]);
 
 /** Subkeys of checkboxes: every value set to 1 is one entry of the list at `path`. */
 export const WINDOWS_POLICY_LISTS = {
@@ -304,7 +310,6 @@ export const WINDOWS_POLICY_LISTS = {
 // A disabled policy still writes its checkboxes' falseValue; its own DWORD disambiguates it.
 export const WINDOWS_POLICY_GROUPS = {
   ...WINDOWS_POLICY_LISTS,
-  Updates: ["limits", "updates"],
 } as const satisfies Record<string, ReadonlyArray<string>>;
 // An absolute path: an earlier PATH entry could otherwise answer that there is no policy.
 const PLUTIL = "/usr/bin/plutil";
@@ -599,6 +604,7 @@ function windowsPolicyDocument(
       continue;
     }
     if (Object.hasOwn(WINDOWS_POLICY_GROUPS, value.name)) continue;
+    if (RETIRED_WINDOWS_POLICY_VALUES.has(value.name.toLowerCase())) continue;
     if (!Object.hasOwn(WINDOWS_POLICY_VALUES, value.name)) {
       return { error: `${value.name} is not a T3 Code policy value` };
     }

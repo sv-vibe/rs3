@@ -16,7 +16,7 @@ describe("Spec: Selection Restart & Account Switches", () => {
       defaultModel: modelA,
       providers: {
         codex_primary: {
-          driver: "codex",
+          driver: "opencode",
           scriptOpenSession: true,
           planSelectionTransition: ({ current, target }) =>
             Effect.succeed(
@@ -102,16 +102,16 @@ describe("Spec: Selection Restart & Account Switches", () => {
         defaultModel: primarySelection,
         providers: {
           codex_primary: {
-            driver: "codex",
+            driver: "opencode",
             capabilities,
             scriptResumeThread: true,
-            continuationKey: separateHome ? "codex:home:/primary" : "codex:home:/shared",
+            continuationKey: separateHome ? "opencode:home:/primary" : "opencode:home:/shared",
           },
           codex_shadow: {
-            driver: "codex",
+            driver: "opencode",
             capabilities,
             scriptResumeThread: true,
-            continuationKey: separateHome ? "codex:home:/shadow" : "codex:home:/shared",
+            continuationKey: separateHome ? "opencode:home:/shadow" : "opencode:home:/shared",
           },
         },
       });
@@ -212,7 +212,7 @@ describe("Spec: Selection Restart & Account Switches", () => {
 
 describe("Regressions: Selection Restart & Workspace Handoff", () => {
   const codexModel = {
-    instanceId: ProviderInstanceId.make("codex"),
+    instanceId: ProviderInstanceId.make("opencode"),
     model: "restart-model-a",
   };
 
@@ -234,8 +234,8 @@ describe("Regressions: Selection Restart & Workspace Handoff", () => {
           name: `workspace-handoff-${mode}`,
           defaultModel: codexModel,
           providers: {
-            codex: {
-              driver: "codex",
+            opencode: {
+              driver: "opencode",
               scriptResumeThread: automatic,
               capabilities: exclusive
                 ? {

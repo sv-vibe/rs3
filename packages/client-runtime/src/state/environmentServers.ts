@@ -6,9 +6,7 @@ import {
   SERVER_SETTINGS_DEFAULTS_DIGEST,
   type ServerConfigStreamEvent,
   type ServerLifecycleLegacyThreadMigrationPayload,
-  type ServerLifecycleReadyPayload,
   type ServerLifecycleWelcomePayload,
-  type ServerSelfUpdateOutcome,
   type ServerProviderWorkspaceSnapshot,
   TrimmedNonEmptyString,
   WS_METHODS,
@@ -330,7 +328,6 @@ export interface EnvironmentServerWelcomeState {
 }
 
 export interface EnvironmentServerLifecycleState extends EnvironmentServerWelcomeState {
-  readonly updateOutcome: Option.Option<ServerSelfUpdateOutcome>;
   readonly legacyThreadMigration: Option.Option<ServerLifecycleLegacyThreadMigrationPayload>;
 }
 
@@ -338,7 +335,6 @@ export const EMPTY_SERVER_LIFECYCLE_STATE: EnvironmentServerLifecycleState = {
   currentSession: null,
   welcomeSession: null,
   welcome: null,
-  updateOutcome: Option.none(),
   legacyThreadMigration: Option.none(),
 };
 
@@ -358,15 +354,8 @@ function applyServerLifecycleEvent(
         welcomeSession: session,
         welcome: event.payload as ServerLifecycleWelcomePayload,
       };
-    case "ready": {
-      const updateOutcome = (event.payload as ServerLifecycleReadyPayload).updateOutcome;
-      return updateOutcome === undefined
-        ? current
-        : {
-            ...current,
-            updateOutcome: Option.some(updateOutcome),
-          };
-    }
+    case "ready":
+      return current;
     case "legacyThreadMigration":
       return {
         ...current,
@@ -658,7 +647,7 @@ export class EnvironmentServers extends Context.Service<
     ) => Stream.Stream<Option.Option<ServerConfigProjection>>;
     /** The current config (`makeServerConfigValueResolver`), or null before any loads. */
     readonly config: (environmentId: EnvironmentId) => Stream.Stream<ServerConfig | null>;
-    /** The current session's welcome, the last update outcome, and any legacy migration. */
+    /** The current session's welcome, and any legacy migration. */
     readonly lifecycle: (
       environmentId: EnvironmentId,
     ) => Stream.Stream<EnvironmentServerLifecycleState>;

@@ -37,7 +37,7 @@ import { readThreadVisits } from "./recentThreadVisitsStore";
 
 const ENVIRONMENT_ID = EnvironmentId.make("environment-render");
 const PROJECT_ID = ProjectId.make("project-render");
-const CODEX = ProviderInstanceId.make("codex");
+const OPENCODE = ProviderInstanceId.make("opencode");
 const AT = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
 
 // Users can bind Ctrl+Tab back to the recent thread switcher.
@@ -68,8 +68,8 @@ function threadShell(name: string) {
     id,
     projectId: PROJECT_ID,
     title: `Thread ${name}`,
-    providerInstanceId: CODEX,
-    modelSelection: { instanceId: CODEX, model: "gpt-5.4" },
+    providerInstanceId: OPENCODE,
+    modelSelection: { instanceId: OPENCODE, model: "gpt-5.4" },
     runtimeMode: "full-access",
     interactionMode: "default",
     branch: "main",

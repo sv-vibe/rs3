@@ -745,7 +745,7 @@ it.layer(layerTest)("ProjectService", (it) => {
       const settings = yield* ServerSettings.ServerSettingsService;
       const projectId = ProjectId.make("project:default-model");
       const modelSelection = {
-        instanceId: ProviderInstanceId.make("claudeAgent"),
+        instanceId: ProviderInstanceId.make("opencode"),
         model: "claude-sonnet-5-5",
         options: [{ id: "effort", value: "medium" }],
       };

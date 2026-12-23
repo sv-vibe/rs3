@@ -53,6 +53,11 @@ const CAPTURE_TIMEOUT = "20 seconds";
 const PAGE_ORIGIN = "http://t3-page.localhost";
 const PAGE_URL = `${PAGE_ORIGIN}/page.html`;
 const PAGE_NAME = "page.html";
+const FAVICON_URL = `${PAGE_ORIGIN}/favicon.ico`;
+// Only the preview proxy resolves. A managed proxy policy outranks `--proxy-server`, and without
+// this rule it would carry a page's requests past publicProxy into the local network.
+const PROXY_HOST = "t3-preview-proxy.invalid";
+const HOST_RULES = `MAP ${PROXY_HOST} 127.0.0.1 , MAP * ~NOTFOUND`;
 const MEASURE_CONCURRENCY = 3;
 const TEXT_READ_TIMEOUT_MS = 500;
 
@@ -233,7 +238,20 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
           "--hide-scrollbars",
           "--mute-audio",
           "--block-new-web-contents",
-          `--proxy-server=socks5://127.0.0.1:${proxy.port}`,
+          // An installed browser otherwise calls its vendor for updates, sync and models.
+          "--disable-background-networking",
+          "--disable-component-update",
+          "--disable-default-apps",
+          "--disable-domain-reliability",
+          "--disable-extensions",
+          "--disable-sync",
+          "--no-pings",
+          "--disable-features=MediaRouter,OptimizationHints,Translate",
+          // Keep the throwaway profile out of the user's keychain.
+          "--password-store=basic",
+          "--use-mock-keychain",
+          `--proxy-server=socks5://${PROXY_HOST}:${proxy.port}`,
+          `--host-resolver-rules=${HOST_RULES}`,
           // Loopback would otherwise skip the proxy.
           "--proxy-bypass-list=<-loopback>",
           // WebRTC would otherwise send UDP, which no proxy carries.
@@ -336,6 +354,13 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
       const url = paused.request.url.split("#", 1)[0]!;
       if (url === PAGE_URL && body !== undefined) {
         return yield* fulfillPage(sessionId, paused.requestId, body);
+      }
+      if (url === FAVICON_URL) {
+        return yield* post(
+          "Fetch.fulfillRequest",
+          { requestId: paused.requestId, responseCode: 204 },
+          sessionId,
+        );
       }
       // Subframes may show other sites covered by Local Network Access; the main frame stays on T3's page.
       const otherSiteFrame =

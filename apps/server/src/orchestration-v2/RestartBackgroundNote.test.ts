@@ -254,10 +254,10 @@ it("tells the next completed turn about pull request watches Stop ended, once", 
     number: number,
     extra: Partial<ThreadPullRequestLink> = {},
   ): ThreadPullRequestLink => ({
-    host: "github.com",
+    host: "gitlab.com",
     repository: "acme/app",
     number,
-    url: `https://github.com/acme/app/pull/${number}`,
+    url: `https://gitlab.com/acme/app/-/merge_requests/${number}`,
     source: "created",
     linkedAt: iso(0),
     snapshot: null,
@@ -301,7 +301,7 @@ it("tells the next completed turn about pull request watches Stop ended, once", 
   assert.deepEqual(pending([initial]), [stopped]);
   assert.equal(
     stoppedPullRequestWatchesNote([stopped]).split("\n")[1],
-    "- #147 (https://github.com/acme/app/pull/147)",
+    "- #147 (https://gitlab.com/acme/app/-/merge_requests/147)",
   );
   // A /clear turn starts a fresh provider thread after Stop and never saw the old watch.
   assert.deepEqual(

@@ -35,27 +35,20 @@ vi.mock(import("~/state/query"), async (original) => ({
     refresh: mocks.refresh,
   })) as never,
 }));
-vi.mock(import("~/state/environments"), async (original) => ({
-  ...(await original()),
-  useRelayEnvironmentDiscovery: (() => ({ environments: new Map() })) as never,
-}));
 vi.mock(import("~/state/server"), async (original) => ({
   ...(await original()),
   primaryServerKeybindingsAtom: Atom.make([]) as never,
 }));
 
-import { EnvironmentId } from "@t3tools/contracts";
-import type { AddEnvironmentPrefill } from "~/state/linkedThreadView";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 
-function Owner({ prefill = null }: { readonly prefill?: AddEnvironmentPrefill | null }) {
-  const [open, setOpen] = useState(prefill !== null);
+function Owner() {
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <AppAtomRegistryProvider>
       <AddEnvironmentDialog
         open={open}
-        prefill={prefill}
         routeTarget={null}
         error={error}
         savedEnvironments={[]}
@@ -90,41 +83,6 @@ async function expectDefaultModeAfterReopen() {
 }
 
 describe("AddEnvironmentDialog", () => {
-  it("pairs with a machine chosen elsewhere only if it answers as that machine", async () => {
-    using _bridge = setup();
-    const vm = EnvironmentId.make("vm");
-    await using _screen = await render(
-      <Owner prefill={{ environmentId: vm, label: "vm", host: "vm.example.ts.net" }} />,
-    );
-
-    await userEvent.fill(page.getByPlaceholder("PAIRCODE"), "PAIRCODE");
-    await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
-    );
-
-    await vi.waitFor(() => expect(mocks.connectPairing).toHaveBeenCalledOnce());
-    expect(mocks.connectPairing.mock.calls[0]![0]).toMatchObject({ expectedEnvironmentId: vm });
-  });
-
-  it("connects over SSH to a machine chosen elsewhere only if it answers as that machine", async () => {
-    using _bridge = setup();
-    const vm = EnvironmentId.make("vm");
-    await using _screen = await render(
-      <Owner prefill={{ environmentId: vm, label: "vm", host: "vm.example.ts.net" }} />,
-    );
-
-    await userEvent.click(sshCard());
-    await userEvent.fill(page.getByPlaceholder("Search hosts or type devbox"), "devbox");
-    await userEvent.click(
-      page.getByRole("dialog").getByRole("button", { name: "Add environment" }),
-    );
-
-    await vi.waitFor(() => expect(mocks.connectSshEnvironment).toHaveBeenCalledOnce());
-    expect(mocks.connectSshEnvironment.mock.calls[0]![0]).toMatchObject({
-      expectedEnvironmentId: vm,
-    });
-  });
-
   it("reopens on Remote link after adding an SSH environment", async () => {
     using _bridge = setup();
     await using _screen = await render(<Owner />);

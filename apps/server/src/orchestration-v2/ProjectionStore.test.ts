@@ -4,7 +4,6 @@ import { assert, it, vi } from "@effect/vitest";
 import {
   EnvironmentId,
   EventId,
-  GuestShareId,
   CommandId,
   CheckpointId,
   ContextTransferId,
@@ -101,10 +100,10 @@ const layerTest = Layer.mergeAll(
   SqlitePersistence.layerMemory,
 );
 const modelSelection = {
-  instanceId: ProviderInstanceId.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
   model: "gpt-5.4",
 } satisfies ModelSelection;
-const driver = ProviderDriverKind.make("codex");
+const driver = ProviderDriverKind.make("opencode");
 const providerInstanceId = modelSelection.instanceId;
 const encodeUnknownJsonString = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
@@ -169,7 +168,6 @@ const assertShellIndexCoversShells = Effect.fnUntraced(function* () {
     assert.equal(targeted.threads[0]?.runningSubagentCount, shell.runningSubagentCount ?? 0);
   }
   assert.isFalse(statements.some((statement) => /COUNT\(\*\)|GROUP BY/i.test(statement)));
-  // The relay reads this per thread event; the event log is not awareness state.
   assert.isFalse(statements.some((statement) => /\borchestration_events\b/i.test(statement)));
 
   const iso = (value: DateTime.Utc | null | undefined) =>
@@ -1630,7 +1628,7 @@ it.effect("command reads narrow records and prompts without compaction", () =>
 
     yield* sql`UPDATE orchestration_v2_projection_provider_threads
       SET payload_json = json_set(payload_json, '$.nativeThreadRef',
-        json_object('driver', 'codex', 'nativeId', 'session', 'strength', 'strong'))
+        json_object('driver', 'opencode', 'nativeId', 'session', 'strength', 'strong'))
       WHERE provider_thread_id = ${providerThreadId}`;
     yield* sql`UPDATE orchestration_v2_projection_run_attempts
       SET payload_json = json_set(payload_json, '$.nativeThreadId', 'session')
@@ -1760,11 +1758,11 @@ it.effect("command reads narrow records and prompts without compaction", () =>
       ) SELECT 'old:' || i AS id, i + 1 AS ordinal FROM n;
       INSERT INTO orchestration_v2_projection_runs
         (run_id, thread_id, ordinal, provider, provider_thread_id, status, requested_at, completed_at, payload_json)
-      SELECT id, '${threadId}', ordinal, 'codex', '${providerThreadId}', 'completed', '0', '0',
+      SELECT id, '${threadId}', ordinal, 'opencode', '${providerThreadId}', 'completed', '0', '0',
         json_object('startedAt', '0', 'userMessageId', id, 'contextHandoffId', id) FROM history;
       INSERT INTO orchestration_v2_projection_run_attempts
         (attempt_id, thread_id, run_id, attempt_ordinal, root_node_id, provider, provider_thread_id, status, payload_json)
-      SELECT id, '${threadId}', id, 1, id, 'codex', '${providerThreadId}', 'completed',
+      SELECT id, '${threadId}', id, 1, id, 'opencode', '${providerThreadId}', 'completed',
         json_object('nativeThreadId', 'session') FROM history;
       INSERT INTO orchestration_v2_projection_provider_turns
         (provider_turn_id, thread_id, provider_thread_id, node_id, run_attempt_id, ordinal, status, payload_json)
@@ -2291,55 +2289,6 @@ const addOrphanedRecoveryCandidate = Effect.fn("addOrphanedRecoveryCandidate")(f
   return threadId;
 });
 
-const guestShareLookupUsesAnIndex = Effect.gen(function* () {
-  const store = yield* ProjectionStore.ProjectionStoreV2;
-  const sql = yield* SqlClient.SqlClient;
-  const now = yield* DateTime.now;
-  const create = (id: string, shareId: string | null) => {
-    const threadId = ThreadId.make(id);
-    return store.apply(
-      threadCreatedEvent(
-        `event:${id}:created`,
-        makeThread(threadId, now, {
-          projectId: ProjectId.make("project:guest-share-lookup"),
-          title: `Title for ${id}`,
-          guestShare:
-            shareId === null
-              ? null
-              : {
-                  id: GuestShareId.make(shareId),
-                  host: "guest.example.test",
-                  createdAt: DateTime.formatIso(now),
-                  expiresAt: DateTime.formatIso(now),
-                  guestName: null,
-                  messages: [],
-                },
-        }),
-      ),
-    );
-  };
-  yield* create("thread:unshared", null);
-  yield* create("thread:shared", "share-1");
-
-  const traced = traceSqlStatements();
-  assert.strictEqual(
-    yield* store
-      .findGuestShareThreadId(GuestShareId.make("share-1"))
-      .pipe(Effect.withTracer(traced.tracer)),
-    ThreadId.make("thread:shared"),
-  );
-  const queries = traced.statements.filter((statement) =>
-    statement.includes("FROM orchestration_v2_projection_threads"),
-  );
-  assert.lengthOf(queries, 1);
-  const query = queries[0]!.replace("?", "'share-1'");
-  const plan = (yield* sql.unsafe<{ readonly detail: string }>(`EXPLAIN QUERY PLAN ${query}`))
-    .map((row) => row.detail)
-    .join("\n");
-  assert.notInclude(plan, "SCAN orchestration_v2_projection_threads");
-  assert.include(plan, "USING INDEX");
-});
-
 const threadWorktreePathsIncludeArchivedOnRequest = Effect.gen(function* () {
   const store = yield* ProjectionStore.ProjectionStoreV2;
   const sql = yield* SqlClient.SqlClient;
@@ -2850,10 +2799,10 @@ const backgroundThreadUpdatesKeepTimestamp = Effect.gen(function* () {
     return projection;
   });
   const link = {
-    host: "github.com",
+    host: "gitlab.com",
     repository: "owner/repository",
     number: 42,
-    url: "https://github.com/owner/repository/pull/42",
+    url: "https://gitlab.com/owner/repository/-/merge_requests/42",
     source: "manual" as const,
     linkedAt: DateTime.formatIso(createdAt),
     snapshot: null,
@@ -3042,7 +2991,7 @@ it.effect("limits PR backfill after filtering and retries only pending settled t
       projectId: ProjectId.make("project:records"),
       repository: "acme/project",
       number: 42,
-      url: "https://github.com/acme/project/pull/42",
+      url: "https://gitlab.com/acme/project/-/merge_requests/42",
     };
     for (const name of ["active", "b", "a", "new", "linked", "branchless"]) {
       const event = recordsThreadCreated(ThreadId.make(name));
@@ -3985,7 +3934,7 @@ it.effect("a fork's bounded snapshot pages into an inherited turn longer than a 
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;
     const at = DateTime.makeUnsafe(Date.UTC(2026, 11, 11, 12));
-    const instanceId = ProviderInstanceId.make("codex");
+    const instanceId = ProviderInstanceId.make("opencode");
     const modelSelection = { instanceId, model: "gpt-5.5" };
     const parentId = ThreadId.make("thread:fork-long-turn:parent");
     const forkId = ThreadId.make("thread:fork-long-turn:fork");
@@ -4122,7 +4071,7 @@ it.effect("a long turn opens with its prompt, then a gap, then its latest rows",
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;
     const at = DateTime.makeUnsafe(Date.UTC(2026, 11, 13, 12));
-    const instanceId = ProviderInstanceId.make("codex");
+    const instanceId = ProviderInstanceId.make("opencode");
     const modelSelection = { instanceId, model: "gpt-5.5" };
     const threadId = ThreadId.make("thread:prompt-gap");
     yield* store.apply(
@@ -4265,7 +4214,7 @@ it.effect("a long turn a notification started keeps an earlier prompt out of its
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;
     const at = DateTime.makeUnsafe(Date.UTC(2026, 11, 14, 12));
-    const instanceId = ProviderInstanceId.make("codex");
+    const instanceId = ProviderInstanceId.make("opencode");
     const modelSelection = { instanceId, model: "gpt-5.5" };
     const threadId = ThreadId.make("thread:notification-gap");
     yield* store.apply(
@@ -4459,7 +4408,7 @@ it.effect("a fork reads older local history without indexing its parent", () =>
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;
     const at = DateTime.makeUnsafe(Date.UTC(2026, 11, 11, 12));
-    const instanceId = ProviderInstanceId.make("codex");
+    const instanceId = ProviderInstanceId.make("opencode");
     const modelSelection = { instanceId, model: "gpt-5.5" };
     const parentId = ThreadId.make("thread:fork-local-older:parent");
     const forkId = ThreadId.make("thread:fork-local-older:fork");
@@ -4763,10 +4712,6 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
     "worktree path and title lookups skip deleted threads, and can include archived ones",
     () => threadWorktreePathsIncludeArchivedOnRequest,
   );
-  it.effect(
-    "resolves a guest share id through an index instead of scanning every thread",
-    () => guestShareLookupUsesAnIndex,
-  );
   it.effect("keeps a run's explicit queue marker through a run.updated that omits it", () =>
     Effect.gen(function* () {
       const store = yield* ProjectionStore.ProjectionStoreV2;
@@ -4970,7 +4915,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             run_id, thread_id, ordinal, provider, provider_thread_id, status,
             requested_at, completed_at, payload_json
           ) VALUES (
-            ${runId}, ${threadId}, ${ordinal}, 'codex', NULL, 'completed', ${nowIso}, ${nowIso},
+            ${runId}, ${threadId}, ${ordinal}, 'opencode', NULL, 'completed', ${nowIso}, ${nowIso},
             ${encodeUnknownJsonString(
               makeRun(threadId, runId, now, {
                 ordinal,
@@ -6494,7 +6439,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           run_id, thread_id, ordinal, provider, provider_thread_id, status,
           requested_at, completed_at, payload_json
         ) VALUES (
-          ${hiddenRunId}, ${threadId}, 1001, 'codex', NULL, 'rolled_back', ${nowIso}, ${nowIso},
+          ${hiddenRunId}, ${threadId}, 1001, 'opencode', NULL, 'rolled_back', ${nowIso}, ${nowIso},
           ${encodeUnknownJsonString(
             makeRun(threadId, hiddenRunId, now, {
               ordinal: 1001,
@@ -6568,7 +6513,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           run_id, thread_id, ordinal, provider, provider_thread_id, status,
           requested_at, completed_at, payload_json
         ) VALUES (
-          ${cancelledRunId}, ${threadId}, 1002, 'codex', NULL, 'cancelled', ${nowIso}, ${nowIso},
+          ${cancelledRunId}, ${threadId}, 1002, 'opencode', NULL, 'cancelled', ${nowIso}, ${nowIso},
           ${encodeUnknownJsonString(
             makeRun(threadId, cancelledRunId, now, {
               ordinal: 1002,
@@ -6750,7 +6695,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           run_id, thread_id, ordinal, provider, provider_thread_id, status,
           requested_at, completed_at, payload_json
         ) VALUES (
-          ${interruptRunId}, ${threadId}, 1003, 'codex', 'provider-thread:interrupt', 'completed',
+          ${interruptRunId}, ${threadId}, 1003, 'opencode', 'provider-thread:interrupt', 'completed',
           ${nowIso}, ${nowIso},
           ${encodeUnknownJsonString(
             makeRun(threadId, interruptRunId, now, {
@@ -6769,7 +6714,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           provider_instance_id, provider_thread_id, provider_turn_id, status, payload_json
         ) VALUES (
           'attempt:bounded-sql-history:interrupt', ${threadId}, ${interruptRunId}, 1,
-          ${interruptNodeId}, 'codex', ${providerInstanceId}, 'provider-thread:interrupt', NULL,
+          ${interruptNodeId}, 'opencode', ${providerInstanceId}, 'provider-thread:interrupt', NULL,
           'superseded',
           ${encodeUnknownJsonString({
             id: "attempt:bounded-sql-history:interrupt",
@@ -6909,7 +6854,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           run_id, thread_id, ordinal, provider, provider_thread_id, status,
           requested_at, completed_at, payload_json
         ) VALUES (
-          ${runId}, ${threadId}, 1, 'codex', NULL, 'completed', ${nowIso}, ${nowIso},
+          ${runId}, ${threadId}, 1, 'opencode', NULL, 'completed', ${nowIso}, ${nowIso},
           ${encodeUnknownJsonString(
             makeRun(threadId, runId, now, {
               userMessageId: MessageId.make("message:paged-scrollback"),
@@ -7120,7 +7065,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           run_id, thread_id, ordinal, provider, provider_thread_id, status,
           requested_at, completed_at, payload_json
         ) VALUES (
-          ${localRunId}, ${forkedHumanThreadId}, 1, 'codex', NULL, 'completed', ${nowIso}, ${nowIso},
+          ${localRunId}, ${forkedHumanThreadId}, 1, 'opencode', NULL, 'completed', ${nowIso}, ${nowIso},
           ${encodeUnknownJsonString(
             makeRun(forkedHumanThreadId, localRunId, now, {
               userMessageId: MessageId.make("message:fork-local"),
@@ -7476,7 +7421,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             run_id, thread_id, ordinal, provider, provider_thread_id, status,
             requested_at, completed_at, payload_json
           )
-          SELECT json_extract(value, '$.id'), ${threadId}, json_extract(value, '$.ordinal'), 'codex',
+          SELECT json_extract(value, '$.id'), ${threadId}, json_extract(value, '$.ordinal'), 'opencode',
             NULL, json_extract(value, '$.status'), ${nowIso}, ${nowIso}, value
           FROM json_each(${encodeUnknownJsonString(runs)})`;
         yield* sql`
@@ -7701,7 +7646,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           projectId: "project:shell-read",
           repository: "acme/project",
           number: 42,
-          url: "https://github.com/acme/project/pull/42",
+          url: "https://gitlab.com/acme/project/-/merge_requests/42",
         })})) WHERE thread_id = ${readThreadId}`;
       const [latest] = yield* sql<{ readonly sequence: number }>`
         SELECT COALESCE(MAX(sequence), 0) AS sequence FROM orchestration_events`;
@@ -7908,7 +7853,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             run_id, thread_id, ordinal, provider, provider_thread_id, status,
             requested_at, completed_at, payload_json
           ) VALUES (
-            ${runId}, ${threadId}, ${ordinal + 1}, 'codex', NULL, 'completed', ${nowIso}, ${nowIso},
+            ${runId}, ${threadId}, ${ordinal + 1}, 'opencode', NULL, 'completed', ${nowIso}, ${nowIso},
             ${encodeUnknownJsonString(
               makeRun(threadId, runId, now, {
                 ordinal: ordinal + 1,
@@ -8167,9 +8112,9 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           subagent_id, thread_id, run_id, parent_node_id, provider, origin, status, updated_at,
           payload_json
         ) VALUES
-          ('subagent:turn-start-commands:delegated', ${threadId}, NULL, 'node', 'codex',
+          ('subagent:turn-start-commands:delegated', ${threadId}, NULL, 'node', 'opencode',
            'app_owned', 'completed', ${nowIso}, '{}'),
-          ('subagent:turn-start-commands:running', ${threadId}, NULL, 'node', 'codex',
+          ('subagent:turn-start-commands:running', ${threadId}, NULL, 'node', 'opencode',
            'provider_native', 'running', ${nowIso}, '{}')
       `;
         yield* sql`
@@ -10490,7 +10435,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
           provider_instance_id, provider_thread_id, provider_turn_id, status, payload_json
         ) VALUES (
           'attempt:projection-fork-source-rollback:inherited-superseded',
-          ${sourceThreadId}, ${sourceRun2Id}, 2, ${inheritedSupersededNodeId}, 'codex',
+          ${sourceThreadId}, ${sourceRun2Id}, 2, ${inheritedSupersededNodeId}, 'opencode',
           ${providerInstanceId}, ${sourceProviderThreadId}, NULL, 'superseded',
           ${encodeUnknownJsonString({
             id: "attempt:projection-fork-source-rollback:inherited-superseded",
@@ -11665,10 +11610,10 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         // Only a watched link keeps a settled thread live, wherever it sits in the list.
         const sql = yield* SqlClient.SqlClient;
         const prLink = (number: number, watched: boolean) => ({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "owner/repository",
           number,
-          url: `https://github.com/owner/repository/pull/${number}`,
+          url: `https://gitlab.com/owner/repository/-/merge_requests/${number}`,
           source: "manual",
           linkedAt: DateTime.formatIso(beforeCutoff),
           snapshot: null,
@@ -12070,8 +12015,8 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         const sql = yield* SqlClient.SqlClient;
         const threadId = ThreadId.make("thread:prune-off-window-messages");
         const projectId = ProjectId.make("project:prune-off-window-messages");
-        const driver = ProviderDriverKind.make("claudeAgent");
-        const providerInstanceId = ProviderInstanceId.make("claudeAgent");
+        const driver = ProviderDriverKind.make("opencode");
+        const providerInstanceId = ProviderInstanceId.make("opencode");
         const modelSelection: ModelSelection = {
           instanceId: providerInstanceId,
           model: "claude-sonnet-4-6",
@@ -12533,8 +12478,8 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         const sql = yield* SqlClient.SqlClient;
         const threadId = ThreadId.make("thread:prune-520-queued-runs");
         const projectId = ProjectId.make("project:prune-520-queued-runs");
-        const driver = ProviderDriverKind.make("claudeAgent");
-        const providerInstanceId = ProviderInstanceId.make("claudeAgent");
+        const driver = ProviderDriverKind.make("opencode");
+        const providerInstanceId = ProviderInstanceId.make("opencode");
         const modelSelection: ModelSelection = {
           instanceId: providerInstanceId,
           model: "claude-sonnet-4-6",
@@ -13719,7 +13664,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
       Effect.gen(function* () {
         const store = yield* ProjectionStore.ProjectionStoreV2;
         const now = DateTime.makeUnsafe("2026-09-29T12:00:00.000Z");
-        const providerInstanceId = ProviderInstanceId.make("codex");
+        const providerInstanceId = ProviderInstanceId.make("opencode");
         const modelSelection = { instanceId: providerInstanceId, model: "gpt-5.4" };
         let eventSeq = 0;
         const nextEventId = () => EventId.make(`event:defer-inv:${++eventSeq}`);
@@ -14643,7 +14588,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         const at = "2026-09-01T00:00:00.000Z";
         const projectId = ProjectId.make("project:pull-request-watch-index");
         const link = (number: number, extra: object = {}) => ({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/web",
           number,
           source: "manual",
@@ -14686,7 +14631,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
             INSERT INTO orchestration_v2_projection_threads (
               thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
               created_at, updated_at, payload_json
-            ) VALUES (${id}, ${projectId}, ${id}, 'codex', 'full-access', 'default', ${at}, ${at}, ${json})
+            ) VALUES (${id}, ${projectId}, ${id}, 'opencode', 'full-access', 'default', ${at}, ${at}, ${json})
           `;
         }
         const mayBeLive = Effect.gen(function* () {
@@ -14802,7 +14747,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
               run_id, thread_id, ordinal, provider, status, requested_at, completed_at, payload_json
             )
             VALUES (
-              ${runId}, ${threadId}, ${runOrdinal}, 'codex', 'completed', ${nowIso}, ${nowIso},
+              ${runId}, ${threadId}, ${runOrdinal}, 'opencode', 'completed', ${nowIso}, ${nowIso},
               ${JSON.stringify({ id: runId, startedAt: nowIso, completedAt: nowIso })}
             )
           `;
@@ -14820,7 +14765,7 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
               provider_thread_id, status, payload_json
             )
             VALUES (
-              ${attemptId}, ${threadId}, ${runId}, 1, ${rootNodeId}, 'codex',
+              ${attemptId}, ${threadId}, ${runId}, 1, ${rootNodeId}, 'opencode',
               'pt:bounded-multi-run', 'completed', '{}'
             )
           `;

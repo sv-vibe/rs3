@@ -404,14 +404,6 @@ function getEnvironmentThemes(): ReadonlyArray<ThemeDefinition> {
   return appAtomRegistry.get(environmentThemeDefinitionsAtom);
 }
 
-export function getStoredCustomThemeCollection(
-  collectionId: string,
-): ReadonlyArray<ThemeDefinition> {
-  return readWritableCustomThemeLibrary().themes.filter(
-    (theme) => theme.collection?.id === collectionId,
-  );
-}
-
 export function subscribeToCustomThemes(listener: () => void): () => void {
   customThemeListeners.add(listener);
   const unsubscribeEnvironment = subscribeAtomChanges(environmentThemeDefinitionsAtom, () =>
@@ -629,23 +621,8 @@ function getWritableCustomThemeLibrary(): Extract<CustomThemeLibrarySnapshot, { 
   return requireWritableCustomThemeLibrary(getCustomThemeLibrarySnapshot());
 }
 
-function readWritableCustomThemeLibrary(): Extract<
-  CustomThemeLibrarySnapshot,
-  { status: "ready" }
-> {
-  return requireWritableCustomThemeLibrary(readCustomThemeLibrarySnapshot());
-}
-
 function storedThemeHasId(storedTheme: unknown, themeId: string): boolean {
   return isRecord(storedTheme) && storedTheme.id === themeId;
-}
-
-function storedThemeHasCollectionId(storedTheme: unknown, collectionId: string): boolean {
-  return (
-    isRecord(storedTheme) &&
-    isRecord(storedTheme.collection) &&
-    storedTheme.collection.id === collectionId
-  );
 }
 
 export function installCustomTheme(theme: ThemeDefinition): ThemeDefinition {
@@ -693,67 +670,6 @@ export function updateCustomTheme(theme: ThemeDefinition): ThemeDefinition {
   }
   saveCustomThemes(nextStoredThemes, nextThemes);
   return canonicalTheme;
-}
-
-export function replaceCustomThemeCollection(
-  collectionId: string,
-  themes: ReadonlyArray<ThemeDefinition>,
-  options?: { expectedCollection?: ReadonlyArray<ThemeDefinition> },
-): ReadonlyArray<ThemeDefinition> {
-  if (themes.length === 0) throw translatableError(msg("A theme collection cannot be empty."));
-
-  const validated = themes.map((theme) => parseStoredTheme(theme));
-  if (
-    validated.some((theme) => theme === null || theme.collection?.id !== collectionId) ||
-    new Set(validated.map((theme) => theme?.id)).size !== validated.length
-  ) {
-    throw translatableError(msg("That theme collection is invalid."));
-  }
-  const replacement = validated as ThemeDefinition[];
-  const library = readWritableCustomThemeLibrary();
-  const current = library.themes;
-  const currentCollection = current.filter((theme) => theme.collection?.id === collectionId);
-  if (
-    options?.expectedCollection &&
-    JSON.stringify(currentCollection) !== JSON.stringify(options.expectedCollection)
-  ) {
-    throw translatableError(
-      msg("Your installed themes changed while this package was downloading. Try again."),
-    );
-  }
-  const occupiedIds = new Set(BUILT_IN_THEME_DEFINITIONS.map((theme) => theme.id));
-  for (const storedTheme of library.storedThemes) {
-    if (
-      !storedThemeHasCollectionId(storedTheme, collectionId) &&
-      isRecord(storedTheme) &&
-      typeof storedTheme.id === "string"
-    ) {
-      occupiedIds.add(storedTheme.id);
-    }
-  }
-  const conflictingTheme = replacement.find(
-    (theme) => RESERVED_THEME_IDS.has(theme.id) || occupiedIds.has(theme.id),
-  );
-  if (conflictingTheme) {
-    throw translatableError(
-      msg`A theme named "${{ label: conflictingTheme.label }}" is already installed.`,
-    );
-  }
-
-  const nextStoredThemes: unknown[] = [];
-  let insertedReplacement = false;
-  for (const storedTheme of library.storedThemes) {
-    if (!storedThemeHasCollectionId(storedTheme, collectionId)) {
-      nextStoredThemes.push(storedTheme);
-    } else if (!insertedReplacement) {
-      nextStoredThemes.push(...replacement);
-      insertedReplacement = true;
-    }
-  }
-  if (!insertedReplacement) nextStoredThemes.push(...replacement);
-
-  saveCustomThemes(nextStoredThemes, parseStoredThemes(nextStoredThemes));
-  return replacement;
 }
 
 export function removeCustomTheme(themeId: string): void {

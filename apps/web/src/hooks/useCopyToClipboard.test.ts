@@ -76,10 +76,10 @@ describe("resolveActiveReferenceCopyTarget", () => {
     linkedPullRequestUrl: null,
   };
   const linkedPr: ThreadPullRequestLink = {
-    host: "github.com",
+    host: "gitlab.com",
     repository: "pingdotgg/t3code",
     number: 99,
-    url: "https://github.com/pingdotgg/t3code/pull/99",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/99",
     source: "manual",
     linkedAt: "2026-01-01T00:00:00.000Z",
     snapshot: null,
@@ -110,7 +110,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
     expect(
       resolveActiveReferenceCopyTarget({
         activeSurface: {
-          id: "pull-request:github.com:pingdotgg/t3code#14",
+          id: "pull-request:gitlab.com:pingdotgg/t3code#14",
           kind: "pull-request",
           projectId: "proj-1",
           repository: "pingdotgg/t3code",
@@ -126,19 +126,19 @@ describe("resolveActiveReferenceCopyTarget", () => {
     expect(
       resolveActiveReferenceCopyTarget({
         activeSurface: {
-          id: "issue:github:owner/repo#7",
+          id: "issue:gitlab:owner/repo#7",
           kind: "issue",
           projectId: "proj-1",
-          tracker: "github",
+          tracker: "gitlab",
           scope: "owner/repo",
           key: "7",
         },
-        issueUrl: "https://github.com/owner/repo/issues/7",
+        issueUrl: "https://gitlab.com/owner/repo/-/issues/7",
         thread,
       }),
     ).toMatchObject({
       kind: "issue",
-      value: "https://github.com/owner/repo/issues/7",
+      value: "https://gitlab.com/owner/repo/-/issues/7",
       paletteTitle: "Copy issue link",
       successTitle: "Issue link copied",
     });
@@ -146,10 +146,10 @@ describe("resolveActiveReferenceCopyTarget", () => {
     expect(
       resolveActiveReferenceCopyTarget({
         activeSurface: {
-          id: "issue:github:owner/repo#7",
+          id: "issue:gitlab:owner/repo#7",
           kind: "issue",
           projectId: "proj-1",
-          tracker: "github",
+          tracker: "gitlab",
           scope: "owner/repo",
           key: "7",
         },
@@ -251,7 +251,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
       }),
     ).toMatchObject({
       kind: "thread",
-      value: "https://app.t3.codes/threads/env-1/side-1",
+      value: "t3code://threads/env-1/side-1",
       description: "Side investigation",
       successTitle: "Thread copied",
     });
@@ -271,7 +271,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
       }),
     ).toMatchObject({
       kind: "thread",
-      value: "https://app.t3.codes/threads/env-2/remote-1",
+      value: "t3code://threads/env-2/remote-1",
       description: "Remote thread",
       successTitle: "Thread copied",
     });
@@ -285,7 +285,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
       }),
     ).toMatchObject({
       kind: "thread",
-      value: "https://app.t3.codes/threads/env-1/thread-1",
+      value: "t3code://threads/env-1/thread-1",
     });
 
     expect(
@@ -296,7 +296,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
     ).toMatchObject({
       kind: "pull-request",
       value: linkedPr.url,
-      successTitle: "PR link copied",
+      successTitle: "MR link copied",
     });
   });
 });

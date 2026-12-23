@@ -36,7 +36,6 @@ const contextChipVariants = cva(
         "doc-word": "[--context-chip-accent:var(--context-chip-doc-word)]",
         "doc-spreadsheet": "[--context-chip-accent:var(--context-chip-doc-spreadsheet)]",
         "doc-slides": "[--context-chip-accent:var(--context-chip-doc-slides)]",
-        "doc-epub": "[--context-chip-accent:var(--context-chip-doc-epub)]",
       },
       shape: {
         inline: "",

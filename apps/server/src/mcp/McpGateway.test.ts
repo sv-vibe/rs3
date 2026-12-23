@@ -214,7 +214,7 @@ const mockUpstream = Effect.acquireRelease(
 
 const threadA = ThreadId.make("thread-a");
 const threadB = ThreadId.make("thread-b");
-const claude = ProviderInstanceId.make("claudeAgent");
+const claude = ProviderInstanceId.make("opencode");
 
 const scopeOf = (threadId: ThreadId, providerSessionId: string): McpThreadInvocationScope => ({
   environmentId: EnvironmentId.make("environment:gateway-test"),
@@ -310,7 +310,7 @@ const seedThreads = Effect.gen(function* () {
         threadId: threadA,
         runId: RunId.make("run-a"),
         providerInstanceId: claude,
-        driver: ProviderDriverKind.make("claudeAgent"),
+        driver: ProviderDriverKind.make("opencode"),
         occurredAt: now,
         payload: {
           id: RunId.make("run-a"),
@@ -821,7 +821,6 @@ it.effect("limits cold starts to Claude's stdio probe and fallback despite HTTP 
         {
           name: "files",
           transport: { type: "stdio", command: "files-mcp", args: [], env: [] },
-          fromClaude: false,
         },
         () => {
           starts++;
@@ -869,7 +868,6 @@ it.effect("replaces empty and partial tool lists when the server finishes loadin
         {
           name: "files",
           transport: { type: "stdio", command: "files-mcp", args: [], env: [] },
-          fromClaude: false,
         },
         (push) => {
           notify = () => push({ method: "notifications/tools/list_changed" });
@@ -934,7 +932,6 @@ it.effect("drops cancelled and disconnected calls during a shared stdio handshak
       {
         name: "files",
         transport: { type: "stdio", command: "files-mcp", args: [], env: [] },
-        fromClaude: false,
       },
       () => ({
         closed: false,
@@ -998,7 +995,6 @@ it.effect("restarts exited MCP commands but holds failed starts until reconnect"
       {
         name: "files",
         transport: { type: "stdio", command: "files-mcp", args: [], env: [] },
-        fromClaude: false,
       },
       () => {
         starts++;
@@ -1058,7 +1054,6 @@ it.effect("ends the stdio startup deadline when the handshake completes", () =>
       {
         name: "files",
         transport: { type: "stdio", command: "files-mcp", args: [], env: [] },
-        fromClaude: false,
       },
       () => ({
         closed: false,
@@ -1123,7 +1118,6 @@ it.live(
         {
           name: "files",
           transport: { type: "stdio", command: "files-mcp", args: [], env: [] },
-          fromClaude: false,
         },
         (push) => {
           starts++;

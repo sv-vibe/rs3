@@ -32,7 +32,7 @@ const layerSql = ProjectionStore.layer.pipe(
 );
 const now = DateTime.makeUnsafe("2026-09-04T12:00:00Z");
 const old = DateTime.subtract(now, { days: 10 });
-const providerInstanceId = ProviderInstanceId.make("codex");
+const providerInstanceId = ProviderInstanceId.make("opencode");
 const modelSelection = { instanceId: providerInstanceId, model: "test-model" };
 
 const createThread = Effect.fn(function* (
@@ -234,7 +234,7 @@ it.effect(
           id: ProviderThreadId.make("provider-thread:settlement"),
           appThreadId: roster,
           ownerNodeId: null,
-          driver: ProviderDriverKind.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
           providerInstanceId,
           providerSessionId: null,
           nativeThreadRef: null,
@@ -355,10 +355,10 @@ it.effect(
 );
 
 const pullRequestLink = (number: number) => ({
-  host: "github.com",
+  host: "gitlab.com",
   repository: "owner/repository",
   number,
-  url: `https://github.com/owner/repository/pull/${number}`,
+  url: `https://gitlab.com/owner/repository/-/merge_requests/${number}`,
   source: "manual" as const,
   linkedAt: DateTime.formatIso(old),
   snapshot: null,
@@ -545,7 +545,7 @@ it.effect("sql: a finished subagent waits for its active parent to hold the resu
         type: "subagent.updated",
         threadId: parent,
         nodeId: taskId,
-        driver: ProviderDriverKind.make("codex"),
+        driver: ProviderDriverKind.make("opencode"),
         providerInstanceId,
         occurredAt: now,
         payload: {
@@ -555,7 +555,7 @@ it.effect("sql: a finished subagent waits for its active parent to hold the resu
           parentNodeId: NodeId.make("node:result-parent"),
           origin: "app_owned",
           createdBy: "agent",
-          driver: ProviderDriverKind.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
           providerInstanceId,
           providerThreadId: null,
           childThreadId: child,
@@ -596,7 +596,7 @@ it.effect("sql: a native subagent that went idle after reporting back can settle
         type: "subagent.updated",
         threadId: parent,
         nodeId: taskId,
-        driver: ProviderDriverKind.make("antigravity"),
+        driver: ProviderDriverKind.make("testDriver"),
         providerInstanceId,
         occurredAt: now,
         payload: {
@@ -606,7 +606,7 @@ it.effect("sql: a native subagent that went idle after reporting back can settle
           parentNodeId: NodeId.make("node:native-idle-parent"),
           origin: "provider_native",
           createdBy: "agent",
-          driver: ProviderDriverKind.make("antigravity"),
+          driver: ProviderDriverKind.make("testDriver"),
           providerInstanceId,
           providerThreadId: null,
           childThreadId: child,

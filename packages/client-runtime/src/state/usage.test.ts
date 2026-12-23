@@ -7,7 +7,7 @@ import {
   type UsageSummaryInput,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { EnvironmentPresentation } from "../connection/presentation.ts";
@@ -18,14 +18,12 @@ const input = {
   untilDay: UsageDay.make("2026-09-05"),
   timeZone: "UTC",
 };
-const pricing = { status: "fresh" as const, source: "test", fetchedAt: null, knownModels: 1 };
 const summary: UsageSummary = {
   ...input,
   contractVersion: USAGE_CONTRACT_VERSION,
   readAt: "2026-09-05T12:00:00Z",
   buckets: [],
   sources: [],
-  pricing,
   scanDurationMs: 1,
 };
 const registries: AtomRegistry.AtomRegistry[] = [];
@@ -38,9 +36,6 @@ function harness(ids = ["a"], modelFilters: Record<string, UsageModelFilter> = {
   registries.push(registry);
   const environments = ids.map((id) => {
     const environmentId = EnvironmentId.make(id);
-    const rates = Promise.withResolvers<
-      AsyncResult.Success<typeof pricing> | AsyncResult.Failure<never, Error>
-    >();
     const scan = Promise.withResolvers<UsageSummary>();
     const scanStarted = Promise.withResolvers<void>();
     const presentation = Atom.make({
@@ -52,7 +47,7 @@ function harness(ids = ["a"], modelFilters: Record<string, UsageModelFilter> = {
         return scan.promise;
       }),
     );
-    return { environmentId, rates, scan, scanStarted, presentation, query };
+    return { environmentId, scan, scanStarted, presentation, query };
   });
   function get(environmentId: EnvironmentId) {
     const environment = environments.find((entry) => entry.environmentId === environmentId);
@@ -72,22 +67,6 @@ function harness(ids = ["a"], modelFilters: Record<string, UsageModelFilter> = {
       holdUsageSummary: (_registry, _target, run) => run(() => {}),
       usageModelFilterAtom: (environmentId: EnvironmentId) =>
         Atom.make<UsageModelFilter | undefined>(modelFilters[environmentId]),
-      refreshUsageRates: {
-        label: "test:rates",
-        requiredScopes: () => [],
-        permissionAtom: () => Atom.make(true),
-        run: (
-          _registry: AtomRegistry.AtomRegistry,
-          { environmentId }: { environmentId: EnvironmentId },
-        ) =>
-          Effect.promise(() => get(environmentId).rates.promise).pipe(
-            Effect.flatMap((result) =>
-              AsyncResult.isSuccess(result)
-                ? Effect.succeed(result.value)
-                : Effect.failCause(result.cause),
-            ),
-          ),
-      },
     },
     presentations: {
       presentationAtom: (environmentId: EnvironmentId) => get(environmentId).presentation,
@@ -97,7 +76,7 @@ function harness(ids = ["a"], modelFilters: Record<string, UsageModelFilter> = {
 }
 
 describe("manual usage refresh", () => {
-  it.each(["success"])("waits for the rescan after a pricing %s", async (result) => {
+  it("waits for the rescan", async () => {
     const {
       environments: [environment],
       refresh,
@@ -107,12 +86,6 @@ describe("manual usage refresh", () => {
     const refreshing = refresh().then(() => {
       finished = true;
     });
-    expect(finished).toBe(false);
-    entry.rates.resolve(
-      result === "success"
-        ? AsyncResult.success(pricing)
-        : AsyncResult.fail(new Error("Pricing offline")),
-    );
     await entry.scanStarted.promise;
     expect(finished).toBe(false);
     entry.scan.resolve(summary);
@@ -127,7 +100,6 @@ describe("manual usage refresh", () => {
     });
     const refreshing = refresh();
     for (const entry of environments) {
-      entry.rates.resolve(AsyncResult.success(pricing));
       entry.scan.resolve(summary);
     }
     await refreshing;

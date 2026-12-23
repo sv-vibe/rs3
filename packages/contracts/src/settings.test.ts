@@ -9,7 +9,6 @@ import {
 } from "./providerInstance.ts";
 import {
   ClientSettingsSchema,
-  ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
   requiredScopesForProjectMutation,
   resolveIdleCompaction,
@@ -35,7 +34,10 @@ const decodeStringOnlyEnvironment = Schema.decodeUnknownSync(
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
-const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
+import { CustomModelSetting } from "./model.ts";
+const decodeCustomSettings = Schema.decodeUnknownSync(
+  Schema.Struct({ customModels: Schema.Array(CustomModelSetting) }),
+);
 
 describe("storage cleanup settings", () => {
   it("keeps cleanup disabled for existing installations", () => {
@@ -75,20 +77,29 @@ describe("storage cleanup settings", () => {
   });
 });
 
-describe("ServerSettings secret providers", () => {
+it("loads saved settings after retiring account access and thread shares", () => {
+  const settings = decodeServerSettings({
+    guestSharingEnabled: true,
+    requireConnectDeviceApproval: true,
+    enablePreviewTunnel: false,
+  });
+  expect(settings).toEqual(decodeServerSettings({ enablePreviewTunnel: false }));
+});
+
+describe("ServerSettings legacy credential references", () => {
   it("stores a provider environment secret reference in a layout older builds still decode", () => {
     const providerInstances = (secret: unknown) => ({
-      codex: {
-        driver: "codex",
+      opencode: {
+        driver: "opencode",
         environment: [
           { name: "OPENAI_API_KEY", sensitive: true, value: "", secret },
           { name: "BASE_URL", value: "https://example.test" },
         ],
       },
     });
-    const secret = { provider: "personal", reference: "op://Private/OpenAI/credential" };
+    const secret = { provider: "personal", reference: "legacy/reference" };
     const environment = decodeServerSettings({ providerInstances: providerInstances(secret) })
-      .providerInstances[ProviderInstanceId.make("codex")]?.environment;
+      .providerInstances[ProviderInstanceId.make("opencode")]?.environment;
     expect(environment).toEqual([
       { name: "OPENAI_API_KEY", value: secret, sensitive: true },
       { name: "BASE_URL", value: "https://example.test", sensitive: false },
@@ -106,9 +117,9 @@ describe("ServerSettings secret providers", () => {
     ]);
 
     for (const invalid of [
-      { provider: "My Vault", reference: "op://a/b/c" },
+      { provider: "My Vault", reference: "legacy/invalid" },
       { provider: "personal", reference: " " },
-      { provider: "personal", reference: "op://Private/OpenAI\n/credential" },
+      { provider: "personal", reference: "legacy\n/reference" },
       { provider: "personal", reference: "x".repeat(1025) },
     ]) {
       expect(() =>
@@ -131,7 +142,7 @@ describe("custom model settings", () => {
   };
 
   it("accepts legacy bare slugs alongside full entries", () => {
-    const decoded = decodeClaudeSettings({
+    const decoded = decodeCustomSettings({
       customModels: ["bare-slug", { slug: "named", name: "Named", capabilities }],
     });
     expect(decoded.customModels).toEqual([
@@ -142,21 +153,6 @@ describe("custom model settings", () => {
 });
 
 describe("resolveIdleCompaction", () => {
-  it("lets a Claude instance override the global default", () => {
-    const settings = decodeServerSettings({
-      idleCompaction: "off",
-      providerInstances: {
-        claude_work: { driver: "claudeAgent", config: { idleCompaction: "onReturn" } },
-        claude_personal: { driver: "claudeAgent" },
-      },
-    });
-    expect(resolveIdleCompaction(settings, ProviderInstanceId.make("claude_work"))).toBe(
-      "onReturn",
-    );
-    expect(resolveIdleCompaction(settings, ProviderInstanceId.make("claude_personal"))).toBe("off");
-    expect(resolveIdleCompaction(settings, ProviderInstanceId.make("claudeAgent"))).toBe("off");
-  });
-
   it("keeps the legacy switch a boolean, as shipped clients decode it", () => {
     const encode = Schema.encodeSync(Schema.toCodecJson(ServerSettings));
     for (const mode of ["onReturn", "beforeCacheExpires", "off"] as const) {
@@ -184,27 +180,33 @@ describe("ClientSettings quit confirmation", () => {
 
 describe("provider enabled defaults", () => {
   it("resolves instance enabled state with explicit false winning", () => {
-    const cursor = ProviderDriverKind.make("cursor");
-    const codex = ProviderDriverKind.make("codex");
-    expect(resolveProviderInstanceEnabled({ driver: cursor, config: {} })).toBe(false);
-    expect(resolveProviderInstanceEnabled({ driver: codex, config: {} })).toBe(true);
+    const opencode = ProviderDriverKind.make("opencode");
+    expect(resolveProviderInstanceEnabled({ driver: opencode, config: {} })).toBe(true);
     expect(
       resolveProviderInstanceEnabled({ driver: ProviderDriverKind.make("ollama"), config: {} }),
     ).toBe(true);
-    expect(resolveProviderInstanceEnabled({ driver: cursor, enabled: true, config: {} })).toBe(
+    expect(resolveProviderInstanceEnabled({ driver: opencode, enabled: true, config: {} })).toBe(
       true,
     );
-    expect(resolveProviderInstanceEnabled({ driver: codex, enabled: false, config: {} })).toBe(
+    expect(resolveProviderInstanceEnabled({ driver: opencode, enabled: false, config: {} })).toBe(
       false,
     );
-    expect(resolveProviderInstanceEnabled({ driver: cursor, config: { enabled: true } })).toBe(
+    expect(resolveProviderInstanceEnabled({ driver: opencode, config: { enabled: true } })).toBe(
       true,
     );
     expect(
-      resolveProviderInstanceEnabled({ driver: cursor, enabled: true, config: { enabled: false } }),
+      resolveProviderInstanceEnabled({
+        driver: opencode,
+        enabled: true,
+        config: { enabled: false },
+      }),
     ).toBe(false);
     expect(
-      resolveProviderInstanceEnabled({ driver: codex, enabled: false, config: { enabled: true } }),
+      resolveProviderInstanceEnabled({
+        driver: opencode,
+        enabled: false,
+        config: { enabled: true },
+      }),
     ).toBe(false);
   });
 });
@@ -256,51 +258,31 @@ describe("ServerSettings project overrides across versions", () => {
 });
 
 describe("resolveReportedProviderEnabled", () => {
-  const instanceId = ProviderInstanceId.make("grok");
+  const instanceId = ProviderInstanceId.make("opencode");
   const projectId = ProjectId.make("project-a");
-  const grok = { driver: ProviderDriverKind.make("grok"), enabled: true };
+  const opencode = { driver: ProviderDriverKind.make("opencode"), enabled: true };
   const settings: ServerSettings = {
     ...DEFAULT_SERVER_SETTINGS,
-    providerInstances: { [instanceId]: grok },
+    providerInstances: { [instanceId]: opencode },
   };
   // Older servers omit `availability`.
   const live = {
     instanceId,
-    driver: "grok",
+    driver: "opencode",
     enabled: true,
     installed: true,
     auth: { status: "authenticated" },
   };
 
-  it("keeps a legacy Grok an older server still runs selectable", () => {
-    expect(resolveReportedProviderEnabled(settings, null, live)).toBe(true);
-    expect(
-      resolveReportedProviderEnabled(settings, null, { ...live, auth: { status: "unknown" } }),
-    ).toBe(true);
-    expect(
-      resolveReportedProviderEnabled(settings, null, {
-        ...live,
-        auth: { status: "unauthenticated" },
-      }),
-    ).toBe(false);
-    expect(
-      resolveReportedProviderEnabled(settings, null, {
-        ...live,
-        installed: false,
-        availability: "unavailable",
-      }),
-    ).toBe(false);
-  });
-
-  it("still honors every off switch for a live legacy Grok", () => {
+  it("still honors every off switch for an OpenCode instance", () => {
     const off = (instance: ServerSettings["providerInstances"][ProviderInstanceId]) =>
       resolveReportedProviderEnabled(
         { ...settings, providerInstances: { [instanceId]: instance } },
         null,
         live,
       );
-    expect(off({ ...grok, enabled: false })).toBe(false);
-    expect(off({ driver: grok.driver, config: { enabled: false } })).toBe(false);
+    expect(off({ ...opencode, enabled: false })).toBe(false);
+    expect(off({ driver: opencode.driver, config: { enabled: false } })).toBe(false);
     expect(
       resolveReportedProviderEnabled(
         {
@@ -318,13 +300,13 @@ describe("resolveReportedProviderEnabled", () => {
 
 describe("resolveProjectProviderInstanceEnabled", () => {
   const projectId = "project-a" as ProjectId;
-  const instanceId = ProviderInstanceId.make("codex_work");
+  const instanceId = ProviderInstanceId.make("opencode_work");
 
   it("lets a project disable an instance the machine enabled", () => {
     const settings: ServerSettings = {
       ...DEFAULT_SERVER_SETTINGS,
       providerInstances: {
-        [instanceId]: { driver: ProviderDriverKind.make("codex"), enabled: true },
+        [instanceId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
       },
       projectSettingsOverrides: {
         [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },

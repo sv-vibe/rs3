@@ -8,7 +8,6 @@ import {
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
 import { fromRunner } from "@t3tools/provider-core/server/textGenerationOperations";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import {
   AuthEnvironmentScope,
@@ -54,11 +53,10 @@ import * as DirectEndpoints from "../src/environment/DirectEndpoints.ts";
 import * as RemoteOpenTargets from "../src/environment/RemoteOpenTargets.ts";
 import * as ServerEnvironment from "../src/environment/ServerEnvironment.ts";
 import * as EnvironmentTheme from "../src/environmentTheme.ts";
-import * as HomeWidgets from "../src/homeWidgets.ts";
 import * as GitWorkflowService from "../src/git/GitWorkflowService.ts";
 import * as Keybindings from "../src/keybindings.ts";
 import * as EventLoopMonitor from "../src/observability/EventLoopMonitor.ts";
-import { CodexProviderCapabilities } from "../src/orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as CommandOutputHub from "../src/orchestration-v2/CommandOutputHub.ts";
 import * as CommandReceiptStore from "../src/orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../src/orchestration-v2/EventSink.ts";
@@ -97,14 +95,12 @@ import * as NativeTelemetryClient from "../src/resourceTelemetry/NativeTelemetry
 import * as ResourceAttribution from "../src/resourceTelemetry/ResourceAttribution.ts";
 import * as ResourceTelemetry from "../src/resourceTelemetry/ResourceTelemetry.ts";
 import * as ReviewService from "../src/review/ReviewService.ts";
-import * as SecretResolver from "../src/secrets/SecretResolver.ts";
 import * as ServerLifecycleEvents from "../src/serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "../src/serverRuntimeStartup.ts";
 import * as ServerSettings from "../src/serverSettings.ts";
 import * as SourceControlBuiltInDrivers from "../src/sourceControl/builtInDrivers.ts";
 import * as SourceControlProviderRegistry from "../src/sourceControl/SourceControlProviderRegistry.ts";
 import * as SourceControlRepositoryService from "../src/sourceControl/SourceControlRepositoryService.ts";
-import { layerTestAnalytics } from "../testkit/AnalyticsFixtures.ts";
 import * as TerminalManager from "../src/terminal/Manager.ts";
 import * as TextGeneration from "../src/textGeneration/TextGeneration.ts";
 import * as UsageLimitSources from "../src/usage/UsageLimitSources.ts";
@@ -125,8 +121,8 @@ import * as ProviderReplayHarness from "../testkit/ProviderReplayHarness.ts";
 import { FLEET_PROJECT_IDENTITY } from "./TransferBudgetV2Fixture.integration.ts";
 import type { WireTransportMode } from "./WireTransferBenchmarkReport.integration.ts";
 
-const CODEX_PROVIDER = ProviderDriverKind.make("codex");
-const CLAUDE_PROVIDER = ProviderDriverKind.make("claudeAgent");
+const OPENCODE_PROVIDER = ProviderDriverKind.make("opencode");
+const WORK_PROVIDER = ProviderDriverKind.make("opencode_work");
 
 function makeBenchmarkProviderInstance(provider: ServerProvider): ProviderInstance {
   return {
@@ -159,7 +155,7 @@ function makeBenchmarkProviderInstance(provider: ServerProvider): ProviderInstan
       instanceId: provider.instanceId,
       driver: provider.driver,
       getCapabilities: Effect.fn("wireBench.ProviderInstance.getCapabilities")(() =>
-        Effect.succeed(CodexProviderCapabilities),
+        Effect.succeed(TestProviderCapabilities),
       ),
       planSelectionTransition: Effect.fn("wireBench.ProviderInstance.planSelectionTransition")(() =>
         Effect.succeed({ type: "apply_on_next_turn" as const }),
@@ -203,7 +199,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
   const dispatchUserItemId = TurnItemId.make("bench-dispatch-user-item-1");
 
   const benchmarkInstances = input.initialProviders
-    .filter((provider) => provider.driver === CODEX_PROVIDER || provider.driver === CLAUDE_PROVIDER)
+    .filter((provider) => provider.driver === OPENCODE_PROVIDER || provider.driver === WORK_PROVIDER)
     .map(makeBenchmarkProviderInstance);
 
   const stageRoot = Layer.mergeAll(
@@ -214,7 +210,6 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
       prefix: `t3-wire-bench-cfg-${input.mode}-`,
     }),
     ManagedPolicy.layerTest(),
-    FeatureFlags.layer,
   ).pipe(Layer.provideMerge(NodeServices.layer));
 
   const stageHarness = Layer.mergeAll(
@@ -274,7 +269,6 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
       readHistory: () => Effect.succeed(input.telemetrySnapshots),
     }),
     ResourceAttribution.layer,
-    layerTestAnalytics,
     Layer.effect(
       ProviderRegistry.ProviderRegistry,
       Effect.map(ProviderRegistry.ProviderRegistry, (base) =>
@@ -353,9 +347,6 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
         current: Effect.succeed([]),
         streamChanges: Stream.make([]),
         refresh: Effect.void,
-        consumeResetCredit: Effect.fn("wireBench.UsageLimitSources.consumeResetCredit")(() =>
-          Effect.succeed({ outcome: "noCredit" as const }),
-        ),
       }),
     ),
     Layer.effect(
@@ -410,7 +401,6 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
           Deferred.await(input.lateDirectEndpointsGate).pipe(
             Effect.as([
               { kind: "lan" as const, httpBaseUrl: "http://127.0.0.1:3773/" },
-              { kind: "tailnet" as const, httpBaseUrl: "https://bench.ts.net/" },
             ]),
           ),
         ),
@@ -452,7 +442,6 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
   ).pipe(Layer.provideMerge(stageBaseServices));
 
   const stageAuthAndDrivers = Layer.mergeAll(
-    SecretResolver.layer,
     BackgroundPolicy.layer,
     LegacyV1ThreadImporter.layer,
     SourceControlBuiltInDrivers.layer,
@@ -468,7 +457,6 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
         }),
       ),
     ).pipe(Layer.provide(EnvironmentTheme.layer)),
-    HomeWidgets.layer,
     Layer.effect(
       EnvironmentAuth.EnvironmentAuth,
       Effect.map(EnvironmentAuth.EnvironmentAuth, (base) =>
@@ -665,7 +653,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
           ...base,
           dispatch: Effect.fn("wireBench.ThreadManagement.dispatch")((command) => {
             if (command.type === "message.dispatch") {
-              const providerInstanceId = ProviderInstanceId.make(CODEX_PROVIDER);
+              const providerInstanceId = ProviderInstanceId.make(OPENCODE_PROVIDER);
               const modelSelection = command.modelSelection ?? {
                 instanceId: providerInstanceId,
                 model: "gpt-5.4",
@@ -674,7 +662,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
                 threadId: command.threadId,
                 runId: dispatchRunId,
                 nodeId: dispatchNodeId,
-                driver: CODEX_PROVIDER,
+                driver: OPENCODE_PROVIDER,
                 providerInstanceId,
                 occurredAt: input.fixedTime,
               };

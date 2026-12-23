@@ -33,7 +33,7 @@ import * as AssetSigner from "./AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./WorkspacePreviewRevisions.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
-import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
@@ -47,14 +47,7 @@ import * as NativeAppIconResolver from "./NativeAppIconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
-import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
-import * as GitHubDriver from "@t3tools/source-control-github/server/driver";
-import * as TanStackSourceDriver from "@t3tools/source-control-tanstack-source/server/driver";
 import { fakeSourceControlDriverInstance } from "@t3tools/source-control-testing/fakeSourceControlDriver";
-import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as HttpClient from "effect/http/HttpClient";
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { sourceControlMediaResponse } from "./sourceControlMediaResponse.ts";
@@ -117,16 +110,15 @@ const oversizedScreenshotItem = {
   },
 };
 
-const gitHubMedia = sourceControlDefinitions.mediaUrl(
-  "https://raw.githubusercontent.com/owner/repo/main/shot.png",
+const gitLabMedia = sourceControlDefinitions.mediaUrl(
+  "https://gitlab.com/owner/repo/uploads/0123456789abcdef0123456789abcdef/shot.png",
 )!.definition;
 
-/** Only GitHub's driver, as with TanStack Source's feature flag off (the default). */
-const gitHubMediaDriver = (respond: (url: string) => Response) =>
+const gitLabMediaDriver = (respond: (url: string) => Response) =>
   Layer.succeed(
     BuiltInDrivers.SourceControlDrivers,
     BuiltInDrivers.fromInstances([
-      fakeSourceControlDriverInstance(gitHubMedia.kind, {
+      fakeSourceControlDriverInstance(gitLabMedia.kind, {
         pullRequests: null,
         fetchMedia: (request) =>
           Effect.sync(() =>
@@ -136,11 +128,11 @@ const gitHubMediaDriver = (respond: (url: string) => Response) =>
     ]),
   );
 
-const codexInstanceId = ProviderInstanceId.make("codex");
-const stubCodexAdapter = {
+const codexInstanceId = ProviderInstanceId.make("opencode");
+const stubOpenCodeAdapter = {
   instanceId: codexInstanceId,
-  driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  driver: ProviderDriverKind.make("opencode"),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("No provider process needed for asset access tests"),
 } satisfies ProviderAdapter.ProviderAdapter["Service"];
@@ -169,7 +161,7 @@ const layerOrchestrator = Layer.effectDiscard(
           id: EventId.make("event:tool-screenshot"),
           type: "turn-item.updated",
           threadId: screenshotItem.threadId,
-          driver: ProviderDriverKind.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
           providerInstanceId: codexInstanceId,
           occurredAt: screenshotItem.startedAt,
           payload: screenshotItem,
@@ -178,7 +170,7 @@ const layerOrchestrator = Layer.effectDiscard(
           id: EventId.make("event:tool-screenshot-oversized"),
           type: "turn-item.updated",
           threadId: oversizedScreenshotItem.threadId,
-          driver: ProviderDriverKind.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
           providerInstanceId: codexInstanceId,
           occurredAt: oversizedScreenshotItem.startedAt,
           payload: oversizedScreenshotItem,
@@ -190,7 +182,7 @@ const layerOrchestrator = Layer.effectDiscard(
   Layer.provideMerge(
     ProviderReplayHarness.layerWithRegistry(
       { name: "asset-access" },
-      ProviderAdapterRegistry.layerFromAdapters([stubCodexAdapter]),
+      ProviderAdapterRegistry.layerFromAdapters([stubOpenCodeAdapter]),
       { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false },
     ),
   ),
@@ -207,7 +199,7 @@ const layerNoRepositoryIdentities = Layer.succeed(
 const layerTest = Layer.mergeAll(
   TestClock.layer(),
   NodeHttpPlatform.layer,
-  gitHubMediaDriver(() => new Response(null, { status: 404 })),
+  gitLabMediaDriver(() => new Response(null, { status: 404 })),
   layerNoRepositoryIdentities,
   layerConfig,
   WorkspacePaths.layer,
@@ -307,7 +299,6 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         ["budget.ods", "application/vnd.oasis.opendocument.spreadsheet"],
         ["slides.odp", "application/vnd.oasis.opendocument.presentation"],
         ["notes.rtf", "application/rtf"],
-        ["book.epub", "application/epub+zip"],
         ["analysis.ipynb", "application/x-ipynb+json"],
         ["tone.wav", "audio/wav"],
         ["tone.webm-audio", "audio/webm"],
@@ -1303,7 +1294,6 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         "ods",
         "odp",
         "rtf",
-        "epub",
         "ipynb",
         "png",
         "bmp",
@@ -1580,7 +1570,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       headers: Readonly<Record<string, string>>;
       repository?: string;
     }> = [];
-    const url = "https://github.com/owner/repo/blob/main/docs/shot.png";
+    const url = "https://gitlab.com/owner/repo/uploads/0123456789abcdef0123456789abcdef/shot.png";
     const media = sourceControlDefinitions.mediaUrl(url)!;
     const instance = fakeSourceControlDriverInstance(media.definition.kind, {
       pullRequests: null,
@@ -1603,7 +1593,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       RepositoryIdentityResolver.RepositoryIdentityResolver.of({
         resolve: () =>
           Effect.succeed({
-            canonicalKey: "github.com/owner/repo",
+            canonicalKey: "gitlab.com/owner/repo",
             locator: { source: "git-remote", remoteName: "origin", remoteUrl: "" },
             provider: media.definition.kind,
             owner: "owner",
@@ -1689,246 +1679,6 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
         expect(encoded).not.toContain(url);
       }
     }).pipe(Effect.provide(layerTest)),
-  );
-
-  it.effect(
-    "forwards conditional validators and returns upstream 304 through the real GitHub and TanStack Source media drivers",
-    () => {
-      const seenRequests: Array<{
-        readonly url: string;
-        readonly ifNoneMatch?: string;
-        readonly ifModifiedSince?: string;
-        readonly cookie?: string;
-      }> = [];
-      let githubAttachmentCacheControl = "private, max-age=120";
-      const oid = "5a8f16132efe3eb67a8dea335571beac2745147010dabcedde78dbe708e6bccd";
-      const lfsPointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${oid}\nsize 24\n`;
-      // A GitHub user-attachment URL has no file extension, so a 304 without content-type would
-      // previously fail with 415 before returning Not Modified, and a redirect -> 304 without
-      // Location previously caused real drivers to return null -> 502.
-      const attachmentUrl =
-        "https://github.com/user-attachments/assets/1a1842fb-6383-492f-873c-57aa0033fa6c";
-      const tanStackAssetUrl = "https://source.tanstack.com/acme/app.private/assets/shots/home.png";
-      const tanStackStorageUrl = "https://storage.example.test/object?sig=1";
-
-      const layerRealDrivers = Layer.effect(
-        BuiltInDrivers.SourceControlDrivers,
-        Effect.all([GitHubDriver.driver.make, TanStackSourceDriver.driver.make]).pipe(
-          Effect.map(BuiltInDrivers.fromInstances),
-        ),
-      ).pipe(
-        Layer.provide(
-          Layer.mergeAll(
-            TestSourceControlHost.layer({
-              process: {
-                run: () =>
-                  Effect.succeed(
-                    TestSourceControlHost.processOutput("", {
-                      exitCode: ChildProcessSpawner.ExitCode(1),
-                    }),
-                  ),
-              },
-            }),
-            SourceControlRateLimit.layer,
-            FeatureFlags.layerTest(),
-            NodeServices.layer,
-            NodeCrypto.layer,
-            Layer.succeed(
-              HttpClient.HttpClient,
-              HttpClient.make((request) =>
-                Effect.sync(() => {
-                  seenRequests.push({
-                    url: request.url,
-                    ...(request.headers["if-none-match"]
-                      ? { ifNoneMatch: request.headers["if-none-match"] }
-                      : {}),
-                    ...(request.headers["if-modified-since"]
-                      ? { ifModifiedSince: request.headers["if-modified-since"] }
-                      : {}),
-                    ...(request.headers.cookie ? { cookie: request.headers.cookie } : {}),
-                  });
-                  const target = new URL(request.url);
-                  if (request.url === attachmentUrl) {
-                    return HttpClientResponse.fromWeb(
-                      request,
-                      new Response(null, {
-                        status: 302,
-                        headers: { location: "https://objects.example.com/gh-signed" },
-                      }),
-                    );
-                  }
-                  if (target.hostname === "objects.example.com") {
-                    return HttpClientResponse.fromWeb(
-                      request,
-                      new Response(null, {
-                        status: 304,
-                        headers: {
-                          etag: '"gh-v1"',
-                          "last-modified": "Mon, 01 Jan 2026 00:00:00 GMT",
-                          "cache-control": githubAttachmentCacheControl,
-                        },
-                      }),
-                    );
-                  }
-                  if (
-                    target.hostname === "raw.githubusercontent.com" &&
-                    target.pathname.endsWith("/lfs.png")
-                  ) {
-                    return HttpClientResponse.fromWeb(
-                      request,
-                      new Response(lfsPointer, {
-                        status: 200,
-                        headers: { "content-type": "text/plain; charset=utf-8" },
-                      }),
-                    );
-                  }
-                  if (target.hostname === "media.githubusercontent.com") {
-                    return HttpClientResponse.fromWeb(
-                      request,
-                      new Response(null, {
-                        status: 304,
-                        headers: {
-                          etag: '"gh-lfs-v1"',
-                          "cache-control": "private, max-age=120",
-                        },
-                      }),
-                    );
-                  }
-                  if (target.hostname === "raw.githubusercontent.com") {
-                    return HttpClientResponse.fromWeb(
-                      request,
-                      new Response(null, {
-                        status: 304,
-                        headers: {
-                          etag: '"gh-raw-v1"',
-                          "cache-control": "private, max-age=120",
-                        },
-                      }),
-                    );
-                  }
-                  if (request.url === tanStackAssetUrl) {
-                    return HttpClientResponse.fromWeb(
-                      request,
-                      new Response(null, {
-                        status: 302,
-                        headers: { location: tanStackStorageUrl },
-                      }),
-                    );
-                  }
-                  if (request.url === tanStackStorageUrl) {
-                    return HttpClientResponse.fromWeb(
-                      request,
-                      new Response(null, {
-                        status: 304,
-                        headers: {
-                          etag: '"ts-v1"',
-                          "last-modified": "Tue, 02 Jan 2026 00:00:00 GMT",
-                          "cache-control": "private, max-age=120",
-                        },
-                      }),
-                    );
-                  }
-                  return HttpClientResponse.fromWeb(request, new Response(null, { status: 404 }));
-                }),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      return Effect.gen(function* () {
-        const revalidated = yield* sourceControlMediaResponse(
-          { url: attachmentUrl, cwd: "/repo", repository: "owner/repo", expiresAt: 3_600_000 },
-          {
-            "if-none-match": '"gh-v1"',
-            "if-modified-since": "Mon, 01 Jan 2026 00:00:00 GMT",
-            cookie: "secret-cookie",
-          },
-        );
-        expect(seenRequests.slice(-2)).toEqual([
-          {
-            url: attachmentUrl,
-            ifNoneMatch: '"gh-v1"',
-            ifModifiedSince: "Mon, 01 Jan 2026 00:00:00 GMT",
-          },
-          {
-            url: "https://objects.example.com/gh-signed",
-            ifNoneMatch: '"gh-v1"',
-            ifModifiedSince: "Mon, 01 Jan 2026 00:00:00 GMT",
-          },
-        ]);
-        expect(revalidated.status).toBe(304);
-        expect(revalidated.headers["etag"]).toBe('"gh-v1"');
-        expect(revalidated.headers["last-modified"]).toBe("Mon, 01 Jan 2026 00:00:00 GMT");
-        // User-attachment URLs are immutable, so fresh 304 keeps the signed URL's lifetime.
-        expect(revalidated.headers["cache-control"]).toBe("private, max-age=3600");
-        expect(revalidated.headers["x-content-type-options"]).toBe("nosniff");
-
-        const mutableRevalidated = yield* sourceControlMediaResponse(
-          {
-            url: "https://raw.githubusercontent.com/owner/repo/main/shot.png",
-            cwd: "/repo",
-            repository: "owner/repo",
-            expiresAt: 3_600_000,
-          },
-          { "if-none-match": '"gh-raw-v1"' },
-        );
-        expect(mutableRevalidated.status).toBe(304);
-        expect(mutableRevalidated.headers["etag"]).toBe('"gh-raw-v1"');
-        expect(mutableRevalidated.headers["cache-control"]).toBe("private, max-age=120");
-
-        const lfsRevalidated = yield* sourceControlMediaResponse(
-          {
-            url: "https://raw.githubusercontent.com/owner/repo/HEAD/art/lfs.png",
-            cwd: "/repo",
-            repository: "owner/repo",
-            expiresAt: 3_600_000,
-          },
-          { "if-none-match": '"gh-lfs-v1"' },
-        );
-        expect(lfsRevalidated.status).toBe(304);
-        expect(lfsRevalidated.headers["etag"]).toBe('"gh-lfs-v1"');
-        expect(lfsRevalidated.headers["cache-control"]).toBe("private, max-age=120");
-
-        githubAttachmentCacheControl = "no-store";
-        const noStore = yield* sourceControlMediaResponse(
-          { url: attachmentUrl, cwd: "/repo", repository: "owner/repo", expiresAt: 3_600_000 },
-          { "if-none-match": '"gh-v1"' },
-        );
-        expect(noStore.status).toBe(304);
-        expect(noStore.headers["cache-control"]).toBe("private, no-store");
-
-        const tanStackRevalidated = yield* sourceControlMediaResponse(
-          {
-            url: tanStackAssetUrl,
-            cwd: "/repo",
-            repository: "acme/app.private",
-            expiresAt: 3_600_000,
-          },
-          {
-            "if-none-match": '"ts-v1"',
-            "if-modified-since": "Tue, 02 Jan 2026 00:00:00 GMT",
-            cookie: "secret-cookie",
-          },
-        );
-        expect(seenRequests.slice(-2)).toEqual([
-          {
-            url: tanStackAssetUrl,
-            ifNoneMatch: '"ts-v1"',
-            ifModifiedSince: "Tue, 02 Jan 2026 00:00:00 GMT",
-          },
-          {
-            url: tanStackStorageUrl,
-            ifNoneMatch: '"ts-v1"',
-            ifModifiedSince: "Tue, 02 Jan 2026 00:00:00 GMT",
-          },
-        ]);
-        expect(tanStackRevalidated.status).toBe(304);
-        expect(tanStackRevalidated.headers["etag"]).toBe('"ts-v1"');
-        expect(tanStackRevalidated.headers["last-modified"]).toBe("Tue, 02 Jan 2026 00:00:00 GMT");
-        expect(tanStackRevalidated.headers["cache-control"]).toBe("private, max-age=120");
-      }).pipe(Effect.provide(Layer.mergeAll(layerTest, layerRealDrivers)));
-    },
   );
 
   it.effect(

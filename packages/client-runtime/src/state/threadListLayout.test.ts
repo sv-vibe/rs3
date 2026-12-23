@@ -25,7 +25,7 @@ import {
 const NOW = "2026-06-02T00:00:00.000Z";
 const [pinned, active, working, settledOpen, settledOther] = previewThreads({
   environmentId: EnvironmentId.make("environment-1"),
-  providerInstanceId: ProviderInstanceId.make("codex"),
+  providerInstanceId: ProviderInstanceId.make("opencode"),
   now: Date.parse(NOW),
   random: null,
 }).map((sample) => ({ ...sample.thread, pinnedAt: null, settledOverride: null }));
@@ -336,17 +336,6 @@ it("runs a group heading's Pin and Snooze on the group's current threads", () =>
       now: NOW,
     }),
   ).toMatchObject({ kind: "cannot-snooze", thread: { id: active!.id } });
-  expect(
-    resolveThreadGroupHeadingAction({
-      heading: activeHeading,
-      action: "snooze",
-      threads: [unpinned[0]!, { ...unpinned[1]!, pendingGuestMessageCount: 1 }],
-      now: NOW,
-    }),
-  ).toMatchObject({
-    kind: "cannot-snooze",
-    reason: "A guest sent this thread a message. Review it before snoozing the thread.",
-  });
 });
 
 describe("buildThreadListRowItems time labels", () => {

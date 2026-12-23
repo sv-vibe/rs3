@@ -48,10 +48,8 @@ import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
-  codexViewedIdlePolicy,
-  CodexProviderCapabilities,
-} from "./Adapters/CodexAdapterSupport.ts";
-import { normalizeCodexThreadLoadModelSelection } from "./Adapters/CodexAdapter.ts";
+  TestProviderCapabilities,
+} from "@t3tools/provider-testing/capabilities";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
@@ -268,11 +266,11 @@ const layerGatedToolCallSweepProjectionStore = (sweeps: ToolCallSweepGate) =>
     }),
   ).pipe(Layer.provide(layerTestStores));
 
-const CodexCapabilities: OrchestrationV2ProviderCapabilities = CodexProviderCapabilities;
+const OpenCodeCapabilities: OrchestrationV2ProviderCapabilities = TestProviderCapabilities;
 const ExclusiveCapabilities: OrchestrationV2ProviderCapabilities = {
-  ...CodexCapabilities,
+  ...OpenCodeCapabilities,
   sessions: {
-    ...CodexCapabilities.sessions,
+    ...OpenCodeCapabilities.sessions,
     supportsMultipleProviderThreadsPerSession: false,
   },
 };
@@ -299,10 +297,10 @@ const emptyState: TestProviderRuntimeState = {
 };
 
 const modelSelection = {
-  instanceId: ProviderInstanceId.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
   model: "gpt-5.4",
 } satisfies ModelSelection;
-const CODEX_DRIVER = ProviderDriverKind.make("codex");
+const OPENCODE_DRIVER = ProviderDriverKind.make("opencode");
 
 const runtimePolicy = {
   runtimeMode: "full-access",
@@ -318,12 +316,12 @@ function makeProviderSession(input: {
 }): OrchestrationV2ProviderSession {
   return {
     id: input.providerSessionId,
-    driver: CODEX_DRIVER,
+    driver: OPENCODE_DRIVER,
     providerInstanceId: modelSelection.instanceId,
     status: "ready",
     cwd: input.cwd,
     model: "gpt-5.4",
-    capabilities: input.capabilities ?? CodexCapabilities,
+    capabilities: input.capabilities ?? OpenCodeCapabilities,
     createdAt: input.now,
     updatedAt: input.now,
     lastError: null,
@@ -345,7 +343,7 @@ function makeThreadCreatedEvent(input: {
         fixtureName: "provider-session-manager",
       }));
     const providerThreadId = input.idAllocator.derive.providerThread({
-      driver: CODEX_DRIVER,
+      driver: OPENCODE_DRIVER,
       nativeThreadId: "native-thread",
     });
     const thread: OrchestrationV2AppThread = {
@@ -399,16 +397,16 @@ function makeProviderThread(input: {
   const nativeThreadId = input.nativeThreadId ?? "native-thread";
   return {
     id: input.idAllocator.derive.providerThread({
-      driver: CODEX_DRIVER,
+      driver: OPENCODE_DRIVER,
       nativeThreadId,
     }),
-    driver: CODEX_DRIVER,
+    driver: OPENCODE_DRIVER,
     providerInstanceId: modelSelection.instanceId,
     providerSessionId: input.providerSessionId,
     appThreadId: input.threadId,
     ownerNodeId: null,
     nativeThreadRef: {
-      driver: CODEX_DRIVER,
+      driver: OPENCODE_DRIVER,
       nativeId: nativeThreadId,
       strength: "strong",
     },
@@ -426,7 +424,7 @@ function makeProviderThread(input: {
 function unimplemented(detail: string) {
   return Effect.fail(
     new ProviderAdapter.ProviderAdapterProtocolError({
-      driver: CODEX_DRIVER,
+      driver: OPENCODE_DRIVER,
       detail,
     }),
   );
@@ -454,7 +452,6 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
     readonly runtimeIdleTimeoutMs?: number;
     readonly hangSessionScopeClose?: boolean;
     readonly startTurn?: Effect.Effect<void, ProviderAdapter.ProviderAdapterProtocolError>;
-    readonly feedbackModes?: Array<string | undefined>;
     readonly prepareCompaction?: ProviderAdapter.ProviderAdapterSessionRuntime["prepareCompaction"];
     readonly interruptTurn?: Effect.Effect<void>;
     readonly beforeUnload?: Effect.Effect<void>;
@@ -495,11 +492,11 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
     ),
   );
   return ProviderAdapter.ProviderAdapter.of({
-    instanceId: ProviderInstanceId.make("codex"),
-    driver: CODEX_DRIVER,
-    viewedIdlePolicy: codexViewedIdlePolicy,
+    instanceId: ProviderInstanceId.make("opencode"),
+    driver: OPENCODE_DRIVER,
+    viewedIdlePolicy: () => ({timeoutMs: 480000, invalidated: Effect.never}),
     requiresInstallationWhileRunning: true,
-    getCapabilities: () => Effect.succeed(options.capabilities ?? CodexCapabilities),
+    getCapabilities: () => Effect.succeed(options.capabilities ?? OpenCodeCapabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: (input) =>
       Effect.gen(function* () {
@@ -548,8 +545,8 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
 
         const archivedNativeThreadIds = new Set<string | null | undefined>();
         return {
-          instanceId: ProviderInstanceId.make("codex"),
-          driver: CODEX_DRIVER,
+          instanceId: ProviderInstanceId.make("opencode"),
+          driver: OPENCODE_DRIVER,
           providerSessionId: input.providerSessionId,
           ...(options.normalizeThreadLoadModelSelection === undefined
             ? {}
@@ -560,7 +557,7 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
           events: options.failEventStream
             ? Stream.fail(
                 new ProviderAdapter.ProviderAdapterEventStreamError({
-                  driver: CODEX_DRIVER,
+                  driver: OPENCODE_DRIVER,
                   providerSessionId: input.providerSessionId,
                   cause: "process exited",
                 }),
@@ -609,18 +606,9 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
               ),
               Effect.as(threadInput.providerThread),
             ),
-          startTurn: (input) =>
-            Effect.sync(() => options.feedbackModes?.push(input.agentFeedback)).pipe(
-              Effect.andThen(options.startTurn ?? Effect.void),
-            ),
-          resumeTurn: (input) =>
-            Effect.sync(() => options.feedbackModes?.push(input.agentFeedback)).pipe(
-              Effect.andThen(options.startTurn ?? Effect.void),
-            ),
-          compactThread: (input) =>
-            Effect.sync(() => options.feedbackModes?.push(input.agentFeedback)).pipe(
-              Effect.andThen(options.startTurn ?? Effect.void),
-            ),
+          startTurn: () => options.startTurn ?? Effect.void,
+          resumeTurn: () => options.startTurn ?? Effect.void,
+          compactThread: () => options.startTurn ?? Effect.void,
           ...(options.prepareCompaction === undefined
             ? {}
             : {
@@ -668,7 +656,7 @@ const makeProviderAdapter = Effect.fnUntraced(function* (
           respondToRuntimeRequest: () => Effect.void,
           readThreadSnapshot: () => unimplemented("readThreadSnapshot unused in test"),
           rollbackThread: () => unimplemented("rollbackThread unused in test"),
-          // Like Codex, forking an archived source unarchives it.
+          // Like OpenCode, forking an archived source unarchives it.
           forkThread: ({ sourceProviderThread, targetThreadId }) =>
             Effect.sync(() => {
               archivedNativeThreadIds.delete(sourceProviderThread.nativeThreadRef?.nativeId);
@@ -715,7 +703,6 @@ function layerTest(input: {
   readonly runtimeIdleTimeoutMs?: number;
   readonly hangSessionScopeClose?: boolean;
   readonly startTurn?: Effect.Effect<void, ProviderAdapter.ProviderAdapterProtocolError>;
-  readonly feedbackModes?: Array<string | undefined>;
   readonly prepareCompaction?: ProviderAdapter.ProviderAdapterSessionRuntime["prepareCompaction"];
   readonly interruptTurn?: Effect.Effect<void>;
   readonly beforeUnload?: Effect.Effect<void>;
@@ -788,7 +775,6 @@ function layerTest(input: {
         ? {}
         : { hangSessionScopeClose: input.hangSessionScopeClose }),
       ...(input.startTurn === undefined ? {} : { startTurn: input.startTurn }),
-      ...(input.feedbackModes === undefined ? {} : { feedbackModes: input.feedbackModes }),
       ...(input.prepareCompaction === undefined
         ? {}
         : { prepareCompaction: input.prepareCompaction }),
@@ -1033,7 +1019,7 @@ it.effect("otherWorkingThreads reads only the unfinished runs of threads sharing
             type: "run.created",
             threadId: working,
             runId,
-            driver: CODEX_DRIVER,
+            driver: OPENCODE_DRIVER,
             occurredAt: now,
             payload: makeRun(working, runId, now, { status: "running" }),
           },
@@ -1042,7 +1028,7 @@ it.effect("otherWorkingThreads reads only the unfinished runs of threads sharing
       // Reading this finished run fails, and an unreadable thread counts as working.
       yield* sql`INSERT INTO orchestration_v2_projection_runs
         (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
-        VALUES ('obsolete-run', ${finished}, 1, 'codex', 'completed',
+        VALUES ('obsolete-run', ${finished}, 1, 'opencode', 'completed',
           '2026-01-01T00:00:00.000Z', '{"obsolete":true}')`;
       assert.deepEqual(
         yield* manager.otherWorkingThreads({ providerSessionId, threadId: stopped }),
@@ -1096,7 +1082,7 @@ it.effect("ProviderSessionManagerV2 closes every live session for a provider ins
       assert.isTrue(Option.isNone(yield* manager.get(firstProviderSessionId)));
       assert.isTrue(Option.isNone(yield* manager.get(secondProviderSessionId)));
       assert.equal((yield* Ref.get(state)).closeCount, 2);
-      // Like Codex and Claude, the fake adapter never ends its event queue; release must still stop the pump.
+      // Like OpenCode and Claude, the fake adapter never ends its event queue; release must still stop the pump.
       const ended = [yield* Queue.take(eventStreamsEnded), yield* Queue.take(eventStreamsEnded)];
       assert.sameMembers(ended, [firstProviderSessionId, secondProviderSessionId]);
     });
@@ -1780,8 +1766,8 @@ it.effect.each([
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
       const capabilities = {
-        ...CodexCapabilities,
-        turns: { ...CodexCapabilities.turns, supportsNativeResume },
+        ...OpenCodeCapabilities,
+        turns: { ...OpenCodeCapabilities.turns, supportsNativeResume },
       };
       yield* Effect.gen(function* () {
         const eventSink = yield* EventSink.EventSinkV2;
@@ -1988,7 +1974,7 @@ it.effect("ProviderSessionManagerV2 interrupts event subscriptions on server shu
       assert.isDefined(adapterQueue);
       yield* Queue.offer(adapterQueue!, {
         type: "provider_session.updated",
-        driver: CODEX_DRIVER,
+        driver: OPENCODE_DRIVER,
         providerSession: runtime.providerSession,
       });
       assert.isTrue(Option.isSome(yield* activeSubscription.events.pipe(Stream.runHead)));
@@ -2031,16 +2017,16 @@ it.effect("ProviderSessionManagerV2 drains subscribers when the provider stops",
       const adapterQueue = (yield* Ref.get(state)).eventQueues.get(String(providerSessionId));
       assert.isDefined(adapterQueue);
       const providerThreadId = idAllocator.derive.providerThread({
-        driver: CODEX_DRIVER,
+        driver: OPENCODE_DRIVER,
         nativeThreadId: "provider-stop-thread",
       });
       const providerTurnId = idAllocator.derive.providerTurn({
-        driver: CODEX_DRIVER,
+        driver: OPENCODE_DRIVER,
         nativeTurnId: "provider-stop-turn",
       });
       yield* Queue.offer(adapterQueue!, {
         type: "turn.terminal",
-        driver: CODEX_DRIVER,
+        driver: OPENCODE_DRIVER,
         providerThreadId,
         providerTurnId,
         runOrdinal: 1,
@@ -2050,7 +2036,7 @@ it.effect("ProviderSessionManagerV2 drains subscribers when the provider stops",
       });
       yield* Queue.offer(adapterQueue!, {
         type: "provider_session.updated",
-        driver: CODEX_DRIVER,
+        driver: OPENCODE_DRIVER,
         providerSession: {
           ...runtime.providerSession,
           status: "stopped",
@@ -2102,7 +2088,7 @@ it.effect(
               id: yield* idAllocator.allocate.event({ threadId }),
               type: "provider-thread.updated",
               threadId,
-              driver: CODEX_DRIVER,
+              driver: OPENCODE_DRIVER,
               occurredAt: now,
               payload: makeProviderThread({ idAllocator, threadId, providerSessionId, now }),
             },
@@ -2125,7 +2111,7 @@ it.effect(
         assert.isDefined(adapterQueue);
         yield* Queue.offer(adapterQueue!, {
           type: "provider_session.updated",
-          driver: CODEX_DRIVER,
+          driver: OPENCODE_DRIVER,
           providerSession: { ...runtime.providerSession, status: "stopped", updatedAt: now },
         });
         yield* Queue.end(adapterQueue!);
@@ -2202,7 +2188,7 @@ it.effect(
               threadId,
               runId,
               nodeId,
-              driver: CODEX_DRIVER,
+              driver: OPENCODE_DRIVER,
               occurredAt: now,
               payload: makeRun(threadId, runId, now, { status: "completed" }),
             },
@@ -2220,7 +2206,7 @@ it.effect(
                 parentNodeId: nodeId,
                 origin: "app_owned",
                 createdBy: "agent",
-                driver: CODEX_DRIVER,
+                driver: OPENCODE_DRIVER,
                 providerInstanceId: modelSelection.instanceId,
                 providerThreadId: null,
                 childThreadId: null,
@@ -2300,8 +2286,7 @@ it.effect("ProviderSessionManagerV2 terminal detach revokes the thread's MCP cre
 it.effect.each([
   { name: "default load key", normalizeThreadLoadModelSelection: undefined },
   {
-    name: "Codex load key",
-    normalizeThreadLoadModelSelection: normalizeCodexThreadLoadModelSelection,
+    name: "OpenCode load key",
   },
 ])(
   "ProviderSessionManagerV2 opens one shared runtime, broadcasts events, and detaches threads independently ($name)",
@@ -2355,7 +2340,7 @@ it.effect.each([
               id: yield* idAllocator.allocate.event({ threadId: firstThreadId }),
               type: "provider-thread.updated",
               threadId: firstThreadId,
-              driver: CODEX_DRIVER,
+              driver: OPENCODE_DRIVER,
               occurredAt: now,
               payload: firstProviderThread,
             },
@@ -2364,11 +2349,11 @@ it.effect.each([
               type: "provider-turn.updated",
               threadId: firstThreadId,
               runId: firstRunId,
-              driver: CODEX_DRIVER,
+              driver: OPENCODE_DRIVER,
               occurredAt: now,
               payload: {
                 id: idAllocator.derive.providerTurn({
-                  driver: CODEX_DRIVER,
+                  driver: OPENCODE_DRIVER,
                   nativeTurnId: "native-turn-shared-runtime-a",
                 }),
                 providerThreadId: firstProviderThread.id,
@@ -2458,10 +2443,10 @@ it.effect.each([
           );
           yield* Queue.offer(turnEvents!, {
             type: "turn.terminal",
-            driver: CODEX_DRIVER,
+            driver: OPENCODE_DRIVER,
             providerThreadId: secondProviderThread.id,
             providerTurnId: idAllocator.derive.providerTurn({
-              driver: CODEX_DRIVER,
+              driver: OPENCODE_DRIVER,
               nativeTurnId: `native-effort-turn-${ordinal}`,
             }),
             runOrdinal: ordinal,
@@ -2499,7 +2484,7 @@ it.effect.each([
         assert.isDefined(queue);
         yield* Queue.offer(queue!, {
           type: "provider_session.updated",
-          driver: CODEX_DRIVER,
+          driver: OPENCODE_DRIVER,
           providerSession: firstRuntime.providerSession,
         });
         const received = yield* Effect.all([
@@ -2652,7 +2637,7 @@ it.effect(
 
 it.effect.each([
   { kind: "exclusive", capabilities: ExclusiveCapabilities, reopen: true },
-  { kind: "shared", capabilities: CodexCapabilities, reopen: false },
+  { kind: "shared", capabilities: OpenCodeCapabilities, reopen: false },
 ])("handles a workspace change for $kind sessions", ({ capabilities, reopen }) =>
   Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -2675,7 +2660,7 @@ it.effect.each([
       const original = yield* manager.open(input);
       const moved = { ...input, runtimePolicy: { ...runtimePolicy, cwd } };
       const error = yield* manager
-        .open({ ...moved, expectedDriver: ProviderDriverKind.make("antigravity") })
+        .open({ ...moved, expectedDriver: ProviderDriverKind.make("testDriver") })
         .pipe(Effect.flip);
       assert.equal(error._tag, "ProviderSessionOpenError");
       assert.strictEqual(yield* manager.open(input), original);
@@ -2867,7 +2852,7 @@ it.effect("ProviderSessionManagerV2 refreshes a pinned idle session on command_o
         threadId,
       });
       const itemId = idAllocator.derive.turnItemFromProviderItem({
-        driver: CODEX_DRIVER,
+        driver: OPENCODE_DRIVER,
         nativeItemId: "sh_long",
       });
       yield* eventSink.write({
@@ -2878,7 +2863,7 @@ it.effect("ProviderSessionManagerV2 refreshes a pinned idle session on command_o
       const emitDelta = (chunk: string) =>
         Queue.offer(events, {
           type: "command_output.delta",
-          driver: CODEX_DRIVER,
+          driver: OPENCODE_DRIVER,
           threadId,
           itemId,
           chunk,
@@ -2985,7 +2970,7 @@ it.effect(
                 parentNodeId: idAllocator.derive.rootNode({ runId: parentRunId }),
                 origin: "app_owned",
                 createdBy: "agent",
-                driver: CODEX_DRIVER,
+                driver: OPENCODE_DRIVER,
                 providerInstanceId: modelSelection.instanceId,
                 providerThreadId: childProviderThread.id,
                 childThreadId,
@@ -3018,7 +3003,7 @@ it.effect(
           ).length;
         });
         assert.equal(yield* archivesOfChild, 1);
-        // Codex already moved the rollout to archived_sessions; a second
+        // OpenCode already moved the rollout to archived_sessions; a second
         // thread/archive fails with "no rollout found for thread id".
         assert.equal(yield* archivesOfChild, 0);
 
@@ -3182,65 +3167,4 @@ it.effect(
         );
       }).pipe(Effect.provide(layerTest({ state })), Effect.scoped);
     }),
-);
-
-it.effect("ProviderSessionManagerV2 sends the feedback mode with every turn it submits", () =>
-  Effect.gen(function* () {
-    const state = yield* Ref.make(emptyState);
-    const feedbackModes: Array<string | undefined> = [];
-    yield* Effect.gen(function* () {
-      const eventSink = yield* EventSink.EventSinkV2;
-      const idAllocator = yield* IdAllocator.IdAllocatorV2;
-      const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-      const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
-      const now = yield* DateTime.now;
-      const threadId = ThreadId.make("thread-provider-session-manager-feedback-mode");
-      const providerSessionId = idAllocator.derive.providerSession({
-        providerInstanceId: modelSelection.instanceId,
-      });
-      yield* eventSink.write({
-        events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
-      });
-      const runtime = yield* manager.open({
-        threadId,
-        providerSessionId,
-        modelSelection,
-        runtimePolicy,
-      });
-      const runId = idAllocator.derive.run({ threadId, ordinal: 1 });
-      const messageId = yield* idAllocator.allocate.message({ threadId, ordinal: 1 });
-      const turn = {
-        appThread: (yield* projectionStore.getThreadProjection(threadId)).thread,
-        threadId,
-        runId,
-        runOrdinal: 1,
-        providerTurnOrdinal: 1,
-        attemptId: idAllocator.derive.runAttempt({ runId, attemptOrdinal: 1 }),
-        rootNodeId: idAllocator.derive.rootNode({ runId }),
-        providerThread: makeProviderThread({ idAllocator, threadId, providerSessionId, now }),
-        modelSelection,
-        runtimePolicy,
-      };
-      const message = {
-        createdBy: "user",
-        creationSource: "web",
-        messageId,
-        text: "start",
-        attachments: [],
-      } as const;
-      yield* runtime.startTurn({ ...turn, message });
-      yield* runtime.resumeTurn!({ ...turn, messageId });
-      yield* runtime.compactThread!({ ...turn, message });
-      assert.deepEqual(feedbackModes, ["auto", "auto", "auto"]);
-    }).pipe(
-      Effect.provide(
-        layerTest({
-          state,
-          feedbackModes,
-          serverSettingsLayer: ServerSettings.layerTest({ agentFeedback: { mode: "auto" } }),
-        }),
-      ),
-      Effect.scoped,
-    );
-  }),
 );

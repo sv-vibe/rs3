@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { ProviderInstanceId, type ModelCapabilities } from "@t3tools/contracts";
 
 import {
-  applyClaudePromptEffortPrefix,
+  applyPromptEffortPrefix,
   buildExplicitProviderOptionSelectionsFromDescriptors,
   createModelCapabilities,
   createModelSelection,
@@ -121,42 +121,42 @@ describe("descriptor helpers", () => {
   });
 });
 
-describe("applyClaudePromptEffortPrefix", () => {
+describe("applyPromptEffortPrefix", () => {
   it("keeps slash commands intact when ultrathink is selected", () => {
-    expect(applyClaudePromptEffortPrefix("/compact", "ultrathink")).toBe("/compact");
-    expect(applyClaudePromptEffortPrefix(" /compact keep recent errors ", "ultrathink")).toBe(
+    expect(applyPromptEffortPrefix("/compact", "ultrathink")).toBe("/compact");
+    expect(applyPromptEffortPrefix(" /compact keep recent errors ", "ultrathink")).toBe(
       "/compact keep recent errors",
     );
-    expect(applyClaudePromptEffortPrefix(" /review src/model.ts ", "ultrathink")).toBe(
+    expect(applyPromptEffortPrefix(" /review src/model.ts ", "ultrathink")).toBe(
       "/review src/model.ts",
     );
-    expect(applyClaudePromptEffortPrefix("/security-review", "ultrathink")).toBe(
+    expect(applyPromptEffortPrefix("/security-review", "ultrathink")).toBe(
       "/security-review",
     );
-    expect(applyClaudePromptEffortPrefix("/plugin:skill run", "ultrathink")).toBe(
+    expect(applyPromptEffortPrefix("/plugin:skill run", "ultrathink")).toBe(
       "/plugin:skill run",
     );
-    expect(applyClaudePromptEffortPrefix("/deploy.prod to staging", "ultrathink")).toBe(
+    expect(applyPromptEffortPrefix("/deploy.prod to staging", "ultrathink")).toBe(
       "/deploy.prod to staging",
     );
   });
 
   it("keeps the first line's indentation when more lines follow", () => {
     const fragment = '    if ready:\n        print("go")';
-    expect(applyClaudePromptEffortPrefix(`\n${fragment}\n\n`, null)).toBe(fragment);
-    expect(applyClaudePromptEffortPrefix(fragment, "ultrathink")).toBe(`Ultrathink:\n${fragment}`);
-    expect(applyClaudePromptEffortPrefix("  /compact\n  keep errors", "ultrathink")).toBe(
+    expect(applyPromptEffortPrefix(`\n${fragment}\n\n`, null)).toBe(fragment);
+    expect(applyPromptEffortPrefix(fragment, "ultrathink")).toBe(`Ultrathink:\n${fragment}`);
+    expect(applyPromptEffortPrefix("  /compact\n  keep errors", "ultrathink")).toBe(
       "/compact\n  keep errors",
     );
-    expect(applyClaudePromptEffortPrefix("\r\n  a:\r\n    b\r\n", null)).toBe("  a:\r\n    b");
-    expect(applyClaudePromptEffortPrefix("  one line  ", null)).toBe("one line");
+    expect(applyPromptEffortPrefix("\r\n  a:\r\n    b\r\n", null)).toBe("  a:\r\n    b");
+    expect(applyPromptEffortPrefix("  one line  ", null)).toBe("one line");
   });
 
   it("still adds the ultrathink prefix to ordinary prompts", () => {
-    expect(applyClaudePromptEffortPrefix("Investigate this failure", "ultrathink")).toBe(
+    expect(applyPromptEffortPrefix("Investigate this failure", "ultrathink")).toBe(
       "Ultrathink:\nInvestigate this failure",
     );
-    expect(applyClaudePromptEffortPrefix("/home/theo/app.ts crashed on load", "ultrathink")).toBe(
+    expect(applyPromptEffortPrefix("/home/theo/app.ts crashed on load", "ultrathink")).toBe(
       "Ultrathink:\n/home/theo/app.ts crashed on load",
     );
   });

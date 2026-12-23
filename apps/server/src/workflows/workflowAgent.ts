@@ -46,11 +46,10 @@ export interface AgentOptions<A, I> extends AgentLaunch {
   readonly returns?: Schema.Codec<A, I>;
   readonly model?: AgentModel;
   readonly project?: string;
-  readonly environment?: string;
   readonly thread?: AgentThread;
   /**
    * The issue this job is about. Its thread shows the issue, and the issue's page lists the
-   * thread. Only for a thread on this server, not one in a linked `environment`.
+   * thread.
    */
   readonly issue?: IssueAddress;
   /** How long the agent has. Past it the thread is stopped and the step has failed. */
@@ -253,7 +252,9 @@ const attempt = Effect.fn("workflow.agent")(function* <A, I>(
         outputSchema,
         model: options.model,
         project: options.project,
-        environment: thread === undefined ? options.environment : thread.environment,
+        environment: thread === undefined
+          ? ("environment" in options && typeof options.environment === "string" ? options.environment : undefined)
+          : thread.environment,
         thread: thread?.threadId,
         issue: options.issue,
       })

@@ -22,8 +22,8 @@ import {
 } from "./providerSkills.ts";
 
 const provider = {
-  instanceId: ProviderInstanceId.make("codex"),
-  driver: ProviderDriverKind.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
+  driver: ProviderDriverKind.make("opencode"),
   enabled: true,
   installed: true,
   version: "1.0.0",
@@ -72,7 +72,7 @@ describe("getProviderSkillsForSlashMenu", () => {
     const skills = [
       {
         name: "babysit-pr",
-        path: "/Users/matt/.codex/skills/babysit-pr/SKILL.md",
+        path: "/Users/matt/.opencode/skills/babysit-pr/SKILL.md",
         enabled: false,
       },
       enabledSkill,

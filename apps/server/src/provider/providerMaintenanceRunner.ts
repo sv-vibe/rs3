@@ -238,7 +238,7 @@ const runProviderMaintenanceCommandWithSpawner = Effect.fn("ProviderMaintenanceR
     );
 
     // No timeout: killing an installer mid-install leaves the provider half-replaced (npm has moved
-    // the old package and its shims aside; `claude update` leaves a truncated binary), and an
+    // the old package and its shims aside), and an
     // installer still running must keep the update's locks until it exits.
     return yield* collectCommandResult().pipe(Effect.scoped);
   },
@@ -316,8 +316,7 @@ function commandOutput(result: ProviderMaintenanceCommandResult): string | null 
 const NPM_ERROR_DETAIL =
   /^npm (?:error|ERR!)(?: (?:code|syscall|path|dest|errno|file) | A complete log of this run|$)/;
 
-// Updaters report on stderr, but may follow their error with hints (`claude update`
-// ends with "Try running claude doctor"), so prefer the last line naming an error.
+// Updaters may follow their error with hints, so prefer the last line naming an error.
 // npm instead opens with `code E…` and its syscall/path details, then the error, then
 // hints and "npm error A complete log of this run can be found in …".
 function failureReason(result: ProviderMaintenanceCommandResult): string | null {

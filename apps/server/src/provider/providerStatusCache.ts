@@ -28,13 +28,7 @@ const mergeProviderModels = (
 };
 
 const BUILT_IN_DRIVER_ORDER: ReadonlyArray<string> = [
-  "codex",
-  "claudeAgent",
-  "cursor",
   "opencode",
-  "antigravity",
-  "fx",
-  "kiro",
 ];
 
 const driverRank = (driver: string): number => {
@@ -93,8 +87,7 @@ export const hydrateCachedProvider = (input: {
     checkedAt: input.cachedProvider.checkedAt,
     slashCommands: input.cachedProvider.slashCommands,
     skills: input.cachedProvider.skills,
-    // Not from a probe of this run. An older build can have saved it without an endpoint marker,
-    // so analytics does not trust its model names. The first probe replaces it.
+    // Not from a probe of this run. The first probe replaces it.
     modelsIncomplete: true,
   };
 

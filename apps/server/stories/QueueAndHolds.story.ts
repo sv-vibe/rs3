@@ -3,9 +3,9 @@ import { ProviderInstanceId, ScheduledTaskId } from "@t3tools/contracts";
 
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 
-const codexModel = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" };
+const codexModel = { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.4" };
 const altModel = { instanceId: ProviderInstanceId.make("codex_alt"), model: "gpt-5.5" };
-const claudeModel = { instanceId: ProviderInstanceId.make("claude"), model: "claude-sonnet-4-6" };
+const claudeModel = { instanceId: ProviderInstanceId.make("alternate"), model: "claude-sonnet-4-6" };
 
 describe("Spec: Queue and Holds", () => {
   it.effect.each(["provider_error", "usage_limit"] as const)(
@@ -75,8 +75,8 @@ describe("Spec: Queue and Holds", () => {
         name: `queue-limit-switch-${release}`,
         defaultModel: codexModel,
         providers: {
-          codex: { driver: "codex" },
-          codex_alt: { driver: "codex" },
+          opencode: { driver: "opencode" },
+          codex_alt: { driver: "opencode" },
         },
       });
       const t1 = Thread.ref(`limit-switch-${release}`);
@@ -84,7 +84,7 @@ describe("Spec: Queue and Holds", () => {
         Story.when(Thread.create(t1, { modelSelection: codexModel })),
         Story.when(Thread.send(t1, "limited")),
         Story.turnStarts(t1, "limited"),
-        Story.when(Thread.queue(t1, "queued-codex", { modelSelection: codexModel })),
+        Story.when(Thread.queue(t1, "queued-opencode", { modelSelection: codexModel })),
         Story.emit(
           Provider.turnFailed(t1, {
             message: "Usage limit reached",
@@ -94,10 +94,10 @@ describe("Spec: Queue and Holds", () => {
           }),
         ),
 
-        // A turn on another provider unloads codex and completes while codex remains limited.
+        // A turn on another provider unloads opencode and completes while opencode remains limited.
         Story.when(Thread.send(t1, "alt-turn", { modelSelection: altModel })),
-        Story.call(story.providers.codex.unloadThread, { threadId: t1 }),
-        Story.succeed(story.providers.codex.unloadThread),
+        Story.call(story.providers.opencode.unloadThread, { threadId: t1 }),
+        Story.succeed(story.providers.opencode.unloadThread),
         Story.call(story.providers.codex_alt.startTurn, { threadId: t1, text: /alt-turn/ }),
         Story.succeed(story.providers.codex_alt.startTurn),
         Story.emit(Provider.turnRunning(t1)),
@@ -112,8 +112,8 @@ describe("Spec: Queue and Holds", () => {
               Story.call(story.providers.codex_alt.unloadThread, { threadId: t1 }),
               Story.succeed(story.providers.codex_alt.unloadThread),
             ]),
-        Story.call(story.providers.codex.startTurn, { threadId: t1, text: /queued-codex/ }),
-        Story.succeed(story.providers.codex.startTurn),
+        Story.call(story.providers.opencode.startTurn, { threadId: t1, text: /queued-opencode/ }),
+        Story.succeed(story.providers.opencode.startTurn),
         Story.emit(Provider.turnRunning(t1)),
         Story.emit(Provider.turnCompleted(t1)),
         Story.runs(t1, ["failed", "completed", "completed"]),
@@ -129,8 +129,8 @@ describe("Spec: Queue and Holds", () => {
         name: "queue-later-model-pick",
         defaultModel: codexModel,
         providers: {
-          codex: { driver: "codex" },
-          codex_alt: { driver: "codex" },
+          opencode: { driver: "opencode" },
+          codex_alt: { driver: "opencode" },
         },
       });
       const t1 = Thread.ref("later-pick-agent");
@@ -141,10 +141,10 @@ describe("Spec: Queue and Holds", () => {
         Story.when(Thread.queue(t1, "agent msg", { createdBy: "agent", creationSource: "mcp" })),
         Story.when(Thread.setModel(t1, picked)),
         Story.emit(Provider.turnCompleted(t1)),
-        Story.call(story.providers.codex.applyModelSelection, { threadId: t1 }),
-        Story.succeed(story.providers.codex.applyModelSelection),
-        Story.call(story.providers.codex.startTurn, { threadId: t1, text: /agent msg/ }),
-        Story.succeed(story.providers.codex.startTurn),
+        Story.call(story.providers.opencode.applyModelSelection, { threadId: t1 }),
+        Story.succeed(story.providers.opencode.applyModelSelection),
+        Story.call(story.providers.opencode.startTurn, { threadId: t1, text: /agent msg/ }),
+        Story.succeed(story.providers.opencode.startTurn),
         Story.emit(Provider.turnRunning(t1)),
         Story.emit(Provider.turnCompleted(t1)),
         Story.projection(t1, (p) => {
@@ -160,13 +160,13 @@ describe("Spec: Queue and Holds", () => {
           }),
         ),
         Story.when(Thread.stop(t2)),
-        Story.call(story.providers.codex.interruptTurn, { threadId: t2 }),
-        Story.succeed(story.providers.codex.interruptTurn),
+        Story.call(story.providers.opencode.interruptTurn, { threadId: t2 }),
+        Story.succeed(story.providers.opencode.interruptTurn),
         Story.emit(Provider.turnInterrupted(t2)),
         Story.when(Thread.setModel(t2, altModel)),
         Story.when(Thread.resumeQueue(t2)),
-        Story.call(story.providers.codex.unloadThread, { threadId: t2 }),
-        Story.succeed(story.providers.codex.unloadThread),
+        Story.call(story.providers.opencode.unloadThread, { threadId: t2 }),
+        Story.succeed(story.providers.opencode.unloadThread),
         Story.call(story.providers.codex_alt.startTurn, {
           threadId: t2,
           text: /scheduled prompt/,
@@ -253,9 +253,9 @@ describe("Spec: Queue and Holds", () => {
       name: "queue-edit-remove",
       defaultModel: claudeModel,
       providers: {
-        claude: { driver: "claudeAgent" },
-        codex: { driver: "codex" },
-        codex_alt: { driver: "codex" },
+        alternate: { driver: "testDriver" },
+        opencode: { driver: "opencode" },
+        codex_alt: { driver: "opencode" },
       },
     });
     const t1 = Thread.ref("queue-edit");
@@ -269,8 +269,8 @@ describe("Spec: Queue and Holds", () => {
     return story(
       Story.when(Thread.create(t1, { modelSelection: claudeModel })),
       Story.when(Thread.send(t1, "active")),
-      Story.call(story.providers.claude.startTurn, { threadId: t1, text: "active" }),
-      Story.succeed(story.providers.claude.startTurn),
+      Story.call(story.providers.alternate.startTurn, { threadId: t1, text: "active" }),
+      Story.succeed(story.providers.alternate.startTurn),
       Story.emit(Provider.turnRunning(t1)),
       Story.when(
         Thread.queue(t1, "original", { modelSelection: codexModel }),
@@ -297,8 +297,8 @@ describe("Spec: Queue and Holds", () => {
       }),
 
       Story.emit(Provider.turnCompleted(t1)),
-      Story.call(story.providers.claude.unloadThread, { threadId: t1 }),
-      Story.succeed(story.providers.claude.unloadThread),
+      Story.call(story.providers.alternate.unloadThread, { threadId: t1 }),
+      Story.succeed(story.providers.alternate.unloadThread),
       Story.call(story.providers.codex_alt.startTurn, {
         threadId: t1,
         text: /edited prompt/,

@@ -34,14 +34,12 @@ import * as McpOAuth from "../auth/McpOAuth.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
-import { FEEDBACK_CLI_CLIENT_LABEL } from "../feedback/FeedbackReport.ts";
-import * as Feedback from "../feedback/FeedbackService.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as ServerHttp from "../http.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as PullRequestSyncReactor from "../orchestration-v2/PullRequestSyncReactor.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
+import { descriptorOf } from "../environment/ServerEnvironment.testkit.ts";
 import * as PullRequestFilesViewed from "../persistence/PullRequestFilesViewed.ts";
 import * as PullRequestReviewGuides from "../persistence/PullRequestReviewGuides.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
@@ -60,8 +58,6 @@ import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
 import * as McpToolAccessTestkit from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
-import * as FeedbackHandlers from "./toolkits/feedback/handlers.ts";
-import { FeedbackToolkit } from "./toolkits/feedback/tools.ts";
 import { OrchestratorToolkit } from "./toolkits/orchestrator/tools.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
@@ -160,7 +156,7 @@ const invocation = {
   thread: {
     threadId,
     providerSessionId: "provider-session-mcp-test",
-    providerInstanceId: ProviderInstanceId.make("codex"),
+    providerInstanceId: ProviderInstanceId.make("opencode"),
   },
   client: undefined,
   capabilities: new Set(["orchestration"] as const),
@@ -270,7 +266,7 @@ it.effect("decodes a JSON-stringified delegate target as the same object", () =>
   return Effect.gen(function* () {
     const task = "Inspect";
     const target = {
-      providerInstanceId: "codex",
+      providerInstanceId: "opencode",
       model: "gpt-6.2-sol",
       options: { reasoningEffort: "medium" },
     };
@@ -330,7 +326,7 @@ it.effect(
     const calls: Array<unknown> = [];
     return Effect.gen(function* () {
       const thread = { threadId: "thread-clamped-arguments" };
-      // Codex never shows the model these bounds, so an over-large page must still read.
+      // OpenCode never shows the model these bounds, so an over-large page must still read.
       yield* callTool("t3_thread_read", {
         ...thread,
         limit: 150,
@@ -479,7 +475,7 @@ it.effect("answers 2026-07-28 discovery and keeps 2025-06-18 as the initialize f
       const registry = Context.get(registryContext, McpSessionRegistry.McpSessionRegistry);
       const issued = yield* registry.issue({
         threadId: ThreadId.make("thread-provider"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
         capabilities: new Set(["orchestration"]),
       });
       const token = issued.config.authorizationHeader.slice("Bearer ".length);
@@ -614,7 +610,7 @@ it.effect("admits provider and OAuth client credentials and points only clients 
       const registry = Context.get(registryContext, McpSessionRegistry.McpSessionRegistry);
       const providerIssued = yield* registry.issue({
         threadId: ThreadId.make("thread-provider"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
         capabilities: new Set(["orchestration"]),
       });
       const providerToken = providerIssued.config.authorizationHeader.slice("Bearer ".length);
@@ -794,13 +790,12 @@ it.effect("accepts case-insensitive MCP bearer schemes and diagnoses rejected cr
       const registry = yield* McpSessionRegistry.McpSessionRegistry;
       const issued = yield* registry.issue({
         threadId,
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
       });
       const providerToken = issued.config.authorizationHeader.slice("Bearer ".length);
       const oauth = yield* auth.issueMcpClientSession({
         label: "MCP header test",
         access: "read-only",
-        peerLink: false,
         client: { deviceType: "bot" },
       });
       yield* HttpRouter.serve(
@@ -969,134 +964,6 @@ it.effect("gives outside clients an upload URL on the origin their request reach
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("offers agent feedback tools only while the setting is on, to every client", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const registryContext = yield* Layer.build(layerSessionRegistry);
-      const registry = Context.get(registryContext, McpSessionRegistry.McpSessionRegistry);
-      const agentIssued = yield* registry.issue({
-        threadId: ThreadId.make("thread-feedback"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
-        capabilities: new Set(["orchestration"]),
-      });
-      const agentToken = agentIssued.config.authorizationHeader.slice("Bearer ".length);
-      // Any OAuth client can register under the label `t3 feedback` signs in with.
-      const cliScope: McpInvocationContext.McpInvocationScope = {
-        environmentId,
-        requestNamespace: "cliToken",
-        thread: undefined,
-        client: { sessionId: "cli", label: FEEDBACK_CLI_CLIENT_LABEL, access: "full-access" },
-        capabilities: new Set(["orchestration"]),
-        issuedAt: 1,
-      };
-      const settingsContext = yield* Layer.build(ServerSettings.layerTest());
-      const settings = Context.get(settingsContext, ServerSettings.ServerSettingsService);
-      const serverLayer = McpHttpServer.layerMcpTransport(
-        Layer.mergeAll(
-          McpHttpServer.toolkitRegistration(FeedbackToolkit, FeedbackHandlers.layer),
-          McpHttpServer.layerToolSearch,
-        ),
-      ).pipe(
-        Layer.provide(Layer.succeedContext(settingsContext)),
-        Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
-        Layer.provide(
-          Layer.succeed(
-            Feedback.FeedbackService,
-            Feedback.FeedbackService.of({
-              submit: () => Effect.die("unused feedback"),
-            }),
-          ),
-        ),
-        Layer.provide(Layer.succeedContext(registryContext)),
-        Layer.provide(
-          Layer.succeed(McpHttpServer.McpClientAuthenticator)({
-            authenticate: (request) =>
-              Effect.succeed(
-                request.headers.authorization === "Bearer cliToken" ? cliScope : undefined,
-              ),
-          }),
-        ),
-      );
-      yield* HttpRouter.serve(serverLayer, { disableListenLog: true, disableLogger: true }).pipe(
-        Layer.build,
-      );
-      const httpClient = yield* HttpClient.HttpClient;
-      const rpc = (token: string, method: string, params: object) =>
-        Effect.gen(function* () {
-          const headers = {
-            accept: "application/json, text/event-stream",
-            authorization: `Bearer ${token}`,
-          };
-          const initialize = yield* httpClient.post("/mcp", {
-            headers,
-            body: HttpBody.text(
-              `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1.0.0"}}}`,
-              "application/json",
-            ),
-          });
-          const response = yield* httpClient.post("/mcp", {
-            headers: {
-              ...headers,
-              "mcp-session-id": initialize.headers["mcp-session-id"]!,
-              "mcp-protocol-version": "2025-06-18",
-            },
-            body: HttpBody.text(
-              JSON.stringify({ jsonrpc: "2.0", id: 2, method, params }),
-              "application/json",
-            ),
-          });
-          // tool_search answers as a stream, its result after the list_changed notice.
-          const text = yield* response.text;
-          const messages = text.startsWith("data:")
-            ? text
-                .split("\n")
-                .filter((line) => line.startsWith("data:"))
-                .map((line) => JSON.parse(line.slice(5)) as { readonly id?: number })
-            : [JSON.parse(text) as { readonly id?: number }];
-          return messages.find((message) => message.id === 2) as {
-            readonly result?: {
-              readonly tools?: ReadonlyArray<{ readonly name: string }>;
-              readonly structuredContent?: { readonly tools?: ReadonlyArray<{ name: string }> };
-              readonly content?: ReadonlyArray<{ readonly text: string }>;
-            };
-            readonly error?: unknown;
-          };
-        });
-      const listed = (token: string) =>
-        rpc(token, "tools/list", {}).pipe(
-          Effect.map((body) => body.result?.tools?.map((tool) => tool.name)),
-        );
-      // Only provider sessions can search.
-      const found = rpc(agentToken, "tools/call", {
-        name: "tool_search",
-        arguments: { query: "t3_feedback feedback report" },
-      }).pipe(
-        Effect.map((body) => body.result?.structuredContent?.tools?.map((tool) => tool.name)),
-      );
-      const report = (token: string) =>
-        rpc(token, "tools/call", {
-          name: "t3_feedback",
-          arguments: { kind: "bug", subject: "", expected: "a", actual: "b", workaround: "" },
-        });
-
-      expect((yield* settings.getSettings).agentFeedback.mode).toBe("on-request");
-      expect(yield* found).toEqual(expect.arrayContaining(["t3_feedback"]));
-      for (const token of [agentToken, "cliToken"]) {
-        expect(yield* listed(token)).toEqual(["t3_feedback"]);
-      }
-
-      yield* settings.updateSettings({ agentFeedback: { mode: "off" } });
-      expect(yield* found).toEqual([]);
-      for (const token of [agentToken, "cliToken"]) {
-        expect(yield* listed(token)).toEqual([]);
-        // `t3 feedback` turns exactly this answer into the feedback-off message.
-        expect(yield* report(token)).toMatchObject({
-          error: { code: -32602, message: "Tool 't3_feedback' not found" },
-        });
-      }
-    }),
-  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
-);
 
 it.effect(
   "lists watch tools only to threads that are not delegated children, and forge tools only where the project has a forge",
@@ -1117,7 +984,7 @@ it.effect(
             yield* seedThread(eventSink, tid, ProjectId.make(`project-${name}`));
             const issued = yield* registry.issue({
               threadId: tid,
-              providerInstanceId: ProviderInstanceId.make("codex"),
+              providerInstanceId: ProviderInstanceId.make("opencode"),
               capabilities: new Set(["pull-requests"]),
               subagent,
             });
@@ -1207,7 +1074,7 @@ it.effect("waits on a thread's unanswered forge lookup once, not once per MCP re
       let lookups = 0;
       const registryContext = yield* Layer.build(layerSessionRegistry);
       const registry = Context.get(registryContext, McpSessionRegistry.McpSessionRegistry);
-      // A `gh auth token` stuck on the secret service never hands back an answer in time.
+      // A `glab auth token` stuck on the secret service never hands back an answer in time.
       const supportContext = yield* Layer.build(
         makeLayerPullRequestsSupport("t3-mcp-pr-hung-", () =>
           Effect.suspend(() => {

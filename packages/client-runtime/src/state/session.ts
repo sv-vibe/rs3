@@ -76,7 +76,7 @@ function isSessionRejection(cause: Cause.Cause<unknown>): boolean {
   if (isUndeclaredStatusError(error)) {
     return error.status === 401 || error.status === 403;
   }
-  // A twice-rejected relay credential arrives wrapping the `authenticated: false` response.
+  // A twice-rejected credential arrives wrapping the `authenticated: false` response.
   if (isAuthFetchError(error)) return isSessionResponse(error.cause);
   return isSessionRejectionError(error);
 }

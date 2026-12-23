@@ -15,13 +15,13 @@ const BINARY_FILE_KINDS: ReadonlySet<FilePreviewKind> = new Set([
   "odt",
   "ods",
   "odp",
-  "epub",
 ]);
 
 // Git counts a file as binary only when its first 8 KB hold a NUL byte, so a PDF or image with a
 // text-looking header would get a line count. .svg is XML; .db is shared with plain-text formats.
 export function isBinaryFormat(path: string): boolean {
-  return BINARY_FILE_KINDS.has(filePreviewKind({ name: path })) && !/\.(?:svg|db)$/i.test(path);
+  if (/\.(?:svg|db)$/i.test(path)) return false;
+  return /\.(?:dmg|epub)$/i.test(path) || BINARY_FILE_KINDS.has(filePreviewKind({ name: path }));
 }
 
 const patchPathToken = (line: string) => (line.endsWith("\t") ? line.slice(0, -1) : line);

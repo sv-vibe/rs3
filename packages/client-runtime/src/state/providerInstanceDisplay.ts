@@ -163,7 +163,6 @@ export function providerInstanceTabMetrics(iconSize: number) {
 
 interface ProviderInstanceBadgeEntry {
   readonly driverKind: ProviderDriverKind;
-  readonly acpRegistryAgentId?: string | undefined;
   readonly enabled: boolean;
 }
 
@@ -172,9 +171,7 @@ function isBadgeSibling(entry: ProviderInstanceBadgeEntry, candidate: ProviderIn
   if (candidate.driverKind !== entry.driverKind) return false;
   // Historical threads still need to distinguish accounts that are all disabled.
   if (entry.enabled && !candidate.enabled) return false;
-  return (
-    entry.driverKind !== "acpRegistry" || candidate.acpRegistryAgentId === entry.acpRegistryAgentId
-  );
+  return true;
 }
 
 export function shouldShowInstanceBadge(

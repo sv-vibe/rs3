@@ -12,7 +12,7 @@ import { runPromise, test, WEB } from "./t3.ts";
 const SettingsJson = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown));
 const decodeSettings = Schema.decodeEffect(SettingsJson);
 const encodeSettings = Schema.encodeEffect(SettingsJson);
-interface CodexInstance {
+interface OpenCodeInstance {
   readonly config?: Readonly<Record<string, unknown>>;
 }
 
@@ -33,8 +33,8 @@ const settingsFile = Effect.gen(function* () {
   const settingsPath = (yield* Path.Path).join(T3_HOME, "userdata/settings.json");
   const original = yield* fs.readFileString(settingsPath);
   const settings = yield* decodeSettings(original);
-  const instances = settings.providerInstances as Record<string, CodexInstance>;
-  const codex = instances.codex!;
+  const instances = settings.providerInstances as Record<string, OpenCodeInstance>;
+  const opencode = instances.opencode!;
   const customModels = [
     { slug: "model-a", name: "Original A" },
     { slug: "model-b", name: "Original B" },
@@ -46,14 +46,14 @@ const settingsFile = Effect.gen(function* () {
         ...settings,
         providerInstances: {
           ...instances,
-          codex: { ...codex, config: { ...codex.config, customModels } },
+          opencode: { ...opencode, config: { ...opencode.config, customModels } },
         },
       }),
     ),
     savedNames: fs.readFileString(settingsPath).pipe(
       Effect.flatMap(decodeSettings),
       Effect.map((saved) => {
-        const config = (saved.providerInstances as Record<string, CodexInstance>).codex?.config;
+        const config = (saved.providerInstances as Record<string, OpenCodeInstance>).opencode?.config;
         const models = (config?.customModels ?? []) as ReadonlyArray<{ readonly name: string }>;
         return models.map((model) => model.name);
       }),
@@ -138,7 +138,7 @@ test(
     const settings = await runPromise(settingsFile);
     try {
       await runPromise(settings.seed);
-      await t3.open("/settings/providers?instanceId=codex");
+      await t3.open("/settings/providers?instanceId=opencode");
       await expect(screen.getByRole("button", "Edit model-a", { exact: true })).toBeVisible();
 
       const before = await saveReplies();

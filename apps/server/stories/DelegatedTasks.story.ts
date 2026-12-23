@@ -8,7 +8,7 @@ describe("Spec: Delegated Completion Delivery", () => {
 
   const referenceStory = Story.make({
     name: "delegated-references",
-    providers: { codex: { prefersMessageReferences: true } },
+    providers: { opencode: { prefersMessageReferences: true } },
   });
 
   const taskReference = /^.*task_status .*"taskId":"node:delegated-task:[^"]+"}$/;
@@ -428,7 +428,7 @@ describe("Regressions: Delegated Completion & Restart Recovery", () => {
     let failNextRead = false;
     const retryStory = Story.make({
       name: "delegated-terminal-retry",
-      providers: { codex: { driver: "codex", scriptEnsureThread: true } },
+      providers: { opencode: { driver: "opencode", scriptEnsureThread: true } },
       wrapProjectionStore: (store) => ({
         ...store,
         getThreadRecords: Effect.fn("test.getThreadRecords")(function* (threadId, fields, filter) {
@@ -603,7 +603,7 @@ describe("Regressions: Delegated Completion & Restart Recovery", () => {
     const detachedCommandStory = Story.make({
       name: "delegate-detached-command",
       providers: {
-        codex: {
+        opencode: {
           capabilities: { sessions: { supportsMultipleProviderThreadsPerSession: false } },
           backgroundTasksEndWithProcess: true,
           idleTimeoutMs: 30 * 60_000,

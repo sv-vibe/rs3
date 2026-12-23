@@ -14,17 +14,17 @@ it.effect("finds every thread linked to exactly one issue, newest activity first
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const at = (day: number) => `2026-11-0${day}T00:00:00.000Z`;
-    const issue = { tracker: "linear", host: "linear.app", scope: "eng", key: "ENG-7" };
+    const issue = { tracker: "gitlab", host: "gitlab.com", scope: "acme/eng", key: "7" };
     const fixtures = [
       { id: "older", day: 1, issues: [issue] },
-      { id: "newer", day: 2, issues: [{ ...issue, key: "ENG-8" }, issue] },
+      { id: "newer", day: 2, issues: [{ ...issue, key: "8" }, issue] },
       { id: "settled", day: 3, issues: [issue], payload: { settledOverride: "settled" } },
       { id: "archived", day: 4, issues: [issue], archived: true },
       { id: "deleted", day: 5, issues: [issue], deleted: true },
       { id: "side-chat", day: 5, issues: [issue], payload: { lineage: { sideChat: true } } },
-      { id: "other-key", day: 5, issues: [{ ...issue, key: "ENG-70" }] },
+      { id: "other-key", day: 5, issues: [{ ...issue, key: "70" }] },
       { id: "other-scope", day: 5, issues: [{ ...issue, scope: "design" }] },
-      { id: "other-tracker", day: 5, issues: [{ ...issue, tracker: "github" }] },
+      { id: "other-tracker", day: 5, issues: [{ ...issue, tracker: "other" }] },
       { id: "unlinked", day: 5, issues: [] },
     ];
     for (const fixture of fixtures) {
@@ -34,7 +34,7 @@ it.effect("finds every thread linked to exactly one issue, newest activity first
           thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
           created_at, updated_at, archived_at, deleted_at, payload_json
         ) VALUES (
-          ${fixture.id}, 'project-1', ${fixture.id}, 'codex', 'full-access', 'default',
+          ${fixture.id}, 'project-1', ${fixture.id}, 'opencode', 'full-access', 'default',
           ${at(1)}, ${at(fixture.day)}, ${fixture.archived ? at(fixture.day) : null},
           ${fixture.deleted ? at(fixture.day) : null}, ${payload}
         )
@@ -43,10 +43,10 @@ it.effect("finds every thread linked to exactly one issue, newest activity first
 
     const statements: Array<readonly [string, ReadonlyArray<unknown>]> = [];
     const result = yield* listLinkedIssueThreads({
-      tracker: IssueTrackerKind.make("linear"),
-      host: "Linear.app",
-      scope: "ENG",
-      key: "ENG-7",
+      tracker: IssueTrackerKind.make("gitlab"),
+      host: "GitLab.com",
+      scope: "ACME/ENG",
+      key: "7",
     }).pipe(
       Effect.provideService(Statement.CurrentTransformer, (statement) => {
         statements.push(statement.compile());
@@ -75,7 +75,7 @@ it.effect("finds every thread linked to exactly one issue, newest activity first
 it.effect("finds threads by a non-ASCII key in any letter case", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const issue = { tracker: "linear", host: "linear.app", scope: "eng", key: "ÄB-1" };
+    const issue = { tracker: "gitlab", host: "gitlab.com", scope: "acme/eng", key: "ÄB-1" };
     const fixtures = [
       { id: "lowercase", day: 1, key: "äb-1" },
       { id: "mixed", day: 2, key: "Äb-1" },
@@ -88,7 +88,7 @@ it.effect("finds threads by a non-ASCII key in any letter case", () =>
           thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
           created_at, updated_at, archived_at, deleted_at, payload_json
         ) VALUES (
-          ${fixture.id}, 'project-1', ${fixture.id}, 'codex', 'full-access', 'default',
+          ${fixture.id}, 'project-1', ${fixture.id}, 'opencode', 'full-access', 'default',
           '2026-11-01T00:00:00.000Z', ${`2026-11-0${fixture.day}T00:00:00.000Z`}, null, null,
           ${payload}
         )
@@ -99,7 +99,7 @@ it.effect("finds threads by a non-ASCII key in any letter case", () =>
       const result = yield* listLinkedIssueThreads({
         ...issue,
         key,
-        tracker: IssueTrackerKind.make("linear"),
+        tracker: IssueTrackerKind.make("gitlab"),
       });
       expect(result.threads.map((thread) => thread.id)).toEqual(["umlaut", "mixed", "lowercase"]);
     }

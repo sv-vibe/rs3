@@ -1,5 +1,4 @@
 import {
-  CHATGPT_USAGE_URL,
   collectHttpQuotaSources,
   collectLimitAccounts,
   collectLimitPools,
@@ -41,7 +40,6 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
-import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
@@ -727,17 +725,6 @@ function PoolWindowCard({
 
 type ExternalUsageLink = ReturnType<typeof collectExternalUsageLinks>[number];
 
-function ExternalUsageMessage({ link }: { readonly link: ExternalUsageLink }) {
-  return link.url === CHATGPT_USAGE_URL ? (
-    <T>
-      T3 Code cannot show limits for ChatGPT connections. View your usage in ChatGPT, or use a Codex
-      CLI subscription login to see limits here.
-    </T>
-  ) : (
-    (link.message ?? null)
-  );
-}
-
 function ManageUsageButton({ link }: { readonly link: ExternalUsageLink }) {
   const gt = useGT();
   return (
@@ -770,9 +757,7 @@ function ExternalUsageInfo({ link }: { readonly link: ExternalUsageLink }) {
         aria-label={link.label}
       >
         <div className="flex flex-col items-start gap-1.5 text-xs">
-          <p className="text-foreground">
-            <ExternalUsageMessage link={link} />
-          </p>
+          <p className="text-foreground">{link.message ?? null}</p>
           <p className="break-words text-muted-foreground">{link.accounts.join(", ")}</p>
           <span className="-ms-2">
             <ManageUsageButton link={link} />
@@ -919,16 +904,13 @@ export function UsageLimitsPooled({
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            {link.url === CHATGPT_USAGE_URL ? (
-              <OpenAI className="size-5 shrink-0" aria-hidden="true" />
-            ) : null}
             <div className="min-w-0 space-y-1">
               <h2 className="text-sm font-medium">{link.label}</h2>
               <p className="text-xs break-words text-muted-foreground">
                 {link.accounts.join(", ")}
               </p>
               <p className="max-w-xl text-xs text-muted-foreground empty:hidden">
-                <ExternalUsageMessage link={link} />
+                {link.message ?? null}
               </p>
             </div>
           </div>

@@ -739,52 +739,6 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
-    case "environment-link": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Asked to link ${{ count }} environment`,
-                other: part`Asked to link ${{ count }} environments`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to ask to link ${{ count }} environment`,
-                other: part`Tried to ask to link ${{ count }} environments`,
-              },
-            )}`,
-          );
-      break;
-    }
-    case "environment-unlink": {
-      const count = countEntities(entityIds("environmentId"));
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Forgot ${{ count }} linked environment`,
-                other: part`Forgot ${{ count }} linked environments`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to forget ${{ count }} linked environment`,
-                other: part`Tried to forget ${{ count }} linked environments`,
-              },
-            )}`,
-          );
-      break;
-    }
     case "attachment-prepare": {
       const count = countEntities(entityIds("attachmentId"));
       label = done
@@ -1160,29 +1114,6 @@ export function summarizeT3ToolCalls(
       break;
     }
     // In on-request mode the user still decides whether to send, so this says "wrote", not "sent".
-    case "feedback": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Wrote ${{ count }} T3 feedback report`,
-                other: part`Wrote ${{ count }} T3 feedback reports`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to write ${{ count }} T3 feedback report`,
-                other: part`Tried to write ${{ count }} T3 feedback reports`,
-              },
-            )}`,
-          );
-      break;
-    }
     case "tool-search": {
       const count = selected.length;
       label = done
@@ -1597,75 +1528,6 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
-    case "widget-set": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Set a Home Screen widget ${{ count }} time`,
-                other: part`Set Home Screen widgets ${{ count }} times`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to set a Home Screen widget ${{ count }} time`,
-                other: part`Tried to set Home Screen widgets ${{ count }} times`,
-              },
-            )}`,
-          );
-      break;
-    }
-    case "widget-list": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Listed Home Screen widgets ${{ count }} time`,
-                other: part`Listed Home Screen widgets ${{ count }} times`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to list Home Screen widgets ${{ count }} time`,
-                other: part`Tried to list Home Screen widgets ${{ count }} times`,
-              },
-            )}`,
-          );
-      break;
-    }
-    case "widget-delete": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Deleted a Home Screen widget ${{ count }} time`,
-                other: part`Deleted Home Screen widgets ${{ count }} times`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to delete a Home Screen widget ${{ count }} time`,
-                other: part`Tried to delete Home Screen widgets ${{ count }} times`,
-              },
-            )}`,
-          );
-      break;
-    }
     case "theme-set": {
       const count = selected.length;
       label = done
@@ -1753,29 +1615,6 @@ export function summarizeT3ToolCalls(
               {
                 one: part`Tried to remove ${{ count }} MCP server`,
                 other: part`Tried to remove ${{ count }} MCP servers`,
-              },
-            )}`,
-          );
-      break;
-    }
-    case "environment-links": {
-      const count = selected.length;
-      label = done
-        ? resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Listed linked environments ${{ count }} time`,
-                other: part`Listed linked environments ${{ count }} times`,
-              },
-            )}`,
-          )
-        : resolve(
-            msg`${plural(
-              { count },
-              {
-                one: part`Tried to list linked environments ${{ count }} time`,
-                other: part`Tried to list linked environments ${{ count }} times`,
               },
             )}`,
           );

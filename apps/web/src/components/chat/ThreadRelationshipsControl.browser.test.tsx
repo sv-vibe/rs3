@@ -96,10 +96,6 @@ vi.mock(import("../../state/environments"), () => ({
     id !== null && id === state.connectedEnvironment) as never,
   useEnvironmentProvidersIgnoringCheckedAt: () => state.providers,
 }));
-vi.mock(import("../../state/peerLinks"), () => ({
-  peerLinkEnvironment: { readThread: {} } as never,
-  useLinkedEnvironments: (() => new Map()) as never,
-}));
 vi.mock(import("../../lib/archivedThreadsState"), () => ({
   useArchivedThreadSnapshots: (() => ({
     snapshots: [{ environmentId: "environment", snapshot: { threads: state.archivedThreads } }],
@@ -245,7 +241,7 @@ it("opens an idle child beside the thread, and in its place with the modifier", 
         parentNodeId: NodeId.make("parent"),
         origin: "app_owned",
         createdBy: "agent",
-        driver: "codex",
+        driver: "opencode",
         providerInstanceId: projection.thread.providerInstanceId,
         providerThreadId: null,
         childThreadId: childId,
@@ -391,7 +387,7 @@ it("formats subagent tooltip previews as plain text and hides completion placeho
     parentNodeId: NodeId.make("parent"),
     origin: "app_owned",
     createdBy: "agent",
-    driver: "codex",
+    driver: "opencode",
     providerInstanceId: projection.thread.providerInstanceId,
     providerThreadId: null,
     childThreadId: ThreadId.make(id),

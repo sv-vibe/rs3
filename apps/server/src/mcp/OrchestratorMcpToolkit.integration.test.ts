@@ -20,10 +20,6 @@ import {
 } from "@t3tools/contracts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import {
-  decodeProviderReplayNdjson,
-  materializeReplayTranscriptWorkspace,
-} from "@t3tools/provider-testing/replayTranscript";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -40,14 +36,14 @@ import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
-import { CodexOrchestratorReplayHarness } from "../orchestration-v2/Adapters/CodexAdapter.testkit.ts";
+import { makeCapturingTestAdapter, type CapturedTurn } from "../../testkit/CapturingTestAdapter.ts";
+import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
+import * as Ref from "effect/Ref";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import * as PeerLinks from "../peer/PeerLinks.ts";
-import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
-import * as PeerMcpClient from "../peer/PeerMcpClient.ts";
+import { descriptorOf } from "../environment/ServerEnvironment.testkit.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -65,8 +61,8 @@ const localChild = (childThreadId: ThreadId | null): ThreadId => {
 
 const parentThreadId = ThreadId.make("thread:mcp-orchestrator-parent");
 const projectId = ProjectId.make("project:mcp-orchestrator");
-const codexInstanceId = ProviderInstanceId.make("codex");
-const codexModel = "gpt-5.4";
+const opencodeInstanceId = ProviderInstanceId.make("opencode");
+const opencodeModel = "openai/gpt-5.4";
 const parentPrompt = "Keep this parent turn active while orchestration tools are tested.";
 const delegatedPrompt = "Inspect the delegated API boundary and return the result.";
 const delegatedResult = "Delegated API boundary inspected.";
@@ -82,51 +78,21 @@ const decodeThreadInterruptResult = Schema.decodeUnknownEffect(
 );
 const decodeThreadSendResult = Schema.decodeUnknownEffect(OrchestratorMcpThreadSendResult);
 
-const codexSelection = {
-  instanceId: codexInstanceId,
-  model: codexModel,
+const opencodeSelection = {
+  instanceId: opencodeInstanceId,
+  model: opencodeModel,
 } satisfies ModelSelection;
 
-const delegatedTaskStatusTranscriptFile = new URL(
-  "../../testkit/fixtures/delegated_task_status/codex_transcript.ndjson",
-  import.meta.url,
-);
-
-const readDelegatedTaskStatusTranscript = Effect.fn("readDelegatedTaskStatusTranscript")(
-  function* (followupResult: string) {
-    const fs = yield* FileSystem.FileSystem;
-    const text = yield* fs.readFileString(NodeURL.fileURLToPath(delegatedTaskStatusTranscriptFile));
-    // The recording names the parent, then the child, after the fixture's titles; this test's differ.
-    const threadNames = ["MCP replay parent", delegatedPrompt];
-    const transcript = yield* decodeProviderReplayNdjson(
-      text
-        .replaceAll(queuedFollowupResult, followupResult)
-        .replace(
-          /"name":"Replay fixture: delegated_task_status"/g,
-          () => `"name":${JSON.stringify(threadNames.shift())}`,
-        ),
-    );
-    // The recording ends when the recorder closes the app-server while the parent
-    // turn is still open. This test keeps acting as that parent afterwards, and
-    // replaying the exit would kill the shared process and fail the parent run.
-    return {
-      ...transcript,
-      entries: transcript.entries.filter((entry) => entry.type !== "runtime_exit"),
-    };
-  },
-  Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-);
-
-const codexProviderSnapshot: ServerProvider = {
-  instanceId: codexInstanceId,
-  driver: ProviderDriverKind.make("codex"),
+const opencodeProviderSnapshot: ServerProvider = {
+  instanceId: opencodeInstanceId,
+  driver: ProviderDriverKind.make("opencode"),
   enabled: true,
   installed: true,
   version: "test",
   status: "ready",
   auth: { status: "authenticated" },
   checkedAt: "2026-06-17T00:00:00.000Z",
-  models: [{ slug: codexModel, name: codexModel, isCustom: false, capabilities: null }],
+  models: [{ slug: opencodeModel, name: opencodeModel, isCustom: false, capabilities: null }],
   slashCommands: [],
   skills: [],
 };
@@ -149,10 +115,8 @@ describe("orchestrator MCP toolkit", () => {
     Effect.gen(function* () {
       const result = longFollowupResult;
       const cwd = yield* checkpointWorkspace("delegated-task-status");
-      const rawTranscript = yield* readDelegatedTaskStatusTranscript(result);
-      const transcript = yield* CodexOrchestratorReplayHarness.decodeTranscript(
-        materializeReplayTranscriptWorkspace(rawTranscript, cwd),
-      );
+      const captured = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const layerAdapterRegistry = ProviderAdapterRegistry.layerSingle(makeCapturingTestAdapter(captured, { modelSelection: opencodeSelection, response: text => text.includes(queuedFollowupPrompt) ? result : delegatedResult, holdTurn: Effect.never, shouldHold: text => text.includes(parentPrompt) || text.includes(cancellationPrompt) }));
       const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
       const layerConfig = ServerConfig.layerTest(process.cwd(), {
         prefix: "t3-orchestrator-mcp-toolkit-",
@@ -170,15 +134,12 @@ describe("orchestrator MCP toolkit", () => {
         Layer.provideMerge(layerConfig),
         Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       );
-      const layerOrchestrator = ProviderReplayHarness.layerProviderReplay(
+      const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
         {
-          name: "delegated-task-status/codex",
-          transcript,
-          commands: [],
+          name: "delegated-task-status/opencode",
           runtimePolicyOverride: { cwd },
         },
-        CodexOrchestratorReplayHarness,
-        // The transcript ends before the parent's wake, so wakes are dropped.
+        layerAdapterRegistry,
         {
           databaseLayer: layerDatabase,
           continuationRequests: Layer.succeed(
@@ -212,22 +173,14 @@ describe("orchestrator MCP toolkit", () => {
         Layer.provideMerge(Layer.merge(layerOrchestrator, layerSettings)),
         Layer.provideMerge(layerDatabase),
       );
-      const layerPeers = PeerMcpClient.layer.pipe(
-        Layer.provideMerge(PeerLinks.layer),
-        Layer.provide(FetchHttpClient.layer),
-      );
       const layerSupport = McpToolkitSupport.layerMcpToolkitSupport.pipe(
-        Layer.provideMerge(layerPeers),
         Layer.provideMerge(layerEnvironment),
         Layer.provideMerge(layerSecrets),
         Layer.provideMerge(layerThreads),
         Layer.provide(FetchHttpClient.layer),
         Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       );
-      const layerProviderRegistry = ProviderRegistryMock.layer([codexProviderSnapshot]);
-      const layerAdapterRegistry = CodexOrchestratorReplayHarness.makeProviderAdapterRegistryLayer(
-        transcript,
-      ).pipe(Layer.provide(McpProviderSessions.layer));
+      const layerProviderRegistry = ProviderRegistryMock.layer([opencodeProviderSnapshot]);
       const layerTest = Layer.mergeAll(
         McpHttpServer.layerOrchestratorToolkit,
         McpHttpServer.layerThreadToolkit,
@@ -249,7 +202,7 @@ describe("orchestrator MCP toolkit", () => {
           threadId: parentThreadId,
           projectId,
           title: "MCP replay parent",
-          modelSelection: codexSelection,
+          modelSelection: opencodeSelection,
           runtimeMode: "full-access",
           interactionMode: "default",
           branch: null,
@@ -264,7 +217,7 @@ describe("orchestrator MCP toolkit", () => {
           messageId: MessageId.make("message:mcp-replay-parent:start"),
           text: parentPrompt,
           attachments: [],
-          modelSelection: codexSelection,
+          modelSelection: opencodeSelection,
           dispatchMode: { type: "start_immediately" },
         });
         yield* orchestrator
@@ -293,7 +246,7 @@ describe("orchestrator MCP toolkit", () => {
           thread: {
             threadId: parentThreadId,
             providerSessionId: "mcp-provider-session-replay-parent",
-            providerInstanceId: codexInstanceId,
+            providerInstanceId: opencodeInstanceId,
           },
           client: undefined,
           capabilities: new Set(["orchestration"]),
@@ -311,11 +264,11 @@ describe("orchestrator MCP toolkit", () => {
         const delegatedCall = yield* invoke("delegate_task", {
           task: delegatedPrompt,
           target: {
-            providerInstanceId: codexInstanceId,
-            model: codexModel,
+            providerInstanceId: opencodeInstanceId,
+            model: opencodeModel,
           },
           mode: "async",
-          clientRequestId: "delegate-codex-replay-1",
+          clientRequestId: "delegate-opencode-replay-1",
         });
         const delegatedStart = yield* decodeDelegateTaskResult(
           delegatedCall.structuredContent,
@@ -351,7 +304,7 @@ describe("orchestrator MCP toolkit", () => {
         expect(delegated).toMatchObject({
           status: "completed",
           summary: delegatedResult,
-          providerInstanceId: codexInstanceId,
+          providerInstanceId: opencodeInstanceId,
           hasPendingChildRuns: false,
           latestTerminalRunId: delegated.childRunId,
           latestTerminalStatus: "completed",

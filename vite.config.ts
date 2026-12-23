@@ -1,13 +1,11 @@
 import "vite-plus/test/config";
 import { defineConfig } from "vite-plus";
 import * as NodeURL from "node:url";
-import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
 
 const TEST_EXCLUDE = [
-  "**/.repos/**",
   "**/.t3/**",
   "**/node_modules/**",
   "**/dist/**",
@@ -78,13 +76,6 @@ const RESTRICTED_PULL_REQUEST_GLYPH_IMPORTS = {
   ],
   message:
     "Pick a glyph by meaning from PullRequestGlyph in apps/web/src/components/pullRequest/pullRequestIcons.tsx so every surface draws the same pull request the same way.",
-};
-
-// Vite+ supports remote configuration before its published types include it.
-const cacheUrl = remoteCacheUrl(import.meta.dirname);
-const taskCacheConfig = {
-  scripts: false,
-  ...(cacheUrl ? { remote: { url: cacheUrl } } : {}),
 };
 
 // Every Effect diagnostic is listed: an unlisted one runs at its upstream default.
@@ -248,9 +239,6 @@ const EFFECT_RULES = {
 } as const;
 
 export const lintIgnorePatterns = [
-  ".repos",
-  ".repos/**",
-  "infra/task-cache/vendor/**",
   "dist",
   "dist-electron",
   "node_modules",
@@ -258,27 +246,12 @@ export const lintIgnorePatterns = [
   "*.tsbuildinfo",
   "**/routeTree.gen.ts",
   "**/*.graphql.ts",
-  "packages/source-control-github/schema/**",
   "apps/server/schema/**",
 ];
 
-// Registered always so a disable comment for intentional English counts as used.
-// `vp run i18n:untranslated` runs it alone through vite.i18n-audit.config.ts.
-export const untranslatedCopy = {
-  files: ["apps/web/src/**", "packages/client-runtime/src/**"],
-  excludeFiles: [
-    "**/*.{test,spec,story,bench}.{ts,tsx}",
-    "**/{test,testkit,testing,fixtures}/**",
-    "**/*.test-fixtures.ts",
-    "**/{test-fixtures,*TestFixtures}.ts",
-    "packages/client-runtime/src/rpc/**",
-  ],
-  rules: { "t3code/no-untranslated-copy": "error" as const },
-};
-
 export default defineConfig({
   run: {
-    cache: taskCacheConfig,
+    cache: { scripts: false },
     tasks: {
       ...cachedTestTasks(process.env.T3_CACHED_TESTS_FILE),
     },
@@ -350,11 +323,6 @@ export default defineConfig({
   },
   fmt: {
     ignorePatterns: [
-      ".repos/**",
-      "infra/task-cache/vendor/**",
-      // Macroscope requires one glob per line; Markdown formatting corrupts it.
-      ".macroscope/ignore.md",
-      ".alchemy",
       "dist",
       "dist-electron",
       "node_modules",
@@ -362,7 +330,6 @@ export default defineConfig({
       "*.tsbuildinfo",
       "**/routeTree.gen.ts",
       "**/*.graphql.ts",
-      "packages/source-control-github/schema/**",
       "apps/server/schema/**",
       "*.icon/**",
     ],
@@ -372,14 +339,6 @@ export default defineConfig({
         files: [".devcontainer/devcontainer.json"],
         options: {
           trailingComma: "none",
-        },
-      },
-      {
-        // Short messages on one line. Collapsing also undoes the indentation `gt generate` writes.
-        files: ["apps/*/src/i18n/translations/*.json"],
-        options: {
-          printWidth: 320,
-          objectWrap: "collapse",
         },
       },
     ],
@@ -524,8 +483,8 @@ export default defineConfig({
         rules: { "effecttsgo/global-json-in-effect": "off" },
       },
       {
-        // Plain JavaScript and the two Astro/docs apps are outside the Effect tsconfig.
-        files: ["**/*.{js,cjs,mjs,jsx}", "apps/marketing/**", "apps/docs/**"],
+        // Plain JavaScript and the docs app are outside the Effect tsconfig.
+        files: ["**/*.{js,cjs,mjs,jsx}", "apps/docs/**"],
         rules: Object.fromEntries(Object.keys(EFFECT_RULES).map((rule) => [rule, "off" as const])),
       },
       {
@@ -679,26 +638,7 @@ export default defineConfig({
           ],
         },
       },
-      {
-        // The Worker evaluates everything it imports at startup, under Cloudflare's CPU limit.
-        files: ["infra/relay/src/**"],
-        rules: {
-          "eslint/no-restricted-imports": [
-            "error",
-            {
-              paths: [
-                ...RESTRICTED_IMPORT_PATHS,
-                RESTRICTED_PULL_REQUEST_GLYPH_IMPORTS,
-                {
-                  name: "@t3tools/contracts",
-                  message:
-                    "The full contracts package slows Worker startup; import a subpath such as @t3tools/contracts/relay.",
-                },
-              ],
-            },
-          ],
-        },
-      },
+
       {
         files: ["apps/server/src/**", "packages/source-control-*/src/server/**"],
         rules: {
@@ -749,8 +689,6 @@ export default defineConfig({
           "**/*.{test,spec,story}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
           "**/testkit/**",
           "**/_generated/**",
-          // Real user quotes stay verbatim.
-          "apps/marketing/src/lib/tweets.ts",
         ],
         rules: { "t3code/no-em-dash-copy": "error" },
       },
@@ -806,7 +744,6 @@ export default defineConfig({
           ],
         },
       },
-      untranslatedCopy,
       {
         // React Compiler owns memoization; upstream rules do not ban redundant useMemo/useCallback.
         files: ["apps/web/src/**/*.{ts,tsx}"],

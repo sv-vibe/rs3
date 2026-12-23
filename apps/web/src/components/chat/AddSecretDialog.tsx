@@ -1,24 +1,10 @@
 import {
-  configuredSecretSources,
   detectPastedSecret,
   pastedSecretNameProblem,
   secretRequestPrivacyNote,
-  secretRequestReference,
-  type PastedSecretSource,
-  type SecretRequestSource,
 } from "@t3tools/client-runtime/secret-request";
-import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type SecretProviderId,
-  type ServerSettings,
-} from "@t3tools/contracts";
-import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useId, useState } from "react";
-import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope } from "../../state/session";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -32,70 +18,27 @@ import {
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { SecretInput } from "../settings/SecretInput";
-import { SecretSourceSelect } from "../settings/SecretSourceInput";
 
 const EXAMPLE_KEY_NAME = "API_KEY";
-const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
-const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
-
-function usePastedSecretSources(environmentId: EnvironmentId) {
-  const configAtom = serverEnvironment.configValueAtom(environmentId);
-  const supportsReferences = useAtomValue(
-    configAtom,
-    (config) =>
-      hasFeatureFlag(config, "secretProviders") && config?.pastedSecretReferences === true,
-  );
-  const secretProviders = useAtomValue(
-    configAtom,
-    (config) => config?.settings.secretProviders ?? EMPTY_SECRET_PROVIDERS,
-  );
-  const messages = useMessages();
-  // The server reads a reference only for this scope; without it the dialog is typed.
-  const canUseReferences = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  return canUseReferences && supportsReferences
-    ? configuredSecretSources(secretProviders, messages)
-    : NO_SOURCES;
-}
-
-/** Adds a key to the message on purpose, typed or read from a secret provider. */
 export function AddSecretDialog(props: {
-  readonly environmentId: EnvironmentId;
   readonly takenNames: readonly string[];
-  readonly onAdd: (name: string, secret: PastedSecretSource) => void;
+  readonly onAdd: (name: string, value: string) => void;
   readonly close: () => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const formId = useId();
-  const sources = usePastedSecretSources(props.environmentId);
-  const [sourceId, setSourceId] = useState<SecretProviderId | null>(null);
-  const source = sources.find((candidate) => candidate.id === sourceId) ?? null;
   const [value, setValue] = useState("");
-  const [reference, setReference] = useState("");
-  const [referenceError, setReferenceError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [nameEdited, setNameEdited] = useState(false);
   const trimmedValue = value.trim();
   const trimmedName = name.trim();
   const problem =
     trimmedName === "" ? null : pastedSecretNameProblem(trimmedName, props.takenNames);
-  const canAdd =
-    (source === null ? trimmedValue !== "" : reference.trim() !== "") &&
-    trimmedName !== "" &&
-    problem === null;
+  const canAdd = trimmedValue !== "" && trimmedName !== "" && problem === null;
   const submit = () => {
     if (!canAdd) return;
-    if (source === null) {
-      // A pasted `NAME=value` line saves only the key.
-      props.onAdd(trimmedName, { value: detectPastedSecret(trimmedValue)?.value ?? trimmedValue });
-    } else {
-      const parsed = secretRequestReference(source, reference);
-      if (parsed === undefined) {
-        setReferenceError(source.invalidReferenceMessage);
-        return;
-      }
-      props.onAdd(trimmedName, { reference: parsed });
-    }
+    props.onAdd(trimmedName, detectPastedSecret(trimmedValue)?.value ?? trimmedValue);
     props.close();
   };
   return (
@@ -122,58 +65,18 @@ export function AddSecretDialog(props: {
               <Label htmlFor={`${formId}-value`}>
                 <T>Value</T>
               </Label>
-              <div className="flex min-w-0 items-center gap-1.5">
-                {sources.length > 0 ? (
-                  <SecretSourceSelect
-                    value={source?.id ?? null}
-                    sources={sources}
-                    label={gt({ context: "noun, the secret's value" })`Value`}
-                    onValueChange={(next) => {
-                      setSourceId(next);
-                      setReferenceError(null);
-                    }}
-                  />
-                ) : null}
-                <div className="min-w-0 flex-1">
-                  {source === null ? (
-                    <SecretInput
-                      id={`${formId}-value`}
-                      autoFocus
-                      placeholder={gt`Paste the secret`}
-                      maxLength={4096}
-                      value={value}
-                      onChange={(event) => {
-                        const next = event.currentTarget.value;
-                        setValue(next);
-                        if (!nameEdited) setName(detectPastedSecret(next)?.name ?? "");
-                      }}
-                    />
-                  ) : (
-                    <Input
-                      key={source.id}
-                      id={`${formId}-value`}
-                      autoFocus
-                      font="mono"
-                      autoComplete="off"
-                      autoCorrect="off"
-                      autoCapitalize="off"
-                      spellCheck={false}
-                      placeholder={source.referencePlaceholder}
-                      value={reference}
-                      aria-invalid={referenceError !== null || undefined}
-                      onChange={(event) => {
-                        setReference(event.currentTarget.value);
-                        setReferenceError(null);
-                      }}
-                    />
-                  )}
-                </div>
-              </div>
-              {referenceError !== null ? (
-                <p role="alert" className="text-sm text-destructive">
-                  {referenceError}
-                </p>
-              ) : null}
+              <SecretInput
+                id={`${formId}-value`}
+                autoFocus
+                placeholder={gt`Paste the secret`}
+                maxLength={4096}
+                value={value}
+                onChange={(event) => {
+                  const next = event.currentTarget.value;
+                  setValue(next);
+                  if (!nameEdited) setName(detectPastedSecret(next)?.name ?? "");
+                }}
+              />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor={`${formId}-name`}>

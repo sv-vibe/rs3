@@ -20,7 +20,7 @@ test(
           remoteAvailable = true;
         });
         const date = "2026-10-01T00:00:00.000Z";
-        const provider = "github" as PullRequestListResult["providers"][number]["kind"];
+        const provider = "gitlab" as PullRequestListResult["providers"][number]["kind"];
         const list = (remote: boolean, page: number, partition: boolean): PullRequestListResult => {
           const repository = remote ? "example/remote-demo" : "example/demo";
           const projectTitle = remote ? "remote-demo" : "demo";
@@ -38,13 +38,13 @@ test(
               : [
                   {
                     provider,
-                    host: "github.com",
+                    host: "gitlab.com",
                     repository,
                     projectId,
                     projectTitle,
                     number,
                     title,
-                    url: "https://github.com/" + repository + "/pull/" + number,
+                    url: "https://gitlab.com/" + repository + "/-/merge_requests/" + number,
                     author: null,
                     headBranch: "review-" + number,
                     baseBranch: "main",
@@ -60,11 +60,11 @@ test(
                   },
                 ],
             errors: [],
-            nextCursors: hasMore ? { ["github.com " + repository]: String(page + 1) } : {},
+            nextCursors: hasMore ? { ["gitlab.com " + repository]: String(page + 1) } : {},
             viewers: {},
             providers: [
               {
-                host: "github.com",
+                host: "gitlab.com",
                 kind: provider,
                 searchesOnHost: true,
                 projectCount: 1,

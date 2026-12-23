@@ -5,12 +5,12 @@ import { page, userEvent } from "vite-plus/test/browser";
 const known = vi.hoisted(
   () =>
     ({
-      provider: "github",
+      provider: "gitlab",
       projectId: "project",
       repository: "owner/repo",
       number: 1,
       title: "Known title",
-      url: "https://github.com/owner/repo/pull/1",
+      url: "https://gitlab.com/owner/repo/-/merge_requests/1",
       state: "open",
       headBranch: "feature",
       baseBranch: "main",

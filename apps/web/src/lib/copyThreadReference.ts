@@ -25,7 +25,6 @@ import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import type { DiffPanelSelection } from "../diffPanelStore";
 import { type ClipboardTarget, writeTextToClipboard } from "../hooks/useCopyToClipboard";
 import type { MessageResolver } from "../i18n/messages";
-import { linkedThreadTitle } from "../linkedThreadSurface";
 import type { RightPanelSurface } from "../rightPanelStore";
 
 const COPY_FEEDBACK_TOAST_TIMEOUT_MS = 2_500;
@@ -283,14 +282,6 @@ export function resolveActiveReferenceCopyTarget(
           );
         }
         break;
-      }
-      case "linked-thread": {
-        const ref = scopeThreadRef(activeSurface.environmentId, activeSurface.threadId);
-        const title = linkedThreadTitle(activeSurface, activeSurface.label);
-        return threadCopyTarget(
-          threadChipCopyTarget(ref, title, input.hostedAppUrl, resolve),
-          resolve,
-        );
       }
       case "pull-requests":
       case "subagents":

@@ -1,8 +1,4 @@
 import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
-import {
-  classifyCodexManagedError,
-  isCodexRejectedAudioInput,
-} from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
@@ -45,13 +41,8 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Struct from "effect/Struct";
-import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ServerConfig from "../config.ts";
-import {
-  CLAUDE_PROVIDER,
-  CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
-} from "./Adapters/ClaudeAdapterSupport.ts";
 import { withTurnStartLeases, withTurnStartReservation } from "../workspace/workspaceLease.ts";
 import { projectFolders } from "../workspace/WorkspaceFolders.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
@@ -77,7 +68,6 @@ import {
   type PreparedBackgroundCompaction,
 } from "./BackgroundCompaction.ts";
 import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
-import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
 import { canForkBusySourceNatively, isActiveRun } from "./CommandPolicy.ts";
 import { contextBoundaryOrdinal, isScheduledFreshRun } from "./contextBoundary.ts";
@@ -307,55 +297,10 @@ const isProviderAdapterOpenSessionError = Schema.is(
   ProviderAdapter.ProviderAdapterOpenSessionError,
 );
 
-/**
- * Claude refuses these before it reads the prompt: replacing a process running background work,
- * launch arguments whose appended system prompt or settings cannot be read, or MCP registration
- * that never answers while the query opens. A query that ends before the turn attaches (such as a
- * rejected resume point) never received the prompt either.
- */
-const PROMPT_REFUSAL_TAGS = [
-  "ClaudeBackgroundWorkBlocksQueryReplacementError",
-  "ClaudeAppendSystemPromptFileError",
-  "ClaudeAppendSystemPromptMissingValueError",
-  "ClaudeSettingsLaunchArgError",
-  "ClaudeMcpRegistrationTimeoutError",
-] as const;
-
 const refusedBeforePrompt = (error: unknown): boolean =>
-  PROMPT_REFUSAL_TAGS.some((tag) => Predicate.isTagged(error, tag)) ||
   (isProviderAdapterTurnStartError(error) && error.refusedBeforePrompt === true) ||
-  (isProviderAdapterProtocolError(error) &&
-    error.driver === CLAUDE_PROVIDER &&
-    error.detail === CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL) ||
   (Predicate.hasProperty(error, "cause") && refusedBeforePrompt(error.cause));
 
-// The provider may have acted on a request it never answered, so a retry could duplicate it.
-const OUTCOME_UNKNOWN_TAGS = ["CodexAppServerUnresponsiveError"] as const;
-
-const outcomeUnknown = (error: unknown): boolean =>
-  OUTCOME_UNKNOWN_TAGS.some((tag) => Predicate.isTagged(error, tag)) ||
-  (Predicate.hasProperty(error, "cause") && outcomeUnknown(error.cause));
-
-// An ACP agent that restarted under a loaded thread reloads its session when the turn starts, before
-// any prompt. A failed reload is a failed resume that surfaced after the run began.
-const NATIVE_SESSION_LOAD_METHODS: ReadonlySet<unknown> = new Set([
-  "session/load",
-  "session/resume",
-]);
-
-const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
-
-// A lost connection names no method; startTurn fails before the prompt, so the reload never finished.
-const ACP_CONNECTION_LOST_TAGS = [
-  "AcpTransportError",
-  "AcpProcessExitedError",
-  "AcpInputStreamEndedError",
-] as const;
-
-const nativeSessionLoadFailed = (error: unknown): boolean =>
-  (isAcpRequestError(error) && NATIVE_SESSION_LOAD_METHODS.has(error.method)) ||
-  ACP_CONNECTION_LOST_TAGS.some((tag) => Predicate.isTagged(error, tag)) ||
-  (Predicate.hasProperty(error, "cause") && nativeSessionLoadFailed(error.cause));
 
 /**
  * Whether a non-truncating provider's native session lost the conversation kept before `run`.
@@ -485,7 +430,6 @@ export const layer: Layer.Layer<
   Effect.gen(function* () {
     const launches = yield* DelegateLaunches.DelegateLaunches;
     const eventSink = yield* EventSink.EventSinkV2;
-    const turnAnalytics = yield* ProviderUsageAnalytics.ProviderTurnAnalytics;
     const contextHandoffService = yield* ContextHandoffService.ContextHandoffServiceV2;
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const fileSystem = yield* FileSystem.FileSystem;
@@ -796,16 +740,9 @@ export const layer: Layer.Layer<
           expectedStatus: "starting",
           events: [...events, ...(input.additionalEvents ?? [])],
         });
-        // A steering restart that cannot start still ends a run whose earlier turns counted.
         if (!written.committed) return "stopped" as const;
         if (status === "starting") return "switched" as const;
         yield* launches.finish(attempt.id, false);
-        yield* turnAnalytics.runSettled({
-          runId,
-          status,
-          completedAt: now,
-          childrenRunning: false,
-        });
         return "settled" as const;
       },
     );
@@ -1882,7 +1819,7 @@ export const layer: Layer.Layer<
       ) {
         const loaded = yield* Effect.result(load);
         if (loaded._tag === "Success") return loaded.success;
-        if (input.willRetry === true && !outcomeUnknown(loaded.failure)) {
+        if (input.willRetry === true) {
           return yield* loaded.failure;
         }
         yield* settleStartFailure({
@@ -1896,8 +1833,6 @@ export const layer: Layer.Layer<
       let resumeFellBack = false;
       const slashCommand = isSlashCommandMessage(providerMessage);
       const goalDriver =
-        session.driver === "codex" ||
-        session.driver === "claudeAgent" ||
         session.providerSession.capabilities.turns.supportsNativeGoals === true;
       const goalCommand = goalDriver && parseGoalCommand(providerMessage) !== null;
       const followUp = resumeSource ?? run;
@@ -2728,53 +2663,6 @@ export const layer: Layer.Layer<
             handoff.delivery?.nativeThreadId === providerThread.nativeThreadRef?.nativeId &&
             handoff.delivery?.status === "pending",
         );
-        const readRejectedHistory = Effect.gen(function* () {
-          if (session.driver !== "codex") return false;
-          const previous = projection.runs.findLast(
-            (source) =>
-              source.providerThreadId === providerThread.id &&
-              source.ordinal < run.ordinal &&
-              source.activeAttemptId !== null &&
-              deliveredAttemptIds.has(source.activeAttemptId),
-          );
-          if (
-            previous === undefined ||
-            (previous.status !== "failed" &&
-              previous.status !== "interrupted" &&
-              previous.status !== "cancelled")
-          )
-            return false;
-          const previousAttempt = projection.attempts.find(
-            (source) => source.id === previous.activeAttemptId,
-          );
-          if (previousAttempt === undefined) return false;
-          if (previousAttempt.nativeThreadId !== undefined) {
-            if (previousAttempt.nativeThreadId !== providerThread.nativeThreadRef?.nativeId)
-              return false;
-          } else if (
-            projection.contextHandoffs.some(
-              (handoff) =>
-                handoff.toProviderThreadId === providerThread.id &&
-                handoff.strategy === "full_thread_summary" &&
-                handoff.delivery?.nativeThreadId === providerThread.nativeThreadRef?.nativeId &&
-                handoff.coveredRunOrdinals.to >= previous.ordinal,
-            )
-          )
-            return false;
-          // The native resume RPC can succeed while persisted input still rejects every turn.
-          return (yield* projectionStore.getNodeErrorItems(
-            input.threadId,
-            previous.id,
-            previous.rootNodeId,
-          )).some(
-            (item) =>
-              item.failure.code === "invalid_encrypted_content" ||
-              classifyCodexManagedError(item.failure.message)?.code ===
-                "invalid_encrypted_content" ||
-              isCodexRejectedAudioInput(item.failure),
-          );
-        });
-        const rejectedHistory = yield* readRejectedHistory;
         const failForPendingWork = loadFromProvider(
           Effect.fail(
             new ProviderAdapter.ProviderAdapterTurnStartError({
@@ -2786,9 +2674,6 @@ export const layer: Layer.Layer<
             }),
           ),
         );
-        if (rejectedHistory && (yield* hasPendingWork(providerThread))) {
-          return yield* failForPendingWork;
-        }
         // A provider that cannot truncate rolls back into a fresh native session holding none of the kept turns.
         const nativeSessionLacksKeptTurns =
           rewoundHandoff === undefined &&
@@ -2829,8 +2714,7 @@ export const layer: Layer.Layer<
         }
         const resumed = yield* Effect.result(
           uncertainDelivery ||
-            (nativeSessionLacksKeptTurns && !nativeSessionUnprompted) ||
-            rejectedHistory
+            (nativeSessionLacksKeptTurns && !nativeSessionUnprompted)
             ? Effect.fail(
                 new ProviderAdapter.ProviderAdapterTurnStartError({
                   driver: session.driver,
@@ -2839,9 +2723,7 @@ export const layer: Layer.Layer<
                   runId,
                   cause: uncertainDelivery
                     ? "Uncertain native history injection"
-                    : nativeSessionLacksKeptTurns
-                      ? "Native session holds none of the kept conversation"
-                      : "Rejected native history",
+                    : "Native session holds none of the kept conversation",
                 }),
               )
             : session.resumeThread({
@@ -2914,8 +2796,7 @@ export const layer: Layer.Layer<
         // resumed it without answering. A fresh session would split the conversation.
         if (
           resumed._tag === "Failure" &&
-          (resumed.failure._tag === "ProviderAdapterThreadInUseError" ||
-            outcomeUnknown(resumed.failure))
+          resumed.failure._tag === "ProviderAdapterThreadInUseError"
         ) {
           return yield* loadFromProvider(Effect.fail(resumed.failure));
         }
@@ -2928,8 +2809,6 @@ export const layer: Layer.Layer<
             ? "uncertain_history_delivery"
             : nativeSessionLacksKeptTurns
               ? "native_session_lacks_kept_turns"
-              : rejectedHistory
-                ? "rejected_native_history"
                 : resumed._tag === "Success"
                   ? "handoff_budget_exhausted"
                   : "resume_failed",
@@ -3466,7 +3345,7 @@ export const layer: Layer.Layer<
           yield* operation.pipe(
             // Clear pending handoff markers for refused prompts so the next turn retains the native session.
             Effect.tapError((error) =>
-              refusedBeforePrompt(error) || nativeSessionLoadFailed(error)
+              refusedBeforePrompt(error)
                 ? Effect.all(
                     [
                       delivery.unsent,
@@ -3539,119 +3418,6 @@ export const layer: Layer.Layer<
               }),
         ),
       );
-      // The start, not the resume, found the native session gone (resume was skipped for a loaded
-      // thread), and nothing was prompted. Recover as a failed resume does, within this run.
-      const recoverLostNativeSession = Effect.fn(
-        "ProviderTurnStartService.recoverLostNativeSession",
-      )(
-        function* (
-          turnInput: ProviderAdapter.ProviderAdapterTurnInput,
-          error: ProviderAdapter.ProviderAdapterError,
-        ) {
-          if (
-            resumeFellBack ||
-            !nativeSessionLoadFailed(error) ||
-            outcomeUnknown(error) ||
-            !(yield* isCurrentAttemptInStatus("running")) ||
-            (yield* hasPendingWork(runningProviderThread))
-          )
-            return undefined;
-          yield* Effect.logWarning("Recovering provider context in a fresh native session", {
-            driver: session.driver,
-            providerThreadId: providerThread.id,
-            runId,
-            reason: "native_session_lost_on_start",
-            errorTag: error._tag,
-          });
-          const replacement = yield* session.ensureThread({
-            threadId: projection.thread.id,
-            title: projection.thread.title,
-            modelSelection: run.modelSelection,
-            runtimePolicy: resolvedRuntimePolicy,
-            providerSessionId,
-            existingProviderThread: { ...providerThread, nativeThreadRef: null },
-            forceNewNativeThread: true,
-          });
-          if (
-            replacement.nativeThreadRef?.nativeId == null ||
-            replacement.nativeThreadRef.nativeId === runningProviderThread.nativeThreadRef?.nativeId
-          )
-            return undefined;
-          const freshContext = handoffContextForThread(replacement);
-          const { nativeMetadata: _lostMetadata, ...running } = runningProviderThread;
-          const recoveredThread: OrchestrationV2ProviderThread = {
-            ...running,
-            ...(replacement.nativeMetadata === undefined
-              ? {}
-              : { nativeMetadata: replacement.nativeMetadata }),
-            nativeThreadRef: replacement.nativeThreadRef,
-            nativeConversationHeadRef: replacement.nativeConversationHeadRef,
-            contextUsage: freshContext.handoffUsage,
-            updatedAt: yield* DateTime.now,
-          };
-          const { handoff, turnItem, events: recoveryEventList } = yield* recoveryRecords();
-          const recoveryWrite = yield* eventSink.writeIfRunCurrent({
-            threadId: projection.thread.id,
-            runId: run.id,
-            activeAttemptId: attempt.id,
-            expectedStatus: "running",
-            events: [
-              ...recoveryEventList,
-              ...(yield* Effect.forEach(
-                [
-                  ...(turnItem === undefined
-                    ? []
-                    : [{ type: "turn-item.updated" as const, payload: turnItem }]),
-                  { type: "provider-thread.updated" as const, payload: recoveredThread },
-                  {
-                    type: "run-attempt.updated" as const,
-                    payload: {
-                      ...runningAttempt,
-                      nativeThreadId: replacement.nativeThreadRef.nativeId,
-                    },
-                  },
-                ],
-                (event) =>
-                  Effect.map(
-                    idAllocator.allocate.event({ threadId: projection.thread.id }),
-                    (id): OrchestrationV2DomainEvent => ({
-                      id,
-                      threadId: projection.thread.id,
-                      runId: run.id,
-                      nodeId: rootNode.id,
-                      driver: session.driver,
-                      providerInstanceId: run.providerInstanceId,
-                      occurredAt: recoveredThread.updatedAt,
-                      ...event,
-                    }),
-                  ),
-              )),
-            ],
-          });
-          if (!recoveryWrite.committed) return undefined;
-          resumeFellBack = true;
-          effectiveHandoffs = withRecoveryHandoff(handoff);
-          deliveryTarget = {
-            providerThread: recoveredThread,
-            budget: freshContext.budget,
-            deliveredItemIds: freshContext.deliveredItemIds,
-            retryHandoff: yield* prepareRetryHandoff(freshContext),
-          };
-          yield* startWithHandoffs({ ...turnInput, providerThread: recoveredThread });
-          return recoveredThread;
-        },
-        Effect.mapError((cause) =>
-          cause._tag === "ProviderAdapterTurnStartError"
-            ? cause
-            : new ProviderAdapter.ProviderAdapterTurnStartError({
-                driver: session.driver,
-                threadId: projection.thread.id,
-                providerThreadId: providerThread.id,
-                runId: run.id,
-                cause,
-              }),
-        ),
-      );
       const deliverySession = carriesPendingContext
         ? makeDeliverySession(session, startWithHandoffs)
         : session;
@@ -3674,7 +3440,6 @@ export const layer: Layer.Layer<
           },
           baseline,
         ),
-        recoverLostNativeSession,
         loadInheritedBackgroundTurnItems: runControls.loadInheritedBackgroundTurnItems,
         relatedThreadIds: routableSubagents.flatMap((subagent) =>
           subagent.childThreadId === null ? [] : [subagent.childThreadId],

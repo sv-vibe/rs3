@@ -11,7 +11,7 @@ import {
   countThreadSearchOccurrences,
   findThreadSearchOccurrences,
 } from "@t3tools/shared/threadSearch";
-import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
+import { resumeCompactionAge } from "@t3tools/shared/resumeCompaction";
 import { questionAnswerEntries } from "@t3tools/shared/questionAnswers";
 import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Cache from "effect/Cache";
@@ -580,7 +580,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           if (
             item.runId !== null &&
             data.compactedRunIds?.has(item.runId) &&
-            claudeResumeCompactionAge(item.questionAnswer) !== null
+            resumeCompactionAge(item.questionAnswer) !== null
           )
             continue;
           // The web card shows only the stored question text, and its translated label for an

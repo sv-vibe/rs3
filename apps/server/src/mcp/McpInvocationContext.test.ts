@@ -16,7 +16,7 @@ it.effect("reports other missing capabilities with the neutral error", () => {
     thread: {
       threadId: ThreadId.make("thread-1"),
       providerSessionId: "provider-session-1",
-      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerInstanceId: ProviderInstanceId.make("opencode"),
     },
     client: undefined,
     capabilities: new Set(["issues"]),

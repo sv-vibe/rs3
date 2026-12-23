@@ -48,10 +48,7 @@ import {
 } from "./ThreadStatusIndicators";
 import { threadOpens } from "~/state/threadOpens";
 
-type PaletteProviderEntry = Pick<
-  ProviderInstanceEntry,
-  "driverKind" | "displayName" | "acpRegistryAgentId" | "acpRegistryIconUrl"
->;
+type PaletteProviderEntry = Pick<ProviderInstanceEntry, "driverKind" | "displayName">;
 
 function sameProviderEntries(
   left: ReadonlyMap<string, PaletteProviderEntry>,
@@ -63,9 +60,7 @@ function sameProviderEntries(
     if (
       other === undefined ||
       other.driverKind !== entry.driverKind ||
-      other.displayName !== entry.displayName ||
-      other.acpRegistryAgentId !== entry.acpRegistryAgentId ||
-      other.acpRegistryIconUrl !== entry.acpRegistryIconUrl
+      other.displayName !== entry.displayName
     ) {
       return false;
     }
@@ -91,8 +86,6 @@ const providerEntryByEnvironmentAndInstanceIdAtom = Atom.make((get) => {
       entries.set(`${environmentId}:${entry.instanceId}`, {
         driverKind: entry.driverKind,
         displayName: entry.displayName,
-        acpRegistryAgentId: entry.acpRegistryAgentId,
-        acpRegistryIconUrl: entry.acpRegistryIconUrl,
       });
     }
   }
@@ -205,8 +198,6 @@ function useThreadActionItems(input: {
             providerDisplayName={
               thread.runtime?.providerName ?? providerEntry?.displayName ?? modelInstanceId
             }
-            acpRegistryAgentId={providerEntry?.acpRegistryAgentId}
-            acpRegistryIconUrl={providerEntry?.acpRegistryIconUrl}
           />
         );
       },

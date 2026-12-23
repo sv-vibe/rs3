@@ -71,7 +71,7 @@ const invocation = (
     ? {
         threadId: THREAD_ID,
         providerSessionId: "provider-session-1",
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
       }
     : undefined,
   client: undefined,
@@ -81,13 +81,13 @@ const invocation = (
 
 function makeProject(
   repositoryIdentity: OrchestrationProjectShell["repositoryIdentity"] = {
-    canonicalKey: "github.com/t3tools/t3code",
+    canonicalKey: "gitlab.com/t3tools/t3code",
     locator: {
       source: "git-remote",
       remoteName: "origin",
-      remoteUrl: "git@github.com:T3Tools/T3Code.git",
+      remoteUrl: "git@gitlab.com:T3Tools/T3Code.git",
     },
-    provider: SourceControlProviderKind.make("github"),
+    provider: SourceControlProviderKind.make("gitlab"),
     displayName: "T3Tools/T3Code",
     owner: "T3Tools",
     name: "T3Code",
@@ -110,7 +110,7 @@ function makeThread(pullRequests: ReadonlyArray<ThreadPullRequestLink>): PullReq
     id: THREAD_ID,
     projectId: PROJECT_ID,
     title: "Thread",
-    modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+    modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
     runtimeMode: "full-access",
     interactionMode: "default",
     branch: null,
@@ -134,10 +134,10 @@ function makeLink(
 ): ThreadPullRequestLink {
   const { headBranch, baseBranch, ...rest } = overrides;
   return {
-    host: "github.com",
+    host: "gitlab.com",
     repository: "t3tools/t3code",
     number,
-    url: `https://github.com/t3tools/t3code/pull/${number}`,
+    url: `https://gitlab.com/t3tools/t3code/-/merge_requests/${number}`,
     source: "manual",
     linkedAt: "2026-08-10T00:00:00.000Z",
     snapshot:
@@ -395,20 +395,20 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       Effect.gen(function* () {
         const harness = yield* makeHarness();
         const result = yield* harness.call("link_pull_request", {
-          url: "https://github.com/T3Tools/T3Code/pull/123/files",
+          url: "https://gitlab.com/T3Tools/T3Code/-/merge_requests/123/files",
         });
         expect(result).toEqual({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "t3tools/t3code",
           number: 123,
-          url: "https://github.com/T3Tools/T3Code/pull/123/files",
+          url: "https://gitlab.com/T3Tools/T3Code/-/merge_requests/123/files",
           alreadyLinked: false,
         });
         expect(yield* Ref.get(harness.commands)).toMatchObject([
           {
             type: "thread.pull-request.link",
             threadId: THREAD_ID,
-            host: "github.com",
+            host: "gitlab.com",
             repository: "t3tools/t3code",
             number: 123,
             source: "agent",
@@ -451,13 +451,13 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       Effect.gen(function* () {
         const harness = yield* makeHarness();
         const result = yield* harness.call("link_pull_request", {
-          url: "https://github.com/T3Tools/T3Code/pull/123",
+          url: "https://gitlab.com/T3Tools/T3Code/-/merge_requests/123",
           host: "vcs.example.com",
           repository: "team/project",
           number: 456,
         });
         expect(result).toMatchObject({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "t3tools/t3code",
           number: 123,
         });
@@ -490,7 +490,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       { url: "https://vcs.example.com/review/123456", repository: "team/project" },
       { url: "https://vcs.example.com/review/123456", number: 123456 },
       { url: "file:///review/123456", repository: "team/project", number: 123456 },
-      { url: "https://github.com/team/project/issues/5", repository: "team/project", number: 5 },
+      { url: "https://gitlab.com/team/project/-/issues/5", repository: "team/project", number: 5 },
       {
         url: "https://gitlab.acme.com/team/project/-/issues/5",
         repository: "team/project",
@@ -556,12 +556,12 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           number: 7,
         });
         expect(other.url).toBe("https://gitlab.example.test/team/repo/-/merge_requests/7");
-        const onGitHub = yield* harness.call("link_pull_request", {
-          host: "github.com",
+        const onGitLab = yield* harness.call("link_pull_request", {
+          host: "gitlab.com",
           repository: "acme/web",
           number: 9,
         });
-        expect(onGitHub.url).toBe("https://github.com/acme/web/pull/9");
+        expect(onGitLab.url).toBe("https://gitlab.com/acme/web/-/merge_requests/9");
       }),
     );
 
@@ -573,7 +573,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
             command.type === "thread.pull-request.link" ? "already linked" : null,
         });
         const result = yield* harness.call("link_pull_request", {
-          url: "https://github.com/t3tools/t3code/pull/123",
+          url: "https://gitlab.com/t3tools/t3code/-/merge_requests/123",
         });
         expect(result.alreadyLinked).toBe(true);
         // regression: #58810 a settled thread's link kept the state it had at settle time
@@ -595,13 +595,13 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           number: 5,
         });
         expect(linked).toEqual({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "t3tools/t3code",
           number: 5,
           wasLinked: true,
         });
         const missing = yield* harness.call("unlink_pull_request", {
-          url: "https://github.com/t3tools/t3code/pull/9",
+          url: "https://gitlab.com/t3tools/t3code/-/merge_requests/9",
         });
         expect(missing.wasLinked).toBe(false);
         expect(yield* Ref.get(harness.commands)).toMatchObject([
@@ -614,14 +614,14 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       Effect.gen(function* () {
         const harness = yield* makeHarness({ thread: makeThread([makeLink(5)]) });
         expect(yield* harness.call("unlink_pull_request", { number: 5 })).toEqual({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "t3tools/t3code",
           number: 5,
           wasLinked: true,
         });
         expect(
           yield* harness
-            .call("unlink_pull_request", { host: "gitlab.com", number: 5 })
+            .call("unlink_pull_request", { host: "gitlab.other.test", number: 5 })
             .pipe(Effect.flip),
         ).toMatchObject({ _tag: "PullRequestTargetIncompleteError" });
       }),
@@ -632,13 +632,14 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         const harness = yield* makeHarness({
           thread: makeThread([makeLink(1), { ...makeLink(2), source: "stack-dismissed" }]),
         });
-        const url = (number: number) => `https://github.com/t3tools/t3code/pull/${number}`;
+        const url = (number: number) =>
+          `https://gitlab.com/t3tools/t3code/-/merge_requests/${number}`;
         const result = yield* harness.call("link_pull_requests", {
           urls: [url(1), url(2), url(3), url(3), "https://example.com/not-a-pr"],
         });
         expect(result).toEqual({
-          linked: [{ host: "github.com", repository: "t3tools/t3code", numbers: [2, 3] }],
-          alreadyLinked: [{ host: "github.com", repository: "t3tools/t3code", numbers: [1] }],
+          linked: [{ host: "gitlab.com", repository: "t3tools/t3code", numbers: [2, 3] }],
+          alreadyLinked: [{ host: "gitlab.com", repository: "t3tools/t3code", numbers: [1] }],
           linkedCount: 3,
           invalidUrls: ["https://example.com/not-a-pr"],
         });
@@ -670,8 +671,8 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         });
         expect(result).toEqual({
           unlinked: [
-            { host: "github.com", repository: "t3tools/t3code", state: "merged", numbers: [1] },
-            { host: "github.com", repository: "t3tools/t3code", state: "closed", numbers: [3] },
+            { host: "gitlab.com", repository: "t3tools/t3code", state: "merged", numbers: [1] },
+            { host: "gitlab.com", repository: "t3tools/t3code", state: "closed", numbers: [3] },
           ],
           unlinkedCount: 2,
           remaining: 2,
@@ -697,10 +698,10 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         const result = yield* harness.call("list_thread_pull_requests", {});
         expect(result.pullRequests.map((entry) => entry.number)).toEqual([1, 2, 3, 10]);
         expect(result.pullRequests[2]).toEqual({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "t3tools/t3code",
           number: 3,
-          url: "https://github.com/t3tools/t3code/pull/3",
+          url: "https://gitlab.com/t3tools/t3code/-/merge_requests/3",
           source: "agent",
           watching: false,
           state: "open",
@@ -732,13 +733,13 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         Effect.gen(function* () {
           const other = {
             ...makeProject({
-              canonicalKey: "github.com/acme/web",
+              canonicalKey: "gitlab.com/acme/web",
               locator: {
                 source: "git-remote",
                 remoteName: "origin",
-                remoteUrl: "git@github.com:acme/web.git",
+                remoteUrl: "git@gitlab.com:acme/web.git",
               },
-              provider: SourceControlProviderKind.make("github"),
+              provider: SourceControlProviderKind.make("gitlab"),
               displayName: "acme/web",
               owner: "acme",
               name: "web",
@@ -748,17 +749,17 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           // A fork's canonical key follows its upstream; its own repository is `origin`.
           const fork = {
             ...makeProject({
-              canonicalKey: "github.com/acme/web",
+              canonicalKey: "gitlab.com/acme/web",
               locator: {
                 source: "git-remote",
                 remoteName: "upstream",
-                remoteUrl: "https://github.com/acme/web.git",
+                remoteUrl: "https://gitlab.com/acme/web.git",
               },
               origin: {
-                canonicalKey: "github.com/someone/web",
-                remoteUrl: "https://github.com/someone/web.git",
+                canonicalKey: "gitlab.com/someone/web",
+                remoteUrl: "https://gitlab.com/someone/web.git",
               },
-              provider: SourceControlProviderKind.make("github"),
+              provider: SourceControlProviderKind.make("gitlab"),
               displayName: "acme/web",
               owner: "acme",
               name: "web",
@@ -768,10 +769,10 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           const harness = yield* makeHarness({ projects: [makeProject(), other, fork] });
           const result = yield* harness.call("write_pull_request_guides", {
             pullRequests: [
-              { url: "https://github.com/acme/web/pull/7" },
+              { url: "https://gitlab.com/acme/web/-/merge_requests/7" },
               { repository: "t3tools/t3code", number: 12 },
-              { url: "https://github.com/someone/else/pull/1" },
-              { url: "https://github.com/someone/web/pull/3" },
+              { url: "https://gitlab.com/someone/else/-/merge_requests/1" },
+              { url: "https://gitlab.com/someone/web/-/merge_requests/3" },
             ],
           });
           expect(
@@ -802,25 +803,25 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         projectId: PROJECT_ID,
         repository: "t3tools/t3code",
         number: 42,
-        url: "https://github.com/t3tools/t3code/pull/42",
+        url: "https://gitlab.com/t3tools/t3code/-/merge_requests/42",
       },
     };
     const makeSummary = (
       overrides: Partial<PullRequestSummary> & { readonly state: PullRequestSummary["state"] },
     ): PullRequestSummary => ({
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       projectId: PROJECT_ID,
       repository: "t3tools/t3code",
       number: 42,
       title: "Add tools",
-      url: "https://github.com/t3tools/t3code/pull/42",
+      url: "https://gitlab.com/t3tools/t3code/-/merge_requests/42",
       headBranch: GitRefName.make("tools"),
       baseBranch: GitRefName.make("main"),
       updatedAt: "2026-08-02T00:00:00.000Z",
       ...overrides,
     });
     const detail: PullRequestDetail = {
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       capabilities: {
         artifacts: true,
         diff: true,
@@ -851,7 +852,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       number: 42,
       title: "Add tools",
       body: "Adds tools.",
-      url: "https://github.com/t3tools/t3code/pull/42",
+      url: "https://gitlab.com/t3tools/t3code/-/merge_requests/42",
       state: "open",
       isDraft: false,
       visibility: "private",
@@ -914,25 +915,11 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           editedAt: "2026-11-01T00:03:00Z",
           url: null,
         };
-        const meta = { type: "generic", commitSha: detail.headSha!, updatedAt: detail.updatedAt };
-        const reports = [7, 8].map((number) => ({ ...meta, number, name: "Coverage" }));
-        const body = "All lines covered";
-        const preview = { author: null, markdown: body, body, truncated: false };
-        const pages: number[] = [];
         let reviewThreadsTruncated = false;
         const harness = yield* makeHarness({
           thread: branchThread,
           pullRequests: {
             detail: (ref) => Effect.sync(() => asked.push(ref)).pipe(Effect.as(detail)),
-            artifacts: ({ page, headSha }) => {
-              expect(headSha).toBe(detail.headSha);
-              pages.push(page);
-              const rows = page === 1 ? [{ ...meta, number: 1, name: "Build" }] : reports;
-              return Effect.succeed({
-                items: rows.map((row) => ({ ...row, ...preview })),
-                hasNextPage: page === 1,
-              });
-            },
             activity: () =>
               Effect.sync(() => ({
                 ...activity,
@@ -978,7 +965,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         const result = yield* harness.call("pull_request_read", { include: ["body", "threads"] });
         expect(asked[1]).toEqual({
           projectId: PROJECT_ID,
-          host: "github.com",
+          host: "gitlab.com",
           repository: "t3tools/t3code",
           number: 42,
           allowStale: false,
@@ -1006,52 +993,8 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         expect(result.conversation?.reviewThreads?.[0]?.comments[0]).toMatchObject(timestamps);
         const threadsOnly = yield* harness.call("pull_request_read", { include: ["threads"] });
         expect(threadsOnly.conversation?.truncated).toBe(true);
-        expect(pages).toEqual([]);
-        const first = yield* harness.call("pull_request_read", { include: ["artifacts"] });
-        const last = yield* harness.call("pull_request_read", {
-          cursor: first.artifacts!.nextCursor!,
-        });
-        expect(last.artifacts).toEqual({ items: reports, nextCursor: null });
-        const search = yield* harness.call("pull_request_read", { artifact: "Coverage" });
-        const match = yield* harness.call("pull_request_read", {
-          cursor: search.artifacts!.nextCursor!,
-        });
-        expect(match.artifacts?.items).toEqual([{ ...reports[0], body }]);
-        expect(pages).toEqual([1, 2, 1, 2]);
-      }),
-    );
-
-    it.effect("reads an Azure DevOps PR by number at its organization and project", () =>
-      Effect.gen(function* () {
-        const asked: Array<PullRequestRef> = [];
-        const harness = yield* makeHarness({
-          project: makeProject({
-            canonicalKey: "dev.azure.com/contoso/project/_git/repo",
-            locator: {
-              source: "git-remote",
-              remoteName: "origin",
-              remoteUrl: "https://contoso@dev.azure.com/contoso/project/_git/repo",
-            },
-            provider: SourceControlProviderKind.make("azure-devops"),
-            displayName: "contoso/project/_git/repo",
-            owner: "contoso",
-            name: "repo",
-          }),
-          pullRequests: {
-            detail: (ref) => Effect.sync(() => asked.push(ref)).pipe(Effect.as(detail)),
-            activity: () => Effect.succeed(activity),
-          },
-        });
-        const result = yield* harness.call("pull_request_read", { number: 123 });
-        expect(result).toMatchObject({
-          host: "dev.azure.com",
-          repository: "contoso/project/_git/repo",
-          number: 123,
-          url: "https://dev.azure.com/contoso/project/_git/repo/pullrequest/123",
-        });
-        expect(asked).toMatchObject([
-          { host: "dev.azure.com", repository: "contoso/project/_git/repo", number: 123 },
-        ]);
+        const noArtifacts = yield* harness.call("pull_request_read", { include: ["artifacts"] });
+        expect(noArtifacts.artifacts).toBeUndefined();
       }),
     );
 
@@ -1059,20 +1002,20 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
       Effect.gen(function* () {
         const asked: Array<PullRequestRef> = [];
         const linked = {
-          host: "github.com",
+          host: "gitlab.com",
           repository: "pingdotgg/t3code",
           number: 55282,
-          url: "https://github.com/pingdotgg/t3code/pull/55282",
+          url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/55282",
           source: "agent" as const,
           linkedAt: "2026-12-13T00:00:00Z",
           snapshot: null,
           stack: null,
         };
         const dismissed = {
-          host: "github.com",
+          host: "gitlab.com",
           repository: "other/repo",
           number: 55282,
-          url: "https://github.com/other/repo/pull/55282",
+          url: "https://gitlab.com/other/repo/-/merge_requests/55282",
           source: "stack-dismissed" as const,
           linkedAt: "2026-12-12T00:00:00Z",
           snapshot: null,
@@ -1091,25 +1034,25 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           number: 55282,
         });
         expect(byRepoAndNumber).toMatchObject({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "pingdotgg/t3code",
           number: 55282,
           url: linked.url,
         });
         const byNumberOnly = yield* harness.call("pull_request_read", { number: 55282 });
         expect(byNumberOnly).toMatchObject({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "pingdotgg/t3code",
           number: 55282,
         });
         expect(asked).toMatchObject([
-          { host: "github.com", repository: "pingdotgg/t3code", number: 55282 },
-          { host: "github.com", repository: "pingdotgg/t3code", number: 55282 },
+          { host: "gitlab.com", repository: "pingdotgg/t3code", number: 55282 },
+          { host: "gitlab.com", repository: "pingdotgg/t3code", number: 55282 },
         ]);
 
         // A recognised project host wins over a link to the same repository and number elsewhere.
         const projectAsked: Array<PullRequestRef> = [];
-        const onGitHub = yield* makeHarness({
+        const onGitLab = yield* makeHarness({
           thread: makeThread([
             {
               ...linked,
@@ -1123,9 +1066,9 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
             activity: () => Effect.succeed(activity),
           },
         });
-        yield* onGitHub.call("pull_request_read", { number: 55282 });
+        yield* onGitLab.call("pull_request_read", { number: 55282 });
         expect(projectAsked).toMatchObject([
-          { host: "github.com", repository: "t3tools/t3code", number: 55282 },
+          { host: "gitlab.com", repository: "t3tools/t3code", number: 55282 },
         ]);
       }),
     );
@@ -1224,8 +1167,8 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
                   viewers: {},
                   providers: [
                     {
-                      host: "dev.azure.com",
-                      kind: SourceControlProviderKind.make("azure-devops"),
+                      host: "mock.example",
+                      kind: SourceControlProviderKind.make("mock"),
                       searchesOnHost,
                       actions: [],
                       projectCount: 1,
@@ -1235,14 +1178,14 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
                   ],
                   entries: [
                     {
-                      provider: SourceControlProviderKind.make("azure-devops"),
-                      host: "dev.azure.com",
+                      provider: SourceControlProviderKind.make("mock"),
+                      host: "mock.example",
                       projectId: branchThread.projectId,
                       projectTitle: "Project",
                       repository: "org/project/repo",
                       number: 7,
                       title: "Unrelated change",
-                      url: "https://dev.azure.com/org/project/_git/repo/pullrequest/7",
+                      url: "https://mock.example/org/project/_git/repo/pullrequest/7",
                       author: null,
                       headBranch: "unrelated",
                       baseBranch: "main",
@@ -1355,7 +1298,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
                 : Effect.succeed({
                     id: "stack-1",
                     number: 7,
-                    url: "https://github.com/acme/app/stacks/7",
+                    url: "https://gitlab.com/acme/app/stacks/7",
                     base: "main",
                     layers: [
                       layer(40, "merged", "aaa"),
@@ -1463,7 +1406,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
               ).pipe(
                 Effect.as({
                   status: "created" as const,
-                  url: "https://github.com/t3tools/t3code/pull/43",
+                  url: "https://gitlab.com/t3tools/t3code/-/merge_requests/43",
                   number: 43,
                   baseBranch: "main",
                   headBranch: "tools",
@@ -1499,7 +1442,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
               Effect.sync(() => opened.push(input.cwd)).pipe(
                 Effect.as({
                   status: "created" as const,
-                  url: "https://github.com/t3tools/t3code/pull/43",
+                  url: "https://gitlab.com/t3tools/t3code/-/merge_requests/43",
                   number: 43,
                   baseBranch: "main",
                   headBranch: "tools",
@@ -1530,7 +1473,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
               Effect.sync(() => opened.push(input.cwd)).pipe(
                 Effect.as({
                   status: "created" as const,
-                  url: "https://github.com/t3tools/t3code/pull/43",
+                  url: "https://gitlab.com/t3tools/t3code/-/merge_requests/43",
                   number: 43,
                   baseBranch: "main",
                   headBranch: "tools",
@@ -1566,7 +1509,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
     describe("pull_request_create and the repository's push hooks", () => {
       const opened = (title: string) => ({
         status: "created" as const,
-        url: "https://github.com/t3tools/t3code/pull/43",
+        url: "https://gitlab.com/t3tools/t3code/-/merge_requests/43",
         number: 43,
         baseBranch: "main",
         headBranch: "tools",
@@ -1813,7 +1756,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
         /** The thread's requests, kept for an adapter that passes on what the person answered. */
         const shown = Effect.gen(function* () {
           const sessions = yield* McpProviderSessions.McpProviderSessions;
-          yield* sessions.showsApprovalRequests(ProviderInstanceId.make("codex"));
+          yield* sessions.showsApprovalRequests(ProviderInstanceId.make("opencode"));
           const provide =
             (client: ReturnType<typeof asClient>) =>
             <A, E, R>(effect: Effect.Effect<A, E, R>) =>

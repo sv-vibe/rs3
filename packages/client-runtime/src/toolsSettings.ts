@@ -443,22 +443,12 @@ export function mcpServerStartup(
   server: McpServerConfig | AgentMcpServer | undefined,
 ) {
   if (!settings?.mcpGatewayEnabled || server?.transport?.type !== "stdio") return null;
-  const agent = "sources" in server;
-  if (
-    agent &&
-    !server.sources.some(
-      (source) => source.driver === "claudeAgent" && source.project === undefined,
-    )
-  ) {
-    return null;
-  }
+  if ("sources" in server) return null;
   return {
     value: settings.eagerMcpServers?.includes(name) ?? false,
     disabled:
       isManagedSettingPath(policy, "eagerMcpServers") ||
-      (agent
-        ? isAgentMcpServerOff(settings, name)
-        : isManagedSettingPath(policy, `mcpServers.${name}`)),
+      isManagedSettingPath(policy, `mcpServers.${name}`),
   };
 }
 

@@ -1,16 +1,12 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { SecretProviderId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
-import {
-  mergeProviderInstanceEnvironment,
-  withVendorCliInstallPath,
-} from "./instanceEnvironment.ts";
+import { mergeProviderInstanceEnvironment } from "./instanceEnvironment.ts";
 
 // Effect's spawner extends the real process.env, so these cases set it and return what was there.
 function replaceServerEnv(values: Record<string, string | undefined>) {
@@ -29,30 +25,30 @@ describe("mergeProviderInstanceEnvironment", () => {
       Effect.gen(function* () {
         const path = yield* Path.Path;
         const baseEnv = {
-          CODEX_HOME: "~/.inherited-codex",
-          CLAUDE_CONFIG_DIR: "~/.inherited-claude",
-          GROK_HOME: "~/.inherited-grok",
+          OPENCODE_CONFIG: "~/.inherited-config",
+          OPENCODE_CONFIG_DIR: "~/.inherited-directory",
+          OPENCODE_DATA_DIR: "~/.inherited-data",
         };
         const environment = yield* mergeProviderInstanceEnvironment(
           [
-            { name: "CODEX_HOME", value, sensitive: false },
-            { name: "CLAUDE_CONFIG_DIR", value, sensitive: false },
-            { name: "GROK_HOME", value, sensitive: false },
+            { name: "OPENCODE_CONFIG", value, sensitive: false },
+            { name: "OPENCODE_CONFIG_DIR", value, sensitive: false },
+            { name: "OPENCODE_DATA_DIR", value, sensitive: false },
             { name: "CUSTOM_VALUE", value, sensitive: false },
           ],
           baseEnv,
         );
 
         expect(environment).toEqual({
-          CODEX_HOME: path.join("/home/ada", tail),
-          CLAUDE_CONFIG_DIR: path.join("/home/ada", tail),
-          GROK_HOME: path.join("/home/ada", tail),
+          OPENCODE_CONFIG: path.join("/home/ada", tail),
+          OPENCODE_CONFIG_DIR: path.join("/home/ada", tail),
+          OPENCODE_DATA_DIR: path.join("/home/ada", tail),
           CUSTOM_VALUE: value,
         });
         expect(baseEnv).toEqual({
-          CODEX_HOME: "~/.inherited-codex",
-          CLAUDE_CONFIG_DIR: "~/.inherited-claude",
-          GROK_HOME: "~/.inherited-grok",
+          OPENCODE_CONFIG: "~/.inherited-config",
+          OPENCODE_CONFIG_DIR: "~/.inherited-directory",
+          OPENCODE_DATA_DIR: "~/.inherited-data",
         });
       }).pipe(
         Effect.provideService(HostProcess.HomeDirectory, "/home/ada"),
@@ -72,8 +68,8 @@ describe("mergeProviderInstanceEnvironment", () => {
               {
                 name: "OPENAI_API_KEY",
                 value: {
-                  provider: SecretProviderId.make("personal"),
-                  reference: "op://Private/OpenAI/credential",
+                  provider: "personal",
+                  reference: "legacy/reference",
                 },
                 sensitive: true,
               },
@@ -167,13 +163,13 @@ describe("mergeProviderInstanceEnvironment", () => {
       // A home variable in another spelling is still expanded.
       expect(
         yield* mergeProviderInstanceEnvironment(
-          [{ name: "Codex_Home", value: "~/corp", sensitive: false }],
+          [{ name: "OpenCode_Config", value: "~/corp", sensitive: false }],
           {},
         ).pipe(
           Effect.provideService(HostProcess.Platform, "win32"),
           Effect.provideService(HostProcess.HomeDirectory, "/home/ada"),
         ),
-      ).toEqual({ CODEX_HOME: "/home/ada/corp" });
+      ).toEqual({ OPENCODE_CONFIG: "/home/ada/corp" });
       // Upper case sorts first, so it also wins where a spawn merges the parent environment back.
       expect(yield* merge("win32")).toEqual({ HTTPS_PROXY: "http://gateway", PATH: "/bin" });
       expect(yield* merge("linux")).toEqual({
@@ -182,54 +178,5 @@ describe("mergeProviderInstanceEnvironment", () => {
         PATH: "/bin",
       });
     }),
-  );
-});
-
-describe("withVendorCliInstallPath", () => {
-  it.effect.each([
-    {
-      label: "appends them after the user's entries",
-      path: "/usr/bin",
-      expected: "/usr/bin:/home/ada/.local/bin",
-    },
-    {
-      label: "keeps an entry the user already has",
-      path: "/home/ada/.local/bin/:/usr/bin",
-      expected: "/home/ada/.local/bin/:/usr/bin",
-    },
-    // An empty POSIX PATH entry means the working directory, so it stays.
-    { label: "keeps an empty PATH entry", path: "", expected: ":/home/ada/.local/bin" },
-    {
-      label: "follows the instance's HOME, where its installer writes",
-      path: "/usr/bin",
-      home: "/srv/work",
-      expected: "/usr/bin:/srv/work/.local/bin",
-    },
-  ])("puts vendor CLI install folders on PATH: $label", ({ path, home, expected }) =>
-    Effect.gen(function* () {
-      const env = home === undefined ? { PATH: path } : { PATH: path, HOME: home };
-      expect((yield* withVendorCliInstallPath(env)).PATH).toBe(expected);
-      // No PATH means the platform default; adding one would hide it.
-      expect(yield* withVendorCliInstallPath({})).toEqual({});
-    }).pipe(
-      Effect.provideService(HostProcess.HomeDirectory, "/home/ada"),
-      Effect.provideService(HostProcess.Platform, "linux"),
-    ),
-  );
-
-  it.effect("puts each Windows vendor CLI install folder on the PATH spelling it finds", () =>
-    Effect.gen(function* () {
-      expect(
-        yield* withVendorCliInstallPath({
-          Path: "C:\\Windows;c:\\users\\ada\\.local\\bin",
-          USERPROFILE: "C:\\Users\\ada",
-          LOCALAPPDATA: "D:\\Local",
-        }),
-      ).toEqual({
-        Path: "C:\\Windows;c:\\users\\ada\\.local\\bin;D:\\Local\\Programs\\OpenAI\\Codex\\bin;D:\\Local\\agy\\bin",
-        USERPROFILE: "C:\\Users\\ada",
-        LOCALAPPDATA: "D:\\Local",
-      });
-    }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
   );
 });

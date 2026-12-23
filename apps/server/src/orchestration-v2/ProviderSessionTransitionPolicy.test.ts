@@ -3,11 +3,11 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
 
 import { decideProviderSessionTransition } from "./ProviderSessionTransitionPolicy.ts";
 
-const driver = ProviderDriverKind.make("codex");
-const instanceId = ProviderInstanceId.make("codex");
+const driver = ProviderDriverKind.make("opencode");
+const instanceId = ProviderInstanceId.make("opencode");
 const base = {
   driver,
-  continuationIdentity: { driverKind: driver, continuationKey: "codex:account:one" },
+  continuationIdentity: { driverKind: driver, continuationKey: "opencode:account:one" },
   modelSelection: { instanceId, model: "gpt-5.1-codex" },
   runtimeMode: "full-access" as const,
   interactionMode: "default" as const,

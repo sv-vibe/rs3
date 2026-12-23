@@ -1,5 +1,3 @@
-import type { ServerSelfUpdateOutcome } from "@t3tools/contracts";
-
 // Protocol 4 launchers coordinate selection writes and reconcile the unit. A remote update
 // replaces only the child, so an installed protocol-3 launcher stays until a local update or
 // service install restarts the service.
@@ -118,56 +116,28 @@ export interface PendingServiceUpdate {
   readonly status: "pending";
 }
 
-export type ServiceUpdateRecord = PendingServiceUpdate | ServerSelfUpdateOutcome;
+type LegacyServiceSelection =
+  | PendingServiceUpdate
+  | {
+      readonly id: string;
+      readonly fromVersion: string;
+      readonly targetVersion: string;
+      readonly status: "committed" | "rolled-back" | "failed";
+      readonly reason?: string;
+    };
 
 export interface ServiceState {
   readonly protocol: typeof SERVICE_LAUNCHER_PROTOCOL;
   readonly activeVersion: string;
-  readonly update?: ServiceUpdateRecord;
+  readonly update?: LegacyServiceSelection;
 }
 
 export interface ServiceLauncherContext {
   readonly protocol: SupportedLauncherProtocol;
   readonly childVersion: string;
-  readonly update?: ServiceUpdateRecord;
-  /** The launcher restarts its trial deadline on `migrating`. Absent means unknown: the first
-      nightlies that do so, from 0.1.18-nightly.20261219.6465 on, do not say it. */
-  readonly waitsForMigrations?: boolean;
 }
 
-export type ServiceLauncherChildMessage =
-  | {
-      readonly type: "request-update";
-      readonly targetVersion: string;
-      readonly dbPath: string;
-    }
-  | {
-      readonly type: "prepared";
-      readonly updateId: string;
-    }
-  | {
-      /** The trial is still running migrations. Launchers that predate it ignore it. */
-      readonly type: "migrating";
-      readonly updateId: string;
-    };
-
-export type ServiceLauncherParentMessage =
-  | {
-      readonly type: "update-accepted";
-      readonly updateId: string;
-    }
-  | {
-      readonly type: "update-rejected";
-      readonly reason: string;
-    }
-  | {
-      readonly type: "committed";
-      readonly updateId: string;
-    }
-  | {
-      /** Shut down as on SIGTERM, which Windows cannot deliver. */
-      readonly type: "stop";
-    };
+export type ServiceLauncherParentMessage = { readonly type: "stop" };
 
 const SEMVER_NUMBER = "(?:0|[1-9]\\d*)";
 const SEMVER_PRERELEASE = `(?:${SEMVER_NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)`;
@@ -181,7 +151,7 @@ export const isExactServiceVersion = (version: string): boolean =>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-function decodeServiceUpdate(value: unknown): ServiceUpdateRecord | undefined {
+function decodeServiceUpdate(value: unknown): LegacyServiceSelection | undefined {
   if (!isRecord(value)) return undefined;
   const { id, fromVersion, targetVersion, status } = value;
   if (
@@ -347,54 +317,11 @@ export function decodeServiceLauncherContext(value: string): ServiceLauncherCont
   ) {
     return undefined;
   }
-  const update = parsed.update === undefined ? undefined : decodeServiceUpdate(parsed.update);
-  if (parsed.update !== undefined && update === undefined) return undefined;
-  const selectedVersion =
-    update?.status === "pending" || update?.status === "committed"
-      ? update.targetVersion
-      : update === undefined
-        ? parsed.childVersion
-        : update.fromVersion;
-  if (parsed.childVersion !== selectedVersion) {
-    return undefined;
-  }
-  return {
-    protocol: parsed.protocol,
-    childVersion: parsed.childVersion,
-    ...(update === undefined ? {} : { update }),
-    ...(parsed.waitsForMigrations === true ? { waitsForMigrations: true } : {}),
-  };
-}
-
-export function decodeServiceLauncherChildMessage(
-  value: unknown,
-): ServiceLauncherChildMessage | undefined {
-  if (!isRecord(value)) return undefined;
-  if (
-    value.type === "request-update" &&
-    typeof value.targetVersion === "string" &&
-    typeof value.dbPath === "string"
-  ) {
-    return { type: value.type, targetVersion: value.targetVersion, dbPath: value.dbPath };
-  }
-  return (value.type === "prepared" || value.type === "migrating") &&
-    typeof value.updateId === "string"
-    ? { type: value.type, updateId: value.updateId }
-    : undefined;
+  return { protocol: parsed.protocol, childVersion: parsed.childVersion };
 }
 
 export function decodeServiceLauncherParentMessage(
   value: unknown,
 ): ServiceLauncherParentMessage | undefined {
-  if (!isRecord(value)) return undefined;
-  if (value.type === "update-rejected" && typeof value.reason === "string") {
-    return { type: value.type, reason: value.reason };
-  }
-  if (value.type === "update-accepted" && typeof value.updateId === "string") {
-    return { type: value.type, updateId: value.updateId };
-  }
-  if (value.type === "stop") return { type: value.type };
-  return value.type === "committed" && typeof value.updateId === "string"
-    ? { type: value.type, updateId: value.updateId }
-    : undefined;
+  return isRecord(value) && value.type === "stop" ? { type: "stop" } : undefined;
 }

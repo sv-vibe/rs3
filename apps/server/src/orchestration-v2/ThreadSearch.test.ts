@@ -42,7 +42,7 @@ const layerTest = Layer.mergeAll(
   ProjectStore.layer,
 ).pipe(Layer.provideMerge(SqlitePersistence.layerMemory));
 
-const providerInstanceId = ProviderInstanceId.make("codex");
+const providerInstanceId = ProviderInstanceId.make("opencode");
 const at = (minute: number) => DateTime.makeUnsafe(Date.UTC(2026, 8, 27, 0, minute));
 
 const createProject = (projectId: ProjectId) =>
@@ -916,12 +916,12 @@ it.layer(layerTest)("ThreadSearch.searchOlderSettled", (it) => {
             settledAt: old,
             issues: [
               {
-                tracker: IssueTrackerKind.make("github"),
-                host: "github.com",
+                tracker: IssueTrackerKind.make("gitlab"),
+                host: "gitlab.com",
                 scope: "pingdotgg/t3code",
                 key: "41",
                 projectId: project,
-                url: "https://github.com/pingdotgg/t3code/issues/41",
+                url: "https://gitlab.com/pingdotgg/t3code/-/issues/41",
                 source: "manual",
                 linkedAt: DateTime.formatIso(old),
                 displayKey: "#41",
@@ -1408,15 +1408,15 @@ it.effect(
   "resolveSearchThreadInput picks worktree, project-root, or override skills and preserves explicit skills",
   () =>
     Effect.gen(function* () {
-      const defaultProviderId = ProviderInstanceId.make("claudeAgent");
-      const overrideProviderId = ProviderInstanceId.make("codex");
+      const defaultProviderId = ProviderInstanceId.make("testDriver");
+      const overrideProviderId = ProviderInstanceId.make("opencode");
       const projectId = ProjectId.make("project:search-skills");
       const worktreeThreadId = ThreadId.make("thread:search-skills-worktree");
       const rootThreadId = ThreadId.make("thread:search-skills-root");
       const providers: ReadonlyArray<ServerProvider> = [
         {
           instanceId: defaultProviderId,
-          driver: ProviderDriverKind.make("claudeAgent"),
+          driver: ProviderDriverKind.make("testDriver"),
           enabled: true,
           installed: true,
           version: "1.0.0",
@@ -1464,7 +1464,7 @@ it.effect(
         },
         {
           instanceId: overrideProviderId,
-          driver: ProviderDriverKind.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
           enabled: true,
           installed: true,
           version: "1.0.0",
@@ -1475,9 +1475,9 @@ it.effect(
           slashCommands: [],
           skills: [
             {
-              name: "codex-skill",
-              displayName: "Codex Skill",
-              path: "/skills/codex/SKILL.md",
+              name: "opencode-skill",
+              displayName: "OpenCode Skill",
+              path: "/skills/opencode/SKILL.md",
               enabled: true,
             },
           ],
@@ -1532,10 +1532,10 @@ it.effect(
         const fromOverrideProvider = yield* resolveSearchThreadInput({
           threadId: rootThreadId,
           providerInstanceId: overrideProviderId,
-          query: "Codex Skill",
+          query: "OpenCode Skill",
         });
         assert.deepEqual(fromOverrideProvider.skills, [
-          { name: "codex-skill", displayName: "Codex Skill" },
+          { name: "opencode-skill", displayName: "OpenCode Skill" },
         ]);
 
         const explicit = yield* resolveSearchThreadInput({

@@ -13,62 +13,44 @@ import {
   resolvePromptLinkModelSelection,
 } from "./promptLinks.ts";
 
-const github = (path: string) => ({
-  host: "github.com",
+const gitlab = (path: string) => ({
+  host: "gitlab.com",
   path,
-  url: `https://github.com/${path}`,
+  url: `https://gitlab.com/${path}`,
 });
-
-const forgejoMounted = {
-  host: "forgejo.example.com",
-  path: "a/b/src/branch/owner/repo",
-  url: "https://forgejo.example.com/a/b/src/branch/owner/repo",
-};
-
-const tanstack = {
-  host: "source.tanstack.com",
-  path: "@TanStack/router",
-  url: "https://source.tanstack.com/@TanStack/router",
-};
 
 describe("parseNewThreadLink", () => {
   const parse = (params: Record<string, string>) =>
     parseNewThreadLink(new URLSearchParams(params).toString());
 
-  it("reads a repository by GitHub short form or by any known host's URL", () => {
+  it("reads a repository by GitLab short form or by any known host's URL", () => {
     expect(
       parseNewThreadLink(
-        "?prompt=Rate+me&repo=https://github.com/pingdotgg/t3code.git&provider=Codex&model=gpt-5",
+        "?prompt=Rate+me&repo=https://gitlab.com/pingdotgg/t3code.git&provider=OpenCode&model=gpt-5",
       ),
     ).toEqual({
       ok: true,
       value: {
         kind: "new",
         prompt: { text: "Rate me", hiddenCharacters: 0 },
-        repository: github("pingdotgg/t3code"),
-        provider: "codex",
+        repository: gitlab("pingdotgg/t3code"),
+        provider: "opencode",
         model: "gpt-5",
       },
     });
     for (const [repo, repository] of [
-      ["octocat/Hello-World", github("octocat/Hello-World")],
-      ["http://github.com/octocat/Hello-World", github("octocat/Hello-World")],
-      ["https://www.github.com/octocat/Hello-World", github("octocat/Hello-World")],
-      ["https://github.com/octocat/Hello-World?tab=readme-ov-file", github("octocat/Hello-World")],
-      ["https://github.com/octocat/Hello-World/#readme", github("octocat/Hello-World")],
-      ["https://github.com/octocat/Hello-World/tree/main", github("octocat/Hello-World")],
-      ["https://github.com/octocat/Hello-World/pull/3/files", github("octocat/Hello-World")],
+      ["octocat/Hello-World", gitlab("octocat/Hello-World")],
+      ["http://gitlab.com/octocat/Hello-World", gitlab("octocat/Hello-World")],
+      ["https://gitlab.com/octocat/Hello-World?tab=readme-ov-file", gitlab("octocat/Hello-World")],
+      ["https://gitlab.com/octocat/Hello-World/#readme", gitlab("octocat/Hello-World")],
+      ["https://gitlab.com/octocat/Hello-World/-/tree/main", gitlab("octocat/Hello-World")],
       [
-        "https://github.com/octocat/Hello-World/commit/0123456789abcdef0123456789abcdef01234567",
-        github("octocat/Hello-World"),
+        "https://gitlab.com/octocat/Hello-World/-/merge_requests/3/files",
+        gitlab("octocat/Hello-World"),
       ],
       [
-        "https://bitbucket.org/atlassian/radar/pull-requests/92",
-        {
-          host: "bitbucket.org",
-          path: "atlassian/radar",
-          url: "https://bitbucket.org/atlassian/radar",
-        },
+        "https://gitlab.com/octocat/Hello-World/-/commit/0123456789abcdef0123456789abcdef01234567",
+        gitlab("octocat/Hello-World"),
       ],
       [
         "https://gitlab.com/group/sub/project/-/merge_requests/4",
@@ -79,47 +61,6 @@ describe("parseNewThreadLink", () => {
         },
       ],
       [
-        "https://bitbucket.org/atlassian/python-bitbucket/src/main/README.md",
-        {
-          host: "bitbucket.org",
-          path: "atlassian/python-bitbucket",
-          url: "https://bitbucket.org/atlassian/python-bitbucket",
-        },
-      ],
-      [
-        "https://dev.azure.com/org/project/_git/web.git",
-        {
-          host: "dev.azure.com",
-          path: "org/project/_git/web.git",
-          url: "https://dev.azure.com/org/project/_git/web.git",
-        },
-      ],
-      ...(
-        [
-          "https://cursor.com/codebase/acme/app",
-          "https://cursor.com/codebase/acme/app/tree/main",
-          "https://cursor.com/codebase/acme/app/pull/42",
-          "https://cursor.com/codebase/acme/app/commit/0123456",
-          "https://cursor.com/codebase/acme/app/commit/0123456789abcdef0123456789abcdef01234567",
-        ] as const
-      ).map(
-        (page) =>
-          [
-            page,
-            {
-              host: "origin.cursor.com",
-              path: "acme/app",
-              url: "https://origin.cursor.com/acme/app",
-            },
-          ] as const,
-      ),
-      ...(
-        [
-          "https://forgejo.example.com/a/b/src/branch/owner/repo/commit/0123456789abcdef0123456789abcdef01234567",
-          "https://forgejo.example.com/a/b/src/branch/owner/repo/pulls/1",
-        ] as const
-      ).map((page) => [page, forgejoMounted] as const),
-      [
         "https://gitlab.com/group/sub/project",
         {
           host: "gitlab.com",
@@ -127,47 +68,22 @@ describe("parseNewThreadLink", () => {
           url: "https://gitlab.com/group/sub/project",
         },
       ],
-      ["https://source.tanstack.com/@TanStack/router", tanstack],
-      [
-        "https://git.cafe/owner/repo",
-        { host: "git.cafe", path: "owner/repo", url: "https://git.cafe/owner/repo" },
-      ],
     ] as const) {
       const link = parse({ prompt: "x", repo });
       expect(link.ok && link.value.kind === "new" && link.value.repository).toEqual(repository);
     }
   });
 
-  it("reads a pull request by GitHub short form or by any known host's URL", () => {
-    const t3code = { repository: github("pingdotgg/t3code"), number: 42 };
+  it("reads a pull request by GitLab short form or by any known host's URL", () => {
+    const t3code = { repository: gitlab("pingdotgg/t3code"), number: 42 };
     for (const [pr, pullRequest] of [
       ["pingdotgg/t3code/42", t3code],
       ["pingdotgg/t3code#42", t3code],
-      ["https://github.com/pingdotgg/t3code/pull/42/files", t3code],
-      [
-        "https://bitbucket.org/atlassian/python-bitbucket/pull-requests/7/overview",
-        {
-          repository: {
-            host: "bitbucket.org",
-            path: "atlassian/python-bitbucket",
-            url: "https://bitbucket.org/atlassian/python-bitbucket",
-          },
-          number: 7,
-        },
-      ],
-      ["https://source.tanstack.com/TanStack/router/pull/42", { repository: tanstack, number: 42 }],
-      [
-        "https://forgejo.example.com/a/b/src/branch/owner/repo/pulls/1",
-        { repository: forgejoMounted, number: 1 },
-      ],
+      ["https://gitlab.com/pingdotgg/t3code/-/merge_requests/42/files", t3code],
     ] as const) {
-      const route =
-        { "bitbucket.org": "pull-requests", "forgejo.example.com": "pulls" }[
-          pullRequest.repository.host
-        ] ?? "pull";
       const expected = {
         ...pullRequest,
-        url: `${pullRequest.repository.url}/${route}/${pullRequest.number}`,
+        url: `${pullRequest.repository.url}/-/merge_requests/${pullRequest.number}`,
       };
       expect(parse({ pr })).toEqual({
         ok: true,
@@ -180,24 +96,19 @@ describe("parseNewThreadLink", () => {
     for (const repo of ["../etc", "https://example.test/a/b", "file:///etc/passwd", "a"]) {
       expect(parse({ prompt: "x", repo }).ok).toBe(false);
     }
-    // Pages that are not a repository, and Bitbucket Data Center routes no definition reads.
+    // Pages that are not a repository, and GitLab Data Center routes no definition reads.
     for (const repo of [
-      "https://github.com/a/b/issues/9",
+      "https://gitlab.com/a/b/-/issues/9",
       "https://gitlab.com/group/project/-/issues/9",
       "https://gitlab.com/groups/gitlab-org",
-      "https://github.com/a/b/c",
-      "https://bitbucket.org/ws/web/downloads",
-      "https://source.tanstack.com/@TanStack/router/settings",
-      "https://git.cafe/owner/repo/settings",
-      "https://git.cafe/owner/repo/commit/0123456",
-      "https://git.cafe/owner/repo/commit/0123456/files",
-      "https://source.tanstack.com/@TanStack/router.private",
-      "https://bitbucket.example.test/projects/PROJ/repos/web/browse",
-      "https://bitbucket.example.test/scm/proj/web.git",
     ]) {
       expect(parse({ prompt: "x", repo }).ok, repo).toBe(false);
     }
-    for (const pr of ["a/b", "https://example.test/a/b/pull/1", "https://github.com/a/b/pull/0"]) {
+    for (const pr of [
+      "a/b",
+      "https://example.test/a/b/pulls/1",
+      "https://gitlab.com/a/b/-/merge_requests/0",
+    ]) {
       expect(parse({ pr }).ok).toBe(false);
     }
   });
@@ -214,19 +125,19 @@ describe("findPromptLinkProjects", () => {
     const projects = [
       {
         id: "fork",
-        repositoryIdentity: identity("github.com/pingdotgg/t3code", "github.com/me/t3code"),
+        repositoryIdentity: identity("gitlab.com/pingdotgg/t3code", "gitlab.com/me/t3code"),
       },
       { id: "none", repositoryIdentity: null },
       {
         id: "archived",
         archivedAt: "2026-12-01T00:00:00.000Z",
-        repositoryIdentity: identity("github.com/pingdotgg/t3code"),
+        repositoryIdentity: identity("gitlab.com/pingdotgg/t3code"),
       },
-      { id: "recent", repositoryIdentity: identity("github.com/PingDotGG/T3Code") },
-      { id: "older", repositoryIdentity: identity("github.com/pingdotgg/t3code") },
+      { id: "recent", repositoryIdentity: identity("gitlab.com/PingDotGG/T3Code") },
+      { id: "older", repositoryIdentity: identity("gitlab.com/pingdotgg/t3code") },
     ];
     const ids = (path: string) =>
-      findPromptLinkProjects(projects, github(path)).map((project) => project.id);
+      findPromptLinkProjects(projects, gitlab(path)).map((project) => project.id);
     expect(ids("pingdotgg/t3code")).toEqual(["recent", "older"]);
     expect(ids("me/t3code")).toEqual(["fork"]);
     expect(ids("gitlab/x")).toEqual([]);
@@ -237,23 +148,23 @@ describe("findPromptLinkProjects", () => {
           {
             id: "archived-only",
             archivedAt: "2026-12-01T00:00:00.000Z",
-            repositoryIdentity: identity("github.com/pingdotgg/t3code"),
+            repositoryIdentity: identity("gitlab.com/pingdotgg/t3code"),
           },
         ],
-        github("pingdotgg/t3code"),
+        gitlab("pingdotgg/t3code"),
       ),
     ).toEqual([]);
   });
 
-  it("matches a Bitbucket checkout cloned over its SSH host", () => {
+  it("matches a GitLab checkout cloned over its SSH host", () => {
     const projects = [
-      { id: "ssh", repositoryIdentity: identity("altssh.bitbucket.org/acme/web") },
-      { id: "github", repositoryIdentity: identity("github.com/acme/web") },
+      { id: "ssh", repositoryIdentity: identity("altssh.gitlab.com/acme/web") },
+      { id: "gitlab", repositoryIdentity: identity("other.test/acme/web") },
     ];
     const repository = {
-      host: "bitbucket.org",
+      host: "gitlab.com",
       path: "Acme/Web",
-      url: "https://bitbucket.org/Acme/Web",
+      url: "https://gitlab.com/Acme/Web",
     };
     expect(findPromptLinkProjects(projects, repository).map((project) => project.id)).toEqual([
       "ssh",
@@ -264,10 +175,10 @@ describe("findPromptLinkProjects", () => {
 describe("findPromptLinkPullRequestThread", () => {
   it("takes the newest linked thread, never a side chat that inherited the link", () => {
     const link: ThreadPullRequestLink = {
-      host: "github.com",
+      host: "gitlab.com",
       repository: "acme/web",
       number: 7,
-      url: "https://github.com/acme/web/pull/7",
+      url: "https://gitlab.com/acme/web/-/merge_requests/7",
       source: "manual",
       linkedAt: "2026-01-01T00:00:00.000Z",
       snapshot: null,
@@ -285,7 +196,11 @@ describe("findPromptLinkPullRequestThread", () => {
         thread("parent", "2026-01-02T00:00:00.000Z", false),
         thread("side-chat", "2026-01-03T00:00:00.000Z", true),
       ],
-      { repository: github("acme/web"), number: 7, url: "https://github.com/acme/web/pull/7" },
+      {
+        repository: gitlab("acme/web"),
+        number: 7,
+        url: "https://gitlab.com/acme/web/-/merge_requests/7",
+      },
     );
     expect(found?.id).toBe("parent");
   });
@@ -296,10 +211,10 @@ describe("findPromptLinkPullRequestThread", () => {
       updatedAt,
       pullRequests: [
         {
-          host: "forgejo.example.com",
+          host: "gitlab.example.com",
           repository: "owner/repo",
           number: 1,
-          url: `${origin}/owner/repo/pulls/1`,
+          url: `${origin}/owner/repo/-/merge_requests/1`,
           source: "manual",
           linkedAt: "2026-01-01T00:00:00.000Z",
           snapshot: null,
@@ -308,14 +223,16 @@ describe("findPromptLinkPullRequestThread", () => {
       ],
     });
     const parsed = parseNewThreadLink(
-      new URLSearchParams({ pr: "https://forgejo.example.com:3000/owner/repo/pulls/1" }).toString(),
+      new URLSearchParams({
+        pr: "https://gitlab.example.com:3000/owner/repo/-/merge_requests/1",
+      }).toString(),
     );
     if (!parsed.ok || parsed.value.kind !== "pull-request") throw new Error("unparsed link");
     const found = findPromptLinkPullRequestThread(
       [
-        thread("port-3000", "2026-01-01T00:00:00.000Z", "https://forgejo.example.com:3000"),
-        thread("port-3001", "2026-01-02T00:00:00.000Z", "https://forgejo.example.com:3001"),
-        thread("default-port", "2026-01-03T00:00:00.000Z", "https://forgejo.example.com"),
+        thread("port-3000", "2026-01-01T00:00:00.000Z", "https://gitlab.example.com:3000"),
+        thread("port-3001", "2026-01-02T00:00:00.000Z", "https://gitlab.example.com:3001"),
+        thread("default-port", "2026-01-03T00:00:00.000Z", "https://gitlab.example.com"),
       ],
       parsed.value.pullRequest,
     );
@@ -346,15 +263,15 @@ describe("resolvePromptLinkModelSelection", () => {
   });
 
   it("maps the requested provider and model onto a usable instance", () => {
-    const providers = [provider("broken", "claudeAgent", "error"), provider("work", "claudeAgent")];
+    const providers = [provider("broken", "opencode", "error"), provider("work", "opencode")];
     expect(
-      resolvePromptLinkModelSelection(providers, { provider: "claude", model: "small" }),
+      resolvePromptLinkModelSelection(providers, { provider: "opencode", model: "small" }),
     ).toEqual({
       selection: { instanceId: "work", model: "small" },
       exact: true,
     });
     expect(
-      resolvePromptLinkModelSelection(providers, { provider: "claudeagent", model: "opus" }),
+      resolvePromptLinkModelSelection(providers, { provider: "opencode", model: "opus" }),
     ).toEqual({
       selection: { instanceId: "work", model: "big" },
       exact: true,
@@ -362,11 +279,11 @@ describe("resolvePromptLinkModelSelection", () => {
   });
 
   it("uses the instance default for an unknown model, and nothing for a missing provider", () => {
-    const providers = [provider("codex", "codex")];
+    const providers = [provider("opencode", "opencode")];
     expect(
-      resolvePromptLinkModelSelection(providers, { provider: "codex", model: "nope" }),
+      resolvePromptLinkModelSelection(providers, { provider: "opencode", model: "nope" }),
     ).toEqual({
-      selection: { instanceId: "codex", model: "big" },
+      selection: { instanceId: "opencode", model: "big" },
       exact: false,
     });
     expect(

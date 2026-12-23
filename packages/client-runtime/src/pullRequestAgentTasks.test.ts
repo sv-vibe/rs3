@@ -8,7 +8,7 @@ import {
 } from "./pullRequestAgentTasks.ts";
 import { sourceControlClients } from "./sourceControlClients.ts";
 
-const GITHUB = sourceControlClients.get("github").changeRequest;
+const GITLAB = sourceControlClients.get("gitlab").changeRequest;
 
 describe("PR agent tasks", () => {
   it("continues a single linked thread, but keeps an explicit new-thread choice separate", () => {
@@ -36,31 +36,28 @@ describe("PR agent tasks", () => {
     expect(pullRequestAgentThread([thread, archived], archived.id)).toBe(archived);
   });
   it("replaces the helper's own text when switching tasks, keeping user edits", () => {
-    const first = appendPullRequestAgentPrompt("My question", "explain", GITHUB);
+    const first = appendPullRequestAgentPrompt("My question", "explain", GITLAB);
     const next = appendPullRequestAgentPrompt(
       first,
       "feedback",
-      GITHUB,
-      pullRequestAgentPrompt("explain", GITHUB),
+      GITLAB,
+      pullRequestAgentPrompt("explain", GITLAB),
     );
-    expect(next).toBe(`My question\n\n${pullRequestAgentPrompt("feedback", GITHUB)}`);
+    expect(next).toBe(`My question\n\n${pullRequestAgentPrompt("feedback", GITLAB)}`);
     expect(
-      appendPullRequestAgentPrompt(next, "ask", GITHUB, pullRequestAgentPrompt("feedback", GITHUB)),
+      appendPullRequestAgentPrompt(next, "ask", GITLAB, pullRequestAgentPrompt("feedback", GITLAB)),
     ).toBe("My question");
     const edited = `${first} with my own edit`;
     expect(
       appendPullRequestAgentPrompt(
         edited,
         "ask",
-        GITHUB,
-        pullRequestAgentPrompt("explain", GITHUB),
+        GITLAB,
+        pullRequestAgentPrompt("explain", GITLAB),
       ),
     ).toBe(edited);
   });
   it("names the change request with its host's term", () => {
-    expect(pullRequestAgentPrompt("conflicts", GITHUB)).toContain(
-      "Resolve this pull request's conflicts with its base branch. First confirm this thread is on the PR's branch; if it isn't, prepare the PR in its own worktree.",
-    );
     expect(
       pullRequestAgentPrompt("conflicts", sourceControlClients.get("gitlab").changeRequest),
     ).toContain(

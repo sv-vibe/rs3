@@ -7,8 +7,6 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useEffectEvent, lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 
-import { useStableCallback } from "~/hooks/useStableCallback";
-
 import VirtualTablePreview from "./VirtualTablePreview";
 import { PreviewPositionKey } from "./previewPosition";
 
@@ -35,7 +33,6 @@ import { readBoundedDocument } from "./readBoundedDocument";
 import { previewDownloadFailure, type PreviewFailure } from "./previewFailure";
 import { previewErrorText, previewFailureText } from "./previewFailureMessages";
 
-const EpubViewer = lazy(() => import("./EpubViewer"));
 const DocumentPages = lazy(() => import("./DocumentPages"));
 const NotebookPreview = lazy(() => import("./NotebookPreview"));
 
@@ -63,11 +60,6 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
   const readMessages = useEffectEvent(() => messages);
   const handleLoad = useEffectEvent(() => props.onLoad?.());
   const locale = useFormattingLocale();
-  const [epub, setEpub] = useState<Extract<OfficeWorkerResult, { type: "epub" }> | null>(null);
-  const [epubPage, setEpubPage] = useState<Extract<
-    OfficeWorkerResult,
-    { type: "epub-page" }
-  > | null>(null);
   const [incorrectPassword, setIncorrectPassword] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [downloadTooLarge, setDownloadTooLarge] = useState<PreviewFailure | null>(null);
@@ -131,12 +123,7 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
         if (timerRef.current) clearTimeout(timerRef.current);
         setIncorrectPassword(result.incorrect);
       } else if (result.type === "error") fail(previewFailureText(result, readMessages()));
-      else if (result.type === "epub") {
-        if (timerRef.current) clearTimeout(timerRef.current);
-        setEpub(result);
-      } else if (result.type === "epub-page") {
-        setEpubPage(result);
-      } else if (result.type === "document") {
+      else if (result.type === "document") {
         if (timerRef.current) clearTimeout(timerRef.current);
         setDocument(result);
         setCount(result.pages.length > 1 ? result.pages.length : 0);
@@ -196,9 +183,6 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
     }
     setPage(index);
   };
-  const loadEpubPage = useStableCallback((index: number) =>
-    workerRef.current?.postMessage({ type: "epub-page", index }),
-  );
   if (error && downloadTooLarge)
     return (
       <FileSurfaceFailure
@@ -235,18 +219,6 @@ function ExtendedOfficeViewer(props: OfficeFileSource & { readonly kind: OfficeP
     return (
       <Suspense fallback={<FileSurfaceLoading />}>
         <NotebookPreview notebook={notebook} sizeBytes={fileSize} />
-      </Suspense>
-    );
-  if (epub)
-    return (
-      <Suspense fallback={<FileSurfaceLoading />}>
-        <EpubViewer
-          name={props.name}
-          book={epub}
-          response={epubPage}
-          sizeBytes={fileSize}
-          loadPage={loadEpubPage}
-        />
       </Suspense>
     );
   const sheet = workbook?.sheets[page];

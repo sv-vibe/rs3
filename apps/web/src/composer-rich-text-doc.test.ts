@@ -481,7 +481,7 @@ describe("composer rich text document model", () => {
   });
 
   it("keeps a chip's source in a fence as literal text", () => {
-    const value = "```\nsee @b.md and $babysit now model:codex/gpt-6.1 ok\n```\nafter";
+    const value = "```\nsee @b.md and $babysit now model:opencode/gpt-6.1 ok\n```\nafter";
     const known = () => ({ label: "Babysit", description: null });
     const anyModel = () => true;
     const doc = ProseMirrorNode.fromJSON(
@@ -533,8 +533,8 @@ describe("serializeSelection", () => {
 
 describe("model mention chips", () => {
   const skillLabelFor = (name: string) => ({ label: name, description: null });
-  const isCodexModel = (instanceId: string, model: string) =>
-    instanceId === "codex" && model === "gpt-6.1";
+  const isOpenCodeModel = (instanceId: string, model: string) =>
+    instanceId === "opencode" && model === "gpt-6.1";
   const modelAttrs = (doc: ProseMirrorNode) => {
     const attrs: unknown[] = [];
     doc.descendants((node) => {
@@ -542,16 +542,16 @@ describe("model mention chips", () => {
     });
     return attrs;
   };
-  const chip = { instanceId: "codex", model: "gpt-6.1", source: "model:codex/gpt-6.1" };
+  const chip = { instanceId: "opencode", model: "gpt-6.1", source: "model:opencode/gpt-6.1" };
 
   it.each([
-    ["Ask model:codex/gpt-6.1 now", [chip]],
+    ["Ask model:opencode/gpt-6.1 now", [chip]],
     // Still being typed: `gpt-6` must not chip on the way to `gpt-6.1`.
-    ["Ask model:codex/gpt-6.1", []],
+    ["Ask model:opencode/gpt-6.1", []],
   ])("chips only a known reference followed by whitespace: %s", (value, expected) => {
     const doc = ProseMirrorNode.fromJSON(
       schema,
-      buildDocJson(value, skillLabelFor, { isKnownModel: isCodexModel }),
+      buildDocJson(value, skillLabelFor, { isKnownModel: isOpenCodeModel }),
     );
     doc.check();
     expect(modelAttrs(doc)).toEqual(expected);

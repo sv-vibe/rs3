@@ -211,11 +211,7 @@ export function useComposerSelection(input: ComposerSelectionInput) {
         ? rememberedOptions
         : threadSelection.instanceId === instanceId &&
             entry !== undefined &&
-            isSameModel(
-              { providers: providerStatuses, selectedProvider: entry.driver, settings },
-              threadSelection,
-              { instanceId, model: resolvedModel },
-            )
+            isSameModel(threadSelection, { instanceId, model: resolvedModel })
           ? threadSelection.options
           : undefined;
     const nextModelSelection = normalizeSelectionOptions(

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { providerInstanceEntriesFor } from "../../providerInstances";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
 
-const claudeId = ProviderInstanceId.make("claudeAgent");
+const claudeId = ProviderInstanceId.make("opencode");
 const high = [{ id: "effort", value: "high" }];
 const savedClaude = createModelSelection(claudeId, "claude-opus-4-8", high);
 function provider(input: {
@@ -39,8 +39,8 @@ function provider(input: {
 }
 
 const claudeAndCodex = [
-  provider({ instanceId: "codex", driver: "codex", models: ["gpt-5.6"] }),
-  provider({ instanceId: "claudeAgent", driver: "claudeAgent", models: ["claude-opus-4-8"] }),
+  provider({ instanceId: "opencode_work", driver: "opencode", models: ["gpt-5.6"] }),
+  provider({ instanceId: "opencode", driver: "opencode", models: ["claude-opus-4-8"] }),
 ];
 
 function present(
@@ -62,7 +62,7 @@ function present(
 
 const claudeOff: Partial<UnifiedSettings> = {
   providerInstances: {
-    [claudeId]: { driver: ProviderDriverKind.make("claudeAgent"), enabled: false },
+    [claudeId]: { driver: ProviderDriverKind.make("opencode"), enabled: false },
   },
 };
 
@@ -75,11 +75,11 @@ describe("resolveDefaultModelSettingsPresentation", () => {
     // Settings turn Claude off before the server snapshot reflects it.
     expect(present(claudeAndCodex, claudeOff)).toEqual({
       selection: savedClaude,
-      providerNote: "Claude is turned off.",
+      providerNote: "OpenCode is turned off.",
     });
     expect(present(claudeUnavailable)).toEqual({
       selection: savedClaude,
-      providerNote: "Claude is unavailable.",
+      providerNote: "OpenCode is unavailable.",
     });
     expect(present(withoutClaude)).toEqual({
       selection: savedClaude,

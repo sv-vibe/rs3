@@ -1,7 +1,4 @@
 import {
-  AntigravitySettings,
-  ClaudeSettings,
-  CodexSettings,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
   type ServerSettings,
@@ -13,12 +10,7 @@ import {
   secretSettingsFields,
 } from "@t3tools/contracts";
 import * as Predicate from "effect/Predicate";
-import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
-import { cursorClient } from "@t3tools/provider-cursor/client";
-import { kiroClient } from "@t3tools/provider-kiro/client";
-import { museClient } from "@t3tools/provider-muse/client";
 import { openCodeClient } from "@t3tools/provider-opencode/client";
-import { piClient } from "@t3tools/provider-pi/client";
 import {
   readSecretFieldValues,
   SOURCE_CONTROL_HOST_SECRET_FIELDS,
@@ -28,14 +20,10 @@ import {
 
 export const SECRET_REDACTED = "\u2022\u2022\u2022\u2022\u2022\u2022";
 
-const providerSecretFields = new Map([
-  ["codex", secretSettingsFields(CodexSettings)],
-  ["claudeAgent", secretSettingsFields(ClaudeSettings)],
-  ["antigravity", secretSettingsFields(AntigravitySettings)],
-  ...[cursorClient, kiroClient, museClient, openCodeClient, piClient, acpRegistryClient].map(
-    (definition) =>
-      [definition.driverKind, secretSettingsFields(definition.settingsSchema)] as const,
-  ),
+const providerSecretFields = new Map<string, ReadonlyArray<string>>([
+  // Old settings may still contain this credential even when the driver is unavailable.
+  ["antigravity", ["apiKey"]],
+  [openCodeClient.driverKind, secretSettingsFields(openCodeClient.settingsSchema)],
 ]);
 const usageLimitSecretFields = secretSettingsFields(UsageLimitSourceConfig);
 const textGeneratorSecretFields = secretSettingsFields(TextGeneratorConfig);
@@ -218,36 +206,6 @@ function mapSecretFieldGroups(
     sourceControlHosts,
     usageLimitSources,
     textGenerators,
-  };
-}
-
-/**
- * `next` with every secret reference to a secret provider that `current` has and `next` dropped
- * unset: a credential field becomes empty, and a provider variable holding one is removed.
- */
-export function withoutRemovedSecretProviderReferences(
-  current: ServerSettings,
-  next: ServerSettings,
-): ServerSettings {
-  const removed = new Set(
-    Object.keys(current.secretProviders).filter((id) => !Object.hasOwn(next.secretProviders, id)),
-  );
-  if (removed.size === 0) return next;
-  const isRemoved = (value: unknown) => isSecretReference(value) && removed.has(value.provider);
-  const fields = mapSettingsSecretValues(next, (value) => (isRemoved(value) ? "" : value));
-  return {
-    ...fields,
-    providerInstances: Object.fromEntries(
-      Object.entries(fields.providerInstances).map(([instanceId, instance]) => [
-        instanceId,
-        instance.environment?.some((variable) => isRemoved(variable.value))
-          ? {
-              ...instance,
-              environment: instance.environment.filter((variable) => !isRemoved(variable.value)),
-            }
-          : instance,
-      ]),
-    ),
   };
 }
 

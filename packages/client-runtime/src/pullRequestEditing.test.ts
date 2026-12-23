@@ -156,7 +156,7 @@ describe("canEditPullRequestComment", () => {
 });
 
 describe("description drafts", () => {
-  const url = "https://github.com/owner/repo/pull/1";
+  const url = "https://gitlab.com/owner/repo/-/merge_requests/1";
   const unticked = "- [ ] Ship it";
   const ticked = "- [x] Ship it";
 
@@ -176,7 +176,7 @@ describe("description drafts", () => {
 
   it("belongs to one change request", () => {
     const draft = startDescriptionSave(null, { url, observedAt: 1 }, ticked);
-    const other = "https://github.com/owner/repo/pull/2";
+    const other = "https://gitlab.com/owner/repo/-/merge_requests/2";
     expect(descriptionDraftInForce(draft, other, 1)).toBeNull();
     expect(settleDescriptionSave(draft, other, false)).toBe(draft);
     expect(startDescriptionSave(draft, { url: other, observedAt: 5 }, unticked).saves).toBe(1);

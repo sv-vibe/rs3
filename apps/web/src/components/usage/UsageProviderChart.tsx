@@ -8,7 +8,6 @@ import {
   formatDayShort,
   formatHourShort,
   formatTokens,
-  formatUsd,
 } from "@t3tools/shared/usageFormat";
 import { formatRelativeHourShort } from "@t3tools/shared/usageFormatCopy";
 import { cn } from "~/lib/utils";
@@ -21,8 +20,6 @@ const TICK_COUNT = 4;
 const PLOT_TOP = 8;
 const NONE_LOADING: ReadonlySet<UsageProviderKind> = new Set();
 
-export type UsageChartMetric = "tokens" | "cost";
-
 interface UsageProviderChartProps {
   readonly providers: readonly UsageProviderKind[];
   readonly loadingProviders?: ReadonlySet<UsageProviderKind>;
@@ -30,7 +27,6 @@ interface UsageProviderChartProps {
   readonly daily: readonly DailyTotals[];
   readonly hours: readonly string[];
   readonly hourly: readonly HourlyTotals[];
-  readonly metric: UsageChartMetric;
   readonly referenceTime: string | undefined;
   readonly resolution: "day" | "hour";
   readonly timeZone: string;
@@ -53,23 +49,19 @@ interface Point {
 function valueFor(
   totals: DailyTotals | HourlyTotals | undefined,
   provider: UsageProviderKind,
-  metric: UsageChartMetric,
 ): number {
-  const entry = totals?.byProvider.get(provider);
-  if (entry === undefined) return 0;
-  return metric === "tokens" ? entry.totalTokens : entry.costUsd;
+  return totals?.byProvider.get(provider)?.totalTokens ?? 0;
 }
 
 function buildPeriodColumns(
   periods: readonly string[],
   byPeriod: ReadonlyMap<string, DailyTotals | HourlyTotals>,
-  metric: UsageChartMetric,
 ): readonly DayColumn[] {
   return periods.map((period) => {
     const entry = byPeriod.get(period);
     const bands = PROVIDER_ORDER.map((provider) => ({
       provider,
-      value: valueFor(entry, provider, metric),
+      value: valueFor(entry, provider),
     }));
     return { bands, total: bands.reduce((sum, band) => sum + band.value, 0) };
   });
@@ -159,16 +151,16 @@ function areaPath(line: string) {
 function niceScale(
   peak: number,
   count: number,
-  minStep: number,
 ): { max: number; ticks: readonly number[] } {
   if (peak <= 0) return { max: 0, ticks: [0] };
 
   const rawStep = peak / count;
   const magnitude = 10 ** Math.floor(Math.log10(rawStep));
   const normalized = rawStep / magnitude;
+  // Labels show whole tokens, so finer steps would repeat a label.
   const step = Math.max(
     (normalized > 5 ? 10 : normalized > 2 ? 5 : normalized > 1 ? 2 : 1) * magnitude,
-    minStep,
+    1,
   );
 
   const max = Math.ceil(peak / step) * step;
@@ -182,7 +174,6 @@ const PLACEHOLDER_TICKS = Array.from({ length: TICK_COUNT + 1 }, (_, index) => i
 function chartScale(
   columns: readonly DayColumn[],
   loadingProviders: ReadonlySet<UsageProviderKind>,
-  minStep: number,
 ) {
   // Layered series each start at zero; summing peaks would waste plot height.
   const peak = columns.reduce(
@@ -191,7 +182,7 @@ function chartScale(
   );
   return peak === 0 && loadingProviders.size > 0
     ? { max: TICK_COUNT, ticks: PLACEHOLDER_TICKS, labeled: false }
-    : { ...niceScale(peak, TICK_COUNT, minStep), labeled: true };
+    : { ...niceScale(peak, TICK_COUNT), labeled: true };
 }
 
 function valueToY(value: number, max: number) {
@@ -201,13 +192,11 @@ function valueToY(value: number, max: number) {
 function buildChart(
   periods: readonly string[],
   byPeriod: ReadonlyMap<string, DailyTotals | HourlyTotals>,
-  metric: UsageChartMetric,
   providers: readonly UsageProviderKind[],
   loadingProviders: ReadonlySet<UsageProviderKind>,
 ) {
-  const columns = buildPeriodColumns(periods, byPeriod, metric);
-  // Labels show whole tokens or whole cents, so finer steps would repeat a label.
-  const scale = chartScale(columns, loadingProviders, metric === "tokens" ? 1 : 0.01);
+  const columns = buildPeriodColumns(periods, byPeriod);
+  const scale = chartScale(columns, loadingProviders);
   const stepX = periods.length < 2 ? 0 : VIEW_WIDTH / (periods.length - 1);
   const paths = providers.map((provider) => {
     const slot = PROVIDER_ORDER.indexOf(provider);
@@ -424,7 +413,6 @@ export function UsageProviderChart({
   daily,
   hours,
   hourly,
-  metric,
   referenceTime,
   resolution,
   timeZone,
@@ -441,7 +429,6 @@ export function UsageProviderChart({
   const { columns, scale, paths, stepX } = buildChart(
     periods,
     byPeriod,
-    metric,
     providers,
     loadingProviders,
   );
@@ -449,8 +436,7 @@ export function UsageProviderChart({
   const toY = (value: number) => valueToY(value, scale.max);
   const seriesClassName = (loading: boolean) =>
     cn("transition-opacity", loading && "opacity-40 delay-150");
-  const format = (value: number) =>
-    metric === "tokens" ? formatTokens(value, locale) : formatUsd(value, locale);
+  const format = (value: number) => formatTokens(value, locale);
   const formatPeriod = (period: string) =>
     resolution === "hour"
       ? formatHourShort(period, timeZone, hour12, locale)
@@ -549,12 +535,8 @@ export function UsageProviderChart({
         <table>
           <caption>
             {resolution === "hour"
-              ? metric === "tokens"
-                ? gt`Hourly processed tokens by provider`
-                : gt`Hourly cost by provider`
-              : metric === "tokens"
-                ? gt`Daily processed tokens by provider`
-                : gt`Daily cost by provider`}
+              ? gt`Hourly processed tokens by provider`
+              : gt`Daily processed tokens by provider`}
           </caption>
           <thead>
             <tr>

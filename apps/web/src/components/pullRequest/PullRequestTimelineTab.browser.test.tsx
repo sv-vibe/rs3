@@ -24,7 +24,7 @@ import { PullRequestTimelineTab } from "./PullRequestTimelineTab";
 const COMMITS = 2000;
 
 const detail: PullRequestDetailView = {
-  provider: SourceControlProviderKind.make("github"),
+  provider: SourceControlProviderKind.make("gitlab"),
   projectId: ProjectId.make("project"),
   projectTitle: "Project",
   workspaceRoot: "/workspace",
@@ -32,7 +32,7 @@ const detail: PullRequestDetailView = {
   number: 1,
   title: "Huge pull request",
   body: "",
-  url: "https://github.com/owner/repo/pull/1",
+  url: "https://gitlab.com/owner/repo/-/merge_requests/1",
   author: { login: "author", name: null, avatarUrl: null },
   viewer: "author",
   state: "open",
@@ -102,7 +102,7 @@ it("mounts only the timeline rows near the viewport of a huge pull request", asy
 it.each(["review", "issue-comment", "resolved-reply"] as const)(
   "reveals a linked %s below the virtual viewport",
   async (kind) => {
-    const url = `${detail.url}#${kind === "review" ? "pullrequestreview-123" : kind === "issue-comment" ? "issuecomment-123" : "discussion_r123"}`;
+    const url = `${detail.url}#note_123`;
     const linkedDetail: PullRequestDetailView = {
       ...detail,
       comments:
@@ -137,7 +137,7 @@ it.each(["review", "issue-comment", "resolved-reply"] as const)(
                     author: detail.author,
                     body: "Root comment",
                     createdAt: "2026-10-01T00:00:00Z",
-                    url: `${detail.url}#discussion_r122`,
+                    url: `${detail.url}#note_122`,
                   },
                   {
                     id: "reply",
@@ -226,7 +226,7 @@ it("comes back with an opened conversation still open when remounted, as after a
     author: { login: "teammate", name: null, avatarUrl: null },
     body: `Note ${index}`,
     createdAt: new Date(Date.UTC(2026, 9, 1, 0, index)).toISOString(),
-    url: `${detail.url}#issuecomment-${index}`,
+    url: `${detail.url}#note_${index}`,
     path: null,
     reviewState: null,
   }));

@@ -10,9 +10,6 @@ import {
   type DesktopHostTelemetrySnapshot,
   type DesktopShellEnvironmentSnapshot,
   DesktopTelemetryControlMessage,
-  type DesktopUpdateChannel,
-  type DesktopRendererGoneReport,
-  type DesktopUpdateStatusReport,
   type ResourceTelemetrySourceStatus,
 } from "@t3tools/contracts";
 import { resolveServerBackgroundActivitySettings } from "@t3tools/shared/backgroundActivitySettings";
@@ -157,12 +154,6 @@ export interface DesktopTelemetryReceiverHealth {
   readonly lastError: Option.Option<string>;
 }
 
-/** Only an explicit track switch changes the desktop's saved channel. */
-export interface DesktopUpdateTarget {
-  readonly channel?: DesktopUpdateChannel;
-  readonly targetVersion: string;
-}
-
 export class DesktopTelemetryReceiver extends Context.Service<
   DesktopTelemetryReceiver,
   {
@@ -192,30 +183,10 @@ export class DesktopTelemetryReceiver extends Context.Service<
     ) => Effect.Effect<void, DesktopTelemetryControlError>;
     /** Tells the desktop parent that the server accepts requests, so it can skip readiness polling. */
     readonly announceServerReady: Effect.Effect<void, DesktopTelemetryControlError>;
-    readonly requestDesktopUpdate: (
-      requestId: string,
-      target?: DesktopUpdateTarget,
-    ) => Effect.Effect<void, DesktopTelemetryControlError>;
-    readonly commitDesktopUpdate: (
-      requestId: string,
-    ) => Effect.Effect<void, DesktopTelemetryControlError>;
-    readonly cancelDesktopUpdate: (
-      requestId: string,
-    ) => Effect.Effect<void, DesktopTelemetryControlError>;
     /** False when no desktop app hosts this server, so nothing was asked to reveal the item. */
     readonly revealItemInFolder: (
       path: string,
     ) => Effect.Effect<boolean, DesktopTelemetryControlError>;
-    readonly desktopUpdates: Effect.Effect<
-      {
-        readonly latest: Option.Option<DesktopUpdateStatusReport>;
-        readonly changes: Stream.Stream<DesktopUpdateStatusReport>;
-      },
-      never,
-      Scope.Scope
-    >;
-    /** The reason each time the desktop app's main window renderer process dies. */
-    readonly rendererGone: Stream.Stream<DesktopRendererGoneReport["reason"]>;
   }
 >()("t3/resourceTelemetry/DesktopTelemetryReceiver") {}
 
@@ -279,8 +250,6 @@ export function makeApplyDesktopShellEnvironmentSnapshot(
         ),
       );
     }
-    // Only the user's own login shell rules out a profile opt-out. A cache or a fallback cannot.
-    if (message.profileKnown) delete environment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING;
   });
 }
 
@@ -449,9 +418,6 @@ export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")
   );
   const changes = yield* PubSub.sliding<DesktopHostTelemetrySnapshot>(8);
   const healthChanges = yield* PubSub.sliding<DesktopTelemetryReceiverHealth>(4);
-  const latestUpdateReport = yield* Ref.make(Option.none<DesktopUpdateStatusReport>());
-  const updateReportChanges = yield* PubSub.sliding<DesktopUpdateStatusReport>(16);
-  const rendererGoneChanges = yield* PubSub.sliding<DesktopRendererGoneReport["reason"]>(16);
   const controlMutex = yield* Semaphore.make(1);
   const snapshotMutex = yield* Semaphore.make(1);
   const health = yield* Ref.make<DesktopTelemetryReceiverHealth>({
@@ -632,21 +598,6 @@ export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")
           return recordContact.pipe(Effect.andThen(shellEnvironment.apply(message)));
         }
 
-        if (message.type === "desktopRendererGone") {
-          return recordContact.pipe(
-            Effect.andThen(PubSub.publish(rendererGoneChanges, message.reason)),
-            Effect.asVoid,
-          );
-        }
-
-        if (message.type === "desktopUpdateStatus") {
-          return recordContact.pipe(
-            Effect.andThen(Ref.set(latestUpdateReport, Option.some(message))),
-            Effect.andThen(PubSub.publish(updateReportChanges, message)),
-            Effect.asVoid,
-          );
-        }
-
         const sampledAt = DateTime.makeUnsafe(message.sampledAtUnixMs);
         return snapshotMutex.withPermits(1)(
           recordContact.pipe(
@@ -760,40 +711,11 @@ export const make = Effect.fn("resourceTelemetry.desktopTelemetryReceiver.make")
     announceServerReady: sendControlMessage({ version: 1, type: "serverReady" }).pipe(
       Effect.withSpan("DesktopTelemetryReceiver.announceServerReady"),
     ),
-    requestDesktopUpdate: Effect.fn("DesktopTelemetryReceiver.requestDesktopUpdate")(
-      function (requestId, target) {
-        return sendControlMessage({
-          version: 1,
-          type: "requestDesktopUpdate",
-          requestId,
-          ...target,
-        });
-      },
-    ),
-    commitDesktopUpdate: Effect.fn("DesktopTelemetryReceiver.commitDesktopUpdate")(
-      function (requestId) {
-        return sendControlMessage({ version: 1, type: "commitDesktopUpdate", requestId });
-      },
-    ),
-    cancelDesktopUpdate: Effect.fn("DesktopTelemetryReceiver.cancelDesktopUpdate")(
-      function (requestId) {
-        return sendControlMessage({ version: 1, type: "cancelDesktopUpdate", requestId });
-      },
-    ),
     revealItemInFolder: Effect.fn("DesktopTelemetryReceiver.revealItemInFolder")(function* (path) {
       if (config.desktopTelemetryControlFd === undefined) return false;
       yield* sendControlMessage({ version: 1, type: "revealItemInFolder", path });
       return true;
     }),
-    desktopUpdates: Effect.gen(function* () {
-      const subscription = yield* PubSub.subscribe(updateReportChanges);
-      const initial = yield* Ref.get(latestUpdateReport);
-      return {
-        latest: initial,
-        changes: Stream.fromSubscription(subscription),
-      };
-    }),
-    rendererGone: Stream.fromPubSub(rendererGoneChanges),
   });
 });
 
@@ -838,25 +760,9 @@ export const layerTest = (
         return Effect.void;
       }),
       announceServerReady: Effect.void,
-      requestDesktopUpdate: Effect.fn("DesktopTelemetryReceiver.requestDesktopUpdate")(function () {
-        return Effect.void;
-      }),
-      commitDesktopUpdate: Effect.fn("DesktopTelemetryReceiver.commitDesktopUpdate")(function () {
-        return Effect.void;
-      }),
-      cancelDesktopUpdate: Effect.fn("DesktopTelemetryReceiver.cancelDesktopUpdate")(function () {
-        return Effect.void;
-      }),
       revealItemInFolder: Effect.fn("DesktopTelemetryReceiver.revealItemInFolder")(function () {
         return Effect.succeed(false);
       }),
-      desktopUpdates:
-        overrides.desktopUpdates ??
-        Effect.succeed({
-          latest: Option.none<DesktopUpdateStatusReport>(),
-          changes: Stream.empty,
-        }),
-      rendererGone: Stream.empty,
       ...overrides,
     }),
   );

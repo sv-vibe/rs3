@@ -34,7 +34,7 @@ import {
   ThreadWorktreeRestore,
   WorktreeRecreateError,
 } from "../workspace/restoreMissingWorktree.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
 import * as CommandReceiptStore from "./CommandReceiptStore.ts";
 import * as EventSink from "./EventSink.ts";
@@ -58,16 +58,16 @@ import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ProviderRuntimeRecovery from "./ProviderRuntimeRecoveryService.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 
-const driver = ProviderDriverKind.make("codex");
-const codexInstanceId = ProviderInstanceId.make("codex");
-const modelSelection = { instanceId: codexInstanceId, model: "gpt-5.4" };
+const driver = ProviderDriverKind.make("opencode");
+const openCodeInstanceId = ProviderInstanceId.make("opencode");
+const modelSelection = { instanceId: openCodeInstanceId, model: "gpt-5.4" };
 
 const makeStubAdapter = (
   instanceId: ProviderInstanceId,
 ): ProviderAdapter.ProviderAdapter["Service"] => ({
   instanceId,
   driver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("ThreadManagementService test does not execute provider turns"),
 });
@@ -84,7 +84,7 @@ const makeLayer = (options?: {
   const layerCore = ProviderReplayHarness.layerWithRegistry(
     { name: "thread-management-test" },
     ProviderAdapterRegistry.layerFromAdapters(
-      options?.adapters ?? [makeStubAdapter(codexInstanceId)],
+      options?.adapters ?? [makeStubAdapter(openCodeInstanceId)],
     ),
     {
       databaseLayer: layerDb,
@@ -127,10 +127,10 @@ it("stamps authoritative provenance on commands that create threads or messages"
     branch: null,
     worktreePath: null,
     reviewPullRequest: {
-      host: "github.com",
+      host: "gitlab.com",
       repository: "acme/app",
       number: 42,
-      url: "https://github.com/acme/app/pull/42",
+      url: "https://gitlab.com/acme/app/-/merge_requests/42",
     },
     linkOrigin: { sessionId: "forged", label: "Somewhere else" },
     delegatedFrom: {
@@ -168,11 +168,11 @@ it.effect(
   () => {
     const projectId = ProjectId.make("project:thread-management:chokepoint");
     const threadId = ThreadId.make("thread:thread-management:chokepoint");
-    const instanceId = ProviderInstanceId.make("codex_work");
+    const instanceId = ProviderInstanceId.make("opencode_work");
     const layer = makeLayer({
       adapters: [makeStubAdapter(instanceId)],
       settings: {
-        providerInstances: { [instanceId]: { driver: "codex", enabled: true } },
+        providerInstances: { [instanceId]: { driver: "opencode", enabled: true } },
         projectSettingsOverrides: {
           [projectId]: { providerInstances: { [instanceId]: { enabled: false } } },
         },

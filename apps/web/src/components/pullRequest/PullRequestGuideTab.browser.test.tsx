@@ -37,7 +37,7 @@ const reference: PullRequestRef = {
 const threeStopGuide: PullRequestReviewGuide = {
   headSha: "head",
   generatedAt: "2026-11-07T00:00:00.000Z",
-  modelSelection: { instanceId: "codex", model: "gpt-6.1-sol" } as never,
+  modelSelection: { instanceId: "opencode", model: "gpt-6.1-sol" } as never,
   stops: ["First", "Second", "Third"].map((title) => ({
     title,
     summary: `Prose for the ${title.toLowerCase()} stop.`,

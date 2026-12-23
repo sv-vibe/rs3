@@ -6,18 +6,14 @@ import {
   type UsageSummaryInput,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
-import * as Schema from "effect/Schema";
 import type { Atom, AtomRegistry } from "effect/reactivity";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { errorDisplayMessage } from "../errors/translatable.ts";
-import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
 import type { EnvironmentPresentation } from "../connection/presentation.ts";
-import { executeAtomQuery, runAtomCommand, squashAtomCommandFailure } from "./runtime.ts";
+import { executeAtomQuery, squashAtomCommandFailure } from "./runtime.ts";
 import type { createServerEnvironmentAtoms } from "./server.ts";
-
-const isEnvironmentRpcUnavailable = Schema.is(EnvironmentRpcUnavailableError);
 
 /** The Usage tab asks each environment with that environment's configured model filter. */
 export function usageSummaryInput(
@@ -114,8 +110,8 @@ export async function refreshUsageLimits<A>(
 }
 
 /**
- * Rescans the window in each environment after asking it for new rates. Reads of that window
- * wait for the rates, so a view mounted meanwhile neither asks early nor reuses a recent scan.
+ * Rescans the window in each environment. A view mounted meanwhile joins the rescan rather than
+ * reusing a recent scan.
  */
 export async function refreshUsage({
   registry,
@@ -127,7 +123,7 @@ export async function refreshUsage({
   registry: AtomRegistry.AtomRegistry;
   server: Pick<
     ReturnType<typeof createServerEnvironmentAtoms>,
-    "usageSummary" | "holdUsageSummary" | "refreshUsageRates" | "usageModelFilterAtom"
+    "usageSummary" | "holdUsageSummary" | "usageModelFilterAtom"
   >;
   presentations: {
     readonly presentationAtom: (
@@ -153,16 +149,7 @@ export async function refreshUsage({
         const unsubscribe = registry.subscribe(presentation, abortWhenDisconnected);
         abortWhenDisconnected();
         try {
-          const ratesResult = await runAtomCommand(
-            registry,
-            server.refreshUsageRates,
-            { environmentId, input: {} },
-            { reportFailure: false, signal: controller.signal },
-          );
-          const sessionUnavailable =
-            ratesResult._tag === "Failure" &&
-            isEnvironmentRpcUnavailable(squashAtomCommandFailure(ratesResult));
-          const forced = !sessionUnavailable && !controller.signal.aborted;
+          const forced = !controller.signal.aborted;
           // Restart a read mounted meanwhile while it still waits, so it never asks the server.
           registry.refresh(query);
           ready(forced);

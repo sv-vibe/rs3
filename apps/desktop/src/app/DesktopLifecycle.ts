@@ -55,15 +55,12 @@ export class DesktopLifecycle extends Context.Service<
   {
     readonly relaunch: (
       reason: string,
-      channelSwitch?: {
-        readonly execPath: string;
-        /** Shown before exiting when the switch cannot finish; the user reopens the target. */
-        readonly reportFailure: Effect.Effect<void>;
-      },
     ) => Effect.Effect<void, never, DesktopLifecycleRuntimeServices>;
-    readonly register: (
-      isInstallActive: Effect.Effect<boolean>,
-    ) => Effect.Effect<void, never, Scope.Scope | DesktopLifecycleRegistrationServices>;
+    readonly register: Effect.Effect<
+      void,
+      never,
+      Scope.Scope | DesktopLifecycleRegistrationServices
+    >;
   }
 >()("@t3tools/desktop/app/DesktopLifecycle") {}
 
@@ -149,7 +146,6 @@ function handleBeforeQuit(
     effect: Effect.Effect<A, E, DesktopLifecycleRegistrationServices>,
   ) => Promise<A>,
   quit: QuitState,
-  isInstallActive: () => boolean,
 ): void {
   if (quit.phase === "allowed") {
     void runEffect(
@@ -165,14 +161,6 @@ function handleBeforeQuit(
   event.preventDefault();
   if (quit.phase === "waiting") {
     void runEffect(exitIfShutdownStalled(quit, "before-quit"));
-    return;
-  }
-  if (isInstallActive()) {
-    void runEffect(
-      logLifecycleInfo("ignoring before-quit while update install is active").pipe(
-        Effect.withSpan("desktop.lifecycle.beforeQuit"),
-      ),
-    );
     return;
   }
   void runEffect(
@@ -230,18 +218,17 @@ function quitFromSignal(
 }
 
 const make = (quit: QuitState): DesktopLifecycle["Service"] => ({
-  relaunch: Effect.fn("desktop.lifecycle.relaunch")(function* (reason, channelSwitch) {
+  relaunch: Effect.fn("desktop.lifecycle.relaunch")(function* (reason) {
     const electronApp = yield* ElectronApp.ElectronApp;
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const state = yield* DesktopState.DesktopState;
     yield* logLifecycleInfo("desktop relaunch requested", { reason });
     yield* Effect.gen(function* () {
       yield* Effect.yieldNow;
-      if (!channelSwitch && quit.phase === "running") yield* startWaitingForShutdown(quit);
+      if (quit.phase === "running") yield* startWaitingForShutdown(quit);
       yield* Ref.set(state.quitting, true);
-      const shutdown = requestDesktopShutdownAndWait();
-      yield* channelSwitch ? shutdown.pipe(Effect.timeout(SHUTDOWN_STALL_THRESHOLD)) : shutdown;
-      if (environment.isDevelopment && !channelSwitch) {
+      yield* requestDesktopShutdownAndWait();
+      if (environment.isDevelopment) {
         yield* electronApp.exit(75);
         return;
       }
@@ -249,30 +236,21 @@ const make = (quit: QuitState): DesktopLifecycle["Service"] => ({
       const appLinkPrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}:`;
       const args = yield* HostProcess.Arguments;
       yield* electronApp.relaunch({
-        execPath: channelSwitch?.execPath ?? (yield* HostProcess.ExecutablePath),
-        args: channelSwitch
-          ? []
-          : args.slice(1).filter((arg) => !arg.toLowerCase().startsWith(appLinkPrefix)),
+        execPath: yield* HostProcess.ExecutablePath,
+        args: args.slice(1).filter((arg) => !arg.toLowerCase().startsWith(appLinkPrefix)),
       });
       yield* electronApp.exit(0);
     }).pipe(
       Effect.catchCause((cause) => {
         const error = new DesktopLifecycleRelaunchError({ reason, cause });
-        const logged = logLifecycleError(error.message, { error });
-        if (!channelSwitch) return logged;
-        // Teardown may already have stopped the backend. Release the profile even if the dialog fails.
-        return logged.pipe(
-          Effect.andThen(channelSwitch.reportFailure),
-          Effect.ensuring(electronApp.exit(1)),
-        );
+        return logLifecycleError(error.message, { error });
       }),
       Effect.forkDetach,
       Effect.asVoid,
     );
   }),
-  register: Effect.fn("desktop.lifecycle.register")(function* (isInstallActive) {
+  register: Effect.gen(function* () {
     const desktopWindow = yield* DesktopWindow.DesktopWindow;
-    const electronWindow = yield* ElectronWindow.ElectronWindow;
     const electronApp = yield* ElectronApp.ElectronApp;
     const electronTheme = yield* ElectronTheme.ElectronTheme;
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
@@ -283,33 +261,8 @@ const make = (quit: QuitState): DesktopLifecycle["Service"] => ({
         desktopWindow.syncAppearance.pipe(Effect.withSpan("desktop.lifecycle.themeUpdated")),
       );
     });
-    yield* electronApp.onBeforeQuitForUpdate(() => {
-      // Electron's updater owns the remaining quit/install/relaunch sequence.
-      // Cancelling the following app "before-quit" event breaks that sequence,
-      // most visibly on macOS where the native updater performs the relaunch.
-      quit.phase = "allowed";
-      // This event is synchronous and the updater's quit proceeds as soon as
-      // the listener returns, so a forked destroyAll would race the quit
-      // and windows could still be open when the process exits (visible on
-      // macOS). Destroy them inline.
-      Effect.runSyncWith(context)(
-        electronWindow.destroyAll.pipe(
-          Effect.andThen(logLifecycleInfo("allowing updater-controlled quit")),
-          Effect.catchCause((cause) =>
-            logLifecycleError("failed to destroy windows before updater quit", { cause }),
-          ),
-          Effect.withSpan("desktop.lifecycle.beforeQuitForUpdate"),
-        ),
-      );
-    });
     yield* electronApp.on("before-quit", (event: Electron.Event) => {
-      // Linux runs dpkg asynchronously. On macOS and Windows, hold-to-quit has already hidden the windows.
-      handleBeforeQuit(
-        event,
-        runEffect,
-        quit,
-        () => environment.platform === "linux" && Effect.runSyncWith(context)(isInstallActive),
-      );
+      handleBeforeQuit(event, runEffect, quit);
     });
     yield* electronApp.on("activate", () => {
       void runEffect(
@@ -342,8 +295,7 @@ const make = (quit: QuitState): DesktopLifecycle["Service"] => ({
         Effect.runSyncWith(context)(
           Effect.gen(function* () {
             const shutdown = yield* DesktopShutdown.DesktopShutdown;
-            // "allowed" without a finished shutdown is the updater's quit; its relaunched app is a child.
-            if (quit.phase === "allowed" || (yield* shutdown.isComplete)) return;
+            if (yield* shutdown.isComplete) return;
             const attributes = { exitCode, quitPhase: quit.phase };
             yield* Effect.gen(function* () {
               yield* logLifecycleError(

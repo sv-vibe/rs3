@@ -369,7 +369,7 @@ export function isMissingExecutable(error: unknown): boolean {
 }
 
 // macOS's EBADARCH, which Node has no name for: the binary is built for another CPU, such as an
-// Intel-only `gh` on Apple Silicon without Rosetta.
+// Intel-only `glab` on Apple Silicon without Rosetta.
 const BAD_CPU_TYPE_ERRNO = -86;
 
 const unavailableInstallHint = Effect.fn("discovery.unavailableInstallHint")(function* (

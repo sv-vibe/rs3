@@ -21,10 +21,10 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-import { CodexProviderCapabilities } from "../src/orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 
-export const TEST_PROVIDER_INSTANCE_ID = ProviderInstanceId.make("codex");
-export const TEST_PROVIDER_DRIVER = ProviderDriverKind.make("codex");
+export const TEST_PROVIDER_INSTANCE_ID = ProviderInstanceId.make("opencode");
+export const TEST_PROVIDER_DRIVER = ProviderDriverKind.make("opencode");
 export const TEST_MODEL_SELECTION = {
   instanceId: TEST_PROVIDER_INSTANCE_ID,
   model: "gpt-5.4",
@@ -105,7 +105,7 @@ export function makeProviderSession(
     status: "ready",
     cwd: process.cwd(),
     model: TEST_MODEL_SELECTION.model,
-    capabilities: CodexProviderCapabilities,
+    capabilities: TestProviderCapabilities,
     createdAt: now,
     updatedAt: now,
     lastError: null,

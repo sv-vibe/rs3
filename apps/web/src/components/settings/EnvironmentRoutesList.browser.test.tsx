@@ -58,7 +58,6 @@ function routesList(routes: ReadonlyArray<ConnectionRoute>) {
     environmentId: ENVIRONMENT_ID,
     label: "Desk",
     displayUrl: null,
-    relayManaged: false,
     pinned: false,
     entry,
     connection: { phase: "available", error: null, traceId: null },
@@ -78,7 +77,7 @@ it("does not offer to remove the only route a found-automatically route depends 
   const learned = mergeLearnedRoutes({
     entry: paired,
     activeRoute: LAN,
-    reported: [{ httpBaseUrl: "https://desk.tail1234.ts.net/", kind: "tailnet" }],
+    reported: [{ httpBaseUrl: "https://desk.vpn.example.com/", kind: "lan" }],
     allowInsecure: true,
   })!;
   await using screen = await render(routesList(learned));

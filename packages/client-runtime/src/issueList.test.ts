@@ -23,12 +23,12 @@ const api = "api" as ProjectId;
 
 function entry(overrides: Partial<IssueListEntry> & { key: string }): IssueListEntry {
   return {
-    tracker: "github" as IssueTrackerKind,
-    host: "github.com",
+    tracker: "gitlab" as IssueTrackerKind,
+    host: "gitlab.com",
     scope: "acme/api",
     displayKey: `#${overrides.key}`,
     title: `Issue ${overrides.key}`,
-    url: `https://github.com/acme/api/issues/${overrides.key}`,
+    url: `https://gitlab.com/acme/api/-/issues/${overrides.key}`,
     author: null,
     state: { category: "open", name: "open" },
     createdAt: "2026-10-01T00:00:00.000Z",
@@ -54,7 +54,7 @@ function hold(first: IssueListResult) {
 describe("continueIssuePage", () => {
   const failure = { projectId: api, projectTitle: "api", message: "rate limited" };
   const firstPageFailure = { projectId: "web" as ProjectId, projectTitle: "web", message: "boom" };
-  const cursors = { "github.com acme/api": "c1", "linear.app ENG": "l1" };
+  const cursors = { "gitlab.com acme/api": "c1", "gitlab.other.test acme/eng": "l1" };
 
   it("drops a continuation's error once a retry of the same cursors works", () => {
     const first = hold(answer({ errors: [firstPageFailure], nextCursors: cursors }));
@@ -74,33 +74,36 @@ describe("continueIssuePage", () => {
 
   it("moves only the cursors asked for and keeps the other trackers' errors", () => {
     const first = hold(answer({ nextCursors: cursors }));
-    const linear = issueCursorsForHost(cursors, "linear.app");
-    expect(linear).toEqual({ "linear.app ENG": "l1" });
-    const linearFailed = continueIssuePage(
+    const secondary = issueCursorsForHost(cursors, "gitlab.other.test");
+    expect(secondary).toEqual({ "gitlab.other.test acme/eng": "l1" });
+    const secondaryFailed = continueIssuePage(
       first,
-      answer({ errors: [failure], nextCursors: linear }),
-      linear,
+      answer({ errors: [failure], nextCursors: secondary }),
+      secondary,
     );
-    const github = issueCursorsForHost(linearFailed.nextCursors, "github.com");
+    const gitlab = issueCursorsForHost(secondaryFailed.nextCursors, "gitlab.com");
     const next = continueIssuePage(
-      linearFailed,
-      answer({ entries: [entry({ key: "2" })], nextCursors: { "github.com acme/api": "c2" } }),
-      github,
+      secondaryFailed,
+      answer({ entries: [entry({ key: "2" })], nextCursors: { "gitlab.com acme/api": "c2" } }),
+      gitlab,
     );
-    expect(next.nextCursors).toEqual({ "github.com acme/api": "c2", "linear.app ENG": "l1" });
+    expect(next.nextCursors).toEqual({
+      "gitlab.com acme/api": "c2",
+      "gitlab.other.test acme/eng": "l1",
+    });
     expect(next.errors).toEqual([failure]);
     const done = continueIssuePage(
       next,
       answer({}),
-      issueCursorsForHost(next.nextCursors, "github.com"),
+      issueCursorsForHost(next.nextCursors, "gitlab.com"),
     );
-    expect(done.nextCursors).toEqual({ "linear.app ENG": "l1" });
+    expect(done.nextCursors).toEqual({ "gitlab.other.test acme/eng": "l1" });
   });
 });
 
 describe("holdIssuePages", () => {
   it("keeps the loaded pages when a refresh after a ticket action changes the first page", () => {
-    const cursors = { "github.com acme/api": "page-2" };
+    const cursors = { "gitlab.com acme/api": "page-2" };
     const first = answer({ entries: [entry({ key: "3" })], nextCursors: cursors });
     const continued = continueIssuePage(
       hold(first),
@@ -120,7 +123,7 @@ describe("holdIssuePages", () => {
   });
 
   it("keeps a continuation that answers after a refresh replaced its first page", () => {
-    const cursors = { "github.com acme/api": "page-2" };
+    const cursors = { "gitlab.com acme/api": "page-2" };
     const first = answer({ entries: [entry({ key: "3" })], nextCursors: cursors });
     const page = hold(first);
     const refreshed = answer({
@@ -137,7 +140,7 @@ describe("holdIssuePages", () => {
   });
 
   it("starts over when the list's filters change", () => {
-    const cursors = { "github.com acme/api": "page-2" };
+    const cursors = { "gitlab.com acme/api": "page-2" };
     const first = holdIssuePages(
       [[environmentId, answer({ entries: [entry({ key: "3" })], nextCursors: cursors })]],
       new Map(),
@@ -155,7 +158,7 @@ describe("holdIssuePages", () => {
   });
 
   it("keeps a machine's loaded pages when another machine joins the list", () => {
-    const cursors = { "github.com acme/api": "page-2" };
+    const cursors = { "gitlab.com acme/api": "page-2" };
     const first = answer({ entries: [entry({ key: "3" })], nextCursors: cursors });
     const keys = new Map([[environmentId, "open"]]);
     const page = holdIssuePages([[environmentId, first]], new Map(), keys).get(environmentId)!;
@@ -173,7 +176,7 @@ describe("holdIssuePages", () => {
   });
 
   it("reads the loaded pages again, dropping a continuation ticket closed out of an open list", async () => {
-    const cursors = { "github.com acme/api": "page-2" };
+    const cursors = { "gitlab.com acme/api": "page-2" };
     const firstPage = [entry({ key: "4" }), entry({ key: "3" })];
     const continued = continueIssuePage(
       hold(answer({ entries: firstPage, nextCursors: cursors })),
@@ -206,29 +209,29 @@ describe("holdIssuePages", () => {
 describe("issueFilterScopes", () => {
   const tracker = (overrides: Partial<IssueTrackerSummary>): IssueTrackerSummary =>
     ({
-      tracker: "linear",
-      host: "linear.app",
+      tracker: "gitlab",
+      host: "gitlab.other.test",
       projectCount: 1,
       capabilities: { labels: true, assignees: true },
       configured: true,
       detail: null,
       ...overrides,
     }) as IssueTrackerSummary;
-  const linearRow = entry({
-    key: "ENG-1",
-    tracker: "linear" as IssueTrackerKind,
-    host: "linear.app",
-    scope: "ENG",
+  const secondaryRow = entry({
+    key: "1",
+    tracker: "gitlab" as IssueTrackerKind,
+    host: "gitlab.other.test",
+    scope: "acme/eng",
   });
 
-  it("offers a bound standalone tracker's scope, named by the rows it listed", () => {
+  it("offers the repository scope named by the rows an older server listed", () => {
     const held = new Map([
       [
         environmentId,
         hold(
           answer({
             trackers: [tracker({})],
-            entries: [linearRow, { ...linearRow, key: "ENG-2" }],
+            entries: [secondaryRow, { ...secondaryRow, key: "2" }],
           }),
         ),
       ],
@@ -236,16 +239,16 @@ describe("issueFilterScopes", () => {
     expect(issueFilterScopes(held, [])).toEqual([
       {
         environmentId,
-        input: { projectId: api, tracker: "linear", host: "linear.app", scope: "ENG" },
+        input: { projectId: api, tracker: "gitlab", host: "gitlab.other.test", scope: "acme/eng" },
       },
     ]);
   });
 });
 
 describe("groupIssues", () => {
-  const github = {
-    tracker: "github",
-    host: "github.com",
+  const gitlab = {
+    tracker: "gitlab",
+    host: "gitlab.com",
     projectCount: 1,
     capabilities: { labels: true, assignees: true },
     configured: true,
@@ -254,7 +257,7 @@ describe("groupIssues", () => {
 
   it("lists an issue once when two environments hold the same repository", () => {
     const page = answer({
-      trackers: [github],
+      trackers: [gitlab],
       entries: [entry({ key: "1" }), entry({ key: "2" })],
     });
     const held = holdIssuePages(
@@ -275,10 +278,10 @@ describe("groupIssues", () => {
   });
 
   it("takes from a saved list only what no other environment has answered", () => {
-    const own = { scope: "acme/own", url: "https://github.com/acme/own/issues/5" };
+    const own = { scope: "acme/own", url: "https://gitlab.com/acme/own/-/issues/5" };
     const saved = {
       ...answer({
-        trackers: [github],
+        trackers: [gitlab],
         entries: [
           entry({ key: "1", title: "Old title" }),
           entry({ key: "2", title: "Closed since" }),
@@ -289,7 +292,7 @@ describe("groupIssues", () => {
     };
     const { projectId, tracker, host, scope } = entry({ key: "1" });
     const fresh = answer({
-      trackers: [github],
+      trackers: [gitlab],
       entries: [entry({ key: "1" })],
       scopes: [{ projectId, tracker, host, scope }],
     });

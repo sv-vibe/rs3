@@ -66,9 +66,7 @@ import { popOutThread, useReturnToMainWindow } from "../../threadPopoutActions";
 import { threadPopoutsSupported } from "../../threadPopoutStore";
 import { composerDraftHasUserContent, useComposerDraftStore } from "../../composerDraftStore";
 import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
-import { readLinkedThreadOpen } from "../../state/linkedThreadView";
 import { threadTitlesRead } from "../../state/orchestration";
-import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { threadEnvironment } from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
 import { useChildThreadInputs, readThreadShell, waitForThreadShell } from "../../state/entities";
@@ -519,17 +517,6 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       generation !== openRelatedThreadGenerationRef.current ||
       currentRouteThreadKeyRef.current !== routeThreadKey ||
       router.latestLocation !== location;
-    if (intent === undefined) {
-      const open = await readLinkedThreadOpen(environmentId, threadEnvironmentId);
-      if (superseded()) return;
-      if (open === "linked") {
-        void navigate({
-          to: "/linked/$viaEnvironmentId/$linkedEnvironmentId/$linkedThreadId",
-          params: linkedThreadRouteParams({ viaEnvironmentId: environmentId, ...threadRef }),
-        });
-        return;
-      }
-    }
     const isEnvironmentLive = () =>
       appAtomRegistry.get(environmentShell.stateValueAtom(threadEnvironmentId)).status === "live";
     // The shell can leave idle subagent children out, so absence is not deletion there: the

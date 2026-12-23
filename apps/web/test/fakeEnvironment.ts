@@ -52,8 +52,8 @@ import { RpcSchema } from "effect/rpc";
 
 export const ENVIRONMENT_ID = EnvironmentId.make("environment-render");
 export const PROJECT_ID = ProjectId.make("project-render");
-const CODEX = ProviderInstanceId.make("codex");
-const MODEL = { instanceId: CODEX, model: "gpt-5.4" };
+const OPENCODE = ProviderInstanceId.make("opencode");
+const MODEL = { instanceId: OPENCODE, model: "gpt-5.4" };
 const AT = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
 // After the last visit, so the wake is unseen.
 const WOKE_AT = DateTime.makeUnsafe("2026-03-17T20:12:28.000Z");
@@ -96,7 +96,7 @@ const readyProvider = (
   checkedAt: "2026-03-17T19:12:28.000Z",
   models: models.map((model) => ({ ...model, isCustom: false, capabilities: null })),
 });
-export const CODEX_PROVIDER = readyProvider(CODEX, "codex", [
+export const OPENCODE_PROVIDER = readyProvider(OPENCODE, "opencode", [
   { slug: "gpt-5.4", name: "GPT-5.4" },
   { slug: "gpt-5.5", name: "GPT-5.5" },
 ]);
@@ -140,7 +140,7 @@ const makeServerConfig = (
   }),
   keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
 });
-let baseServerConfig = makeServerConfig([CODEX_PROVIDER]);
+let baseServerConfig = makeServerConfig([OPENCODE_PROVIDER]);
 // A server only leaves threads out of the shell when it serves their families.
 const serverConfig = (): ServerConfig =>
   threads.some((thread) => thread.olderSettled)
@@ -618,7 +618,7 @@ export function installFakeEnvironment(
   threads = fixtures;
   baseServerConfig = {
     ...makeServerConfig(
-      options?.providers ?? [CODEX_PROVIDER],
+      options?.providers ?? [OPENCODE_PROVIDER],
       fixtures.some((thread) => (thread.issues?.length ?? 0) > 0),
       options?.settings,
       options?.scratchWorkspaceRoot,
@@ -659,7 +659,7 @@ export function installFakeEnvironment(
     [Symbol.dispose]: () => {
       globalThis.fetch = realFetch;
       threads = [];
-      baseServerConfig = makeServerConfig([CODEX_PROVIDER]);
+      baseServerConfig = makeServerConfig([OPENCODE_PROVIDER]);
       dispatched = [];
       acceptCommands = false;
       projects = [project];

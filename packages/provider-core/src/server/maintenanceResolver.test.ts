@@ -555,36 +555,37 @@ it.layer(
   it("derives the npm prefix only from the global lib/node_modules layout", () => {
     expect(
       npmGlobalPrefixFromCommandPath(
-        "/usr/local/lib/node_modules/@openai/codex/bin/codex.js",
-        "@openai/codex",
+        "/usr/local/lib/node_modules/@example/opencode/bin/opencode.js",
+        "@example/opencode",
       ),
     ).toBe("/usr/local");
     expect(
       npmGlobalPrefixFromCommandPath(
-        "/usr/local/lib/node_modules/other/node_modules/@openai/codex/bin/codex.js",
-        "@openai/codex",
+        "/usr/local/lib/node_modules/other/node_modules/@example/opencode/bin/opencode.js",
+        "@example/opencode",
       ),
     ).toBeNull();
     expect(
       npmGlobalPrefixFromCommandPath(
-        "/lib/node_modules/@openai/codex/bin/codex.js",
-        "@openai/codex",
+        "/lib/node_modules/@example/opencode/bin/opencode.js",
+        "@example/opencode",
       ),
     ).toBe("/");
     expect(
       npmGlobalPrefixFromCommandPath(
-        "/work/app/node_modules/@openai/codex/bin/codex.js",
-        "@openai/codex",
+        "/work/app/node_modules/@example/opencode/bin/opencode.js",
+        "@example/opencode",
       ),
     ).toBeNull();
   });
 
-  const claudeUpdate = {
-    provider: driver("claudeAgent"),
-    npmPackageName: "@anthropic-ai/claude-code",
+  const nativeCommand = "C:\\Users\\me\\.local\\bin\\opencode.exe";
+  const nativeUpdate = {
+    provider: driver("opencode"),
+    npmPackageName: "opencode-ai",
     nativeUpdate: {
       args: ["update"],
-      isCommandPath: isNativeTestCommandPath("/.local/bin/claude"),
+      isCommandPath: isNativeTestCommandPath("/.local/bin/opencode"),
     },
   };
   const resolveInstall = (input: {
@@ -595,7 +596,7 @@ it.layer(
     readonly env?: NodeJS.ProcessEnv;
   }) =>
     resolvePackageManagedProviderMaintenance(input.definition, {
-      binaryPath: "claude",
+      binaryPath: "opencode",
       resolvedCommandPath: input.resolved,
       realCommandPath: input.real,
       env: input.env ?? {},
@@ -604,43 +605,12 @@ it.layer(
       Effect.provideService(HostProcess.Platform, input.platform ?? "win32"),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn),
     );
-  const userWinGetLink = "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Links\\claude.exe";
-  const userWinGetPackage =
-    "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Anthropic.ClaudeCode_Microsoft.Winget.Source_8wekyb3d8bbwe\\claude.exe";
-  const nativeClaude = "C:\\Users\\me\\.local\\bin\\claude.exe";
-
-  it.effect.each([
-    { name: "a user-scope link", resolved: userWinGetLink, real: userWinGetPackage },
-  ] as const)("keeps a WinGet Claude install manual-only through $name", (fixture) =>
-    Effect.gen(function* () {
-      const capabilities = yield* resolveInstall({ definition: claudeUpdate, ...fixture });
-
-      expect(capabilities.update).toBeNull();
-    }),
-  );
-
-  const chocolateyShim = "C:\\ProgramData\\chocolatey\\bin\\claude.exe";
-
-  it.effect.each([
-    { name: "the shimgen shim", resolved: chocolateyShim, real: chocolateyShim },
-  ] as const)("keeps a Chocolatey Claude install manual-only through $name", (fixture) =>
-    Effect.gen(function* () {
-      const capabilities = yield* resolveInstall({ definition: claudeUpdate, ...fixture });
-
-      expect(capabilities.update).toBeNull();
-      expect(capabilities.installPath).toBe(fixture.real);
-      expect(capabilities.latestVersion).toBeNull();
-      expect(capabilities.lookupLatestVersion).toBeDefined();
-      expect(capabilities.manualCommand).toBe("choco upgrade claude-code");
-    }),
-  );
-
   it.effect.each([
     {
       name: "a native install",
-      definition: claudeUpdate,
-      resolved: nativeClaude,
-      real: nativeClaude,
+      definition: nativeUpdate,
+      resolved: nativeCommand,
+      real: nativeCommand,
     },
   ] as const)("keeps the native updater for $name", (fixture) =>
     Effect.gen(function* () {
@@ -1076,22 +1046,26 @@ it.layer(
 
   it("recognizes Homebrew kegs and casks from the real executable path", () => {
     expect(
-      homebrewOwnershipFromCommandPath("/opt/homebrew/Cellar/claude-code@latest/2.1.0/bin/claude"),
-    ).toEqual({ kind: "formula", name: "claude-code@latest", prefix: "/opt/homebrew" });
-    expect(homebrewOwnershipFromCommandPath("/usr/local/Caskroom/codex/0.148.0/codex")).toEqual({
+      homebrewOwnershipFromCommandPath("/opt/homebrew/Cellar/opencode@latest/2.1.0/bin/opencode"),
+    ).toEqual({ kind: "formula", name: "opencode@latest", prefix: "/opt/homebrew" });
+    expect(
+      homebrewOwnershipFromCommandPath("/usr/local/Caskroom/opencode/0.148.0/opencode"),
+    ).toEqual({
       kind: "cask",
-      name: "codex",
+      name: "opencode",
       prefix: "/usr/local",
     });
-    expect(homebrewOwnershipFromCommandPath("/usr/local/bin/codex")).toBeNull();
-    expect(homebrewOwnershipFromCommandPath("/srv/Cellar/claude/1.0.0/bin/claude")).toMatchObject({
+    expect(homebrewOwnershipFromCommandPath("/usr/local/bin/opencode")).toBeNull();
+    expect(
+      homebrewOwnershipFromCommandPath("/srv/Cellar/opencode/1.0.0/bin/opencode"),
+    ).toMatchObject({
       prefix: "/srv",
     });
   });
 
   it("reads the stable formula version from brew info", () => {
     const info = JSON.stringify({ formulae: [{ versions: { stable: "2.1.5" } }] });
-    const formula = { kind: "formula", name: "claude-code", prefix: "/opt/homebrew" } as const;
+    const formula = { kind: "formula", name: "opencode", prefix: "/opt/homebrew" } as const;
     expect(parseHomebrewLatestVersion(info, formula)).toBe("2.1.5");
     expect(parseHomebrewLatestVersion("not json", formula)).toBeNull();
   });
@@ -1562,8 +1536,8 @@ it.layer(
 
 it("pins only owned package-manager installs and preserves their execution context", () => {
   const capabilities = makeProviderMaintenanceCapabilities({
-    provider: driver("codex"),
-    packageName: "@openai/codex",
+    provider: driver("opencode"),
+    packageName: "@example/opencode",
     updateExecutable: "npm",
     updateLockKey: "npm-global:/opt/node",
     updateArgs: [
@@ -1571,8 +1545,8 @@ it("pins only owned package-manager installs and preserves their execution conte
       "-g",
       "--prefix",
       "/opt/node",
-      "--allow-scripts=@openai/codex",
-      "@openai/codex@latest",
+      "--allow-scripts=@example/opencode",
+      "@example/opencode@latest",
     ],
     env: { PATH: "/opt/node/bin" },
   });
@@ -1586,11 +1560,11 @@ it("pins only owned package-manager installs and preserves their execution conte
       "-g",
       "--prefix",
       "/opt/node",
-      "--allow-scripts=@openai/codex",
-      "@openai/codex@2.0.0",
+      "--allow-scripts=@example/opencode",
+      "@example/opencode@2.0.0",
     ],
   });
-  expect(pinned?.command).toContain("@openai/codex@2.0.0");
+  expect(pinned?.command).toContain("@example/opencode@2.0.0");
   for (const lockKey of ["codex-native", "homebrew", "manual"]) {
     expect(
       makeTargetedProviderUpdateAction(

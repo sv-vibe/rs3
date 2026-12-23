@@ -43,7 +43,7 @@ import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestA
 import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
 import {
   CLAUDE_PROVIDER,
-  CODEX_PROVIDER,
+  OPENCODE_PROVIDER,
   ENVIRONMENT_ID,
   PROJECT_ID,
   answerRpc,
@@ -429,7 +429,7 @@ it("a draft opened with a pull request chip starts with the caret after the chip
       buildAskAboutPullRequestHandoff({
         number: 7,
         title: "Change README",
-        url: "https://github.com/acme/widgets/pull/7",
+        url: "https://gitlab.com/acme/widgets/-/merge_requests/7",
         headBranch: "feature",
         baseBranch: "main",
         state: "open",
@@ -1268,7 +1268,7 @@ it("/fork in an embedded side chat forks from its last completed response", asyn
 
 it("a model picked for an existing thread reaches the server before any message is sent", async () => {
   const stored = {
-    instanceId: ProviderInstanceId.make("codex"),
+    instanceId: ProviderInstanceId.make("opencode"),
     model: "gpt-5.4",
     options: [{ id: "reasoningEffort", value: "high" }],
   };
@@ -1290,7 +1290,7 @@ it("a model picked for an existing thread reaches the server before any message 
     expect(modelSets()).toEqual([
       expect.objectContaining({
         threadId: thread.id,
-        modelSelection: { instanceId: "codex", model: "gpt-5.5" },
+        modelSelection: { instanceId: "opencode", model: "gpt-5.5" },
       }),
     ]),
   );
@@ -1342,11 +1342,11 @@ function coldClaudeThread(threadId = "thread-claude") {
   return { ...thread, providerThreads: [providerThread] };
 }
 
-it("sends a Codex follow-up on a cold Claude thread without compacting first", async () => {
+it("sends a OpenCode follow-up on a cold Claude thread without compacting first", async () => {
   const thread = coldClaudeThread();
   using _environment = installFakeEnvironment([thread], {
     acceptCommands: true,
-    providers: [CLAUDE_PROVIDER, CODEX_PROVIDER],
+    providers: [CLAUDE_PROVIDER, OPENCODE_PROVIDER],
   });
   await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   await expect.element(page.getByText(`Answer 2 for ${thread.id}.`)).toBeVisible();
@@ -1373,30 +1373,30 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
         ? [{ text: command.text, instanceId: command.modelSelection?.instanceId }]
         : [],
     );
-  const sent = { text: "keep going", instanceId: CODEX_PROVIDER.instanceId };
+  const sent = { text: "keep going", instanceId: OPENCODE_PROVIDER.instanceId };
   await vi.waitFor(() => expect(messages()).toContainEqual(sent));
   expect(messages()).toEqual([sent]);
 });
 
-async function openBootstrapThread(codex: Record<string, unknown>) {
+async function openBootstrapThread(opencode: Record<string, unknown>) {
   const thread = { ...threadWithHistory("thread-bootstrap", 0), title: "New thread" };
   await using stack = new AsyncDisposableStack();
   stack.use(
-    installFakeEnvironment([thread], { providers: [codex, CLAUDE_PROVIDER], acceptCommands: true }),
+    installFakeEnvironment([thread], { providers: [opencode, CLAUDE_PROVIDER], acceptCommands: true }),
   );
   stack.use(await openApp(`/${ENVIRONMENT_ID}/${thread.id}`));
   return stack.move();
 }
 
-// `t3` in a folder makes one empty thread there on Codex, whether or not Codex is installed.
-it("the empty thread the server made on Codex uses the agent that is set up", async () => {
+// `t3` in a folder makes one empty thread there on OpenCode, whether or not OpenCode is installed.
+it("the empty thread the server made on OpenCode uses the agent that is set up", async () => {
   await using _app = await openBootstrapThread({
-    ...CODEX_PROVIDER,
+    ...OPENCODE_PROVIDER,
     installed: false,
     version: null,
     status: "error",
     auth: { status: "unknown" },
-    message: "Codex CLI (`codex`) is not installed or not on PATH.",
+    message: "OpenCode CLI (`opencode`) is not installed or not on PATH.",
     setup: { canAuthenticate: true, canInstall: true },
   });
 
@@ -1404,7 +1404,7 @@ it("the empty thread the server made on Codex uses the agent that is set up", as
   await expect
     .element(page.getByRole("button", { name: "GPT-5.4", exact: true }))
     .not.toBeInTheDocument();
-  await expect.element(page.getByText(/Codex is not set up/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/OpenCode is not set up/)).not.toBeInTheDocument();
 
   // The first message goes to the agent the composer shows.
   const editor = page.getByTestId("composer-editor");
@@ -1422,10 +1422,10 @@ it("the empty thread the server made on Codex uses the agent that is set up", as
   );
 });
 
-it("keeps Codex while it is still being checked", async () => {
+it("keeps OpenCode while it is still being checked", async () => {
   // The first status before a check reads as not installed, but is not known yet.
   await using _app = await openBootstrapThread({
-    ...CODEX_PROVIDER,
+    ...OPENCODE_PROVIDER,
     installed: false,
     version: null,
     status: "warning",
@@ -1447,7 +1447,7 @@ it("folds large logs containing thread links in both focused and redirected past
     const clipboardData = new DataTransfer();
     clipboardData.setData(
       "text/plain",
-      `see https://app.t3.codes/threads/${environment}/${thread.id}\n${log}`,
+      `see t3code://threads/${environment}/${thread.id}\n${log}`,
     );
     target.dispatchEvent(
       new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),

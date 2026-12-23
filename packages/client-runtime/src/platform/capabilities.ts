@@ -23,39 +23,6 @@ export interface ProvisionedSshEnvironment extends PreparedSshEnvironment {
 }
 
 /** Stable for one signed-in session, including same-account token refreshes. */
-export interface CloudSessionIdentity {
-  readonly accountId: string;
-}
-
-export class CloudSession extends Context.Service<
-  CloudSession,
-  {
-    readonly identity: Effect.Effect<Option.Option<CloudSessionIdentity>>;
-    readonly clerkToken: Effect.Effect<string, ConnectionAttemptError>;
-  }
->()("@t3tools/client-runtime/platform/capabilities/CloudSession") {}
-
-export class RelayDeviceIdentity extends Context.Service<
-  RelayDeviceIdentity,
-  {
-    readonly deviceId: Effect.Effect<Option.Option<string>, ConnectionAttemptError>;
-  }
->()("@t3tools/client-runtime/platform/capabilities/RelayDeviceIdentity") {}
-
-/**
- * A random id this client keeps across launches. Environments it connects to
- * record its hash, so two environments opened from one device share an owner
- * in analytics even when nobody is signed in.
- */
-export class AnalyticsDevice extends Context.Reference<{
-  /** A client with its own telemetry level supplies it. Without it, the host's level decides. */
-  readonly enabled?: () => boolean;
-  readonly id: Effect.Effect<Option.Option<string>>;
-  /** Names of the Labs toggles that are on in this client. Empty unless the client is at Full. */
-  readonly labs?: () => ReadonlyArray<string>;
-}>("@t3tools/client-runtime/platform/capabilities/AnalyticsDevice", {
-  defaultValue: () => ({ id: Effect.succeedNone }),
-}) {}
 
 /**
  * The client's timeline draws history gaps. A thread whose newest turn is too long to load

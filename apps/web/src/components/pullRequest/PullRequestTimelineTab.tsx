@@ -1,7 +1,6 @@
 import {
   parsePullRequestAnchor,
   pullRequestAnchorMatchesUrl,
-  resolvePullRequestReviewAnchor,
 } from "@t3tools/shared/pullRequestAnchor";
 import { holdLinkedNodeInView, holdScrollTop } from "./holdLinkedNodeInView";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
@@ -946,9 +945,7 @@ export function PullRequestTimelineTab({
     // Each click remounts the linked row, so it opens again even after the user closed it.
     if (revealAnchor !== null) setLinked({ anchor: revealAnchor, count: (linked?.count ?? 0) + 1 });
   }
-  const anchor = linked
-    ? resolvePullRequestReviewAnchor(linked.anchor, detail.comments, detail.reviewThreads)
-    : null;
+  const anchor = linked?.anchor ?? null;
   const listRef = useRef<LegendListRef | null>(null);
   const matches = (event: PullRequestTimelineEvent) =>
     anchor !== null && pullRequestTimelineEventMatches(event, anchor);

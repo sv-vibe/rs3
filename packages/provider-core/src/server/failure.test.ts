@@ -110,13 +110,13 @@ it("preserves actionable T3 errors wrapped by turn startup", () => {
     new ContextHandoffBudgetError(),
     new ContextHandoffBackgroundWorkError(),
     new ProviderSetupError({
-      instanceId: ProviderInstanceId.make("codex"),
+      instanceId: ProviderInstanceId.make("opencode"),
       operation: "runtime",
-      detail: "Codex 0.144.3 does not work with this T3 Code release.",
+      detail: "OpenCode 0.144.3 does not work with this T3 Code release.",
     }),
   ]) {
     const cause = new ProviderAdapter.ProviderAdapterTurnStartError({
-      driver: ProviderDriverKind.make("codex"),
+      driver: ProviderDriverKind.make("opencode"),
       threadId: ThreadId.make("thread:handoff-error"),
       providerThreadId: ProviderThreadId.make("provider-thread:handoff-error"),
       runId: RunId.make("run:handoff-error"),
@@ -124,114 +124,6 @@ it("preserves actionable T3 errors wrapped by turn startup", () => {
     });
     assert.equal(makeProviderFailure({ cause: Cause.fail(cause) }).message, error.message);
   }
-  const unanswered = {
-    _tag: "CodexAppServerUnresponsiveError",
-    message: "Codex app-server did not answer turn/start within 2 minutes.",
-  };
-  assert.equal(
-    makeProviderFailure({
-      cause: Cause.fail({ _tag: "ProviderAdapterEventStreamError", cause: unanswered }),
-    }).message,
-    unanswered.message,
-  );
-});
-
-it("explains ACP sign-in and MCP startup failures without exposing agent details", () => {
-  const providerSessionId = ProviderSessionId.make("provider-session:private-id");
-  const sessionOpenFailure = (code: number, details?: string, method = "session/new") => ({
-    _tag: "ProviderSessionOpenError",
-    cause: new ProviderAdapter.ProviderAdapterOpenSessionError({
-      driver: ProviderDriverKind.make("acpRegistry"),
-      providerSessionId,
-      cause: Cause.fail({
-        _tag: "AcpRequestError",
-        method,
-        code,
-        errorMessage: "Private agent text",
-        data: { details },
-      }),
-    }),
-  });
-
-  assert.equal(
-    makeProviderFailure({ cause: Cause.fail(sessionOpenFailure(-32000)) }).message,
-    "The provider needs you to sign in. Sign in from its provider settings or with its own CLI or app, then retry the turn.",
-  );
-  assert.isUndefined(knownProviderFailureMessage(sessionOpenFailure(-32603)));
-  assert.isUndefined(knownProviderFailureMessage(sessionOpenFailure(-32603, "fetch failed")));
-  const details = "MCP private-name initialize failed: HTTP 401: private details";
-  for (const method of ["session/new", "session/load", "session/resume", "session/fork"]) {
-    assert.equal(
-      makeProviderFailure({
-        cause: Cause.fail(sessionOpenFailure(-32603, details, method)),
-      }).message,
-      "The agent could not initialize an MCP server. Check the agent's MCP server settings and reconnect.",
-    );
-  }
-  assert.isUndefined(
-    knownProviderFailureMessage(sessionOpenFailure(-32603, details, "session/prompt")),
-  );
-});
-
-it("surfaces Codex managed requirements rejections for simple and compound policy variants", () => {
-  const codexRejection = (message: string) =>
-    new ProviderAdapter.ProviderAdapterTurnStartError({
-      driver: ProviderDriverKind.make("codex"),
-      threadId: ThreadId.make("thread:codex-requirements"),
-      providerThreadId: ProviderThreadId.make("provider-thread:codex-requirements"),
-      runId: RunId.make("run:codex-requirements"),
-      cause: {
-        _tag: "CodexAppServerRequestError",
-        method: "turn/start",
-        message,
-      },
-    });
-
-  assert.equal(
-    makeProviderFailure({
-      cause: Cause.fail(
-        codexRejection(
-          "invalid thread settings override: invalid value for `approval_policy`: `Never` is not in the allowed set [OnRequest, UnlessTrusted]",
-        ),
-      ),
-    }).message,
-    "Codex's managed requirements do not allow `approval_policy` `Never`, which this thread's access mode uses. Switch the thread to an access mode the policy allows.",
-  );
-
-  assert.equal(
-    makeProviderFailure({
-      cause: Cause.fail(
-        codexRejection(
-          "invalid thread settings override: invalid value for `approval_policy`: `Granular(GranularApprovalConfig { sandbox_approval: false, rules: false, skill_approval: false, request_permissions: false, mcp_elicitations: true })` is not in the allowed set [Never, OnRequest, UnlessTrusted]",
-        ),
-      ),
-    }).message,
-    "Codex's managed requirements do not allow `approval_policy` `Granular`, which this thread's access mode uses. Switch the thread to an access mode the policy allows.",
-  );
-
-  const sandboxFailure = makeProviderFailure({
-    cause: Cause.fail(
-      codexRejection(
-        'invalid thread settings override: invalid value for `sandbox_mode`: `WorkspaceWrite { writable_roots: ["/private/secret"] }` is not in the allowed set [ReadOnly]',
-      ),
-    ),
-  });
-  assert.equal(
-    sandboxFailure.message,
-    "Codex's managed requirements do not allow `sandbox_mode` `WorkspaceWrite`, which this thread's access mode uses. Switch the thread to an access mode the policy allows.",
-  );
-  assert.notInclude(sandboxFailure.message, "/private/secret");
-
-  // Codex 0.177's permission-profile requirements reject Full access with this wording.
-  const profileFailure = makeProviderFailure({
-    cause: Cause.fail(codexRejection("managed requirements do not allow `:danger-full-access`")),
-  });
-  assert.include(profileFailure.message, "managed requirements");
-  assert.include(profileFailure.message, "Switch the thread to an access mode the policy allows.");
-
-  assert.isUndefined(
-    knownProviderFailureMessage(codexRejection("unrelated internal codex error with secret=xyz")),
-  );
 });
 
 it("does not expose defect text nested inside a known error category", () => {
@@ -285,7 +177,7 @@ it("keeps only trusted Google account verification URLs on provider failures", (
 it.effect("keys terminal failure items by provider turn across retries and fallback paths", () =>
   Effect.gen(function* () {
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
-    const driver = ProviderDriverKind.make("codex");
+    const driver = ProviderDriverKind.make("opencode");
     const runId = RunId.make("run:provider-failure-id");
     const base = {
       idAllocator,

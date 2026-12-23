@@ -22,7 +22,7 @@ test(
       "t3.json": JSON.stringify({ defaultThreadEnvMode: "local" }),
     });
     await runPromise(
-      run("git", ["remote", "add", "origin", "https://github.com/example/demo.git"], {
+      run("git", ["remote", "add", "origin", "https://gitlab.com/example/demo.git"], {
         cwd: project,
       }),
     );
@@ -42,7 +42,7 @@ test(
       pullRequest: {
         number: 42,
         title: "Review branch",
-        url: "https://github.com/example/demo/pull/42",
+        url: "https://gitlab.com/example/demo/-/merge_requests/42",
         headBranch: "review-42",
         baseBranch: "main",
         state: "open",

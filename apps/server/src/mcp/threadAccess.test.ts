@@ -38,8 +38,6 @@ const client: McpInvocationContext.McpInvocationScope = {
   issuedAt: 1,
 };
 
-const linksHint =
-  "Thread ids belong to one environment: for a thread on a linked one, find it with `t3_environment_links` and pass its `environmentId` to a tool that takes one.";
 
 const makeThreadsLayer = () => {
   const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
@@ -72,7 +70,7 @@ const readBare = (
         threadId: id,
         projectId: ProjectId.make("project:thread-access"),
         title: id,
-        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+        modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
         runtimeMode: "full-access",
         interactionMode: "default",
         branch: null,
@@ -93,7 +91,7 @@ it.effect("points a bare uuid at the mcp: thread it belongs to", () =>
 
     expect(error.code).toBe("thread_not_found");
     expect(error.message).toBe(
-      `The thread was not found. Did you mean \`mcp:${bareId}\`? ${linksHint}`,
+      `The thread was not found. Did you mean \`mcp:${bareId}\`?`,
     );
   }),
 );
@@ -104,7 +102,7 @@ it.effect("points an attached thread's thread_ context id at the thread it names
 
     expect(error.code).toBe("thread_not_found");
     expect(error.message).toBe(
-      `The thread was not found. Did you mean \`${bareId}\`? ${linksHint}`,
+      `The thread was not found. Did you mean \`${bareId}\`?`,
     );
   }),
 );
@@ -127,16 +125,5 @@ it.effect("identifies the target and effective caller ceiling when a thread writ
       expect(error.message).toContain(`${runtimeMode}/${interactionMode}`);
       expect(error.message).not.toMatch(/child|parent mode/i);
     }
-  }),
-);
-
-it.effect("tells callers when an environmentId was passed as threadId", () =>
-  Effect.gen(function* () {
-    const error = yield* readBare([], client, ThreadId.make(client.environmentId));
-
-    expect(error.code).toBe("thread_not_found");
-    expect(error.message).toContain("this environment's id, not a thread id");
-    expect(error.message).toContain("t3-thread://v2/<environmentId>/<threadId>");
-    expect(error.message).not.toContain("t3_environment_links");
   }),
 );

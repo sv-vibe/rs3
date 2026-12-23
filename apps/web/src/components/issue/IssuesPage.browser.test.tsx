@@ -20,7 +20,7 @@ const selectedIssue = {
   status: "open",
   selectedEnvironmentId: "env-1",
   selectedProjectId: "project-1",
-  tracker: "github",
+  tracker: "gitlab",
   scope: "owner/repo",
   key: "7",
 } as const;
@@ -160,16 +160,16 @@ function setup() {
 const panelSurfaces = () =>
   selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ISSUES_PANEL_REF).surfaces;
 
-const cursorKey = "github.com owner/repo";
+const cursorKey = "gitlab.com owner/repo";
 
 function issuePage(key: string, title: string, next: string): IssueListResult {
-  const tracker = IssueTrackerKind.make("github");
+  const tracker = IssueTrackerKind.make("gitlab");
   return {
     viewers: {},
     trackers: [
       {
         tracker,
-        host: "github.com",
+        host: "gitlab.com",
         projectCount: 1,
         configured: true,
         capabilities: null,
@@ -180,12 +180,12 @@ function issuePage(key: string, title: string, next: string): IssueListResult {
     entries: [
       {
         tracker,
-        host: "github.com",
+        host: "gitlab.com",
         scope: "owner/repo",
         key,
         displayKey: `#${key}`,
         title,
-        url: `https://github.com/owner/repo/issues/${key}`,
+        url: `https://gitlab.com/owner/repo/-/issues/${key}`,
         projectId: ProjectId.make("project-1"),
         projectTitle: "repo",
         state: { category: "open", name: "Open" },
@@ -303,7 +303,7 @@ describe("IssuesPage selection", () => {
       );
     });
 
-    expect(writeText).toHaveBeenCalledWith("https://github.com/owner/repo/issues/7");
+    expect(writeText).toHaveBeenCalledWith("https://gitlab.com/owner/repo/-/issues/7");
   });
 
   it("mounts hovered issue detail without re-rendering IssuesPage when it loads", async () => {

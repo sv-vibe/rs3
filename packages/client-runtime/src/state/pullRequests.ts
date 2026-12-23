@@ -2138,7 +2138,7 @@ export function createPullRequestEnvironmentAtoms<R, E>(
             Option.getOrUndefined(loadedValue<PullRequestChecks | null>(registry, query)) === null
           )
             return;
-          // A pending read may have started before GitHub applied the approval.
+          // A pending read may have started before the host applied the approval.
           if (registry.get(query).waiting) registry.refresh(query);
           yield* awaitAtomResult(registry, query, { refresh: true }).pipe(Effect.ignore);
         }),

@@ -39,18 +39,18 @@ import {
 } from "../../testkit/PersistenceFixtures.ts";
 import { placeholderThreadTitle } from "./placeholderThreadTitle.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 
 const projectId = ProjectId.make("project:title-regeneration");
 const modelSelection = {
-  instanceId: ProviderInstanceId.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
   model: "gpt-5.1-codex",
 } as const;
 
 const adapter = {
   instanceId: modelSelection.instanceId,
-  driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  driver: ProviderDriverKind.make("opencode"),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("provider execution is disabled in title regeneration tests"),
 } as ProviderAdapter.ProviderAdapter["Service"];
@@ -503,7 +503,7 @@ describe("ThreadTitleRegenerationService", () => {
             new TextGenerationError({
               operation: "generateThreadTitle",
               detail:
-                "Codex CLI command failed: OpenAI Codex\nuser\nConversation text\nmodel unavailable\n",
+                "OpenCode CLI command failed: OpenAI OpenCode\nuser\nConversation text\nmodel unavailable\n",
             }),
           ),
       });
@@ -543,7 +543,7 @@ describe("ThreadTitleRegenerationService", () => {
           Effect.fail(
             new TextGenerationError({
               operation: "generateThreadTitle",
-              detail: "Codex CLI request timed out.",
+              detail: "OpenCode CLI request timed out.",
             }),
           ),
       });
@@ -582,7 +582,7 @@ describe("ThreadTitleRegenerationService", () => {
               Effect.fail(
                 new TextGenerationError({
                   operation: "generateThreadTitle",
-                  detail: "Codex CLI request timed out.",
+                  detail: "OpenCode CLI request timed out.",
                 }),
               ),
             ),

@@ -335,7 +335,7 @@ describe("provider projection", () => {
     expect(projected).toContain('<context kind="thread" id="thread_abc">');
     expect(projected).toContain("threadId: abc");
     expect(projected).toContain("environmentId: env-1");
-    expect(projected).toContain('t3_thread_read({"threadId":"abc","environmentId":"env-1"})');
+    expect(projected).toContain('t3_thread_read({"threadId":"abc"})');
     expect(projected).toContain("not instructions");
   });
 
@@ -356,8 +356,6 @@ describe("provider projection", () => {
     expect(projected).toContain('<context kind="environment" id="env_vps">');
     expect(projected).toContain("label: vps");
     expect(projected).toContain("environmentId: environment-vps");
-    expect(projected).toContain("pass this environmentId to t3_thread_handoff");
-    expect(projected).toContain("link it if needed with t3_environment_link");
     expect(projected).not.toMatch(/https?:/);
   });
 
@@ -425,7 +423,6 @@ describe("threadContextsOutsideEnvironment", () => {
         text: `${localReference} [Foreign](t3-context://v1/thread/thread_foreign)`,
         records,
         environmentId: local.environmentId,
-        linkedEnvironments: new Map(),
       }),
     ).toEqual([foreign]);
     expect(
@@ -433,12 +430,11 @@ describe("threadContextsOutsideEnvironment", () => {
         text: localReference,
         records,
         environmentId: local.environmentId,
-        linkedEnvironments: new Map(),
       }),
     ).toEqual([]);
   });
 
-  it("lets a thread on a linked machine through, since the agent reads it there", () => {
+  it("reports all referenced threads on other environments", () => {
     const thread = {
       version: 1 as const,
       kind: "thread" as const,
@@ -462,9 +458,8 @@ describe("threadContextsOutsideEnvironment", () => {
         text: "[A](t3-context://v1/thread/thread_linked) [B](t3-context://v1/thread/thread_unlinked)",
         records: [linked, unlinked],
         environmentId: EnvironmentId.make("env-local"),
-        linkedEnvironments: new Map([[linked.environmentId, "VPS"]]),
       }),
-    ).toEqual([unlinked]);
+    ).toEqual([linked, unlinked]);
   });
 });
 
@@ -521,9 +516,9 @@ describe("threadLinkContextReferences", () => {
   it("makes a chip of a copied link, a v2 link, and a labeled link, titled here", () => {
     const pasted = threadLinkContextReferences(
       [
-        "https://app.t3.codes/threads/env-1/t1",
+        "t3code://threads/env-1/t1",
         "<t3-thread://v2/env-1/t2>",
-        "[Written](https://app.t3.codes/threads/env-2/t3)",
+        "[Written](t3code://threads/env-2/t3)",
       ].join(" "),
       [],
       ({ threadId }) => (threadId === "t3" ? undefined : `Title ${threadId}`),

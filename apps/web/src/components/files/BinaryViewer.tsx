@@ -183,8 +183,7 @@ export default function BinaryViewer(props: {
         () => fail(resolve(msg("This file took too long to preview. Close it and try again."))),
         30_000,
       );
-    const diskImage = props.kind === "archive" && /\.dmg$/i.test(props.name);
-    if (!props.allowLargeFile || diskImage) timerRef.current = startTimeout();
+    if (!props.allowLargeFile) timerRef.current = startTimeout();
     worker.addEventListener("error", () =>
       fail(resolve(msg("Could not load the file viewer. Close it and try again."))),
     );
@@ -204,7 +203,6 @@ export default function BinaryViewer(props: {
         setError(previewFailureText(result, resolve));
       } else if (result.type === "archive") {
         setArchive(result);
-        if (result.sizeBytes !== undefined) setSizeBytes(result.sizeBytes);
       } else if (result.type === "entry") setEntry(result);
       else if (result.type === "rows") setRows(result);
       else {
@@ -217,33 +215,19 @@ export default function BinaryViewer(props: {
       }
     });
     const limit = props.allowLargeFile ? Infinity : BINARY_PREVIEW_MAX_BYTES;
-    if (diskImage) {
-      worker.postMessage(
-        {
-          type: "open",
-          name: props.name,
-          kind: "archive",
-          src: props.src,
-          fullDownloadLimit: limit,
-        },
-        [],
-      );
-    } else
-      void readBoundedDocument(props.src, controller.signal, limit)
-        .then((bytes) => {
-          if (!controller.signal.aborted) {
-            if (props.allowLargeFile) timerRef.current = startTimeout();
-            setSizeBytes(bytes.byteLength);
-            worker.postMessage({ type: "open", name: props.name, kind: props.kind, bytes }, [
-              bytes,
-            ]);
-          }
-        })
-        .catch((cause: unknown) => {
-          if (controller.signal.aborted) return;
-          setDownloadTooLarge(previewDownloadFailure(cause));
-          fail(previewErrorText(cause, resolve(msg("Could not read this file.")), resolve));
-        });
+    void readBoundedDocument(props.src, controller.signal, limit)
+      .then((bytes) => {
+        if (!controller.signal.aborted) {
+          if (props.allowLargeFile) timerRef.current = startTimeout();
+          setSizeBytes(bytes.byteLength);
+          worker.postMessage({ type: "open", name: props.name, kind: props.kind, bytes }, [bytes]);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setDownloadTooLarge(previewDownloadFailure(cause));
+        fail(previewErrorText(cause, resolve(msg("Could not read this file.")), resolve));
+      });
     return () => {
       controller.abort();
       worker.terminate();
@@ -263,7 +247,7 @@ export default function BinaryViewer(props: {
   };
   const formatArchiveModifiedDate = createArchiveModifiedDateFormatter(locale);
   const archiveRows = archive ? listArchiveFolderRows(archive.entries, folder) : [];
-  const heading = selectedPath ?? (folder || archive?.volume || gt`Archive contents`);
+  const heading = selectedPath ?? (folder || gt`Archive contents`);
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       {archive ? (
@@ -281,7 +265,6 @@ export default function BinaryViewer(props: {
               if (cancelledId !== null) {
                 activeEntryIdRef.current = null;
                 if (timerRef.current) clearTimeout(timerRef.current);
-                workerRef.current?.postMessage({ type: "cancel-entry", id: cancelledId });
               }
               flushSync(() => {
                 setError(null);

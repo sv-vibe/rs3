@@ -163,8 +163,8 @@ it("keeps a queued edit's model pick in its own draft", async () => {
 it("keeps a started thread's hidden model when its checked row is picked again", async () => {
   const { setModelSelection } = setup();
   setModelSelection.mockResolvedValue(AsyncResult.success(undefined));
-  const codex = ProviderInstanceId.make("codex");
-  const sol = createModelSelection(codex, "gpt-6.1-sol", [{ id: "effort", value: "xhigh" }]);
+  const opencode = ProviderInstanceId.make("opencode");
+  const sol = createModelSelection(opencode, "gpt-6.1-sol", [{ id: "effort", value: "xhigh" }]);
   const thread = {
     environmentId,
     id: ThreadId.make("thread-hidden-model"),
@@ -173,8 +173,8 @@ it("keeps a started thread's hidden model when its checked row is picked again",
   const codexProviders: ReadonlyArray<ServerProvider> = [
     {
       ...providers[0]!,
-      instanceId: codex,
-      driver: ProviderDriverKind.make("codex"),
+      instanceId: opencode,
+      driver: ProviderDriverKind.make("opencode"),
       models: [
         { slug: "gpt-6.1-sol", name: "Sol", isCustom: false, capabilities: {} },
         { slug: "gpt-6-astra", name: "Astra", isCustom: false, isDefault: true, capabilities: {} },
@@ -183,7 +183,7 @@ it("keeps a started thread's hidden model when its checked row is picked again",
   ];
   const settings: UnifiedSettings = {
     ...DEFAULT_UNIFIED_SETTINGS,
-    providerModelPreferences: { [codex]: { hiddenModels: ["gpt-6.1-sol"], modelOrder: [] } },
+    providerModelPreferences: { [opencode]: { hiddenModels: ["gpt-6.1-sol"], modelOrder: [] } },
   };
   appAtomRegistry.set(shellAtom(thread.id), thread);
   await using _screen = await render(
@@ -202,7 +202,7 @@ it("keeps a started thread's hidden model when its checked row is picked again",
   const draft = useComposerDraftStore
     .getState()
     .getComposerDraft(scopeThreadRef(environmentId, thread.id));
-  expect(draft?.modelSelectionByProvider[codex]?.model).not.toBe("gpt-6-astra");
+  expect(draft?.modelSelectionByProvider[opencode]?.model).not.toBe("gpt-6-astra");
   for (const [call] of setModelSelection.mock.calls) {
     expect(call).not.toMatchObject({ input: { modelSelection: { model: "gpt-6-astra" } } });
   }

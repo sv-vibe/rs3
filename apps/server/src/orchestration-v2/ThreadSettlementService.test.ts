@@ -26,8 +26,8 @@ function shell(overrides: Partial<SettlementShell> = {}): SettlementShell {
     id: ThreadId.make("thread-1"),
     projectId: ProjectId.make("project-1"),
     title: "Thread",
-    providerInstanceId: ProviderInstanceId.make("codex"),
-    modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+    providerInstanceId: ProviderInstanceId.make("opencode"),
+    modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.4" },
     runtimeMode: "full-access",
     interactionMode: "default",
     worktreePath: null,
@@ -79,7 +79,7 @@ function persistedLink(
     host: "example.test",
     repository: "owner/repository",
     number: 42,
-    url: "https://example.test/owner/repository/pull/42",
+    url: "https://example.test/owner/repository/-/merge_requests/42",
     source: "manual",
     linkedAt: DateTime.formatIso(linkedAt),
     snapshot:
@@ -105,7 +105,7 @@ describe("isAutoSettlementCandidate", () => {
       ThreadSettlementService.isAutoSettlementCandidate(
         shell({
           pendingBackgroundTasks: [
-            { taskId: "dev", kind: "command", description: "vp run dev --share" },
+            { taskId: "dev", kind: "command", description: "vp run dev" },
           ],
         }),
         NOW_MS,
@@ -116,7 +116,7 @@ describe("isAutoSettlementCandidate", () => {
       ThreadSettlementService.isAutoSettlementCandidate(
         shell({
           pendingBackgroundTasks: [
-            { taskId: "pull-request-watch:github.com/acme/app#1", kind: "monitor" },
+            { taskId: "pull-request-watch:gitlab.com/acme/app#1", kind: "monitor" },
           ],
         }),
         NOW_MS,
@@ -217,7 +217,7 @@ describe("resolveAutoSettlementAt", () => {
           projectId: ProjectId.make("project-1"),
           repository: "owner/repo",
           number: 1,
-          url: "https://example.test/owner/repo/pull/1",
+          url: "https://example.test/owner/repo/-/merge_requests/1",
         },
       }),
       pullRequest: null,

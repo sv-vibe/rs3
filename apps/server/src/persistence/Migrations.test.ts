@@ -182,15 +182,15 @@ describe("runMigrations", () => {
         INSERT INTO orchestration_v2_projection_provider_threads
           (provider_thread_id, thread_id, provider, status, updated_at, payload_json, driver, provider_instance_id)
         VALUES
-          ('owned', 'thread-a', 'codex', 'idle', '2026-01-01', '{"nativeThreadRef":{"nativeId":"n1"}}', 'codex', 'codex'),
-          ('broken', 'thread-b', 'codex', 'idle', '2026-01-01', 'not json', 'codex', 'codex')
+          ('owned', 'thread-a', 'opencode', 'idle', '2026-01-01', '{"nativeThreadRef":{"nativeId":"n1"}}', 'opencode', 'opencode'),
+          ('broken', 'thread-b', 'opencode', 'idle', '2026-01-01', 'not json', 'opencode', 'opencode')
       `;
       yield* runMigrations();
       const rows = yield* sql<{ readonly detail: string }>`
         EXPLAIN QUERY PLAN
         SELECT 1 FROM orchestration_v2_projection_provider_threads
-        WHERE driver = 'codex'
-          AND provider_instance_id = 'codex'
+        WHERE driver = 'opencode'
+          AND provider_instance_id = 'opencode'
           AND thread_id IS NOT 'thread-c'
           AND (
             CASE

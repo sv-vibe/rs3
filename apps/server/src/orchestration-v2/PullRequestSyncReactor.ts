@@ -9,7 +9,6 @@ import {
   type ThreadPullRequestSnapshot,
   type ThreadPullRequestStack,
 } from "@t3tools/contracts";
-import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import {
@@ -57,14 +56,14 @@ const CLOSED_FINAL_AFTER_MS = 24 * 60 * 60 * 1_000;
 const FAILED_READ_BACKOFF_MS = 60 * 1_000;
 
 // Where a shell starts a command, past `NAME=value` assignments and wrappers like `timeout 60`.
-// A create command anywhere else, as in `echo "gh pr create"`, is text, not a command that runs.
+// A create command anywhere else, as in `echo "glab mr create"`, is text, not a command that runs.
 const COMMAND_START =
   "(?:^|[;&|({`\\n]|\\b(?:do|then|else)\\s)\\s*(?:(?:\\w+=\\S*|env|time|nohup|timeout\\s+\\S+)\\s+)*";
 const CREATE_COMMANDS = sourceControlDefinitions.definitions.flatMap(
   ({ kind, changeRequestCreateCommand: command }) =>
     command === undefined
       ? []
-      : // The subcommand must end its shell word: `gh pr create#x` runs another one.
+      : // The subcommand must end its shell word: `glab mr create#x` runs another one.
         [
           {
             kind,
@@ -77,7 +76,7 @@ const createCommandCount = (code: string) =>
   CREATE_COMMANDS.reduce((count, { run }) => count + [...code.matchAll(run)].length, 0);
 // A push, directly or through a stack tool, that can start checks on a linked pull request.
 const PUSH_COMMAND = new RegExp(
-  `${COMMAND_START}(?:git(?:\\s+-[cC]\\s+\\S+)*\\s+push|gh\\s+stack\\s+(?:push|submit)|cafe\\s+stack\\s+submit|jj\\s+git\\s+push)(?=$|[\\s;&|)])`,
+  `${COMMAND_START}(?:git(?:\\s+-[cC]\\s+\\S+)*\\s+push|jj\\s+git\\s+push)(?=$|[\\s;&|)])`,
   "u",
 );
 
@@ -90,7 +89,7 @@ const COMMAND_SEPARATOR = /&&|\|\||[;|\n]/u;
 const COMMAND_SEPARATORS = new RegExp(COMMAND_SEPARATOR, "gu");
 // Commands that print other change requests' URLs, so output beside them proves nothing.
 const LISTS_CHANGE_REQUESTS =
-  /\b(?:gh\s+(?:pr\s+(?:list|status)|search\s+prs|api)|glab\s+(?:mr\s+list|api))\b/u;
+  /\b(?:glab\s+(?:mr\s+list|api))\b/u;
 const URL_LINE = /^[ \t]*(https?:\/\/\S+)[ \t]*$/gmu;
 
 /** The script a shell input runs, unwrapped from Codex's `sh -lc`. */
@@ -278,9 +277,9 @@ type CommandExecution = Extract<OrchestrationV2TurnItem, { readonly type: "comma
 
 /**
  * The change requests a shell command opened: URLs on lines of their own in the output of a
- * command that runs a host's create command. One the command also names, as `gh pr view 12`
+ * command that runs a host's create command. One the command also names, as `glab mr view 12`
  * does, existed before it ran. More URLs than create commands means something else printed
- * some, such as `gh pr list`, so none are taken.
+ * some, such as `glab mr list`, so none are taken.
  */
 export function changeRequestsCreatedBy(input: string, output: string) {
   if (!CREATE_COMMANDS.some(({ command }) => command.test(input))) return [];
@@ -352,7 +351,7 @@ function siblingChangeRequestUrl(url: string, number: number): string | null {
 
 /** The host's address for the pull request, when it differs from the one the link was given. */
 function hostUrlFor(link: ThreadPullRequestLink, summary: PullRequestSummary): string | null {
-  const url = canonicalizeGitCafePullRequestUrl(summary.url);
+  const url = summary.url;
   if (url === link.url) return null;
   return sourceControlDefinitions.parseChangeRequestUrl(url)?.link.number === link.number
     ? url
@@ -380,34 +379,6 @@ function snapshotFieldsOf(summary: PullRequestSummary): SnapshotFields {
   };
 }
 
-// GitHub briefly returns unknown after base pushes; other hosts may mean a lasting condition.
-function withKnownMergeability(
-  previous: ThreadPullRequestSnapshot | null,
-  fields: SnapshotFields,
-  provider: PullRequestSummary["provider"],
-): SnapshotFields {
-  if (
-    provider !== "github" ||
-    fields.state !== "open" ||
-    fields.mergeability !== "unknown" ||
-    previous?.updatedAt !== fields.updatedAt
-  )
-    return fields;
-  const known = previous?.state === "open" ? previous.mergeability : undefined;
-  return known === undefined || known === "unknown" ? fields : { ...fields, mergeability: known };
-}
-
-// Rotating ghe.com avatar tokens should not make otherwise identical snapshots differ.
-function avatarIdentity(avatarUrl: string | null | undefined): string | null {
-  if (avatarUrl === null || avatarUrl === undefined) return null;
-  const url = URL.parse(avatarUrl);
-  if (url === null || (url.hostname !== "ghe.com" && !url.hostname.endsWith(".ghe.com"))) {
-    return avatarUrl;
-  }
-  url.searchParams.delete("token");
-  return url.href;
-}
-
 function snapshotFieldsEqual(left: SnapshotFields, right: SnapshotFields): boolean {
   return (
     left.state === right.state &&
@@ -419,7 +390,7 @@ function snapshotFieldsEqual(left: SnapshotFields, right: SnapshotFields): boole
     (left.closedAt ?? null) === (right.closedAt ?? null) &&
     (left.mergedAt ?? null) === (right.mergedAt ?? null) &&
     (left.author?.login ?? null) === (right.author?.login ?? null) &&
-    avatarIdentity(left.author?.avatarUrl) === avatarIdentity(right.author?.avatarUrl) &&
+    left.author?.avatarUrl === right.author?.avatarUrl &&
     left.additions === right.additions &&
     left.deletions === right.deletions &&
     left.changedFiles === right.changedFiles &&
@@ -453,7 +424,7 @@ function stacksEqual(
   );
 }
 
-/** Stack ids are unique only within a repository, e.g. GitHub's fallback to the stack number. */
+/** Stack ids are unique only within a repository. */
 function nativeStackKeyOf(link: ThreadPullRequestLink, stack: ThreadPullRequestStack): string {
   const key = normalizeThreadPullRequestKey(link);
   return `${key.host}/${key.repository}#stack:${stack.id}`;
@@ -610,7 +581,7 @@ export const make = Effect.gen(function* () {
       summary: PullRequestSummary,
     ) {
       const { thread, link } = entry;
-      const fields = withKnownMergeability(link.snapshot, hostFields, summary.provider);
+      const fields = hostFields;
       const nextStack = fetchedStack === null ? link.stack : fetchedStack.stack;
       const url = hostUrlFor(link, summary);
       const changed =
@@ -699,7 +670,7 @@ export const make = Effect.gen(function* () {
             entry.link.snapshot === null ||
             !snapshotFieldsEqual(
               entry.link.snapshot,
-              withKnownMergeability(entry.link.snapshot, fields, summary.provider),
+              fields,
             ) ||
             (summary.stack !== undefined &&
               (entry.link.stack?.number ?? null) !== (summary.stack?.number ?? null)),

@@ -90,8 +90,8 @@ const thread = Schema.decodeSync(OrchestrationV2AppThread)({
   id: "source-thread",
   projectId: "source-project",
   title: "Source 界\nconversation",
-  providerInstanceId: "codex",
-  modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+  providerInstanceId: "opencode",
+  modelSelection: { instanceId: "opencode", model: "gpt-5.4" },
   runtimeMode: "full-access",
   interactionMode: "default",
   branch: null,
@@ -135,8 +135,8 @@ const rolledBackRun = Schema.decodeSync(OrchestrationV2Run)({
   id: "run:rolled-back",
   threadId: "source-thread",
   ordinal: 1,
-  providerInstanceId: "codex",
-  modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+  providerInstanceId: "opencode",
+  modelSelection: { instanceId: "opencode", model: "gpt-5.4" },
   providerThreadId: null,
   userMessageId: "message:rolled-back",
   rootNodeId: null,
@@ -682,8 +682,8 @@ it.effect(
         parentNodeId: NodeId.make("node:root"),
         origin: "app_owned" as const,
         createdBy: "agent" as const,
-        driver: ProviderDriverKind.make("codex"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        driver: ProviderDriverKind.make("opencode"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
         providerThreadId: null,
         childThreadId: null,
         nativeTaskRef: null,
@@ -704,8 +704,8 @@ it.effect(
           type: "subagent" as const,
           subagentId,
           origin: "app_owned" as const,
-          driver: ProviderDriverKind.make("codex"),
-          providerInstanceId: ProviderInstanceId.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
+          providerInstanceId: ProviderInstanceId.make("opencode"),
           childThreadId: null,
           title: "Audit repo",
           prompt: fullPrompt,
@@ -932,8 +932,8 @@ it.effect(
         id: settledTaskRunId,
         threadId: thread.id,
         ordinal: 1,
-        providerInstanceId: ProviderInstanceId.make("codex"),
-        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+        providerInstanceId: ProviderInstanceId.make("opencode"),
+        modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.4" },
         providerThreadId: null,
         userMessageId: bgTaskUserMessageId,
         rootNodeId: null,
@@ -949,8 +949,8 @@ it.effect(
         id: runId,
         threadId: thread.id,
         ordinal: 2,
-        providerInstanceId: ProviderInstanceId.make("codex"),
-        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+        providerInstanceId: ProviderInstanceId.make("opencode"),
+        modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.4" },
         providerThreadId: null,
         userMessageId,
         rootNodeId: null,
@@ -964,8 +964,8 @@ it.effect(
       });
       const activeProviderThread = yield* decodeProviderThread({
         id: ProviderThreadId.make("pt-active"),
-        driver: ProviderDriverKind.make("codex"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        driver: ProviderDriverKind.make("opencode"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
         providerSessionId: null,
         appThreadId: thread.id,
         ownerNodeId: null,
@@ -1039,12 +1039,12 @@ it.effect(
         parentNodeId: NodeId.make("node-root"),
         origin: "app_owned",
         createdBy: "agent",
-        driver: ProviderDriverKind.make("codex"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        driver: ProviderDriverKind.make("opencode"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
         providerThreadId: null,
         childThreadId: null,
         nativeTaskRef: {
-          driver: ProviderDriverKind.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
           nativeId: "native-task-1",
           strength: "strong",
         },
@@ -1058,7 +1058,7 @@ it.effect(
         updatedAt: now,
       });
       const nativeRef = {
-        driver: ProviderDriverKind.make("codex"),
+        driver: ProviderDriverKind.make("opencode"),
         nativeId: "toolu_compact",
         strength: "strong" as const,
       };
@@ -1070,7 +1070,7 @@ it.effect(
         providerThreadId: null,
         providerTurnId: null,
         nativeItemRef: {
-          driver: ProviderDriverKind.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
           nativeId: "bg_task_1",
           strength: "strong",
         },
@@ -1143,8 +1143,8 @@ it.effect(
         type: "subagent",
         subagentId,
         origin: "app_owned",
-        driver: ProviderDriverKind.make("codex"),
-        providerInstanceId: ProviderInstanceId.make("codex"),
+        driver: ProviderDriverKind.make("opencode"),
+        providerInstanceId: ProviderInstanceId.make("opencode"),
         childThreadId: null,
         prompt: subagentRecord.prompt,
         result: subagentRecord.result,
@@ -1364,7 +1364,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const { eventSink, handler } = yield* serveOrchestrationHttp(() => true);
-      const driver = ProviderDriverKind.make("codex");
+      const driver = ProviderDriverKind.make("opencode");
       const runId = "run:compat-turn" as OrchestrationV2Run["id"];
       const nodeId = "node:compat-turn" as never;
       const promptMsgId = "msg:compat-prompt" as never;

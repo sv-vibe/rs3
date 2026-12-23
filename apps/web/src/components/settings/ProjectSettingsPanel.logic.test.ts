@@ -17,13 +17,13 @@ function makeProject(environmentId: EnvironmentId, overrides: Partial<Project> =
     title: "repo",
     workspaceRoot: `/${environmentId}/repo`,
     repositoryIdentity: {
-      canonicalKey: "github.com/owner/repo",
+      canonicalKey: "gitlab.com/owner/repo",
       locator: {
         source: "git-remote",
         remoteName: "origin",
-        remoteUrl: "https://github.com/owner/repo.git",
+        remoteUrl: "https://gitlab.com/owner/repo.git",
       },
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       owner: "owner",
       name: "repo",
       displayName: "owner/repo",

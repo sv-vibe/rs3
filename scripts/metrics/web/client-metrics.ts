@@ -64,7 +64,7 @@ import {
 import { prepareHome, SCENARIO_MACHINE_ENV } from "../../scenarios/start-app.ts";
 import { run } from "../../scenarios/shell.ts";
 import { DIFF_FILES, pullRequestDetail, sourceFile } from "../core/fixture.ts";
-import { serveFakeGitHub } from "../core/forge.ts";
+import { serveFakeGitLab } from "../core/forge.ts";
 import { describeFailure, Floors, loadWarnings } from "../core/report.ts";
 import {
   descendantsOf,
@@ -175,7 +175,7 @@ interface Seeded {
 
 /**
  * A server on a fresh base dir under `root`, serving the checkout's built web app, with one git
- * project on a branch that has a large diff and an open PR on a fake GitHub. Stopped, with every
+ * project on a branch that has a large diff and an open PR on a fake GitLab. Stopped, with every
  * process below it, when the scope closes.
  */
 const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
@@ -218,7 +218,7 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     }),
   );
 
-  const forge = yield* serveFakeGitHub({ detail: pullRequestDetail() });
+  const forge = yield* serveFakeGitLab({ detail: pullRequestDetail() });
   const project = path.join(home, "project");
   const git = (args: ReadonlyArray<string>) => run("git", args, { cwd: project });
   const author = ["-c", "user.email=bench@t3.codes", "-c", "user.name=bench"];
@@ -251,13 +251,13 @@ const startSeededApp = Effect.fn("clientMetrics.startSeededApp")(function* (
     ),
     HOME: home,
     USERPROFILE: home,
-    PATH: [path.join(baseDir, "bin"), hostEnvironment.PATH ?? ""].join(":"),
+    PATH: [forge.bin, path.join(baseDir, "bin"), hostEnvironment.PATH ?? ""].join(":"),
     OTEL_SDK_DISABLED: "true",
     T3CODE_DEV_SEED: "0",
     T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: "0",
     ...SCENARIO_MACHINE_ENV,
     ...forge.env,
-    // The fake GitHub's proxy only tunnels its host; the Browser case's headless shell downloads direct.
+    // The fake GitLab's proxy only tunnels its host; the Browser case's headless shell downloads direct.
     NO_PROXY: `${forge.env.NO_PROXY},storage.googleapis.com`,
     no_proxy: `${forge.env.no_proxy},storage.googleapis.com`,
   };
@@ -1907,7 +1907,7 @@ const runCommand = Command.make(
   }),
 ).pipe(
   Command.withDescription(
-    "Build a checkout's web app, seed a server with replayed threads, a large diff, a pull request on a fake GitHub and a local page, and measure thread switches, interactions, memory and renderer CPU in headless Chromium.",
+    "Build a checkout's web app, seed a server with replayed threads, a large diff, a pull request on a fake GitLab and a local page, and measure thread switches, interactions, memory and renderer CPU in headless Chromium.",
   ),
 );
 
@@ -2119,7 +2119,7 @@ Thread switches (each its own thread, switched to from a small hub thread by a s
   approval        A thread waiting on an approval.
   medium          Panel closed, the same timeline as the panel cases: their baseline.
   diff            Diff panel on a branch changing 40 files.
-  pull-request    Pull request panel with a long body, files, commits and comments (fake GitHub).
+  pull-request    Pull request panel with a long body, files, commits and comments (fake GitLab).
   browser         Browser surface on a local page.
   device          Device surface; no device stream exists here, so it shows its empty state (light).
 

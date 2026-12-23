@@ -60,7 +60,6 @@ import type { Thread } from "../types";
 import { useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture, makeThreadProjectionFixture } from "../test-fixtures";
 import {
-  getAntigravitySendBlockReason,
   resolveComposerProviderSelection,
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -84,7 +83,7 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
     projectId,
     title: "Thread",
     modelSelection: {
-      instanceId: ProviderInstanceId.make("codex"),
+      instanceId: ProviderInstanceId.make("opencode"),
       model: "gpt-5.4",
     },
     runtimeMode: "full-access",
@@ -114,8 +113,8 @@ const completedTurn = {
 
 const readySession = {
   status: "completed" as const,
-  providerName: "codex",
-  providerInstanceId: ProviderInstanceId.make("codex"),
+  providerName: "opencode",
+  providerInstanceId: ProviderInstanceId.make("opencode"),
   activeRunId: null,
   lastError: null,
   updatedAt: "2026-03-29T00:00:10.000Z",
@@ -309,11 +308,34 @@ describe("resolveComposerProviderSelection", () => {
     });
   }
 
-  it.each([["claudeAgent", "claude_work"]])(
+  it.each(["codex", "claudeAgent"])(
+    "keeps a saved %s thread unavailable when its provider is absent",
+    (driver) => {
+      const instanceId = ProviderInstanceId.make(driver);
+      const thread = importedThread(instanceId);
+      const available = entry("opencode");
+      const lockedProvider = deriveLockedProvider({
+        thread,
+        selectedProvider: available.instanceId,
+        threadProvider: instanceId,
+        providers: [available.snapshot],
+      });
+      const selection = resolveComposerProviderSelection({
+        entries: [available],
+        candidateInstanceIds: [instanceId, available.instanceId],
+        lockedProvider,
+        lockedInstanceId: instanceId,
+      });
+      expect(selection.selectedProviderEntry).toBeUndefined();
+      expect(selection.unavailableProviderInstanceId).toBe(instanceId);
+    },
+  );
+
+  it.each([["opencode", "opencode_work"]])(
     "keeps imported %s history selectable through its custom instance",
     (driver, instanceId) => {
       const importedEntry = entry(driver, instanceId);
-      const entries = [entry(driver === "codex" ? "claudeAgent" : "codex"), importedEntry];
+      const entries = [entry("testDriver"), importedEntry];
       const thread = importedThread(importedEntry.instanceId);
       const lockedProvider = deriveLockedProvider({
         thread,
@@ -336,7 +358,7 @@ describe("resolveComposerProviderSelection", () => {
   );
 
   it("keeps the session driver authoritative over instance and draft selections", () => {
-    const selected = entry("claudeAgent", "claude_work");
+    const selected = entry("opencode", "opencode_work");
     const sessionEntry = entry("ollama", "local_models");
     const thread = importedThread(selected.instanceId);
 
@@ -358,30 +380,27 @@ describe("resolveComposerProviderSelection", () => {
   });
 
   it("keeps a signed-out selection instead of silently switching providers", () => {
-    const signedOutEntry = entry("antigravity", "google_work", {
+    const signedOutEntry = entry("opencode", "opencode_work", {
       status: "error",
       auth: { status: "unauthenticated" },
       models: catalogModels,
     });
     const selection = resolveComposerProviderSelection({
-      entries: [entry("codex"), signedOutEntry],
+      entries: [entry("opencode"), signedOutEntry],
       candidateInstanceIds: [signedOutEntry.instanceId],
       lockedProvider: null,
       lockedInstanceId: null,
     });
 
     expect(selection.selectedProviderEntry?.instanceId).toBe(signedOutEntry.instanceId);
-    expect(
-      getAntigravitySendBlockReason(selection.selectedProviderEntry?.snapshot, "gemini-pro"),
-    ).toBe("Sign in to Antigravity in provider settings before sending.");
   });
 
-  it("does not continue an existing Antigravity thread in another profile after deletion", () => {
-    const missingInstanceId = ProviderInstanceId.make("google_work");
+  it("does not continue an existing OpenCode thread in another profile without continuation metadata after deletion", () => {
+    const missingInstanceId = ProviderInstanceId.make("opencode_work");
     const selection = resolveComposerProviderSelection({
-      entries: [entry("antigravity")],
+      entries: [entry("opencode")],
       candidateInstanceIds: [missingInstanceId],
-      lockedProvider: ProviderDriverKind.make("antigravity"),
+      lockedProvider: ProviderDriverKind.make("opencode"),
       lockedInstanceId: missingInstanceId,
     });
 
@@ -404,7 +423,7 @@ describe("waitForRevertedMessage", () => {
       providerThreads: [
         {
           id: providerThreadId,
-          driver: "codex",
+          driver: "opencode",
           providerInstanceId: base.thread.providerInstanceId,
           providerSessionId: ProviderSessionId.make("provider-session"),
           appThreadId: base.thread.id,

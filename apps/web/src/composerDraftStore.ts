@@ -57,7 +57,6 @@ import {
   createModelSelection,
   draftModelPickMatchesThread,
   normalizeCustomModelSlug,
-  normalizeModelSlug,
 } from "@t3tools/shared/model";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import * as Option from "effect/Option";
@@ -65,11 +64,10 @@ import type {
   EnvironmentShellState,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
-import { subscribeMovedThreadDrafts } from "@t3tools/client-runtime/state/peerLinks";
+import { subscribeMovedThreadDrafts } from "@t3tools/client-runtime/state/threadMoveHistory";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
 import { getLocalStorageItem } from "./hooks/useLocalStorage";
 import {
-  readInstanceCustomModels,
   resolveAppModelSelection,
   resolveAppModelSelectionForInstance,
 } from "./modelSelection";
@@ -1227,14 +1225,7 @@ function normalizeModelSelection(
   if (typeof rawModel !== "string") {
     return null;
   }
-  const driverKindHint =
-    normalizeProviderDriverKind(candidate?.provider ?? legacy?.provider) ??
-    ProviderDriverKind.make("codex");
-  // Instance-scoped picks are already resolved slugs; a custom slug can match a static alias.
-  const model =
-    candidate?.instanceId === undefined
-      ? normalizeModelSlug(rawModel, driverKindHint)
-      : normalizeCustomModelSlug(rawModel);
+  const model = normalizeCustomModelSlug(rawModel);
   if (!model) {
     return null;
   }
@@ -1333,26 +1324,6 @@ function legacyToModelSelectionByProvider(
   return result;
 }
 
-// Static aliases are shared across instances; exact custom slugs and catalog aliases are not.
-function composerModelIdentity(
-  input: {
-    providers: ReadonlyArray<ServerProvider>;
-    settings: UnifiedSettings;
-    selectedProvider: ProviderDriverKind;
-  },
-  instanceId: ProviderInstanceId,
-  model: string | undefined,
-) {
-  const isCustom =
-    input.providers
-      .find((provider) => provider.instanceId === instanceId)
-      ?.models.some((entry) => entry.slug === model && entry.isCustom) ||
-    readInstanceCustomModels(input.settings, instanceId, input.selectedProvider).some(
-      (entry) => entry.slug === model,
-    );
-  return isCustom ? model : normalizeModelSlug(model, input.selectedProvider);
-}
-
 export function deriveEffectiveComposerModelState(input: {
   draft:
     | Pick<
@@ -1409,15 +1380,13 @@ export function deriveEffectiveComposerModelState(input: {
           },
         )
       : null) ??
-    // Antigravity has no static model or cross-account catalog fallback.
-    (input.selectedProvider === "antigravity" && input.selectedInstanceId ? "" : null) ??
     resolveAppModelSelection(
       input.selectedProvider,
       input.settings,
       input.providers,
       baseModelCandidate,
     ) ??
-    normalizeModelSlug(baseModelCandidate, input.selectedProvider) ??
+    normalizeCustomModelSlug(baseModelCandidate) ??
     getDefaultServerModel(input.providers, input.selectedProvider);
   // Legacy driver-keyed drafts belong to the default instance.
   const legacySelection =
@@ -1437,7 +1406,6 @@ export function deriveEffectiveComposerModelState(input: {
         activeSelection.model,
         { preserveUnavailableSelection: true },
       ) ??
-      (input.selectedProvider === "antigravity" ? "" : null) ??
       resolveAppModelSelection(
         input.selectedProvider,
         input.settings,
@@ -1448,7 +1416,7 @@ export function deriveEffectiveComposerModelState(input: {
   // Base options belong to the base model, so a draft pick of another model gets none of them.
   const draftPick = activeSelection ?? requestedDraft;
   const draftPicksOtherModel =
-    !!draftPick?.model && !!baseSelection && !isSameModel(input, draftPick, baseSelection);
+    !!draftPick?.model && !!baseSelection && !isSameModel(draftPick, baseSelection);
   // An existing thread's options, even none, outrank the project's. Next to draft options, they
   // fill in only for the model they were stored with. Each source keeps its selections so a
   // fallback instance can check which model its options belong to.
@@ -1458,7 +1426,7 @@ export function deriveEffectiveComposerModelState(input: {
     if (
       selectedInstanceId &&
       source?.options?.length &&
-      isSameModel(input, source, { instanceId: selectedInstanceId, model: selectedModel })
+      isSameModel(source, { instanceId: selectedInstanceId, model: selectedModel })
     ) {
       return { ...options, [selectedInstanceId]: source.options };
     }
@@ -1467,7 +1435,7 @@ export function deriveEffectiveComposerModelState(input: {
   const draftOptions = optionsFrom(draft?.modelSelectionByProvider ?? null);
   const storedIsShownModel =
     baseSelection != null &&
-    isSameModel(input, baseSelection, {
+    isSameModel(baseSelection, {
       instanceId: input.selectedInstanceId ?? baseSelection.instanceId,
       model: selectedModel,
     });
@@ -1489,18 +1457,12 @@ interface InstanceModel {
 }
 
 export function isSameModel(
-  input: {
-    readonly providers: ReadonlyArray<ServerProvider>;
-    readonly selectedProvider: ProviderDriverKind;
-    readonly settings: UnifiedSettings;
-  },
   a: InstanceModel,
   b: InstanceModel,
 ): boolean {
   return (
     a.model === b.model ||
-    composerModelIdentity(input, a.instanceId, a.model) ===
-      composerModelIdentity(input, b.instanceId, b.model)
+    normalizeCustomModelSlug(a.model) === normalizeCustomModelSlug(b.model)
   );
 }
 
@@ -2665,7 +2627,7 @@ function normalizeCurrentPersistedComposerDraftStoreState(
     const normalizedStickyModelSelection = normalizeModelSelection(
       normalizedPersistedState.stickyModelSelection,
       {
-        provider: normalizedPersistedState.stickyProvider ?? "codex",
+        provider: normalizedPersistedState.stickyProvider ?? "opencode",
         model: normalizedPersistedState.stickyModel,
         modelOptions: stickyModelOptions,
       },

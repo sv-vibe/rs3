@@ -27,7 +27,7 @@ layer("055_OrchestrationV2 application event source", (it) => {
           'project:existing',
           'Existing project',
           '/work/existing',
-          '{"instanceId":"codex","model":"gpt-5.4"}',
+          '{"instanceId":"opencode","model":"gpt-5.4"}',
           '[]',
           '2026-06-19T00:00:00.000Z',
           '2026-06-20T00:00:00.000Z',

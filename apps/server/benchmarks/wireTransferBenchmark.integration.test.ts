@@ -241,8 +241,8 @@ const BENCH_WORKSPACE_ROOT = "/workspace/t3code-bench";
 const FIXED_ISO: IsoDateTime = "2026-06-01T12:00:00.000Z";
 const FIXED_TIME = DateTime.makeUnsafe("2026-06-01T12:00:00.000Z");
 const REFRESHED_ISO_A: IsoDateTime = "2026-06-01T12:01:00.000Z";
-const CODEX_PROVIDER = ProviderDriverKind.make("codex");
-const CLAUDE_PROVIDER = ProviderDriverKind.make("claudeAgent");
+const OPENCODE_PROVIDER = ProviderDriverKind.make("opencode");
+const WORK_PROVIDER = ProviderDriverKind.make("opencode_work");
 
 const SHARED_MODEL_CAPABILITIES: ModelCapabilities = {
   optionDescriptors: [
@@ -275,8 +275,8 @@ function makeBenchmarkProviders(
   overrides?: { readonly cursorDegraded?: boolean },
 ): ReadonlyArray<ServerProvider> {
   const drivers = [
-    { driver: "codex", displayName: "Codex", version: "0.98.0", modelPrefix: "gpt-5" },
-    { driver: "claudeAgent", displayName: "Claude", version: "2.1.40", modelPrefix: "claude-4" },
+    { driver: "opencode", displayName: "OpenCode", version: "0.98.0", modelPrefix: "gpt-5" },
+    { driver: "opencode_work", displayName: "Work", version: "2.1.40", modelPrefix: "claude-4" },
     { driver: "cursor", displayName: "Cursor", version: "1.5.3", modelPrefix: "composer" },
     { driver: "opencode", displayName: "OpenCode", version: "1.3.15", modelPrefix: "opencode" },
     {
@@ -327,14 +327,14 @@ function makeRichMultiTurnThreadBatches(input: {
   readonly completedTurns: number;
   readonly leaveLastTurnRunning: boolean;
 }): ReadonlyArray<ReadonlyArray<OrchestrationV2DomainEvent>> {
-  const providerInstanceId = ProviderInstanceId.make("claudeAgent");
+  const providerInstanceId = ProviderInstanceId.make("opencode_work");
   const modelSelection = {
     instanceId: providerInstanceId,
     model: "claude-sonnet-4-6",
   };
   const batches: Array<ReadonlyArray<OrchestrationV2DomainEvent>> = [
     [
-      threadCreated(CLAUDE_PROVIDER, input.threadId, {
+      threadCreated(WORK_PROVIDER, input.threadId, {
         projectId: BENCH_PROJECT_ID,
         title: input.leaveLastTurnRunning ? "Long running audit" : "Folded multi-turn audit",
       }),
@@ -352,10 +352,10 @@ function makeRichMultiTurnThreadBatches(input: {
     const runId = RunId.make(`run:thread:${input.threadId}:ordinal:${turn + 1}`);
     const nodeId = NodeId.make(`node:run:${encodeURIComponent(runId)}:root`);
     const providerThreadId = ProviderThreadId.make(
-      `provider-thread:provider:claudeAgent:native-thread:${encodeURIComponent(`pending:${runId}`)}`,
+      `provider-thread:provider:opencode_work:native-thread:${encodeURIComponent(`pending:${runId}`)}`,
     );
     const providerTurnId = ProviderTurnId.make(
-      `provider-turn:provider:claudeAgent:native-turn:${encodeURIComponent(`turn:run-attempt:${encodeURIComponent(runId)}:attempt:1`)}`,
+      `provider-turn:provider:opencode_work:native-turn:${encodeURIComponent(`turn:run-attempt:${encodeURIComponent(runId)}:attempt:1`)}`,
     );
     const userMessageId = MessageId.make(`${input.threadId}:u:${turn}`);
     const events: OrchestrationV2DomainEvent[] = [];
@@ -365,7 +365,7 @@ function makeRichMultiTurnThreadBatches(input: {
       threadId: input.threadId,
       runId,
       nodeId,
-      driver: CLAUDE_PROVIDER,
+      driver: WORK_PROVIDER,
       providerInstanceId,
       occurredAt,
     });
@@ -388,7 +388,7 @@ function makeRichMultiTurnThreadBatches(input: {
     };
     const itemBase = (idSuffix: string, title: string | null, timestamp: DateTime.Utc) => ({
       id: TurnItemId.make(
-        `turn-item:provider:claudeAgent:native-item:${input.threadId}_${turn}_${idSuffix}`,
+        `turn-item:provider:opencode_work:native-item:${input.threadId}_${turn}_${idSuffix}`,
       ),
       threadId: input.threadId,
       runId,
@@ -396,7 +396,7 @@ function makeRichMultiTurnThreadBatches(input: {
       providerThreadId,
       providerTurnId,
       nativeItemRef: {
-        driver: CLAUDE_PROVIDER,
+        driver: WORK_PROVIDER,
         nativeId: `${input.threadId}_${turn}_${idSuffix}`,
         strength: "strong" as const,
       },
@@ -506,7 +506,7 @@ function makeRichMultiTurnThreadBatches(input: {
             type: "subagent",
             subagentId: NodeId.make(`${input.threadId}:subnode:${turn}:${step}`),
             origin: "app_owned",
-            driver: CLAUDE_PROVIDER,
+            driver: WORK_PROVIDER,
             providerInstanceId,
             childThreadId: null,
             prompt: `Audit wire serialization overhead in package slice ${step + 1}.`,
@@ -772,11 +772,11 @@ function makeResourceTelemetrySnapshots(
         ppid: rootPid,
         startTimeMs: 200 + workerIndex * 10,
         runTimeMs: (sampleIndex + 1) * 5_000,
-        name: workerIndex % 2 === 0 ? "claude" : "codex",
+        name: workerIndex % 2 === 0 ? "claude" : "opencode",
         command:
           workerIndex % 2 === 0
-            ? `claude --session bench-${workerIndex} --workspace ${BENCH_WORKSPACE_ROOT}`
-            : `codex app-server --thread bench-${workerIndex}`,
+            ? `opencode --session bench-${workerIndex} --workspace ${BENCH_WORKSPACE_ROOT}`
+            : `opencode app-server --thread bench-${workerIndex}`,
         status: "Running",
         cpuPercent: 1.2 + ((sampleIndex + workerIndex) % 7),
         cpuTimeMs: (sampleIndex + 1) * (40 + workerIndex * 5),
@@ -816,7 +816,7 @@ const SSE_BENCHMARK_EVENTS = Array.from({ length: 25 }, (_, index) => ({
   threadId: String(STREAM_THREAD_ID),
   summary: `Peer relay status update ${index + 1} for shared coding session`,
   payload:
-    `Streaming delta chunk ${index + 1}: verifying peer and guest SSE compression over remote transport links. `.repeat(
+    `Streaming delta chunk ${index + 1}: verifying SSE compression over remote transport links. `.repeat(
       6,
     ),
 }));
@@ -1004,10 +1004,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
               }),
               Ws.layerServerLifecycleAndTelemetryWsRpc(connection.session.sessionId),
               Ws.layerOrchestrationReadWsRpc,
-              Ws.layerOrchestrationDispatchWsRpc({
-                currentSession: connection.session,
-                clientAnalyticsProps: connection.clientAnalyticsProps,
-              }),
+              Ws.layerOrchestrationDispatchWsRpc({ currentSession: connection.session }),
               Ws.layerVcsStatusAndWorkspaceWsRpc,
               Ws.layerTerminalWsRpc,
             ),
@@ -1082,11 +1079,11 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       }
       yield* sink.write({
         events: [
-          threadCreated(CODEX_PROVIDER, STREAM_THREAD_ID, {
+          threadCreated(OPENCODE_PROVIDER, STREAM_THREAD_ID, {
             projectId: BENCH_PROJECT_ID,
             title: "Streaming turn benchmark",
           }),
-          threadCreated(CODEX_PROVIDER, TERMINAL_THREAD_ID, {
+          threadCreated(OPENCODE_PROVIDER, TERMINAL_THREAD_ID, {
             projectId: BENCH_PROJECT_ID,
             title: "Terminal session benchmark",
             worktreePath: terminalCwd,
@@ -1094,7 +1091,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         ],
       });
       yield* sink.write({
-        events: turnEvents(CODEX_PROVIDER, 0, false).map((event) => ({
+        events: turnEvents(OPENCODE_PROVIDER, 0, false).map((event) => ({
           ...event,
           threadId: STREAM_THREAD_ID,
           payload:
@@ -1103,7 +1100,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
               : event.payload,
         })) as ReadonlyArray<OrchestrationV2DomainEvent>,
       });
-      yield* sink.write({ events: shellFleetEvents(CODEX_PROVIDER) });
+      yield* sink.write({ events: shellFleetEvents(OPENCODE_PROVIDER) });
 
       const server = yield* Layer.build(
         HttpRouter.serve(layerRoutes, { disableListenLog: true }).pipe(
@@ -1404,7 +1401,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       yield* collectUntil(shellQueue, (item) => item.kind === "synchronized");
       yield* wsShell.recorder.awaitFlushed;
       const beforeShellUpdates = wsShell.recorder.totals();
-      const streamThreadBase = threadCreated(CODEX_PROVIDER, STREAM_THREAD_ID, {
+      const streamThreadBase = threadCreated(OPENCODE_PROVIDER, STREAM_THREAD_ID, {
         projectId: BENCH_PROJECT_ID,
         title: "Streaming turn benchmark",
       }).payload;
@@ -1582,7 +1579,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         creationSource: "web",
         dispatchMode: { type: "start_immediately" },
         modelSelection: {
-          instanceId: ProviderInstanceId.make(CODEX_PROVIDER),
+          instanceId: ProviderInstanceId.make(OPENCODE_PROVIDER),
           model: "gpt-5.4",
         },
       }).pipe(Effect.orDie);
@@ -1604,7 +1601,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
 
       const liveRunId = RunId.make(`bench-live-run-${mode}`);
       const liveNodeId = NodeId.make(`bench-live-node-${mode}`);
-      const liveProviderInstanceId = ProviderInstanceId.make("codex");
+      const liveProviderInstanceId = ProviderInstanceId.make("opencode");
       const liveProviderThreadId = ProviderThreadId.make(`bench-live-pt-${mode}`);
       const liveProviderTurnId = ProviderTurnId.make(`bench-live-pturn-${mode}`);
       const liveUserMsgId = MessageId.make(`bench-live-user-${mode}`);
@@ -1633,7 +1630,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         threadId: STREAM_THREAD_ID,
         runId: liveRunId,
         nodeId: liveNodeId,
-        driver: CODEX_PROVIDER,
+        driver: OPENCODE_PROVIDER,
         providerInstanceId: liveProviderInstanceId,
         occurredAt,
       });
@@ -2068,7 +2065,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       const latestBeforeShortTurn = (yield* projectionStore.getThreadSnapshot(STREAM_THREAD_ID))
         .snapshotSequence;
       const shortTurnStored = yield* sink.write({
-        events: turnEvents(CODEX_PROVIDER, 3, false).map((event) => ({
+        events: turnEvents(OPENCODE_PROVIDER, 3, false).map((event) => ({
           ...event,
           id: EventId.make(`${event.id}-${mode}`),
           threadId: STREAM_THREAD_ID,
@@ -2313,7 +2310,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         }),
       );
 
-      // Real eventStreamResponse SSE route (peer & guest SSE compression visibility).
+      // Real eventStreamResponse SSE route (SSE compression visibility).
       const sseHttp = yield* httpGet("/api/benchmark/sse");
       assert.equal(sseHttp.status, 200);
       const sseBody = Buffer.from(sseHttp.decodedBody).toString();

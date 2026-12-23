@@ -4,7 +4,6 @@ import {
   EnvironmentHttpApi,
   EnvironmentHttpCommonError,
   type EnvironmentAuthInvalidError,
-  type EnvironmentConnectApprovalPendingError,
   type EnvironmentInternalError,
   type EnvironmentOperationForbiddenError,
   type EnvironmentRequestInvalidError,
@@ -86,7 +85,6 @@ export type RemoteEnvironmentRequestError =
   | EnvironmentOperationForbiddenError
   | EnvironmentResourceNotFoundError
   | EnvironmentInternalError
-  | EnvironmentConnectApprovalPendingError
   | RemoteEnvironmentAuthFetchError
   | RemoteEnvironmentAuthInvalidJsonError
   | RemoteEnvironmentAuthUndeclaredStatusError
@@ -211,7 +209,7 @@ const REMOTE_REQUEST_HEDGE_DELAY = Duration.seconds(2);
 
 /**
  * Starts one identical attempt if an idempotent request has not settled after
- * `REMOTE_REQUEST_HEDGE_DELAY`: Tailscale can black-hole the first connection after a wake.
+ * `REMOTE_REQUEST_HEDGE_DELAY`: a remote route can black-hole the first connection after a wake.
  * Once both run, the first success wins; it fails only when both attempts fail.
  */
 export const hedgeIdempotentRequest = <A, E, R>(

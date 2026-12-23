@@ -9,7 +9,6 @@ import {
   type ProviderOptionSelection,
   type RuntimeMode,
 } from "@t3tools/contracts";
-import { ACP_SESSION_MODE_OPTION_ID } from "@t3tools/provider-acp/server/sessionConfig";
 import { SLASH_COMMAND_PATTERN } from "@t3tools/shared/model";
 import * as Effect from "effect/Effect";
 
@@ -97,7 +96,6 @@ const isAgentModePick = (
   descriptors: ReadonlyArray<ProviderOptionDescriptor>,
 ) =>
   // The adapter applies the synthetic mode id whether or not the probe advertised it.
-  selection.id === ACP_SESSION_MODE_OPTION_ID ||
   descriptors.some((descriptor) => descriptor.id === selection.id && descriptor.role === "mode");
 
 /**

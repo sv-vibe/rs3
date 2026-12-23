@@ -9,7 +9,6 @@ import {
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -21,7 +20,7 @@ import * as ServerSecretStore from "../src/auth/ServerSecretStore.ts";
 import * as CheckpointStore from "../src/checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../src/config.ts";
 import * as GitWorkflow from "../src/git/GitWorkflowService.ts";
-import { CodexProviderCapabilities } from "../src/orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as CommandReceiptStore from "../src/orchestration-v2/CommandReceiptStore.ts";
 import * as EffectOutbox from "../src/orchestration-v2/EffectOutbox.ts";
 import * as EventSink from "../src/orchestration-v2/EventSink.ts";
@@ -64,10 +63,10 @@ import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as ProviderReplayHarness from "./ProviderReplayHarness.ts";
 import { makeThread } from "./PersistenceFixtures.ts";
 
-const defaultCodexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
-  instanceId: ProviderInstanceId.make("codex"),
-  driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+const defaultOpenCodeAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
+  instanceId: ProviderInstanceId.make("opencode"),
+  driver: ProviderDriverKind.make("opencode"),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("ScheduledTaskHarness does not run live provider turns"),
 };
@@ -141,11 +140,6 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
     Layer.provide(layerConfig),
     Layer.provide(layerNode),
   );
-  const layerSecretResolver = SecretResolver.layer({
-    drivers: [],
-    secretProviders: Effect.succeed({}),
-  }).pipe(Layer.provide(layerNode));
-
   const layerIdentityResolver = Layer.succeed(
     RepositoryIdentityResolver.RepositoryIdentityResolver,
     RepositoryIdentityResolver.RepositoryIdentityResolver.of({
@@ -230,7 +224,7 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
 
   const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
     { name: "scheduled-task-harness" },
-    ProviderAdapterRegistry.layerFromAdapters(options.adapters ?? [defaultCodexAdapter]),
+    ProviderAdapterRegistry.layerFromAdapters(options.adapters ?? [defaultOpenCodeAdapter]),
     {
       databaseLayer: layerDatabase,
       runEffectWorker: false,
@@ -271,7 +265,7 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
 
   const layerBaseSecretRequests = SecretRequests.layer.pipe(
     Layer.provide(
-      Layer.mergeAll(layerSecretStore, layerThreadManagement, layerSecretResolver, layerNode),
+      Layer.mergeAll(layerSecretStore, layerThreadManagement, layerNode),
     ),
   );
   const layerSecretRequests =

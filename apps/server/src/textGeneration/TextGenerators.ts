@@ -1,4 +1,5 @@
 import {
+  requireSettingsSecretLiteral,
   type ListTextGeneratorModelsInput,
   type ListTextGeneratorModelsResult,
   type ProviderInstanceId,
@@ -9,7 +10,6 @@ import {
   textGeneratorForSelection,
 } from "@t3tools/contracts";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
@@ -17,8 +17,6 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import { HttpClient } from "effect/http";
 
-import * as SecretResolverLayer from "../secrets/SecretResolver.ts";
-import { requireSettingsSecret } from "../secrets/settingsSecretValue.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { SECRET_REDACTED } from "../settingsSecrets.ts";
 import {
@@ -59,7 +57,6 @@ const generatorLabel = (config: TextGeneratorConfig) => {
 /** @public */
 export const make = Effect.gen(function* () {
   const settingsService = yield* ServerSettings.ServerSettingsService;
-  const secrets = yield* SecretResolver.SecretResolver;
   const http = yield* HttpClient.HttpClient;
   const modelCache = yield* Ref.make(new Map<ProviderInstanceId, CachedModels>());
   // Settings already drop saved generators under an allow-list; this stops unsaved ones too.
@@ -81,7 +78,7 @@ export const make = Effect.gen(function* () {
 
   const connect = Effect.fn("TextGenerators.connect")(function* (config: TextGeneratorConfig) {
     const label = generatorLabel(config);
-    const apiKey = yield* requireSettingsSecret(secrets, config.apiKey).pipe(
+    const apiKey = yield* requireSettingsSecretLiteral(config.apiKey).pipe(
       Effect.mapError((cause) => new TextGeneratorRequestError({ detail: cause.message, cause })),
     );
     return { baseUrl: config.baseUrl, apiKey, label } satisfies TextGeneratorConnection;
@@ -196,5 +193,4 @@ export const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(TextGenerators, make).pipe(
-  Layer.provide(SecretResolverLayer.layer),
 );

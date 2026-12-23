@@ -8,17 +8,7 @@ import {
 
 import { sourceIdentity } from "./usageMerge.ts";
 
-let currencyFormatter: Intl.NumberFormat | undefined;
 let integerFormatter: Intl.NumberFormat | undefined;
-
-function getCurrencyFormatter(): Intl.NumberFormat {
-  return (currencyFormatter ??= new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }));
-}
 
 function getIntegerFormatter(): Intl.NumberFormat {
   return (integerFormatter ??= new Intl.NumberFormat("en-US"));
@@ -31,20 +21,12 @@ function formatLocale(locale: string | undefined): string {
 
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 
-function numberFormatter(locale: string, currency: boolean): Intl.NumberFormat {
-  if (locale === "en-US") return currency ? getCurrencyFormatter() : getIntegerFormatter();
-  const key = `${locale}:${currency}`;
-  let formatter = numberFormatters.get(key);
+function numberFormatter(locale: string): Intl.NumberFormat {
+  if (locale === "en-US") return getIntegerFormatter();
+  let formatter = numberFormatters.get(locale);
   if (formatter === undefined) {
-    formatter = currency
-      ? new Intl.NumberFormat(locale, {
-          style: "currency",
-          currency: "USD",
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })
-      : new Intl.NumberFormat(locale);
-    numberFormatters.set(key, formatter);
+    formatter = new Intl.NumberFormat(locale);
+    numberFormatters.set(locale, formatter);
   }
   return formatter;
 }
@@ -90,12 +72,8 @@ export function usageSourceMessages(
   return [...messages];
 }
 
-export function formatUsd(value: number, locale?: string): string {
-  return numberFormatter(formatLocale(locale), true).format(value);
-}
-
 export function formatCount(value: number, locale?: string): string {
-  return numberFormatter(formatLocale(locale), false).format(Math.round(value));
+  return numberFormatter(formatLocale(locale)).format(Math.round(value));
 }
 
 const TOKEN_SUFFIXES = ["K", "M", "B", "T"] as const;

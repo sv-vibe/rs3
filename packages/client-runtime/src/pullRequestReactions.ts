@@ -14,7 +14,7 @@ export function canReactPullRequestComment(
 ): boolean {
   if (detail.capabilities.reactions !== true) return false;
   if (comment.kind !== "review") return true;
-  return detail.provider !== "gitcafe" && detail.provider !== "gitlab";
+  return detail.provider !== "gitlab";
 }
 
 export const PULL_REQUEST_REACTION_ORDER: ReadonlyArray<PullRequestReactionContent> = [

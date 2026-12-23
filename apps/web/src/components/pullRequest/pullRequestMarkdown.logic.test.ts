@@ -12,8 +12,8 @@ import {
 
 function links(markdown: string) {
   const extensions = pullRequestMarkdownExtensions({
-    provider: "github",
-    url: "https://github.com/team/repo/pull/8",
+    provider: "gitlab",
+    url: "https://gitlab.com/team/repo/-/merge_requests/8",
   });
   const tree = wordsHast(markdown, {
     math: false,
@@ -140,7 +140,7 @@ describe("splitPullRequestBody", () => {
     ]);
     expect(renderFootnotes(tableOnlySegments.at(-1)!).text).toMatch(/First.*Second/su);
 
-    // GitHub reads a cell with no blank lines as raw HTML, so it cites nothing.
+    // GitLab reads a cell with no blank lines as raw HTML, so it cites nothing.
     const raw = ["<table>", "<tr><td>Before[^a]</td><td>", "", ...video, "Then[^a] and[^b]."];
     const rawCell = splitPullRequestBody(
       [...raw, "", "[^a]: First", "", "[^b]: Second"].join("\n"),
@@ -183,8 +183,8 @@ describe("splitPullRequestBody", () => {
 describe("pullRequestMarkdownExtensions", () => {
   it("links the host's references in prose and leaves links and code alone", () => {
     expect(links("Fixes #12 in **abcdef1**. [#13](https://example.com) `#14`")).toEqual([
-      ["#12", "https://github.com/team/repo/issues/12", "reference"],
-      ["abcdef1", "https://github.com/team/repo/commit/abcdef1", "commit"],
+      ["#12", "https://gitlab.com/team/repo/-/issues/12", "reference"],
+      ["abcdef1", "https://gitlab.com/team/repo/-/commit/abcdef1", "commit"],
       ["#13", "https://example.com", undefined],
     ]);
   });
@@ -210,7 +210,7 @@ describe("pullRequestCommentPreview", () => {
     ["Timeout is 10<sup>-3</sup> s; store H<sub>2</sub>O.", "Timeout is 10⁻³ s; store H₂O."],
     ["See note<sup>[2](#n2)</sup> and Q<sup>th</sup>.", "See note2 and Qth."],
     ["- [x] Ran the tests\n- [ ] Update the docs", "[x] Ran the tests [ ] Update the docs"],
-  ])("extracts readable text from %s", (body, expected, provider = "github") => {
+  ])("extracts readable text from %s", (body, expected, provider = "gitlab") => {
     expect(pullRequestCommentPreview(body, provider)).toBe(expected);
   });
 });

@@ -5,34 +5,29 @@ import { T3_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { makeState, runPromise, test, WEB } from "./t3.ts";
 
-const HOST = "forgejo.scenario.invalid";
-
-const forgejoCli = String.raw`
+const HOST = "gitlab.scenario.invalid";
+const gitlabCli = String.raw`
 import { closeSync, openSync } from "node:fs";
-
-const host = "${HOST}";
 const args = process.argv.slice(2);
-const user = { login: "scenario-user" };
+const host = "${HOST}";
+const user = { id: 1, username: "scenario-user" };
+if (args[0] === "--version") { console.log("glab 1.99.0"); process.exit(0); }
 if (args[0] === "auth") {
-  console.log(JSON.stringify([{ host: "https://" + host, user: user.login, active: true }]));
+  console.log(host + "\n  ✓ Logged in to " + host + " as " + user.username);
   process.exit(0);
 }
-if (args[0] !== "api") process.exit(0);
-const url = new URL(args.at(-1));
-const repository = /^\/api\/v1\/repos\/(demo\/(?:steady|flaky))(\/pulls)?$/.exec(url.pathname);
 const send = (body, status = 200) => {
-  console.error("HTTP/1.1 " + status);
   console.log(JSON.stringify(body));
   process.exit(status === 200 ? 0 : 1);
 };
-if (url.pathname === "/api/v1/user") send(user);
-if (!repository) send([]);
-const [, name, pulls] = repository;
-const repo = { full_name: name, permissions: { push: true, admin: true } };
-if (!pulls) send(repo);
+if (args.includes("user")) send(user);
+const url = new URL(args.find(x => x.startsWith("projects/")) ?? "", "https://" + host);
+const [, name, pulls] = /^\/projects\/(demo\/[^/]+)(\/merge_requests)?$/.exec(decodeURIComponent(url.pathname)) ?? [];
+if (!name) send([]);
+if (!pulls) send({id: 1, path_with_namespace: name, default_branch: "main"});
 const flaky = name.endsWith("/flaky");
 const page = Number(url.searchParams.get("page"));
-if (flaky && page === 3) {
+if (flaky && page >= 2) {
   let first = false;
   try {
     closeSync(openSync(new URL("./failed-older-page", import.meta.url), "wx"));
@@ -43,19 +38,18 @@ if (flaky && page === 3) {
   if (first) send({ message: "Temporarily unavailable" }, 503);
 }
 const count = flaky ? 125 : 200;
-const start = (page - 1) * 50;
-const rows = Array.from({ length: Math.max(0, Math.min(50, count - start)) }, (_, i) => {
+const size = Number(url.searchParams.get("per_page"));
+const start = (page - 1) * size;
+const rows = Array.from({ length: Math.max(0, Math.min(size, count - start)) }, (_, i) => {
   const number = start + i + 1;
   const date = new Date(Date.UTC(2026, 9, 1, 0, 0, -number)).toISOString();
-  const branch = { ref: "main", sha: "a".repeat(40), repo };
   return {
-    number, title: (flaky ? "Flaky" : "Steady") + " change " + number,
-    body: null, html_url: "https://" + host + "/" + name + "/pulls/" + number,
-    user, state: "open", merged: false, head: { ...branch, ref: "feature" }, base: branch,
-    created_at: date, updated_at: date, closed_at: null, merged_at: null, labels: [],
+    iid: number, title: (flaky ? "Flaky" : "Steady") + " change " + number,
+    web_url: "https://" + host + "/" + name + "/-/merge_requests/" + number,
+    author: user, state: "opened", sha: "a".repeat(40), source_branch: "feature", target_branch: "main",
+    created_at: date, updated_at: date, labels: [],
   };
 });
-console.error("Link: <" + url.href + ">; rel=" + (start + rows.length < count ? "next" : "last"));
 send(rows);
 `;
 
@@ -64,7 +58,7 @@ test(
   WEB,
   async ({ t3, app, screen }) => {
     const seed = await t3.project("Pagination fixtures");
-    writeFakeCli({ directory: `${T3_HOME}/bin`, name: "gt", source: forgejoCli });
+    writeFakeCli({ directory: `${T3_HOME}/bin`, name: "glab", source: gitlabCli });
     const { cli } = makeState(T3_HOME);
     for (const name of ["steady", "flaky"]) {
       const repository = `${T3_HOME}/${name}`;

@@ -99,7 +99,7 @@ import { useGuideRunStore } from "./guide/guideRunStore";
 import { PullRequestDetailPanel } from "./PullRequestDetailPanel";
 
 const detail: PullRequestDetailView = {
-  provider: SourceControlProviderKind.make("github"),
+  provider: SourceControlProviderKind.make("gitlab"),
   projectId: ProjectId.make("project"),
   projectTitle: "Project",
   workspaceRoot: "/workspace",
@@ -107,7 +107,7 @@ const detail: PullRequestDetailView = {
   number: 1,
   title: "Test pull request",
   body: "Original description",
-  url: "https://github.com/owner/repo/pull/1",
+  url: "https://gitlab.com/owner/repo/-/merge_requests/1",
   author: { login: "author", name: null, avatarUrl: null },
   viewer: "author",
   state: "open",
@@ -331,7 +331,7 @@ it("stops a detail-panel checkout handoff when its loading toast is dismissed", 
 it("does not request a host refresh for a missing reveal anchor while the thread is hidden", async () => {
   setup();
   command.mockResolvedValue({ _tag: "Success", value: undefined });
-  const revealUrl = `${detail.url}#issuecomment-999`;
+  const revealUrl = `${detail.url}#note_999`;
   const view = (background: boolean) => (
     <BackgroundThreadContext value={background}>
       {panel(false, detail, false, false, revealUrl)}

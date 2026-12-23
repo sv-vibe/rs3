@@ -158,7 +158,6 @@ it.each([
   const settled = deferred<void>();
   const input = {
     environmentId: thread.environmentId,
-    linkedEnvironments: new Map(),
     activeThread: undefined,
     activeThreadId: isQuestion ? thread.threadId : null,
     composerDraftTarget: target,
@@ -370,7 +369,6 @@ it.each([
     );
     const input = {
       environmentId: EnvironmentId.make("clipboard-target"),
-      linkedEnvironments: new Map(),
       activeThread: undefined,
       activeThreadId: null,
       composerDraftTarget: target,
@@ -476,7 +474,6 @@ it.each([
     );
     const input = {
       environmentId: EnvironmentId.make("clipboard-target"),
-      linkedEnvironments: new Map(),
       activeThread: undefined,
       activeThreadId: null,
       composerDraftTarget: target,

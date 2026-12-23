@@ -23,12 +23,12 @@ import { EnvironmentQueryStore } from "./queryPersistence.ts";
 
 function entry(overrides: Partial<IssueListEntry> & { key: string }): IssueListEntry {
   return {
-    tracker: "github" as IssueTrackerKind,
-    host: "github.com",
+    tracker: "gitlab" as IssueTrackerKind,
+    host: "gitlab.com",
     scope: "acme/app",
     displayKey: `#${overrides.key}`,
     title: `Issue ${overrides.key}`,
-    url: `https://github.com/acme/app/issues/${overrides.key}`,
+    url: `https://gitlab.com/acme/app/-/issues/${overrides.key}`,
     author: null,
     state: { category: "open", name: "open" },
     createdAt: "2026-10-01T00:00:00.000Z",
@@ -209,7 +209,7 @@ describe("issueListPersistence", () => {
       trackers: [],
       entries: [entry({ key: "1" })],
       errors: [{ projectId: ProjectId.make("p"), projectTitle: "App", message: "Rate limited" }],
-      nextCursors: { "github.com acme/app": "cursor" },
+      nextCursors: { "gitlab.com acme/app": "cursor" },
     };
     return Effect.gen(function* () {
       yield* issueListPersistence.save(environmentId, "list", list);

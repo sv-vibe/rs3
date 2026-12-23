@@ -98,8 +98,8 @@ layer("OrchestrationEventStore", (it) => {
       const now = yield* DateTime.now;
       const threadId = ThreadId.make("thread:subagent-prompt");
       const id = NodeId.make("node:subagent-prompt");
-      const driver = ProviderDriverKind.make("claudeAgent");
-      const providerInstanceId = ProviderInstanceId.make("claudeAgent");
+      const driver = ProviderDriverKind.make("opencode");
+      const providerInstanceId = ProviderInstanceId.make("opencode");
       const prompt = "Audit the repository. ".repeat(200);
       const subagent = (index: number, progress: string, nextPrompt = prompt) =>
         ({
@@ -223,8 +223,8 @@ layer("OrchestrationEventStore", (it) => {
           parentNodeId: NodeId.make("node:subagent-rollback-parent"),
           origin: "provider_native",
           createdBy: "agent",
-          driver: ProviderDriverKind.make("claudeAgent"),
-          providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+          driver: ProviderDriverKind.make("opencode"),
+          providerInstanceId: ProviderInstanceId.make("opencode"),
           providerThreadId: null,
           childThreadId: null,
           nativeTaskRef: null,

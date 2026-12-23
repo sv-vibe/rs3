@@ -487,7 +487,7 @@ export const make = Effect.gen(function* () {
       supported: true,
       installedPath: report.installedPath,
       onPath: report.onPath,
-      // The Windows launcher still runs on the host, e.g. for the boot-error triage command.
+      // The Windows launcher still runs on the host.
       launcherPath: (yield* exists(launcher)) ? launcher : null,
       wslDistro: report.distro,
       ...(report.shadowedBy === null ? {} : { shadowedBy: report.shadowedBy }),
@@ -501,7 +501,7 @@ export const make = Effect.gen(function* () {
     const launcherPath = (yield* exists(launcher)) ? launcher : null;
     const distro = yield* wslDistro;
     if (Option.isSome(distro)) {
-      // Unreachable WSL still leaves the Windows launcher for the boot-error triage command.
+      // Unreachable WSL still leaves the Windows launcher.
       return yield* runInWsl(distro.value, "state").pipe(
         Effect.orElseSucceed(() => ({
           supported: false,

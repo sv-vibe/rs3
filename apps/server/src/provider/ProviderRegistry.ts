@@ -5,7 +5,6 @@ import {
   ProviderDriverKind,
   type ProviderInstanceId,
   type ProviderRuntimeModeLimit,
-  type SecretReference,
   type ServerProvider,
   type ServerProviderUpdateState,
 } from "@t3tools/contracts";
@@ -78,22 +77,11 @@ export class ProviderRegistry extends Context.Service<
       instanceId: ProviderInstanceId,
     ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
 
-    /** Re-reads secret-backed environments first, so a fixed secret applies without a restart. */
-    readonly reloadSecretsAndRefresh: (
-      instanceId?: ProviderInstanceId,
-    ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
-
     /**
      * Rebuilds and re-checks enabled instances not yet found installed after the host environment
      * changed. Drivers copy the environment when built, so only a rebuild sees a later PATH.
      */
     readonly rebuildMissingAndRefresh: Effect.Effect<ReadonlyArray<ServerProvider>>;
-
-    /** Rebuilds and refreshes only the instances that read a secret, with the value the caller just read. */
-    readonly applySecretAndRefresh: (
-      reference: SecretReference,
-      value: string,
-    ) => Effect.Effect<ReadonlyArray<ServerProvider>>;
 
     /** Runs each instance's `beforeUpdate` so nothing T3 keeps idle holds the binary being replaced. */
     readonly prepareUpdate: (instanceIds: ReadonlyArray<ProviderInstanceId>) => Effect.Effect<void>;
@@ -144,7 +132,6 @@ export class ProviderRegistry extends Context.Service<
      * For an opened model picker: refetch a model manifest older than a few
      * minutes. When it changed, recheck latest CLI versions and probe providers.
      */
-    readonly refreshModelCatalog: Effect.Effect<void>;
 
     /**
      * Refresh usage limits without login-shell PATH, maintenance, or full health probes.
@@ -268,63 +255,9 @@ export function upsertProviderWorkspaceSnapshot(
 }
 
 const shouldRetainMissingProviderModels = (provider: ServerProvider): boolean => {
-  if (provider.driver === ProviderDriverKind.make("pi")) {
-    // Pi auth becomes known only after inventory discovery: empty means unauthenticated; failed/interactive discovery preserves unknown auth and cached models.
-    return !(
-      provider.installed &&
-      (provider.status === "ready" || provider.status === "warning") &&
-      provider.auth.status !== "unknown"
-    );
-  }
-
-  if (provider.driver === ProviderDriverKind.make("acpRegistry")) {
-    // Only completed ACP discovery provides nativeSessions and inventory; placeholder probes cannot establish auth for agents without sign-in.
-    return !(
-      provider.installed &&
-      provider.status === "ready" &&
-      provider.nativeSessions !== undefined
-    );
-  }
-
-  if (provider.driver === ProviderDriverKind.make("kiro")) {
-    // Kiro is ready once `whoami` confirms the account, even when `--list-models` failed and
-    // the snapshot fell back to the built-in list.
-    return true;
-  }
-
-  if (provider.driver === ProviderDriverKind.make("claudeAgent")) {
-    // Claude Code keeps one gateway model cache per Claude home, for one base URL at a time, so a
-    // ready probe can omit this instance's gateway models after another instance or a terminal
-    // `claude` on a different gateway rewrote that cache.
-    return provider.status !== "ready" || provider.modelsIncomplete === true;
-  }
-
-  const isAntigravity = provider.driver === ProviderDriverKind.make("antigravity");
-  const isCodex = provider.driver === ProviderDriverKind.make("codex");
-  const isOpenCode = provider.driver === ProviderDriverKind.make("opencode");
-  if (!isAntigravity && !isCodex && !isOpenCode) {
-    // Any other driver must report ready only after a completed model listing, or opt out above:
-    // a ready list is authoritative, and warning/error probes keep the old models.
-    return !(provider.installed && provider.status === "ready");
-  }
-
-  if (
-    (isAntigravity || isCodex) &&
-    (!provider.enabled || provider.auth.status === "unauthenticated")
-  ) {
-    return false;
-  }
-
-  // Antigravity's local health check does not authenticate or discover models.
-  const isPendingAntigravityAuthentication =
-    isAntigravity && provider.status === "warning" && provider.auth.status === "unknown";
-  const isPendingInitialProbe =
-    provider.enabled && !provider.installed && provider.status === "warning";
-  // A cold OpenCode server can finish its probe as a warning before it lists any models.
-  const isIncompleteInstalledProbe =
-    provider.installed &&
-    (provider.status === "error" || ((isCodex || isOpenCode) && provider.status === "warning"));
-  return isPendingAntigravityAuthentication || isPendingInitialProbe || isIncompleteInstalledProbe;
+  if (provider.driver !== "opencode") return !(provider.installed && provider.status === "ready");
+  return (provider.enabled && !provider.installed && provider.status === "warning") ||
+    (provider.installed && (provider.status === "error" || provider.status === "warning"));
 };
 
 const shouldRetainMissingOpenCodeMetadata = (provider: ServerProvider): boolean =>
@@ -390,33 +323,6 @@ const mergeProviderModels = (
     : mergedModels;
 };
 
-/** Antigravity health checks only initialize; preserve previously verified Google auth across restarts. */
-const carrySavedAntigravityAccount = (
-  previousProvider: ServerProvider,
-  nextProvider: ServerProvider,
-): Pick<ServerProvider, "auth" | "status"> | undefined => {
-  const antigravity = ProviderDriverKind.make("antigravity");
-  if (
-    nextProvider.driver !== antigravity ||
-    previousProvider.driver !== antigravity ||
-    !nextProvider.enabled ||
-    nextProvider.auth.status !== "unknown" ||
-    previousProvider.auth.status !== "authenticated" ||
-    (nextProvider.auth.type !== undefined &&
-      nextProvider.auth.type !== previousProvider.auth.type) ||
-    (!nextProvider.installed && nextProvider.status !== "warning")
-  ) {
-    return undefined;
-  }
-  const status =
-    nextProvider.installed && nextProvider.status === "warning" ? "ready" : nextProvider.status;
-  const auth = nextProvider.usageLimits
-    ? { ...previousProvider.auth, email: nextProvider.auth.email }
-    : previousProvider.auth;
-  return { auth, status };
-};
-
-/** One failed check after a ready one is often transient, so its retained catalog stays offered. */
 const retainsReadyCatalog = (
   previousProvider: ServerProvider,
   nextProvider: ServerProvider,
@@ -443,8 +349,6 @@ export const mergeProviderSnapshot = (
   ) {
     return nextProvider;
   }
-  const savedAccount = carrySavedAntigravityAccount(previousProvider, nextProvider);
-  const { message: _uncheckedMessage, ...nextWithoutMessage } = nextProvider;
   const models = mergeProviderModels(nextProvider, previousProvider.models, nextProvider.models);
   // Folder catalogs were compared with the old machine catalog, so every folder rescans.
   const previousWorkspaceSnapshots = Equal.equals(models, previousProvider.models)
@@ -468,13 +372,12 @@ export const mergeProviderSnapshot = (
           ...nextWorkspaceSnapshots,
         ].slice(-MAX_WORKSPACE_SNAPSHOTS_PER_PROVIDER);
   return {
-    ...(savedAccount?.status === "ready" ? nextWithoutMessage : nextProvider),
-    ...savedAccount,
+    ...nextProvider,
     models,
     ...(retainsReadyCatalog(
       previousProvider,
       nextProvider,
-      savedAccount?.status ?? nextProvider.status,
+      nextProvider.status,
       models,
     )
       ? { modelsRetained: true }
@@ -779,17 +682,6 @@ export const layer = Layer.effect(
       return providers;
     });
 
-    const compatibilityRefreshRunning = yield* Ref.make(false);
-    // Reclassify the current model after fetch; republishing the old probe could overwrite newer health results.
-    const refreshCompatibility = Effect.gen(function* () {
-      if (!(yield* Ref.getAndSet(compatibilityRefreshRunning, true))) {
-        yield* manifestService.refresh.pipe(
-          Effect.andThen(upsertProviders([], { persist: false })),
-          Effect.ensuring(Ref.set(compatibilityRefreshRunning, false)),
-          Effect.forkIn(serviceScope),
-        );
-      }
-    });
     const syncProvider = Effect.fn("syncProvider")(function* (
       provider: ServerProvider,
       options?: {
@@ -812,7 +704,6 @@ export const layer = Layer.effect(
         });
       }
       const providers = yield* upsertProviders([provider], options);
-      yield* refreshCompatibility;
       return providers;
     });
 
@@ -917,7 +808,6 @@ export const layer = Layer.effect(
     >(Option.none());
 
     // What the last full pass could see; a later manifest fetch does not reach providers by itself.
-    const probedManifestUpdatedAt = yield* Ref.make(initialManifest.updatedAt);
 
     const refreshAll = Effect.fn("refreshAll")(function* () {
       yield* refreshHostPath;
@@ -963,20 +853,15 @@ export const layer = Layer.effect(
         if (claimed.kind === "owner") {
           // Detach shared passes so the first caller's interruption cannot cancel other callers' work.
           // Syncing first keeps a refresh right after a rebuild from probing the replaced instance.
-          yield* manifestService.current.pipe(
-            Effect.flatMap(({ updatedAt }) =>
-              syncLiveSourcesAndContinue.pipe(
-                Effect.andThen(Ref.get(liveSubsRef)),
-                Effect.flatMap((instances) =>
-                  Effect.forEach(instances.values(), (instance) => refreshOneSource(instance), {
-                    concurrency: "unbounded",
-                    discard: true,
-                  }),
-                ),
-                Effect.andThen(Ref.get(providersRef)),
-                Effect.tap(() => Ref.set(probedManifestUpdatedAt, updatedAt)),
-              ),
+          yield* syncLiveSourcesAndContinue.pipe(
+            Effect.andThen(Ref.get(liveSubsRef)),
+            Effect.flatMap((instances) =>
+              Effect.forEach(instances.values(), (instance) => refreshOneSource(instance), {
+                concurrency: "unbounded",
+                discard: true,
+              }),
             ),
+            Effect.andThen(Ref.get(providersRef)),
             Effect.onExit((exit) =>
               Ref.update(refreshAllInFlightRef, (current) =>
                 Option.isSome(current) && current.value.completion === claimed.completion
@@ -1010,23 +895,13 @@ export const layer = Layer.effect(
       return yield* refreshOneSource(instance);
     });
 
-    const reloadSecretsAndRefresh = Effect.fn("reloadSecretsAndRefresh")(function* (
-      instanceId?: ProviderInstanceId,
-    ) {
-      yield* instanceRegistryMutator.reloadSecrets(instanceId);
-      return yield* instanceId === undefined ? refresh() : refreshInstance(instanceId);
-    });
-
-    // Only instances whose CLI was not found are rebuilt; installed ones may have live sessions.
     const rebuildMissingAndRefresh = Effect.fn("rebuildMissingAndRefresh")(function* () {
       const instances = yield* instanceRegistry.listInstances;
       yield* refresh().pipe(Effect.catchCause(recoverRefreshFailure));
       const missing = yield* Effect.filter(instances, (instance) =>
         Effect.gen(function* () {
-          // ACP also reports installed:false for setup states unrelated to executable discovery.
           if (
             !instance.enabled ||
-            instance.driverKind === "acpRegistry" ||
             !(yield* isCurrentInstance(instance))
           )
             return false;
@@ -1043,15 +918,6 @@ export const layer = Layer.effect(
           refreshInstance(instance.instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
         { concurrency: "unbounded", discard: true },
       );
-      return yield* Ref.get(providersRef);
-    });
-
-    const applySecretAndRefresh = Effect.fn("applySecretAndRefresh")(function* (
-      reference: SecretReference,
-      value: string,
-    ) {
-      const instanceIds = yield* instanceRegistryMutator.applySecret(reference, value);
-      yield* Effect.forEach(instanceIds, refreshInstance, { discard: true });
       return yield* Ref.get(providersRef);
     });
 
@@ -1072,7 +938,6 @@ export const layer = Layer.effect(
       provider: ProviderDriverKind,
       selectedInstanceId: ProviderInstanceId,
     ) {
-      yield* manifestService.forceRefresh;
       const instances = (yield* instanceRegistry.listInstances).filter(
         (instance) =>
           instance.driverKind === provider &&
@@ -1250,9 +1115,7 @@ export const layer = Layer.effect(
               if (
                 awaitingBootInstances.has(instance) &&
                 (yield* instance.snapshot.isAwaitingFirstCheck ?? Effect.succeed(false))
-              ) {
-                return yield* refreshCompatibility;
-              }
+              ) return;
               yield* correlateSnapshotWithSource(source, provider).pipe(
                 Effect.flatMap(syncProvider),
               );
@@ -1586,7 +1449,6 @@ export const layer = Layer.effect(
     const invalidateModelCaches = Effect.fn("ProviderRegistry.invalidateModelCaches")(function* (
       input: Parameters<ProviderRegistry["Service"]["invalidateModelCaches"]>[0],
     ) {
-      yield* manifestService.forceRefresh;
       const instances = yield* instanceRegistry.listInstances;
       const resolved = yield* Effect.forEach(
         instances.filter(
@@ -1631,18 +1493,6 @@ export const layer = Layer.effect(
         { discard: true },
       );
       yield* Ref.update(cacheGenerationRef, (generation) => generation + 1);
-    });
-
-    const refreshModelCatalog = Effect.fn("ProviderRegistry.refreshModelCatalog")(function* () {
-      const { updatedAt } = yield* manifestService.refreshOnDemand;
-      // The first pass can be one that started before the fetch, so allow one more.
-      for (let pass = 0; pass < 2; pass++) {
-        if ((yield* Ref.get(probedManifestUpdatedAt)) === updatedAt) return;
-        // A new model usually ships with the CLI release that supports it.
-        yield* latestVersions.invalidateAll;
-        yield* Ref.update(cacheGenerationRef, (generation) => generation + 1);
-        yield* refreshAll();
-      }
     });
 
     const refreshOneUsage = Effect.fn("refreshOneUsage")(function* (
@@ -1750,13 +1600,9 @@ export const layer = Layer.effect(
         refresh(provider).pipe(Effect.catchCause(recoverRefreshFailure)),
       refreshInstance: (instanceId: ProviderInstanceId) =>
         refreshInstance(instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
-      reloadSecretsAndRefresh: (instanceId?: ProviderInstanceId) =>
-        reloadSecretsAndRefresh(instanceId).pipe(Effect.catchCause(recoverRefreshFailure)),
       rebuildMissingAndRefresh: rebuildMissingAndRefresh().pipe(
         Effect.catchCause(recoverRefreshFailure),
       ),
-      applySecretAndRefresh: (reference: SecretReference, value: string) =>
-        applySecretAndRefresh(reference, value).pipe(Effect.catchCause(recoverRefreshFailure)),
       refreshWorkspaceSnapshot: (input) =>
         refreshWorkspaceSnapshot(input).pipe(Effect.catchCause(recoverRefreshFailure)),
       rescanWorkspace,
@@ -1765,10 +1611,6 @@ export const layer = Layer.effect(
       preloadAdapter: (instanceId) => preloadAdapter(instanceId).pipe(Effect.asVoid),
       runtimeModeLimits,
       invalidateModelCaches,
-      refreshModelCatalog: refreshModelCatalog().pipe(
-        Effect.catchCause(recoverRefreshFailure),
-        Effect.asVoid,
-      ),
       refreshUsageLimits: (instanceId, options) =>
         refreshUsageLimits(instanceId, options).pipe(
           Effect.catchCause(recoverRefreshFailure),
@@ -1790,13 +1632,7 @@ export const layerEmpty: Layer.Layer<ProviderRegistry> = Layer.succeed(
     preloadAdapter: Effect.fn("ProviderRegistry.preloadAdapter")(() => Effect.void),
     refresh: Effect.fn("ProviderRegistry.refresh")(() => Effect.succeed([])),
     refreshInstance: Effect.fn("ProviderRegistry.refreshInstance")(() => Effect.succeed([])),
-    reloadSecretsAndRefresh: Effect.fn("ProviderRegistry.reloadSecretsAndRefresh")(() =>
-      Effect.succeed([]),
-    ),
     rebuildMissingAndRefresh: Effect.succeed([]),
-    applySecretAndRefresh: Effect.fn("ProviderRegistry.applySecretAndRefresh")(() =>
-      Effect.succeed([]),
-    ),
     prepareUpdate: Effect.fn("ProviderRegistry.prepareUpdate")(() => Effect.void),
     refreshAfterUpdate: Effect.fn("ProviderRegistry.refreshAfterUpdate")(() => Effect.succeed([])),
     refreshWorkspaceSnapshot: Effect.fn("ProviderRegistry.refreshWorkspaceSnapshot")(() =>
@@ -1805,7 +1641,6 @@ export const layerEmpty: Layer.Layer<ProviderRegistry> = Layer.succeed(
     rescanWorkspace: Effect.fn("ProviderRegistry.rescanWorkspace")(() => Effect.void),
     runtimeModeLimits: Effect.fn("ProviderRegistry.runtimeModeLimits")(() => Effect.succeed([])),
     invalidateModelCaches: Effect.fn("ProviderRegistry.invalidateModelCaches")(() => Effect.void),
-    refreshModelCatalog: Effect.void,
     refreshUsageLimits: Effect.fn("ProviderRegistry.refreshUsageLimits")(() => Effect.void),
     getProviderMaintenanceCapabilitiesForInstance: Effect.fn(
       "ProviderRegistry.getProviderMaintenanceCapabilitiesForInstance",

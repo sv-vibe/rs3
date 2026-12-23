@@ -78,7 +78,7 @@ it("blocks immediate actions when the window missed Shift being released", async
           entry={{
             environmentId: EnvironmentId.make("environment"),
             projectId: ProjectId.make("project"),
-            host: "github.com",
+            host: "gitlab.com",
             repository: "owner/repo",
             number: 1,
             state: "open",
@@ -165,7 +165,7 @@ function FixChecksButton({ mode = "worktree" }: { mode?: "worktree" | "local" })
     detail: {
       projectId: ProjectId.make("project"),
       workspaceRoot: "/repo",
-      url: "https://github.com/owner/repo/pull/1",
+      url: "https://gitlab.com/owner/repo/-/merge_requests/1",
     },
   });
   return (
@@ -245,7 +245,7 @@ it.each([
           branch: "pr-1",
           worktreePath: "/repo-worktrees/pr-1",
           isOnPullRequestHead: true,
-          pullRequest: { url: "https://github.com/owner/repo/pull/1" },
+          pullRequest: { url: "https://gitlab.com/owner/repo/-/merge_requests/1" },
         },
       });
       await prepared.promise;
@@ -276,7 +276,7 @@ function CheckOutButton({
     detail: {
       projectId: ProjectId.make("project"),
       workspaceRoot: "/repo",
-      url: `https://github.com/owner/repo/pull/${number}`,
+      url: `https://gitlab.com/owner/repo/-/merge_requests/${number}`,
     },
   });
   return (
@@ -336,7 +336,7 @@ it("moves the draft the user typed into during a checkout onto the checkout", as
         branch: "pr-1",
         worktreePath: "/repo-worktrees/pr-1",
         isOnPullRequestHead: true,
-        pullRequest: { url: "https://github.com/owner/repo/pull/1" },
+        pullRequest: { url: "https://gitlab.com/owner/repo/-/merge_requests/1" },
       },
     });
     await prepared.promise;

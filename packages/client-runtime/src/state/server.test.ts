@@ -7,30 +7,13 @@ import {
   type UsageSummary,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
-import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
-import * as Duration from "effect/Duration";
-import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import * as Queue from "effect/Queue";
-import * as Ref from "effect/Ref";
-import * as Stream from "effect/Stream";
-import { AtomRegistry } from "effect/reactivity";
-import { RpcClientError } from "effect/rpc";
-import * as Socket from "effect/socket/Socket";
 
 import {
   diagnosticsHistorySinceTimestamp,
   hydrateUsageSummary,
-  isLegacyUpdateHandoffLoss,
-  matchesServerUpdateReadyEvent,
   mergeIncrementalDiagnosticsBuckets,
-  nudgeReconnectDuringUpdateRestart,
-  resolveServerUpdateProgressResult,
-  serverUpdateStateAtom,
-  validateServerUpdateReadyEvent,
-  waitForDesktopUpdateTarget,
 } from "./server.ts";
 import {
   recordFetchedWorkspaceSnapshot,
@@ -55,192 +38,8 @@ const snapshotEvent = (config: ServerConfig): ServerConfigStreamEvent => ({
   config,
 });
 
-const ENVIRONMENT_ID = EnvironmentId.make("environment-1");
-
-describe("update restart reconnect nudges", () => {
-  it.effect("retries a desktop commit that was lost before delivery", () =>
-    Effect.gen(function* () {
-      const readyEvents =
-        yield* Queue.unbounded<Parameters<typeof matchesServerUpdateReadyEvent>[1]>();
-      const ready = (serverVersion: string) =>
-        ({
-          version: 1 as const,
-          sequence: 1,
-          type: "ready" as const,
-          payload: {
-            at: "2026-09-01T00:00:00.000Z",
-            environment: { serverVersion },
-          },
-        }) as Parameters<typeof matchesServerUpdateReadyEvent>[1];
-      yield* Queue.offerAll(readyEvents, [ready("0.0.30"), ready("0.0.31")]);
-      const retries = yield* Ref.make(0);
-      const disconnect = new RpcClientError.RpcClientError({
-        reason: new Socket.SocketCloseError({ code: 1006 }),
-      });
-
-      const result = yield* waitForDesktopUpdateTarget(
-        "0.0.31",
-        Queue.take(readyEvents),
-        Ref.update(retries, (count) => count + 1).pipe(Effect.andThen(Effect.fail(disconnect))),
-      );
-
-      expect(result.payload.environment.serverVersion).toBe("0.0.31");
-      expect(yield* Ref.get(retries)).toBe(1);
-    }),
-  );
-
-  it.effect("retries rejected credentials only while the update restart is in progress", () =>
-    Effect.gen(function* () {
-      const retries = yield* Ref.make(0);
-
-      yield* nudgeReconnectDuringUpdateRestart({
-        stateChanges: Stream.fromIterable([
-          { phase: "blocked", lastFailure: { reason: "permission" } },
-          {
-            phase: "blocked",
-            lastFailure: {
-              reason: "authentication",
-              detail: "The environment credential is invalid.",
-            },
-          },
-          { phase: "blocked", lastFailure: { reason: "configuration" } },
-        ]),
-        retryNow: Ref.update(retries, (count) => count + 1),
-        interval: Duration.zero,
-      });
-
-      expect(yield* Ref.get(retries)).toBe(1);
-    }),
-  );
-});
-
-it("keeps a running server update after the screen showing it closes", () => {
-  const registry = AtomRegistry.make({
-    scheduleTask: (task) => {
-      task();
-      return () => {};
-    },
-  });
-  const stateAtom = serverUpdateStateAtom(ENVIRONMENT_ID);
-  const running = {
-    status: "running",
-    stage: "downloading",
-    fromVersion: "0.0.30",
-    targetVersion: "0.0.31",
-  } as const;
-  const unmount = registry.mount(stateAtom);
-  registry.set(stateAtom, running);
-  unmount();
-
-  expect(registry.get(stateAtom)).toEqual(running);
-  registry.dispose();
-});
 
 describe("server state projection", () => {
-  it("only treats a legacy transport interruption as an unacknowledged handoff", () => {
-    expect(isLegacyUpdateHandoffLoss(Cause.interrupt(1))).toBe(true);
-    expect(
-      isLegacyUpdateHandoffLoss(
-        Cause.fail(
-          new RpcClientError.RpcClientError({
-            reason: new Socket.SocketCloseError({ code: 1006 }),
-          }),
-        ),
-      ),
-    ).toBe(true);
-    expect(
-      isLegacyUpdateHandoffLoss(
-        Cause.fail(
-          new RpcClientError.RpcClientError({
-            reason: new Socket.SocketOpenError({
-              kind: "Unknown",
-              cause: new Error("connection refused"),
-            }),
-          }),
-        ),
-      ),
-    ).toBe(false);
-    expect(
-      isLegacyUpdateHandoffLoss(
-        Cause.fail(
-          new RpcClientError.RpcClientError({
-            reason: new RpcClientError.RpcClientDefect({
-              message: "incompatible protocol",
-              cause: new Error("invalid response"),
-            }),
-          }),
-        ),
-      ),
-    ).toBe(false);
-    expect(isLegacyUpdateHandoffLoss(Cause.fail(new Error("Install failed.")))).toBe(false);
-  });
-
-  it.effect("resumes after the progress stream disconnects following completion", () => {
-    const result = {
-      targetVersion: "0.0.31",
-      method: "respawn" as const,
-    };
-    const disconnect = new RpcClientError.RpcClientError({
-      reason: new Socket.SocketCloseError({ code: 1006 }),
-    });
-
-    return Effect.gen(function* () {
-      const resumed = yield* resolveServerUpdateProgressResult(
-        result.targetVersion,
-        Option.some(result),
-        Exit.fail(disconnect),
-      );
-      expect(resumed).toEqual(result);
-    });
-  });
-
-  it.effect("correlates launcher outcomes and fails immediately after rollback", () =>
-    Effect.gen(function* () {
-      const result = {
-        targetVersion: "0.0.31",
-        method: "boot-service" as const,
-        updateId: "update-1",
-      };
-      const ready = (status: "committed" | "rolled-back") =>
-        ({
-          version: 1 as const,
-          sequence: 1,
-          type: "ready" as const,
-          payload: {
-            at: "2026-08-01T00:00:00.000Z",
-            environment: { serverVersion: status === "committed" ? "0.0.31" : "0.0.30" },
-            updateOutcome: {
-              id: "update-1",
-              fromVersion: "0.0.30",
-              targetVersion: "0.0.31",
-              status,
-              ...(status === "rolled-back" ? { reason: "prepared-timeout" } : {}),
-            },
-          },
-        }) as Parameters<typeof matchesServerUpdateReadyEvent>[1];
-
-      expect(matchesServerUpdateReadyEvent(result, ready("committed"))).toBe(true);
-      yield* validateServerUpdateReadyEvent(result, ready("committed"));
-      const rollback = yield* Effect.flip(
-        validateServerUpdateReadyEvent(result, ready("rolled-back")),
-      );
-      expect(rollback.message).toBe("prepared-timeout");
-      const foreign = ready("rolled-back");
-      const foreignRollback = yield* Effect.flip(
-        validateServerUpdateReadyEvent(result, {
-          ...foreign,
-          payload: {
-            ...foreign.payload,
-            updateOutcome: { ...foreign.payload.updateOutcome!, id: "manual-1" },
-          },
-        }),
-      );
-      expect(foreignRollback).toMatchObject({
-        status: "failed",
-        reason: "The service launcher resumed without committing the requested server version.",
-      });
-    }),
-  );
 
   it("prefers an active session config over cache until a live event arrives", () => {
     const config = (source: string, serverVersion: string) =>
@@ -288,7 +87,7 @@ describe("server state projection", () => {
 
   it("merges fetched workspace snapshots only from servers that omit them", () => {
     const claude = ProviderInstanceId.make("claudeAgent");
-    const codex = ProviderInstanceId.make("codex");
+    const opencode = ProviderInstanceId.make("opencode");
     const snapshot = (cwd: string, command: string) => ({
       cwd,
       checkedAt: "2026-10-25T00:00:00.000Z",
@@ -328,9 +127,9 @@ describe("server state projection", () => {
       );
 
     let fetched = record([], claude, false, [provider(claude, [claudeA])]);
-    fetched = record(fetched, codex, false, [provider(codex, [snapshot("/a", "codex")])]);
+    fetched = record(fetched, opencode, false, [provider(opencode, [snapshot("/a", "opencode")])]);
     const merged = withFetchedWorkspaceSnapshots(
-      configWith(true, [provider(claude), provider(codex)]),
+      configWith(true, [provider(claude), provider(opencode)]),
       fetched,
     );
     expect(merged.providers[0]?.workspaceSnapshots).toEqual([claudeA]);
@@ -451,11 +250,7 @@ describe("usage summary revision deduplication", () => {
         outputTokens: 5,
         reasoningTokens: 0,
       },
-      costUsd: 0.01,
-      cacheSavingsUsd: 0,
-      costSource: "modelPriced" as const,
       records: 1,
-      unpricedRecords: 0,
       sessions: 1,
     };
     const base: UsageSummary = {
@@ -466,12 +261,6 @@ describe("usage summary revision deduplication", () => {
       untilDay: UsageDay.make("2026-08-01"),
       buckets: [bucket],
       sources: [],
-      pricing: {
-        status: "fresh",
-        source: "litellm",
-        fetchedAt: "2026-08-01T09:00:00.000Z",
-        knownModels: 1,
-      },
       scanDurationMs: 10,
       revision: "rev-2",
     };

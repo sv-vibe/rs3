@@ -823,9 +823,9 @@ describe("V2 environment commands", () => {
   it.effect("Stop with no run left ends the thread's pull request watches", () =>
     Effect.gen(function* () {
       const link = {
-        host: "github.com",
+        host: "gitlab.com",
         repository: "pingdotgg/t3code",
-        url: "https://github.com/pingdotgg/t3code/pull/7",
+        url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/7",
         source: "agent" as const,
         linkedAt: "2026-10-05T00:00:00.000Z",
         snapshot: null,
@@ -865,7 +865,7 @@ describe("V2 environment commands", () => {
           type: "thread.pull-request.watch",
           commandId: expect.any(String),
           threadId: v2ThreadId,
-          host: "github.com",
+          host: "gitlab.com",
           repository: "pingdotgg/t3code",
           number: 7,
           watching: false,
@@ -1021,8 +1021,8 @@ describe("V2 environment commands", () => {
                 parentNodeId: NodeId.make("owner-node"),
                 origin: "app_owned",
                 createdBy: "agent",
-                driver: ProviderDriverKind.make("codex"),
-                providerInstanceId: ProviderInstanceId.make("codex"),
+                driver: ProviderDriverKind.make("opencode"),
+                providerInstanceId: ProviderInstanceId.make("opencode"),
                 providerThreadId: null,
                 childThreadId,
                 nativeTaskRef: null,
@@ -1099,7 +1099,7 @@ describe("V2 environment commands", () => {
           providerSessions: [
             {
               id: sessionId,
-              driver: ProviderDriverKind.make("codex"),
+              driver: ProviderDriverKind.make("opencode"),
               providerInstanceId: v2Projection.thread.providerInstanceId,
               status: "ready",
               cwd: "/workspace/project",

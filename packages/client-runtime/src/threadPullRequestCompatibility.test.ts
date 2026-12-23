@@ -4,10 +4,10 @@ import { describe, expect, it } from "@effect/vitest";
 import { planThreadPullRequestMutation } from "./threadPullRequestCompatibility.ts";
 
 const reference = {
-  host: "github.example",
+  host: "gitlab.example",
   repository: "team/repo",
   number: 7,
-  url: "https://github.example/team/repo/pull/7",
+  url: "https://gitlab.example/team/repo/-/merge_requests/7",
 };
 const input = {
   threadId: ThreadId.make("thread"),

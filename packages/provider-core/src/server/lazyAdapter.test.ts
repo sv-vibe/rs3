@@ -28,7 +28,7 @@ class TestDependency extends Context.Service<TestDependency, { readonly label: s
   "@t3tools/provider-core/server/lazyAdapter.test/TestDependency",
 ) {}
 
-const DRIVER = ProviderDriverKind.make("codex");
+const DRIVER = ProviderDriverKind.make("opencode");
 const INSTANCE_ID = ProviderInstanceId.make("codex-default");
 const CAPABILITIES: OrchestrationV2ProviderCapabilities = {
   sessions: {

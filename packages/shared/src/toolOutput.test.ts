@@ -4,7 +4,6 @@ import {
   commandIndicatesFailure,
   compactDynamicToolOutput,
   compactT3McpToolOutput,
-  homeWidgetIdFromToolItem,
   mcpToolResultOutput,
   SEND_TO_USER_MAX_LENGTH,
   sentMessageFromToolItem,
@@ -45,12 +44,6 @@ describe("compactDynamicToolOutput", () => {
     expect(compactT3McpToolOutput("other.send_to_user", output)).toBeUndefined();
   });
 
-  it("keeps a saved widget's id through the server's compaction and the client's", () => {
-    const content = JSON.stringify({ widget: { id: "home-widget:1", title: "Game night" } });
-    const toolName = "mcp__t3-code__t3_widget_set";
-    const wire = compactDynamicToolOutput({ content }, toolName);
-    expect(homeWidgetIdFromToolItem({ toolName, output: wire })).toBe("home-widget:1");
-  });
 
   it("keeps explicit envelope failure while dropping error text and arbitrary output", () => {
     for (const failure of [

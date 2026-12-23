@@ -64,29 +64,29 @@ function updateCandidate(input: Parameters<typeof provider>[0]): ProviderUpdateC
 
 describe("provider update launch notification logic", () => {
   it("keeps update targets across check-time refreshes until the chosen instance changes", () => {
-    const a = provider({ driver: driver("codex"), instanceId: instanceId("codex-a") });
-    const b = provider({ driver: driver("codex"), instanceId: instanceId("codex-b") });
+    const a = provider({ driver: driver("opencode"), instanceId: instanceId("opencode-a") });
+    const b = provider({ driver: driver("opencode"), instanceId: instanceId("opencode-b") });
     const at = (id: string, time: string): ServerProvider => ({
-      ...(id === "codex-a" ? a : b),
+      ...(id === "opencode-a" ? a : b),
       checkedAt: time,
     });
     const first = reuseProviderUpdateCandidates(null, [
-      at("codex-a", laterCheckedAt),
-      at("codex-b", checkedAt),
+      at("opencode-a", laterCheckedAt),
+      at("opencode-b", checkedAt),
     ]);
-    expect(first.map((candidate) => candidate.instanceId)).toEqual(["codex-a"]);
+    expect(first.map((candidate) => candidate.instanceId)).toEqual(["opencode-a"]);
 
     const refreshedA = reuseProviderUpdateCandidates(first, [
-      at("codex-a", "2026-04-23T10:01:30.000Z"),
-      at("codex-b", checkedAt),
+      at("opencode-a", "2026-04-23T10:01:30.000Z"),
+      at("opencode-b", checkedAt),
     ]);
     expect(refreshedA).toBe(first);
 
     const refreshedB = reuseProviderUpdateCandidates(refreshedA, [
-      at("codex-a", "2026-04-23T10:01:30.000Z"),
-      at("codex-b", "2026-04-23T10:02:00.000Z"),
+      at("opencode-a", "2026-04-23T10:01:30.000Z"),
+      at("opencode-b", "2026-04-23T10:02:00.000Z"),
     ]);
-    expect(refreshedB.map((candidate) => candidate.instanceId)).toEqual(["codex-b"]);
+    expect(refreshedB.map((candidate) => candidate.instanceId)).toEqual(["opencode-b"]);
   });
 
   it("offers one-click updates for a managed runtime that has no update command", () => {
@@ -111,7 +111,7 @@ describe("provider update launch notification logic", () => {
   it("shows a newer success before falling back to an older failure", () => {
     const providers = [
       provider({
-        driver: driver("claudeAgent"),
+        driver: driver("work"),instanceId:instanceId("work"),
         updateState: {
           status: "failed",
           startedAt: checkedAt,
@@ -121,7 +121,7 @@ describe("provider update launch notification logic", () => {
         },
       }),
       provider({
-        driver: driver("codex"),
+        driver: driver("opencode"),
         version: "1.2.0",
         latestVersion: "1.2.0",
         advisoryStatus: "current",
@@ -139,25 +139,25 @@ describe("provider update launch notification logic", () => {
       visibleAfterIso: sessionStartedAt,
     });
     expect(successView).toMatchObject({
-      key: "succeeded:codex:2026-04-23T10:01:00.000Z:Provider updated.",
+      key: "succeeded:opencode:2026-04-23T10:01:00.000Z:Provider updated.",
       tone: "success",
-      title: "Codex updated: v1.2.0",
+      title: "OpenCode updated: v1.2.0",
     });
 
     const failureView = getProviderUpdateSidebarPillView(providers, {
       visibleAfterIso: sessionStartedAt,
-      dismissedKeys: new Set(["succeeded:codex:2026-04-23T10:01:00.000Z:Provider updated."]),
+      dismissedKeys: new Set(["succeeded:opencode:2026-04-23T10:01:00.000Z:Provider updated."]),
     });
     expect(failureView).toMatchObject({
-      key: "failed:claudeAgent:2026-04-23T10:00:00.000Z:Update command exited with code 1.",
+      key: "failed:work:2026-04-23T10:00:00.000Z:Update command exited with code 1.",
       tone: "error",
-      title: "Claude v1.1.0 update failed",
+      title: "work v1.1.0 update failed",
     });
   });
 });
 
 it("does not offer incompatible latest versions and restores suggestions after policy relaxation", () => {
-  const installed = provider({ driver: driver("codex") });
+  const installed = provider({ driver: driver("opencode") });
   for (const latestVersionStatus of ["broken", "unsupported", "supported", "unknown"] as const) {
     const snapshot: ServerProvider = {
       ...installed,

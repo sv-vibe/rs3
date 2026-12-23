@@ -19,7 +19,7 @@ import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentLabel,
   getProviderOptionDescriptors,
-  isClaudeUltrathinkPrompt,
+  isUltrathinkPrompt,
   resolveSelectableModel,
 } from "@t3tools/shared/model";
 import { type M, mSource, msg, T, useMessages, type Msg } from "gt-react";
@@ -52,8 +52,8 @@ type ProviderOptions = ReadonlyArray<ProviderOptionSelection>;
 export type PromptUltrathink = "none" | "prefix" | "body";
 
 export function readPromptUltrathink(prompt: string): PromptUltrathink {
-  if (!isClaudeUltrathinkPrompt(prompt)) return "none";
-  return isClaudeUltrathinkPrompt(prompt.replace(/^Ultrathink:\s*/i, "")) ? "body" : "prefix";
+  if (!isUltrathinkPrompt(prompt)) return "none";
+  return isUltrathinkPrompt(prompt.replace(/^Ultrathink:\s*/i, "")) ? "body" : "prefix";
 }
 
 const SAVED_OPTION_LABELS: Readonly<Record<string, string | Msg>> = {
@@ -540,7 +540,6 @@ export const TraitsPicker = memo(function TraitsPicker({
     },
     resolve,
   );
-  const isCodexStyle = props.provider === "codex";
 
   return (
     <Menu
@@ -557,33 +556,15 @@ export const TraitsPicker = memo(function TraitsPicker({
                 disabled={disabled}
                 aria-label={triggerLabel}
                 size={size}
-                className={cn(
-                  isCodexStyle
-                    ? "min-w-0 max-w-40 shrink justify-start overflow-hidden whitespace-nowrap sm:max-w-48"
-                    : "shrink-0 whitespace-nowrap",
-                  props.triggerClassName,
-                )}
+                className={cn("shrink-0 whitespace-nowrap", props.triggerClassName)}
               />
             }
           />
         }
         label={triggerLabel}
       >
-        {isCodexStyle ? (
-          <span
-            className={cn("flex min-w-0 w-full items-center", size === "xs" ? "gap-1" : "gap-1.5")}
-          >
-            <ComposerControlIcon icon={GaugeIcon} size={size} />
-            <span data-composer-control-label className="min-w-0 truncate">
-              {triggerLabel}
-            </span>
-          </span>
-        ) : (
-          <>
-            <ComposerControlIcon icon={GaugeIcon} size={size} />
-            <span data-composer-control-label>{triggerLabel}</span>
-          </>
-        )}
+        <ComposerControlIcon icon={GaugeIcon} size={size} />
+        <span data-composer-control-label>{triggerLabel}</span>
       </SharedTooltipTrigger>
       <MenuPopup align="start">
         <TraitsMenuContent {...props} />

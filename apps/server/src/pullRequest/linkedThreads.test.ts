@@ -25,83 +25,83 @@ it.effect(
       const archivedAt = "2026-09-03T00:00:00.000Z";
       const fixtures = [
         {
-          id: "forgejo-old",
+          id: "self-hosted-old",
           host: "forge.example",
           repository: "acme/web",
           number: 7,
           source: "manual",
-          url: "http://forge.example:3000/acme/web/pulls/7",
+          url: "http://forge.example:3000/acme/web/-/merge_requests/7",
         },
         {
-          id: "forgejo-other-port",
+          id: "self-hosted-other-port",
           host: "forge.example:4000",
           repository: "acme/web",
           number: 7,
           source: "manual",
-          url: "http://forge.example:4000/acme/web/pulls/7",
+          url: "http://forge.example:4000/acme/web/-/merge_requests/7",
         },
         {
-          id: "azure",
-          host: "dev.azure.com",
+          id: "nested",
+          host: "gitlab.example.test",
           repository: "org/project/_git/web",
           number: 7,
           source: "manual",
         },
         {
           id: "other-org",
-          host: "dev.azure.com",
+          host: "gitlab.example.test",
           repository: "other/project/_git/web",
           number: 7,
           source: "manual",
         },
-        { id: "settled", host: "github.com", repository: "acme/web", number: 7, source: "manual" },
+        { id: "settled", host: "gitlab.com", repository: "acme/web", number: 7, source: "manual" },
         {
           id: "auto-settled",
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/web",
           number: 7,
           source: "manual",
         },
-        { id: "active", host: "github.com", repository: "acme/web", number: 7, source: "manual" },
+        { id: "active", host: "gitlab.com", repository: "acme/web", number: 7, source: "manual" },
         {
           id: "archived",
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/web",
           number: 7,
           source: "created",
         },
-        { id: "deleted", host: "github.com", repository: "acme/web", number: 7, source: "manual" },
+        { id: "deleted", host: "gitlab.com", repository: "acme/web", number: 7, source: "manual" },
         {
           id: "side-chat",
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/web",
           number: 7,
           source: "manual",
         },
         {
           id: "dismissed",
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/web",
           number: 7,
           source: "stack-dismissed",
         },
         {
           id: "other-host",
-          host: "github.example.com",
+          host: "gitlab.example.com",
           repository: "acme/web",
           number: 7,
           source: "manual",
         },
         {
           id: "other-repository",
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/api",
           number: 7,
           source: "manual",
         },
         {
           id: "other-number",
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/web",
           number: 8,
           source: "manual",
@@ -117,7 +117,7 @@ it.effect(
           // Older threads can hold the same PR under two spellings of its key.
           pullRequests:
             fixture.id === "active"
-              ? [link, { ...link, host: "GitHub.com", repository: "Acme/Web" }]
+              ? [link, { ...link, host: "GitLab.com", repository: "Acme/Web" }]
               : [link],
         });
         yield* sql`
@@ -125,7 +125,7 @@ it.effect(
           thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
           created_at, updated_at, archived_at, deleted_at, payload_json
         ) VALUES (
-          ${fixture.id}, 'project-1', ${fixture.id}, 'codex', 'full-access', 'default',
+          ${fixture.id}, 'project-1', ${fixture.id}, 'opencode', 'full-access', 'default',
           ${createdAt}, ${fixture.id === "archived" ? archivedAt : createdAt},
           ${fixture.id === "archived" ? archivedAt : null},
           ${fixture.id === "deleted" ? archivedAt : null}, ${payload}
@@ -137,9 +137,9 @@ it.effect(
           thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
           created_at, updated_at, payload_json
         ) VALUES (
-          'explicitly-unlinked', 'project-1', 'explicitly-unlinked', 'codex', 'full-access', 'default',
+          'explicitly-unlinked', 'project-1', 'explicitly-unlinked', 'opencode', 'full-access', 'default',
           ${createdAt}, ${createdAt},
-          '{"linkedPullRequest":{"projectId":"project-1","repository":"acme/web","number":7,"url":"https://github.com/acme/web/pull/7"},"pullRequests":[]}'
+          '{"linkedPullRequest":{"projectId":"project-1","repository":"acme/web","number":7,"url":"https://gitlab.com/acme/web/-/merge_requests/7"},"pullRequests":[]}'
         )
       `;
       yield* sql`
@@ -151,13 +151,13 @@ it.effect(
         INSERT INTO projection_threads (
           thread_id, project_id, title, model_selection_json, created_at, updated_at
         ) VALUES ('v1-only', 'project-1', 'v1-only',
-          '{"instanceId":"codex","model":"gpt-5.4"}', ${createdAt}, ${createdAt})
+          '{"instanceId":"opencode","model":"gpt-5.4"}', ${createdAt}, ${createdAt})
       `;
       yield* sql`
         INSERT INTO projection_thread_pull_requests (
           thread_id, host, repository, number, url, source, linked_at
-        ) VALUES ('v1-only', 'github.com', 'acme/web', 7,
-          'https://github.com/acme/web/pull/7', 'manual', ${createdAt})
+        ) VALUES ('v1-only', 'gitlab.com', 'acme/web', 7,
+          'https://gitlab.com/acme/web/-/merge_requests/7', 'manual', ${createdAt})
       `;
 
       expect(
@@ -166,23 +166,23 @@ it.effect(
           repository: "acme/web",
           number: 7,
         })).threads.map((thread) => thread.id),
-      ).toEqual(["forgejo-old"]);
+      ).toEqual(["self-hosted-old"]);
       expect(
         (yield* listLinkedPullRequestThreads({
           host: "forge.example:4000",
           repository: "acme/web",
           number: 7,
         })).threads.map((thread) => thread.id),
-      ).toEqual(["forgejo-other-port"]);
+      ).toEqual(["self-hosted-other-port"]);
       expect(
         (yield* listLinkedPullRequestThreads({
-          host: "org.visualstudio.com",
-          repository: "project/_git/web",
+          host: "gitlab.example.test",
+          repository: "org/project/_git/web",
           number: 7,
         })).threads.map((thread) => thread.id),
-      ).toEqual(["azure"]);
+      ).toEqual(["nested"]);
       const result = yield* listLinkedPullRequestThreads({
-        host: "GitHub.Com",
+        host: "GitLab.Com",
         repository: "ACME/WEB",
         number: 7,
       });
@@ -214,7 +214,7 @@ it.effect(
       });
       assert.deepStrictEqual(
         yield* listLinkedPullRequestThreads({
-          host: "github.com",
+          host: "gitlab.com",
           repository: "acme/web",
           number: 99,
         }),
@@ -227,10 +227,10 @@ it("signals linked-thread changes only when a linked answer could change", () =>
   const now = DateTime.makeUnsafe("2026-11-12T00:00:00.000Z");
   const threadId = ThreadId.make("thread-a");
   const link: ThreadPullRequestLink = {
-    host: "github.com",
+    host: "gitlab.com",
     repository: "acme/web",
     number: 7,
-    url: "https://github.com/acme/web/pull/7",
+    url: "https://gitlab.com/acme/web/-/merge_requests/7",
     source: "agent",
     linkedAt: "2026-11-12T00:00:00.000Z",
     snapshot: null,
@@ -285,7 +285,7 @@ it("signals linked-thread changes only when a linked answer could change", () =>
     null,
   ]);
 
-  const issue = { tracker: "linear", host: "linear.app", scope: "eng", key: "ENG-7" };
+  const issue = { tracker: "gitlab", host: "gitlab.com", scope: "acme/eng", key: "7" };
   const issueLinks = makeLinkedThreadsChangeDetector();
   expect(
     [

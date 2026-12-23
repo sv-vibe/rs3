@@ -1,3 +1,4 @@
+import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
 import {
   CommandId,
   DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL,
@@ -8,8 +9,6 @@ import {
   type Project,
   ProjectId,
   ProviderInstanceId,
-  resolveProviderInstanceEnabled,
-  sendingTelemetryTier,
   ThreadId,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -25,16 +24,13 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import * as Struct from "effect/Struct";
 
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as ServerConfig from "./config.ts";
-import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
 import { flushCompileCache } from "./compileCache.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
@@ -44,22 +40,17 @@ import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as ProviderRuntimeRecovery from "./orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadLaunch from "./orchestration-v2/ThreadLaunchService.ts";
-import * as ThreadManagement from "./orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import { VcsAutomaticFetchInterval } from "./vcs/VcsAutomaticFetchInterval.ts";
 import { remoteRefreshFailureDelay } from "./vcs/VcsStatusBroadcaster.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
-import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
-import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
+
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import { forkParked, forkParkedFiber } from "./serverActivation.ts";
-import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
-import * as HealthTelemetry from "./telemetry/HealthTelemetry.ts";
-import { getServerOwners } from "./telemetry/Identify.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { headlessServeOutput, resolveLocalOrigin } from "./startupAccess.ts";
@@ -155,71 +146,8 @@ export const makeCommandGate = Effect.gen(function* () {
   } satisfies CommandGate;
 });
 
-const recordStartupHeartbeat = Effect.gen(function* () {
-  const analytics = yield* AnalyticsService.AnalyticsService;
-  const tier = sendingTelemetryTier(yield* analytics.status);
-  if (tier === "off") return;
-  const projects = yield* ProjectService.ProjectService;
-  const threads = yield* ThreadManagement.ThreadManagementService;
-
-  const { threadCount, projectCount } = yield* Effect.all({
-    projects: projects.snapshot,
-    threadCount: threads.countThreads(),
-  }).pipe(
-    Effect.map(({ projects: projectSnapshot, threadCount }) => ({
-      projectCount: projectSnapshot.projects.length,
-      threadCount,
-    })),
-    Effect.catch((cause) =>
-      Effect.logWarning("failed to gather V2 startup counts for telemetry", {
-        cause,
-      }).pipe(
-        Effect.as({
-          threadCount: 0,
-          projectCount: 0,
-        }),
-      ),
-    ),
-  );
-
-  yield* analytics.record("server.boot.heartbeat", {
-    threadCount,
-    projectCount,
-    ...(tier === "full" ? yield* fullStartupProperties : {}),
-  });
-  yield* analytics.recordOwners(yield* getServerOwners, "server");
-});
-
-const fullStartupProperties = Effect.gen(function* () {
-  const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService).pipe(
-    Effect.flatMap(
-      Option.match({
-        onNone: () => Effect.succeed(DEFAULT_SERVER_SETTINGS),
-        onSome: (service) => service.getSettings,
-      }),
-    ),
-    Effect.orElseSucceed(() => DEFAULT_SERVER_SETTINGS),
-  );
-  const instances = Object.values(settings.providerInstances);
-  return {
-    providerInstanceCount: instances.length,
-    enabledDrivers: [
-      ...new Set(instances.filter(resolveProviderInstanceEnabled).map(({ driver }) => driver)),
-    ].toSorted(),
-    nonDefaultSettingKeys: Struct.keys(DEFAULT_SERVER_SETTINGS)
-      .filter(
-        (key) =>
-          !key.startsWith("telemetryTier") &&
-          JSON.stringify(settings[key]) !== JSON.stringify(DEFAULT_SERVER_SETTINGS[key]),
-      )
-      .toSorted(),
-    dbSetupMs: SqlitePersistence.lastSetup.durationMs,
-    dbMigrated: SqlitePersistence.lastSetup.migrated,
-  };
-});
-
 const getAutoBootstrapThreadModelSelection = (): ModelSelection => ({
-  instanceId: ProviderInstanceId.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
   model: DEFAULT_MODEL,
 });
 
@@ -477,31 +405,8 @@ export const openStartupBrowser = Effect.gen(function* () {
 interface StartupOptions {
   readonly activate?: Effect.Effect<void>;
   readonly awaitAuxiliaryParked?: Effect.Effect<void>;
-  readonly awaitTailscaleServePublished?: Effect.Effect<boolean>;
   readonly abort?: (error: ServerRuntimeStartupError) => Effect.Effect<void>;
 }
-
-const startEffectWorkerWithRelay = Effect.fn("ServerRuntimeStartup.startEffectWorkerWithRelay")(
-  function* <WorkerContext, RelayContext>(input: {
-    readonly runWorker: Effect.Effect<void, never, WorkerContext>;
-    readonly startRelay: Effect.Effect<void, never, RelayContext>;
-    readonly workerFiberRef: Ref.Ref<Fiber.Fiber<void, never> | null>;
-  }) {
-    const workerFiber = yield* forkParkedFiber(input.runWorker);
-    yield* Ref.set(input.workerFiberRef, workerFiber);
-    yield* input.startRelay.pipe(
-      Effect.onError(() =>
-        Ref.getAndSet(input.workerFiberRef, null).pipe(
-          Effect.flatMap((ownedWorkerFiber) =>
-            ownedWorkerFiber === null
-              ? Effect.void
-              : Fiber.interrupt(ownedWorkerFiber).pipe(Effect.asVoid),
-          ),
-        ),
-      ),
-    );
-  },
-);
 
 const runOrderedV2StartupPhases = Effect.fn("serverRuntimeStartup.runOrderedV2StartupPhases")(
   function* <
@@ -541,13 +446,12 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
   const providerRuntimeRecovery = yield* ProviderRuntimeRecovery.ProviderRuntimeRecoveryService;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
-  const agentAwarenessRelay = yield* AgentAwarenessRelay.AgentAwarenessRelay;
+
   const lifecycleEvents = yield* ServerLifecycleEvents.ServerLifecycleEvents;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
   const random = yield* SecureRandom.SecureRandom;
   const launcher = yield* ServiceLauncherClient.ServiceLauncherClient;
-  const healthTelemetry = yield* Effect.serviceOption(HealthTelemetry.HealthTelemetry);
 
   const commandGate = yield* makeCommandGate;
   const httpListening = yield* Deferred.make<void>();
@@ -647,11 +551,9 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
       ),
       startEffectWorker: runStartupPhase(
         "orchestration-v2.effect-worker.start",
-        startEffectWorkerWithRelay({
-          runWorker: EffectWorker.runDaemon,
-          startRelay: agentAwarenessRelay.start(),
-          workerFiberRef: effectWorkerFiber,
-        }),
+        forkParkedFiber(EffectWorker.runDaemon).pipe(
+          Effect.flatMap((fiber) => Ref.set(effectWorkerFiber, fiber)),
+        ),
       ),
       autoBootstrap: (serverConfig.autoBootstrapProjectFromCwd
         ? runStartupPhase(
@@ -724,20 +626,10 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
 
     yield* forkParked(
       Effect.gen(function* () {
-        yield* Effect.logDebug("startup phase: recording startup heartbeat");
-        yield* recordStartupHeartbeat.pipe(
-          Effect.withSpan("server.startup.heartbeat.record", {
-            attributes: { "startup.phase": "heartbeat.record" },
-          }),
-          Effect.ignoreCause({ log: true }),
-        );
         if (serverConfig.startupPresentation === "headless") {
           yield* Effect.logDebug("startup phase: headless access info");
           const output = yield* headlessServeOutput({
             serviceManaged: launcher.managed,
-            ...(options?.awaitTailscaleServePublished
-              ? { awaitTailscaleServePublished: options.awaitTailscaleServePublished }
-              : {}),
           });
           yield* runStartupPhase("headless.output", Console.log(output));
         } else {
@@ -750,11 +642,6 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
     yield* Effect.logDebug("startup phase: waiting for http listener");
     yield* runStartupPhase("http.wait", Deferred.await(httpListening));
     yield* runStartupPhase("auxiliary-roots.parked", options?.awaitAuxiliaryParked ?? Effect.void);
-
-    const updateOutcome = yield* launcher.prepareTrial({ baseDir: serverConfig.baseDir });
-    if (updateOutcome !== undefined && Option.isSome(healthTelemetry)) {
-      yield* healthTelemetry.value.updateSettled(updateOutcome);
-    }
 
     yield* Effect.logDebug("startup phase: publishing welcome event", {
       environmentId: environment.environmentId,
@@ -788,7 +675,6 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
         payload: {
           at: DateTime.formatIso(yield* DateTime.now),
           environment,
-          ...(updateOutcome === undefined ? {} : { updateOutcome }),
         },
       }),
     );

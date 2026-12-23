@@ -1,22 +1,17 @@
 import {
-  AuthAccessReadScope,
-  AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
-  AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
   EnvironmentId,
   ScheduledTaskId,
   ThreadId,
   WS_METHODS,
-  type PeerLinkSummary,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -37,21 +32,9 @@ import * as Story from "../testkit/story/Story.ts";
 
 const { Commands } = Story;
 
-const PEER_SUMMARY: PeerLinkSummary = {
-  environmentId: EnvironmentId.make("peer"),
-  label: "Box",
-  urls: ["https://box.example.test"],
-  access: "auto",
-  linkedAt: DateTime.makeUnsafe("2026-10-01T12:00:00Z"),
-  expiresAt: DateTime.makeUnsafe("2026-10-31T12:00:00Z"),
-  lastReachedAt: null,
-  lastError: null,
-  status: "reachable",
-};
-
 describe("Spec: Command Permissions and Scope Enforcement", () => {
   it.effect(
-    "enforces per-environment isolation, memoization, and static single- and multi-scope grants",
+    "enforces per-environment isolation, memoization, and static single-scope grants",
     () => {
       const target = Commands.host("target", { label: "Target Host" });
       const other = Commands.host("other", { label: "Other Host" });
@@ -60,9 +43,7 @@ describe("Spec: Command Permissions and Scope Enforcement", () => {
         { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },
         { method: WS_METHODS.providerMcpSignInStart, scope: AuthProvidersManageScope },
         { method: WS_METHODS.workflowsSaveDefinition, scope: AuthTerminalOperateScope },
-        { method: WS_METHODS.peerLinksAnswerRequest, scope: AuthAccessWriteScope },
       ] as const;
-      const secretScopes = [AuthSettingsWriteScope, AuthProvidersManageScope] as const;
 
       return Story.make({
         name: "permissions-static-and-multi-scope",
@@ -88,18 +69,6 @@ describe("Spec: Command Permissions and Scope Enforcement", () => {
           Commands.expectDenied(target, method),
         ]),
 
-        // Multi-scope command requires every listed grant.
-        Commands.grant(target, [AuthOrchestrationOperateScope]),
-        Commands.expectDenied(target, WS_METHODS.serverCheckSecretSource),
-        ...secretScopes.flatMap((missing) => [
-          Commands.grant(
-            target,
-            secretScopes.filter((scope) => scope !== missing),
-          ),
-          Commands.expectDenied(target, WS_METHODS.serverCheckSecretSource),
-        ]),
-        Commands.grant(target, secretScopes),
-        Commands.expectAllowed(target, WS_METHODS.serverCheckSecretSource),
       );
     },
   );
@@ -231,51 +200,6 @@ describe("Spec: Command Permissions and Scope Enforcement", () => {
     },
   );
 
-  it.effect("guards peerLinks link and unlink commands per environment", () => {
-    const target = Commands.host("target", { label: "Target Host" });
-    const other = Commands.host("other", { label: "Other Host" });
-    const linkInput = {
-      url: PEER_SUMMARY.urls[0]!,
-      pairingCode: "test-code",
-      access: PEER_SUMMARY.access,
-    };
-
-    return Story.make({ name: "permissions-peer-links-guarding", hosts: [target, other] })(
-      Commands.servePeerLinks(target, PEER_SUMMARY),
-      Commands.connect(target),
-      Commands.connect(other),
-      Commands.grant(other, [AuthAccessWriteScope]),
-      Commands.grant(target, [AuthAccessReadScope]),
-      Commands.expectPeerLinks(target, []),
-
-      Commands.peerLink(
-        target,
-        { action: "link", input: linkInput },
-        { denied: AuthAccessWriteScope },
-      ),
-
-      Commands.grant(target, [AuthAccessReadScope, AuthAccessWriteScope]),
-      Commands.peerLink(
-        target,
-        { action: "link", input: linkInput },
-        { expectLinks: [PEER_SUMMARY] },
-      ),
-
-      Commands.grant(target, [AuthAccessReadScope]),
-      Commands.peerLink(
-        target,
-        { action: "unlink", environmentId: PEER_SUMMARY.environmentId },
-        { denied: AuthAccessWriteScope, expectLinks: [PEER_SUMMARY] },
-      ),
-
-      Commands.grant(target, [AuthAccessReadScope, AuthAccessWriteScope]),
-      Commands.peerLink(
-        target,
-        { action: "unlink", environmentId: PEER_SUMMARY.environmentId },
-        { expectLinks: [] },
-      ),
-    );
-  });
 
   it.effect(
     "rejects direct requestGuarded and runStreamGuarded calls outside RpcPermissionGuard before socket",

@@ -1,6 +1,6 @@
 import {
   PrimaryConnectionTarget,
-  RelayConnectionTarget,
+  BearerConnectionTarget,
   SshConnectionProfile,
   SshConnectionTarget,
 } from "@t3tools/client-runtime/connection";
@@ -27,13 +27,13 @@ const sshRoute = (target: { readonly alias: string; readonly username: string | 
       connectionId: "ssh-1",
       environmentId,
       label: "sol",
-      target: { ...target, hostname: "sol.tail1234.ts.net", port: null },
+      target: { ...target, hostname: "sol.local", port: null },
     }),
   ),
 });
 
-const TAILSCALE_TARGETS = [
-  { kind: "tailscale", host: "sol.tail1234.ts.net" },
+const MDNS_TARGETS = [
+  { kind: "mdns", host: "sol.local" },
   { kind: "mdns", host: "sol.local" },
 ] as const;
 
@@ -44,7 +44,7 @@ describe("resolveRemoteOpenState", () => {
         target: primaryTarget("http://127.0.0.1:8000"),
         routes: [],
         isDesktopRenderer: false,
-        remoteOpenTargets: TAILSCALE_TARGETS,
+        remoteOpenTargets: MDNS_TARGETS,
         hostEnvironmentId: null,
       }),
     ).toEqual({ mode: "local-exec" });
@@ -53,15 +53,15 @@ describe("resolveRemoteOpenState", () => {
   it("uses deep links for a primary target reached over the network", () => {
     expect(
       resolveRemoteOpenState({
-        target: primaryTarget("https://sol.tail1234.ts.net"),
+        target: primaryTarget("https://sol.local"),
         routes: [],
         isDesktopRenderer: false,
-        remoteOpenTargets: TAILSCALE_TARGETS,
+        remoteOpenTargets: MDNS_TARGETS,
         hostEnvironmentId: null,
       }),
     ).toEqual({
       mode: "remote-links",
-      host: { kind: "tailscale", host: "sol.tail1234.ts.net" },
+      host: { kind: "mdns", host: "sol.local" },
     });
   });
 
@@ -71,7 +71,7 @@ describe("resolveRemoteOpenState", () => {
       routes: [sshRoute({ alias: "sol", username: null })],
       isDesktopRenderer: true,
       remoteOpenTargets: [
-        { kind: "tailscale", host: "sol.tail1234.ts.net", username: "server-user" },
+        { kind: "mdns", host: "sol.local", username: "server-user" },
       ],
       hostEnvironmentId: null,
     });
@@ -98,7 +98,7 @@ describe("resolveRemoteOpenState", () => {
       target: new SshConnectionTarget({ environmentId, label: "server", connectionId: "ssh-1" }),
       routes: [sshRoute(sshTarget)],
       isDesktopRenderer: true,
-      remoteOpenTargets: TAILSCALE_TARGETS,
+      remoteOpenTargets: MDNS_TARGETS,
       hostEnvironmentId: null,
     });
     expect(state.mode).toBe("remote-links");
@@ -120,7 +120,7 @@ describe("resolveRemoteOpenState", () => {
     for (const remoteOpenTargets of [[], undefined] as const) {
       expect(
         resolveRemoteOpenState({
-          target: new RelayConnectionTarget({ environmentId, label: "sol" }),
+          target: new BearerConnectionTarget({connectionId:"direct-test", environmentId, label: "sol" }),
           routes: [],
           isDesktopRenderer: false,
           remoteOpenTargets,

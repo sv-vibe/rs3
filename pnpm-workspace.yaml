@@ -1,6 +1,5 @@
 packages:
   - apps/*
-  - evals
   - infra/*
   - oxlint-plugin-t3code
   - packages/*
@@ -24,34 +23,14 @@ allowBuilds:
   protobufjs: false
   sharp: true
   utf-8-validate: false
-  workerd: false
 
 catalog:
-  "@alchemy.run/aws": 2.0.0-beta.88
-  "@alchemy.run/axiom": 2.0.0-beta.88
-  "@alchemy.run/cloudflare": 2.0.0-beta.88
-  "@alchemy.run/drizzle": 2.0.0-beta.88
-  "@alchemy.run/planetscale": 2.0.0-beta.88
-  "@alchemy.run/test": 2.0.0-beta.88
-  "@clerk/backend": 3.39.0
-  "@clerk/clerk-js": 6.50.4
-  "@clerk/electron": 0.1.28
-  "@clerk/electron-passkeys": 0.0.3
-  "@clerk/react": 6.22.1
-  "@clerk/shared": 4.53.3
-  "@cloudflare/workers-types": 5.20261129.1
-  "@distilled.cloud/axiom": 1.0.0-rc.23
-  # Must match the version alchemy depends on: the relay overrides its
-  # Cloudflare retry policy through this package's Retry service.
-  "@distilled.cloud/cloudflare": 1.0.0-rc.23
   "@effect/atom-react": 4.2.0
   "@effect/graphql-generator": 4.2.0
   "@effect/openapi-generator": 4.2.0
   "@effect/platform-bun": 4.2.0
   "@effect/platform-node": 4.2.0
   "@effect/platform-node-shared": 4.2.0
-  "@effect/sql-pg": 4.2.0
-  "@effect/sql-sqlite-do": 4.2.0
   "@effect/vitest": 4.2.0
   "@formatjs/intl-displaynames": 6.8.13
   "@formatjs/intl-getcanonicallocales": 2.5.6
@@ -72,15 +51,12 @@ catalog:
   "@types/react": ~19.3.0
   "@types/react-dom": ~19.3.0
   "@types/ws": 8.18.2
-  alchemy: 2.0.0-beta.88
   culori: ^4.0.2
   effect: 4.2.0
-  jose: 6.2.2
   jsonc-parser: 3.3.1
   jszip: 3.10.1
   lightningcss: 1.33.0
   pele: ^1.8.0
-  # The relay deploy runs Alchemy migrations, whose Postgres executor needs the raw pg driver.
   pg: 8.23.1
   react: 19.3.0
   react-dom: 19.3.0
@@ -117,8 +93,6 @@ overrides:
   micromark-core-commonmark: 2.0.3
   micromark-extension-gfm-footnote: 2.1.0
   mdast-util-to-hast: 13.2.1
-  alchemy: "catalog:"
-  "@cursor/sdk": 1.7.0
   "@ff-labs/fff-node": 0.11.0
   "@legendapp/list": 3.9.0
   "@pierre/diffs": 1.7.0-beta.4
@@ -127,40 +101,17 @@ overrides:
   node-pty: 1.2.0-beta.15
   "@vitest/browser": 5.1.2
   app-builder-lib: 26.16.1
-  electron-updater: 6.8.9
   "@opencode-ai/sdk": 1.15.13
-  # @cloudflare/unenv-preset peers on this exact version, but alchemy's runtime
-  # takes a caret range, so lockfile-free installs drift to a newer prerelease.
-  unenv: 2.0.0-rc.24
   # Blume 2.2.7 takes MDX ^8.0.2 beside markdown-satteri ^0.4.1, but MDX 8.2 peers on
   # markdown-satteri 0.5, so lockfile-free installs fail the strict peer check.
   "blume@2.2.7>@astrojs/mdx": 8.1.6
   # The dbus-next patch drops usocket from the package, but pnpm resolves from the
   # registry manifest, so the edge has to be cut here as well.
   "dbus-next>usocket": "-"
-  # The SDK always receives the user's Claude executable, so its bundled binaries are unused.
-  "@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-darwin-arm64": "-"
-  "@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-darwin-x64": "-"
-  "@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-linux-arm64": "-"
-  "@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-linux-arm64-musl": "-"
-  "@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-linux-x64": "-"
-  "@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-linux-x64-musl": "-"
-  "@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-win32-arm64": "-"
-  "@anthropic-ai/claude-agent-sdk>@anthropic-ai/claude-agent-sdk-win32-x64": "-"
-  "@clerk/backend": "catalog:"
-  "@clerk/clerk-js": "catalog:"
-  "@clerk/clerk-js>@base-org/account": "-"
-  "@clerk/clerk-js>@coinbase/wallet-sdk": "-"
-  "@clerk/clerk-js>@wallet-standard/core": "-"
-  "@clerk/electron": "catalog:"
-  "@clerk/electron-passkeys": "catalog:"
-  "@clerk/react": "catalog:"
-  "@clerk/shared": "catalog:"
   "@effect/atom-react": "catalog:"
   "@effect/platform-bun": "catalog:"
   "@effect/platform-node": "catalog:"
   "@effect/platform-node-shared": "catalog:"
-  "@effect/sql-pg": "catalog:"
   "@effect/vitest": "catalog:"
   "@effect/vitest>vitest": "-"
   # Resolve below remark-math so Vite, Metro and Node use the same tokenizer.
@@ -190,11 +141,6 @@ overrides:
   vite: "catalog:"
   vite-plus: "catalog:"
   yaml: "catalog:"
-  # @vercel/routing-utils pins exactly 6.1.0, which has a ReDoS advisory (GHSA-9wv6-86v2-598j).
-  "@vercel/routing-utils>path-to-regexp": 6.3.0
-  # zod 3 has a high advisory (GHSA-mrhx-c7xc-m3w5) fixed only in 4.6.6. @vercel/config only
-  # builds a z.object of z.string().regex() and calls parse, which zod 4 keeps unchanged.
-  "@vercel/config>zod": 4.6.7
 
 packageExtensions:
   # Our patch makes @effect/vitest import vite-plus/test. A catalog: spec here
@@ -215,7 +161,6 @@ patchedDependencies:
   micromark-core-commonmark@2.0.3: patches/micromark-core-commonmark@2.0.3.patch
   micromark-extension-gfm-footnote@2.1.0: patches/micromark-extension-gfm-footnote@2.1.0.patch
   mdast-util-to-hast@13.2.1: patches/mdast-util-to-hast@13.2.1.patch
-  "@alchemy.run/test@2.0.0-beta.88": patches/@alchemy.run__test@2.0.0-beta.88.patch
   "@effect/vitest@4.2.0": patches/@effect__vitest@4.2.0.patch
   "@ff-labs/fff-node@0.11.0": patches/@ff-labs__fff-node@0.11.0.patch
   # Exports the dependency-light subpaths mobile and the web diff parser import, re-measures
@@ -228,17 +173,12 @@ patchedDependencies:
   dbus-next@0.10.2: patches/dbus-next@0.10.2.patch
   node-pty@1.2.0-beta.15: patches/node-pty@1.2.0-beta.15.patch
   # Observe the owned host exit independently of descendants retaining its stdio.
-  "@muse-code/sdk@1.4.6": patches/@muse-code__sdk@1.4.6.patch
   app-builder-lib@26.16.1: patches/app-builder-lib@26.16.1.patch
   # The spawner takes an injected spawn function (and uses it for taskkill) so Windows launches
   # can run on worker threads: apps/server/src/process/SpawnWorker.ts.
   "@effect/platform-node-shared@4.2.0": patches/@effect__platform-node-shared@4.2.0.patch
-  # Electron net requests never emit "socket", so upstream's idle timeout never fires and a
-  # stalled update download hangs forever.
-  electron-updater@6.8.9: patches/electron-updater@6.8.9.patch
   # Preserve resume for runs saved before 1.5.4. Report startup phases and background
   # shells to the host. Refresh model lists on a miss and clone marketplace caches sparsely.
-  "@cursor/sdk@1.7.0": patches/@cursor__sdk@1.7.0.patch
   # The MCP Events extension (SEP-3415) on effect/ai, until Effect ships it.
   effect@4.2.0: patches/effect@4.2.0.patch
   # A browser test's first tester socket can close before opening on a busy runner; the
@@ -274,14 +214,7 @@ peerDependencyRules:
 permissions:
   "@tanstack/router-plugin":
     skills: false
-  drizzle-kit:
-    skills: false
 
-# @cursor/sdk finds its platform package (sandbox helper, rg, tree-sitter) by
-# walking up from the entry script for node_modules/@cursor/sdk-<platform>-<arch>.
-# pnpm keeps optional deps inside the virtual store, so hoist it to the root.
-publicHoistPattern:
-  - "@cursor/sdk-*"
 
 minimumReleaseAgeExclude:
   - "@legendapp/list@3.9.0"
@@ -293,23 +226,14 @@ minimumReleaseAgeExclude:
   - "@effect/tsgo-win32-arm64@0.76.2"
   - "@effect/tsgo-win32-x64@0.76.2"
   - "@effect/tsgo@0.76.2"
-  - "@anthropic-ai/claude-agent-sdk@0.3.326"
   - "@pierre/diffs@1.7.0-beta.4"
   - "@pierre/highlights@0.5.0"
-  - "@cursor/sdk-darwin-arm64@1.7.0"
-  - "@cursor/sdk-darwin-x64@1.7.0"
-  - "@cursor/sdk-linux-arm64@1.7.0"
-  - "@cursor/sdk-linux-x64@1.7.0"
-  - "@cursor/sdk-win32-x64@1.7.0"
-  - "@cursor/sdk@1.7.0"
   - "@effect/atom-react@4.2.0"
   - "@effect/graphql-generator@4.2.0"
   - "@effect/openapi-generator@4.2.0"
   - "@effect/platform-bun@4.2.0"
   - "@effect/platform-node-shared@4.2.0"
   - "@effect/platform-node@4.2.0"
-  - "@effect/sql-pg@4.2.0"
-  - "@effect/sql-sqlite-do@4.2.0"
   - "@effect/vitest@4.2.0"
   - effect@4.2.0
   - "@voidzero-dev/vite-plus-core@8.4.0"
@@ -322,11 +246,6 @@ minimumReleaseAgeExclude:
   - "@voidzero-dev/vite-plus-win32-arm64-msvc@1.9.0"
   - "@voidzero-dev/vite-plus-win32-x64-msvc@1.9.0"
   - vite-plus@1.9.0
-  - "@clerk/backend@3.39.0"
-  - "@clerk/clerk-js@6.50.4"
-  - "@clerk/electron@0.1.28"
-  - "@clerk/react@6.22.1"
-  - "@clerk/shared@4.53.3"
   - "@generaltranslation/api@12.0.0"
   - "@generaltranslation/auth@12.0.0"
   - "@generaltranslation/compiler@12.0.0"

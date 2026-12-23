@@ -121,8 +121,8 @@ it("advertises instanceId as a required string wherever an agent picks a model",
 
     const fields: Record<string, Schema.Codec<unknown, unknown>> = tool.parametersSchema.fields;
     const decode = Schema.decodeUnknownSync(Schema.toCodecJson(fields[key]!));
-    expect(decode({ provider: "codex", model: "gpt-6-astra" }), tool.name).toEqual({
-      instanceId: "codex",
+    expect(decode({ provider: "opencode", model: "gpt-6-astra" }), tool.name).toEqual({
+      instanceId: "opencode",
       model: "gpt-6-astra",
     });
   }
@@ -134,18 +134,5 @@ it("advertises null for t3_queue beforeRunId, which moves a queued message to th
   };
   expect(schema.properties.beforeRunId).toEqual({
     anyOf: [{ type: "string" }, { type: "null" }],
-  });
-});
-
-it("advertises null for the nested model selection ids t3_thread_import accepts as null", () => {
-  expect(
-    advertisedOptions(ProjectToolkit.tools.t3_thread_import, ["modelSelection"]),
-  ).toMatchObject({
-    properties: {
-      provider: { anyOf: [{ type: "string" }, { type: "null" }] },
-      instanceId: { anyOf: [{ type: "string" }, { type: "null" }] },
-      model: { type: "string" },
-    },
-    required: ["model"],
   });
 });

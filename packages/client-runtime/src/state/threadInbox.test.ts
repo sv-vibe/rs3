@@ -25,8 +25,8 @@ function thread(id: string, working: boolean) {
       ? {
           status: "running" as const,
           activeRunId: null,
-          providerInstanceId: ProviderInstanceId.make("codex"),
-          providerName: "Codex",
+          providerInstanceId: ProviderInstanceId.make("opencode"),
+          providerName: "OpenCode",
           lastError: null,
           updatedAt: "2026-06-01T00:00:00.000Z",
         }
@@ -99,7 +99,6 @@ describe("createInboxReturnTracker", () => {
 
   it.each([
     { hasPendingApprovals: true },
-    { runtime: thread("a", true).runtime, pendingGuestMessageCount: 1 },
     { pinnedAt: "2026-06-01T00:00:01Z" },
   ])("ends a grace immediately for attention or manual placement: %j", (change) => {
     const tracker = createInboxReturnTracker();
@@ -209,8 +208,8 @@ describe("resolveThreadListStatus", () => {
   const runtime = {
     status: "running" as const,
     activeRunId: null,
-    providerInstanceId: ProviderInstanceId.make("codex"),
-    providerName: "Codex",
+    providerInstanceId: ProviderInstanceId.make("opencode"),
+    providerName: "OpenCode",
     lastError: null,
     updatedAt: "2026-03-09T10:00:00.000Z",
   };

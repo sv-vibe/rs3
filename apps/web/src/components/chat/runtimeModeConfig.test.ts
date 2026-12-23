@@ -15,7 +15,7 @@ describe("draftSupportedRuntimeModes", () => {
     instanceId: "muse",
     supportedRuntimeModes: ["approval-required", "full-access"],
   } as const;
-  const everyMode = { instanceId: "codex" };
+  const everyMode = { instanceId: "opencode" };
   const providers = [supervisedOnly, noAuto, everyMode];
 
   it.each([
@@ -38,12 +38,12 @@ describe("draftSupportedRuntimeModes", () => {
 
 describe("draftRuntimeModeLimitsInstance", () => {
   const claude = { instanceId: "claude" };
-  const codex = { instanceId: "codex" };
+  const opencode = { instanceId: "opencode" };
 
   it.each([
     { label: "no multi-model selection", selections: null, expected: "active" },
     { label: "models that share one provider", selections: [claude, claude], expected: "claude" },
-    { label: "models on different providers", selections: [claude, codex], expected: undefined },
+    { label: "models on different providers", selections: [claude, opencode], expected: undefined },
   ])("checks the limits of the provider every thread uses: $label", ({ selections, expected }) => {
     expect(draftRuntimeModeLimitsInstance("active", selections)).toBe(expected);
   });

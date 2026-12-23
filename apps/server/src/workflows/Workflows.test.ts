@@ -401,7 +401,7 @@ const fix = workflow(
       const landed = yield* agent("land", {
         brief: "Land it.",
         thread: written.thread,
-        ...(payload.reshape === true ? { model: { instanceId: "codex", model: "gpt" } } : {}),
+        ...(payload.reshape === true ? { model: { instanceId: "opencode", model: "gpt" } } : {}),
       });
       return `${written.value.branch}: ${landed.value}`;
     }),
@@ -940,13 +940,13 @@ const issueAt = (key: string, createdAt: string) =>
   decodeIssue({
     projectId: "project-1",
     projectTitle: "app",
-    tracker: "github",
-    host: "github.com",
+    tracker: "gitlab",
+    host: "gitlab.main.test",
     scope: "me/app",
     key,
     displayKey: `#${key}`,
     title: `Issue ${key}`,
-    url: `https://github.com/me/app/issues/${key}`,
+    url: `https://gitlab.main.test/me/app/-/issues/${key}`,
     author: null,
     state: { name: "open", category: "open" },
     createdAt,
@@ -959,14 +959,14 @@ const issueAt = (key: string, createdAt: string) =>
 const decodePullRequest = Schema.decodeSync(PullRequest);
 const pullRequestAt = (number: number, createdAt: string, updatedAt: string) =>
   decodePullRequest({
-    provider: "github",
-    host: "github.com",
+    provider: "gitlab",
+    host: "gitlab.main.test",
     projectId: "project-1",
     projectTitle: "app",
     repository: "me/app",
     number,
     title: `Pull request ${number}`,
-    url: `https://github.com/me/app/pull/${number}`,
+    url: `https://gitlab.main.test/me/app/-/merge_requests/${number}`,
     author: null,
     headBranch: `branch-${number}`,
     baseBranch: "main",
@@ -1013,7 +1013,7 @@ const fakeForge = () => {
   const pullRequest = {
     state: "open",
     mergeability: "mergeable",
-    url: "https://github.com/me/app/pull/7",
+    url: "https://gitlab.main.test/me/app/-/merge_requests/7",
     checks: [{ name: "test", status: "pending", description: null, url: null }],
   };
   return {
@@ -1064,7 +1064,7 @@ const fakeForge = () => {
                 pullRequestReferenceOf(
                   {
                     projectId: ProjectId.make("project-1"),
-                    host: "github.com",
+                    host: "gitlab.main.test",
                     repository: "me/app",
                     number: 7,
                   },
@@ -1586,7 +1586,7 @@ it.effect(
           const workflows = yield* Workflows.Workflows;
           const { runId } = yield* workflows.start(
             "fix",
-            { project: "p1", issue: "https://github.com/me/app/issues/9" },
+            { project: "p1", issue: "https://gitlab.main.test/me/app/-/issues/9" },
             { idempotencyKey: "f1" },
           );
 
@@ -1627,7 +1627,7 @@ it.effect(
           // Asked three times on its issue's thread, the step touched the issue once.
           assert.deepStrictEqual(
             detail.references.map(({ key, steps, origin }) => ({ key, steps, origin })),
-            [{ key: "https://github.com/me/app/issues/9", steps: ["write"], origin: "step" }],
+            [{ key: "https://gitlab.main.test/me/app/-/issues/9", steps: ["write"], origin: "step" }],
           );
           const [question] = yield* workflows.questions;
           // The agent whose work raised the question is one click from it.
@@ -2301,95 +2301,9 @@ it.effect("two agents run side by side, and one past its time limit is stopped",
   }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("an agent step in a linked environment keeps its thread there", () =>
-  Effect.gen(function* () {
-    const { boot, agents } = yield* harness();
-    yield* boot(
-      Effect.gen(function* () {
-        const workflows = yield* Workflows.Workflows;
-        const run = yield* workflows.start(
-          "fix",
-          { project: "/work/app", environment: "env-b" },
-          { idempotencyKey: "e1" },
-        );
-        const write = yield* agents.started(run.runId, "write/0");
-        assert.equal(write.environment, "env-b");
-        yield* agents.end(run.runId, "write/0", { output: { branch: "fix/1" } });
-        yield* workflows.waitFor(run.runId, status("waiting"));
-        yield* workflows.signal(
-          { runId: run.runId, wait: "merge" },
-          { choice: "Merge" },
-          { id: "m1" },
-        );
 
-        // The step that continues the thread names no environment: the thread carries it.
-        const land = yield* agents.started(run.runId, "land/0");
-        assert.equal(land.environment, "env-b");
-        assert.equal(land.thread, "thread-1");
-        yield* workflows.waitFor(run.runId, (current) => current.detail === "agent land");
-        const { steps } = yield* workflows.get(run.runId);
-        assert.deepStrictEqual(
-          steps.filter((step) => step.kind === "agent").map((step) => step.environmentId),
-          ["env-b", "env-b"],
-        );
-        yield* workflows.cancel(run.runId, "not needed");
-        // Only the step's own turn: someone else's turn on that thread is left alone.
-        assert.deepStrictEqual(agents.interrupted, [
-          { threadId: "thread-1", environment: "env-b", turnId: `${run.runId}/land/0` },
-        ]);
-      }),
-    );
-  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-);
 
-it.effect("stops a cancelled workflow's agent when its linked environment returns", () =>
-  Effect.gen(function* () {
-    let online = true;
-    let workerStatus = "idle";
-    let deliveredStops = 0;
-    const { boot, agents } = yield* harness(undefined, ({ service }) => ({
-      ...service,
-      start: (input) =>
-        Effect.tap(service.start(input), () => Effect.sync(() => (workerStatus = "working"))),
-      interrupt: (turn) =>
-        Effect.suspend(() => {
-          if (!online) return Effect.fail(new WorkflowAgentError({ reason: "the link is down" }));
-          if (turn.environment !== "env-b" || !turn.turnId?.endsWith("/write/0")) {
-            return Effect.succeed("ended" as const);
-          }
-          workerStatus = "stopped";
-          deliveredStops++;
-          return Effect.succeed("stopped" as const);
-        }),
-    }));
-    yield* boot(
-      Effect.gen(function* () {
-        const workflows = yield* Workflows.Workflows;
-        const { runId } = yield* workflows.start(
-          "fix",
-          { project: "p1", environment: "env-b" },
-          { idempotencyKey: "offline-cancel" },
-        );
-        yield* agents.started(runId, "write/0");
-        yield* workflows.waitFor(runId, (run) => run.detail === "agent write");
-        online = false;
-        yield* workflows.cancel(runId);
-        assert.equal((yield* workflows.get(runId)).run.status, "cancelled");
-        yield* workflows.sweep;
-        yield* TestClock.adjust("20 minutes");
-        online = true;
-        yield* workflows.sweep;
-        assert.equal(workerStatus, "stopped");
-        yield* workflows.sweep;
-        assert.equal(deliveredStops, 1);
-        assert.equal(
-          (yield* workflows.get(runId)).steps.find((step) => step.name === "write")?.status,
-          "failed",
-        );
-      }),
-    );
-  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-);
+
 
 it.effect("cancelling a run stops its agent, and a turn a person stopped is not tried again", () =>
   Effect.gen(function* () {
@@ -2893,10 +2807,10 @@ it.effect("an issue in a temporarily unreadable tracker scope still starts a run
     );
     const older = decodeIssue({
       ...issueAt("1000", "1970-01-01T00:01:00.000Z"),
-      tracker: "linear",
-      host: "linear.app",
-      scope: "ENG",
-      url: "https://linear.app/me/issue/ENG-1000",
+      tracker: "gitlab",
+      host: "gitlab.other.test",
+      scope: "me/docs",
+      url: "https://gitlab.other.test/me/docs/-/issues/1000",
     });
     yield* boot(
       Effect.gen(function* () {
@@ -3587,12 +3501,12 @@ it.effect("a run says what it is about, and is found by it", () =>
         const workflows = yield* Workflows.Workflows;
         const issue = {
           projectId: "p1",
-          tracker: "github",
-          host: "github.com",
+          tracker: "gitlab",
+          host: "gitlab.main.test",
           scope: "acme/app",
           key: "412",
           title: "Crash on save",
-          url: "https://github.com/acme/app/issues/412",
+          url: "https://gitlab.main.test/acme/app/-/issues/412",
         };
         const [onIssue, moved, plain] = yield* Effect.all([
           workflows.start("about", { subjects: [issue] }, { idempotencyKey: "a" }),
@@ -3612,16 +3526,16 @@ it.effect("a run says what it is about, and is found by it", () =>
           snapshot.runs.find((listed) => listed.runId === runId)?.subject;
         assert.deepStrictEqual(subjectOf(onIssue.runId), {
           kind: "issue",
-          key: JSON.stringify(["github", "github.com", "acme/app", "412"]),
+          key: JSON.stringify(["gitlab", "gitlab.main.test", "acme/app", "412"]),
           address: {
             projectId: "p1",
-            tracker: "github",
-            host: "github.com",
+            tracker: "gitlab",
+            host: "gitlab.main.test",
             scope: "acme/app",
             key: "412",
           },
           title: "Crash on save",
-          url: "https://github.com/acme/app/issues/412",
+          url: "https://gitlab.main.test/acme/app/-/issues/412",
         });
         assert.deepStrictEqual(subjectOf(moved.runId)?.kind, "thread");
         assert.equal(subjectOf(plain.runId), undefined);
@@ -3673,11 +3587,11 @@ it.effect("an item finds its runs past the newest 500 runs of every subject", ()
       Effect.gen(function* () {
         const workflows = yield* Workflows.Workflows;
         const store = yield* exposed.store;
-        const url = "https://github.com/acme/app/issues/412";
+        const url = "https://gitlab.main.test/acme/app/-/issues/412";
         const issue = {
           projectId: "p1",
-          tracker: "github",
-          host: "github.com",
+          tracker: "gitlab",
+          host: "gitlab.main.test",
           scope: "acme/app",
           key: "412",
           url,
@@ -3723,11 +3637,11 @@ it.effect("an item finds its runs past the newest 500 runs of every subject", ()
         );
         yield* workflows.waitFor(quiet.runId, status("waiting"));
         const byItem = yield* workflows.about({
-          subject: "https://github.com/acme/app/issues/413/",
+          subject: "https://gitlab.main.test/acme/app/-/issues/413/",
           issue: {
             projectId: ProjectId.make("p1"),
-            tracker: "github" as never,
-            host: "github.com",
+            tracker: "gitlab" as never,
+            host: "gitlab.main.test",
             scope: "acme/app",
             key: "413",
           },

@@ -20,7 +20,7 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 import { vi } from "vite-plus/test";
 
-import type { McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
+import type { McpToolSession } from "../mcp/McpToolSession.ts";
 import {
   makePersistedServerRuntimeState,
   persistServerRuntimeState,
@@ -62,7 +62,7 @@ it.effect("list includes delegated threads across pages and still leaves out sub
       creationSource: "web",
       status: "idle",
       latestRunId: null,
-      providerInstanceId: "codex",
+      providerInstanceId: "opencode",
       model: "test",
       runtimeMode: "full-access",
       interactionMode: "default",
@@ -150,10 +150,10 @@ it.effect("list --json lists every pull request linked to a thread, not the 5-en
     const projectId = ProjectId.make("project-1");
     const numbers = [1, 2, 3, 4, 5, 6, 7, 8];
     const entry = (number: number) => ({
-      host: "github.com",
+      host: "gitlab.com",
       repository: "acme/app",
       number,
-      url: `https://github.com/acme/app/pull/${number}`,
+      url: `https://gitlab.com/acme/app/-/merge_requests/${number}`,
       source: "agent",
       state: "open",
       watching: false,
@@ -168,7 +168,7 @@ it.effect("list --json lists every pull request linked to a thread, not the 5-en
       creationSource: "web",
       status: "idle",
       latestRunId: null,
-      providerInstanceId: "codex",
+      providerInstanceId: "opencode",
       model: "test",
       runtimeMode: "full-access",
       interactionMode: "default",
@@ -865,13 +865,13 @@ it.effect("--wait stops when the thread waits for an answer instead of polling f
 it.effect("start sends each --option as a typed model option", () =>
   Effect.gen(function* () {
     const selection = yield* launchModelSelection({
-      provider: Option.some("codex"),
+      provider: Option.some("opencode"),
       model: Option.some("gpt-6.1-sol"),
       option: ["reasoningEffort=high", " fastMode = false ", "note=a=b"],
     });
 
     assert.deepStrictEqual(selection, {
-      instanceId: "codex",
+      instanceId: "opencode",
       model: "gpt-6.1-sol",
       options: [
         { id: "reasoningEffort", value: "high" },
@@ -895,12 +895,12 @@ it.effect("configure sets the model, then prints what the thread now uses", () =
       }),
     });
     const calls: Array<unknown> = [];
-    let modelSelection: unknown = { instanceId: "codex", model: "gpt-5.4" };
+    let modelSelection: unknown = { instanceId: "opencode", model: "gpt-5.4" };
     yield* Command.runWith(threadCommand, { version: "0.0.0" })([
       "configure",
       threadId,
       "--provider",
-      "codex",
+      "opencode",
       "--model",
       "gpt-5.5",
       "--option",
@@ -930,14 +930,14 @@ it.effect("configure sets the model, then prints what the thread now uses", () =
       {
         threadId,
         modelSelection: {
-          instanceId: "codex",
+          instanceId: "opencode",
           model: "gpt-5.5",
           options: [{ id: "reasoningEffort", value: "high" }],
         },
       },
       { threadId },
     ]);
-    assert.strictEqual((yield* TestConsole.logLines).at(-1), "codex/gpt-5.5  reasoningEffort=high");
+    assert.strictEqual((yield* TestConsole.logLines).at(-1), "opencode/gpt-5.5  reasoningEffort=high");
   }).pipe(
     Effect.scoped,
     Effect.provide(

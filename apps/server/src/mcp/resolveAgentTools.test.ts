@@ -12,7 +12,7 @@ import { listAgentTools, resolveAgentTools } from "./resolveAgentTools.ts";
 
 const projectId = ProjectId.make("project-a");
 const claude = ProviderInstanceId.make("claudeAgent");
-const codex = ProviderInstanceId.make("codex");
+const opencode = ProviderInstanceId.make("opencode");
 
 const skill = (name: string, enabled = true) => ({ name, path: `/skills/${name}`, enabled });
 const provider = (
@@ -54,7 +54,7 @@ describe("listAgentTools", () => {
       overrides,
       providers: [
         provider(claude, [skill("grill-me"), skill("Review"), skill("off-in-provider", false)]),
-        provider(codex, [skill("review")]),
+        provider(opencode, [skill("review")]),
       ],
     });
 
@@ -84,7 +84,7 @@ describe("listAgentTools", () => {
     // Skills are one row per name across providers; one a provider turned off is not offered.
     expect(listed.skills).toEqual([
       { name: "grill-me", providers: [claude], settingsEnabled: false, enabled: true },
-      { name: "Review", providers: [claude, codex], settingsEnabled: true, enabled: true },
+      { name: "Review", providers: [claude, opencode], settingsEnabled: true, enabled: true },
     ]);
     // Sessions get the same answer the list shows.
     expect(

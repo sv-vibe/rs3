@@ -2,7 +2,6 @@ import {
   isLocalLoopbackHost,
   isPrivateNetworkHost,
   isSharedAddressSpaceHost,
-  isTailnetHost,
   normalizeHostname,
 } from "@t3tools/shared/hostClassification";
 import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";
@@ -18,29 +17,17 @@ import {
   type ConnectionTarget,
   type PreparedConnection,
   PrimaryConnectionTarget,
-  RelayConnectionTarget,
   SshConnectionTarget,
 } from "./model.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
-export type ConnectionRouteKind =
-  | "relay"
-  | "loopback"
-  | "lan"
-  | "tailnet"
-  | "vpn"
-  | "public"
-  | "ssh";
-
-const RELAY_ROUTE_ID = "relay";
+export type ConnectionRouteKind = "loopback" | "lan" | "vpn" | "public" | "ssh";
 
 export function connectionRouteId(target: ConnectionTarget): string {
   switch (target._tag) {
     case "PrimaryConnectionTarget":
       return "primary";
-    case "RelayConnectionTarget":
-      return RELAY_ROUTE_ID;
     case "BearerConnectionTarget":
     case "SshConnectionTarget":
       return target.connectionId;
@@ -81,8 +68,6 @@ function targetWithLabel(target: ConnectionTarget, label: string): ConnectionTar
       return new PrimaryConnectionTarget({ ...target, label });
     case "BearerConnectionTarget":
       return new BearerConnectionTarget({ ...target, label });
-    case "RelayConnectionTarget":
-      return new RelayConnectionTarget({ ...target, label });
     case "SshConnectionTarget":
       return new SshConnectionTarget({ ...target, label });
   }
@@ -121,9 +106,8 @@ function routeHostname(route: ConnectionRoute): string | null {
   }
 }
 
-function directAddressKind(hostname: string, tailscale = false) {
+function directAddressKind(hostname: string) {
   if (isLocalLoopbackHost(hostname)) return "loopback";
-  if (tailscale || isTailnetHost(hostname)) return "tailnet";
   if (isSharedAddressSpaceHost(hostname)) return "vpn";
   // OpenWrt and many home routers name LAN hosts under `.lan`.
   return isPrivateNetworkHost(hostname) || normalizeHostname(hostname).endsWith(".lan")
@@ -133,19 +117,13 @@ function directAddressKind(hostname: string, tailscale = false) {
 
 export function connectionRouteKind(route: ConnectionRoute): ConnectionRouteKind {
   switch (route.target._tag) {
-    case "RelayConnectionTarget":
-      return "relay";
     case "SshConnectionTarget":
       return "ssh";
     case "PrimaryConnectionTarget":
     case "BearerConnectionTarget": {
       const hostname = routeHostname(route);
       if (hostname === null) return "public";
-      const profile = Option.getOrNull(route.profile);
-      return directAddressKind(
-        hostname,
-        profile?._tag === "BearerConnectionProfile" && profile.network === "tailscale",
-      );
+      return directAddressKind(hostname);
     }
   }
 }
@@ -153,7 +131,6 @@ export function connectionRouteKind(route: ConnectionRoute): ConnectionRouteKind
 /**
  * Whether the route's address reaches the same machine on every network: TLS
  * proves who answers, and loopback cannot move. Any other plain http address,
- * a tailnet one too once Tailscale is down, can belong to another machine after
  * a network change, so an answer from it is not kept.
  */
 export function routeKeepsItsHost(route: ConnectionRoute): boolean {
@@ -162,34 +139,31 @@ export function routeKeepsItsHost(route: ConnectionRoute): boolean {
 }
 
 /**
- * Whether uploads reach the server with no relay, tunnel, or forward between. Only then may a
+ * Whether uploads reach the server with no tunnel or forward between. Only then may a
  * file pass the usual size cap, and the server checks the same from its side.
  *
- * The server can confirm a Tailscale peer even when the client dials a custom domain.
  */
 export function isDirectUploadConnection(
   connection: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null,
-  tailscalePeer = false,
 ): boolean {
   const tag = connection?.target._tag;
   if (tag !== "PrimaryConnectionTarget" && tag !== "BearerConnectionTarget") return false;
   try {
-    const kind = directAddressKind(new URL(connection!.httpBaseUrl).hostname, tailscalePeer);
-    return kind === "loopback" || kind === "lan" || kind === "tailnet" || kind === "vpn";
+    const kind = directAddressKind(new URL(connection!.httpBaseUrl).hostname);
+    return kind === "loopback" || kind === "lan" || kind === "vpn";
   } catch {
     return false;
   }
 }
 
 /** The kind of route that holds uploads to the usual size cap; null when direct or not connected. */
-export type IndirectUploadRoute = "t3-connect" | "other";
+export type IndirectUploadRoute = "other";
 
 export function indirectUploadRoute(
   connection: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null,
-  tailscalePeer = false,
 ): IndirectUploadRoute | null {
-  if (connection === null || isDirectUploadConnection(connection, tailscalePeer)) return null;
-  return connection.target._tag === "RelayConnectionTarget" ? "t3-connect" : "other";
+  if (connection === null || isDirectUploadConnection(connection)) return null;
+  return "other";
 }
 
 /** A loopback or LAN host answers within a few seconds or is not there. */
@@ -205,11 +179,9 @@ export function isNearbyAddress(httpBaseUrl: string): boolean {
 const ROUTE_KIND_RANK: Record<ConnectionRouteKind, number> = {
   loopback: 0,
   lan: 1,
-  tailnet: 2,
   vpn: 2,
   public: 3,
   ssh: 4,
-  relay: 5,
 };
 
 export function insertRoute(
@@ -260,23 +232,13 @@ function routeAddressKey(route: ConnectionRoute): string | null {
   }
 }
 
-const T3_CONNECT_NAME = "T3 Connect";
-
 /** @public */
 export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mSource): string {
   switch (connectionRouteKind(route)) {
-    case "relay":
-      return T3_CONNECT_NAME;
     case "loopback":
       return resolve(msg("This device"));
     case "lan":
       return "LAN";
-    case "tailnet":
-      // Tailscale Serve answers over HTTPS on the machine's name; the same machine's
-      // plain address is another route, so the two are told apart.
-      return routeHttpBaseUrl(route)?.startsWith("https:") === true
-        ? resolve(msg("Tailscale HTTPS"))
-        : "Tailscale";
     case "vpn":
       return "VPN";
     case "ssh": {
@@ -298,17 +260,8 @@ export function connectionRouteAddress(route: ConnectionRoute): string | null {
   return routeHttpBaseUrl(route);
 }
 
-/** Learned routes alone must not make relay environments manually retryable. */
 export const hasSavedBearerRoute = (entry: ConnectionCatalogEntry) =>
   connectionRoutes(entry).some((r) => !isLearned(r) && r.target._tag === "BearerConnectionTarget");
-
-export function hasRelayRoute(
-  entry: Pick<ConnectionCatalogEntry, "target" | "alternateRoutes">,
-): boolean {
-  return [entry.target, ...(entry.alternateRoutes ?? []).map((route) => route.target)].some(
-    (target) => target._tag === "RelayConnectionTarget",
-  );
-}
 
 export function mergeLearnedRoutes(input: {
   readonly entry: ConnectionCatalogEntry;
@@ -320,22 +273,11 @@ export function mergeLearnedRoutes(input: {
   const { entry } = input;
   const active = input.activeRoute.target;
   const saved = connectionRoutes(entry);
-  if (active._tag !== "RelayConnectionTarget" && active._tag !== "BearerConnectionTarget") {
+  if (active._tag !== "BearerConnectionTarget") {
     return null;
   }
-  const activeProfile = Option.getOrNull(input.activeRoute.profile);
-  const authorization =
-    active._tag === "RelayConnectionTarget" ||
-    (activeProfile?._tag === "BearerConnectionProfile" &&
-      activeProfile.authorization === "t3-connect")
-      ? ("t3-connect" as const)
-      : undefined;
-  const sharedCredential =
-    authorization === undefined && active._tag === "BearerConnectionTarget"
-      ? credentialConnectionId(active.connectionId)
-      : undefined;
+  const sharedCredential = credentialConnectionId(active.connectionId);
   const reported = new Map<string, URL>();
-  const tailscaleOrigins = new Set<string>();
   for (const endpoint of input.reported) {
     let url: URL;
     try {
@@ -348,7 +290,6 @@ export function mergeLearnedRoutes(input: {
     // A loopback address names whichever device opens it, never the server.
     if (isLocalLoopbackHost(url.hostname)) continue;
     reported.set(url.origin, url);
-    if (endpoint.kind === "tailnet") tailscaleOrigins.add(url.origin);
   }
   const normalized = (url: string) => url.replace(/\/+$/, "");
   const known = new Set(
@@ -359,17 +300,11 @@ export function mergeLearnedRoutes(input: {
   );
   const kept = saved.flatMap((route): ReadonlyArray<ConnectionRoute> => {
     const url = routeHttpBaseUrl(route);
-    if (!isLearned(route)) {
-      return [
-        url === null || !reported.has(normalized(url))
-          ? route
-          : withNetwork(route, tailscaleOrigins.has(normalized(url))),
-      ];
-    }
+    if (!isLearned(route)) return [route];
     if (url === null || !reported.has(normalized(url)) || known.has(normalized(url))) return [];
-    if (sendsTokenInClear(saved, route, tailscaleOrigins.has(normalized(url)))) return [];
+    if (sendsTokenInClear(saved, route)) return [];
     known.add(normalized(url));
-    return [withNetwork(route, tailscaleOrigins.has(normalized(url)))];
+    return [route];
   });
   let next: ReadonlyArray<ConnectionRoute> = kept;
   for (const url of reported.values()) {
@@ -377,7 +312,6 @@ export function mergeLearnedRoutes(input: {
     if (
       url.protocol === "http:" &&
       sharedCredential !== undefined &&
-      !tailscaleOrigins.has(url.origin) &&
       !tokenAllowsPlainHttp(saved, sharedCredential)
     ) {
       continue;
@@ -402,8 +336,6 @@ export function mergeLearnedRoutes(input: {
           httpBaseUrl,
           wsBaseUrl: `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}/`,
           learned: true,
-          ...(authorization === undefined ? {} : { authorization }),
-          ...(tailscaleOrigins.has(url.origin) ? { network: "tailscale" as const } : {}),
         }),
       ),
     });
@@ -418,17 +350,20 @@ export function mergeLearnedRoutes(input: {
   return signature(saved) === signature(next) ? null : next;
 }
 
-// A paired token goes to a plain HTTP address outside the tailnet only when
-// it was paired that way, so a token paired over HTTPS, loopback, or the
-// tailnet keeps to the transports it was issued for.
+// A borrowed pairing token can use plain HTTP only if its original route used it.
 function tokenAllowsPlainHttp(
   routes: ReadonlyArray<ConnectionRoute>,
   credentialId: string,
 ): boolean {
   const credentialRoute = routes.find((route) => connectionRouteId(route.target) === credentialId);
+  if (credentialRoute === undefined) return false;
+  const profile = Option.getOrNull(credentialRoute.profile);
+  if (profile?._tag !== "BearerConnectionProfile" || profile.network !== undefined) return false;
+  const hostname = routeHostname(credentialRoute);
   return (
-    credentialRoute !== undefined &&
-    routeHttpBaseUrl(credentialRoute)?.startsWith("http:") === true &&
+    hostname !== null &&
+    !normalizeHostname(hostname).endsWith(".ts.net") &&
+    profile.httpBaseUrl.startsWith("http:") &&
     (connectionRouteKind(credentialRoute) === "lan" ||
       connectionRouteKind(credentialRoute) === "public")
   );
@@ -442,13 +377,12 @@ function tokenAllowsPlainHttp(
 export function sendsTokenInClear(
   routes: ReadonlyArray<ConnectionRoute>,
   route: ConnectionRoute,
-  tailscale?: boolean,
 ): boolean {
   const profile = Option.getOrNull(route.profile);
-  if (profile?._tag !== "BearerConnectionProfile" || profile.authorization === "t3-connect") {
+  if (profile?._tag !== "BearerConnectionProfile") {
     return false;
   }
-  if ((tailscale ?? profile.network === "tailscale") || !profile.httpBaseUrl.startsWith("http:")) {
+  if (!profile.httpBaseUrl.startsWith("http:")) {
     return false;
   }
   const credentialId = credentialConnectionId(connectionRouteId(route.target));
@@ -466,28 +400,6 @@ export function usableRoutes(entry: ConnectionCatalogEntry): ReadonlyArray<Conne
 export interface ReportedEndpoint {
   readonly httpBaseUrl: string;
   readonly kind?: string;
-}
-
-function withNetwork(route: ConnectionRoute, tailscale: boolean): ConnectionRoute {
-  const profile = Option.getOrNull(route.profile);
-  if (profile?._tag !== "BearerConnectionProfile") return route;
-  if ((profile.network === "tailscale") === tailscale) return route;
-  return {
-    target: route.target,
-    profile: Option.some(
-      new BearerConnectionProfile({
-        connectionId: profile.connectionId,
-        environmentId: profile.environmentId,
-        label: profile.label,
-        httpBaseUrl: profile.httpBaseUrl,
-        wsBaseUrl: profile.wsBaseUrl,
-        ...(profile.learned === undefined ? {} : { learned: profile.learned }),
-        ...(profile.authorization === undefined ? {} : { authorization: profile.authorization }),
-        ...(tailscale ? { network: "tailscale" as const } : {}),
-        ...(profile.pairedOver === undefined ? {} : { pairedOver: profile.pairedOver }),
-      }),
-    ),
-  };
 }
 
 function learnedConnectionId(
@@ -512,49 +424,6 @@ export function isLearned(route: ConnectionRoute): boolean {
   return profile?._tag === "BearerConnectionProfile" && profile.learned === true;
 }
 
-export function isRelayLearnedRoute(route: ConnectionRoute): boolean {
-  const profile = Option.getOrNull(route.profile);
-  return (
-    profile?._tag === "BearerConnectionProfile" &&
-    profile.learned === true &&
-    profile.authorization === "t3-connect"
-  );
-}
-
-/** A route that signs in through T3 Connect, so a code minted over it belongs to that account. */
-export function signsInThroughConnect(route: ConnectionRoute | undefined): boolean {
-  return (
-    route !== undefined &&
-    (route.target._tag === "RelayConnectionTarget" || isRelayLearnedRoute(route))
-  );
-}
-
-export function isPairedOverConnect(route: ConnectionRoute): boolean {
-  const profile = Option.getOrNull(route.profile);
-  return profile?._tag === "BearerConnectionProfile" && profile.pairedOver === "t3-connect";
-}
-
-/**
- * What a T3 Connect sign-out leaves: no Connect route, nothing learned through it, and no
- * address paired with a code minted over it, so the next account inherits none of them.
- */
-export function routesAfterSignOut(
-  routes: ReadonlyArray<ConnectionRoute>,
-): ReadonlyArray<ConnectionRoute> {
-  return routes
-    .filter((route) => route.target._tag === "RelayConnectionTarget" || isPairedOverConnect(route))
-    .reduce(
-      (remaining, route) => routesAfterRemoving(remaining, connectionRouteId(route.target)),
-      routes,
-    );
-}
-
-/**
- * A learned route borrows the credential of the route it was learned over, so
- * it cannot outlive that route: removing T3 Connect also removes routes learned
- * through it, and removing a paired address removes routes that borrow its
- * token.
- */
 export function routesAfterRemoving(
   routes: ReadonlyArray<ConnectionRoute>,
   removedId: string,
@@ -564,9 +433,6 @@ export function routesAfterRemoving(
   return routes.filter((route) => {
     if (route === removed) return false;
     if (!isLearned(route)) return true;
-    if (isRelayLearnedRoute(route)) {
-      return removed.target._tag !== "RelayConnectionTarget";
-    }
     return credentialConnectionId(connectionRouteId(route.target)) !== removedId;
   });
 }
@@ -599,11 +465,6 @@ export function pendingRouteOrder(
   const saved = new Set(savedIds);
   if (!pending.every((id) => saved.has(id))) return null;
   return pending.some((id, index) => id !== savedIds[index]) ? pending : null;
-}
-
-/** Whether a T3 Connect sign-out removes the whole environment. */
-export function removedWithRelay(entry: ConnectionCatalogEntry): boolean {
-  return routesAfterSignOut(connectionRoutes(entry)).length === 0;
 }
 
 export function sshTargetKey(target: DesktopSshEnvironmentTarget): string {

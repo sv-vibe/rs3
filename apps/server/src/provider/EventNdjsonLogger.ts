@@ -55,26 +55,6 @@ const transientCanonicalEventTypes = new Set([
   "tool.progress",
   "turn.proposed.delta",
 ]);
-const transientNativeMethods = new Set([
-  "item/agentMessage/delta",
-  "item/commandExecution/outputDelta",
-  "item/fileChange/outputDelta",
-  "item/plan/delta",
-  "item/reasoning/summaryTextDelta",
-  "item/reasoning/textDelta",
-  "thread/realtime/outputAudio/delta",
-  "thread/realtime/transcript/delta",
-  "turn/diff/updated",
-]);
-const transientAcpUpdates = new Set(["agent_message_chunk", "agent_thought_chunk"]);
-const transientCursorUpdates = new Set([
-  "text-delta",
-  "thinking-delta",
-  "token-delta",
-  "shell-output-delta",
-  "partial-tool-call",
-]);
-
 export type EventNdjsonStream = "native" | "canonical" | "orchestration";
 
 export interface EventNdjsonLogStore {
@@ -214,52 +194,10 @@ export function shouldPersistProviderEvent(stream: EventNdjsonStream, event: unk
       decodedPayload !== null
         ? decodedPayload
         : envelope;
-    const method = Reflect.get(nativeEvent, "method");
-    if (
-      typeof method === "string" &&
-      (transientNativeMethods.has(method) ||
-        method.startsWith("claude/stream_event/content_block_delta/"))
-    ) {
-      return false;
-    }
-
     const nativeType = Reflect.get(nativeEvent, "type");
-    if (nativeType === "system" && Reflect.get(nativeEvent, "subtype") === "thinking_tokens") {
-      return false;
-    }
     if (nativeType === "message.part.delta") return false;
-    if (nativeType === "stream_event") {
-      const streamEvent = Reflect.get(nativeEvent, "event");
-      if (
-        typeof streamEvent === "object" &&
-        streamEvent !== null &&
-        Reflect.get(streamEvent, "type") === "content_block_delta"
-      ) {
-        return false;
-      }
-    }
-
-    if (nativeType === "interaction.update") {
-      let update = Reflect.get(nativeEvent, "update");
-      if (typeof update !== "object" || update === null) return true;
-      // Subagent updates arrive wrapped; keep the wrapper when it carries a lifecycle record.
-      if (Reflect.get(update, "type") === "tool-call-delta") {
-        update = Reflect.get(update, "taskUpdate");
-        if (typeof update !== "object" || update === null) return true;
-      }
-      const updateType = Reflect.get(update, "type");
-      return typeof updateType !== "string" || !transientCursorUpdates.has(updateType);
-    }
-
     const payload = Reflect.get(nativeEvent, "payload");
     if (typeof payload !== "object" || payload === null) return true;
-
-    if (method === "session/update") {
-      const update = Reflect.get(payload, "update");
-      if (typeof update !== "object" || update === null) return true;
-      const updateType = Reflect.get(update, "sessionUpdate");
-      return typeof updateType !== "string" || !transientAcpUpdates.has(updateType);
-    }
 
     if (nativeType === "message.part.updated") {
       const properties = Reflect.get(payload, "properties");

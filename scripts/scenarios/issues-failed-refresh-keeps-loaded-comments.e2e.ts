@@ -64,7 +64,7 @@ test(
                   error: {
                     _tag: "IssueOperationError",
                     operation: "detail",
-                    detail: "GitHub API rate limit exceeded.",
+                    detail: "GitLab API rate limit exceeded.",
                     reason: "rate-limited",
                   },
                 },
@@ -79,12 +79,12 @@ test(
           tracker,
           scope,
           key,
-          host: "github.com",
+          host: "gitlab.com",
           displayKey: "#42",
           projectTitle: "demo",
           title: "Issue before the rate limit",
           body: "The details from the last successful read.",
-          url: "https://github.com/example/demo/issues/42",
+          url: "https://gitlab.com/example/demo/-/issues/42",
           author: null,
           state: { category: "open", name: "Open" },
           createdAt: "2026-10-01T00:00:00.000Z",
@@ -124,7 +124,7 @@ test(
       };
     });
 
-    await t3.open("/issues?selectedProjectId=demo&tracker=github&scope=example/demo&key=42");
+    await t3.open("/issues?selectedProjectId=demo&tracker=gitlab&scope=example/demo&key=42");
     const loadOlder = screen.getByRole("button", "Load older comments", { exact: true });
     const loadedComment = screen.getByText("Older comment already read", { exact: true });
     await loadOlder.waitFor({ timeout: 60_000 });
@@ -142,7 +142,7 @@ test(
       return null;
     });
     await refreshing.waitFor({ state: "hidden" });
-    await screen.getByText("GitHub API rate limit exceeded.", { exact: false }).waitFor();
+    await screen.getByText("GitLab API rate limit exceeded.", { exact: false }).waitFor();
     await screen.getByText("Newest comment", { exact: true }).waitFor();
     const activity = 'section[aria-label^="Activity"]';
     await browser.evaluate((selector) => {

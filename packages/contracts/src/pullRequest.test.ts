@@ -22,11 +22,11 @@ const decodeDetail = (value: unknown): PullRequestDetail => {
 };
 
 const LIST_RESULT: PullRequestListResult = {
-  viewers: { "github.com": "bilal", "gitlab.com": "bilal.hassan" },
+  viewers: { "gitlab.internal.test": "bilal", "gitlab.com": "bilal.hassan" },
   providers: [
     {
-      host: "github.com",
-      kind: SourceControlProviderKind.make("github"),
+      host: "gitlab.internal.test",
+      kind: SourceControlProviderKind.make("gitlab"),
       searchesOnHost: true,
       projectCount: 1,
       configured: true,
@@ -43,14 +43,14 @@ const LIST_RESULT: PullRequestListResult = {
   ],
   entries: [
     {
-      provider: SourceControlProviderKind.make("github"),
-      host: "github.com",
+      provider: SourceControlProviderKind.make("gitlab"),
+      host: "gitlab.internal.test",
       projectId: "project-1" as PullRequestListResult["entries"][number]["projectId"],
       projectTitle: "t3code",
       repository: "pingdotgg/t3code",
       number: 1,
       title: "Add a pull requests page",
-      url: "https://github.com/pingdotgg/t3code/pull/1",
+      url: "https://gitlab.internal.test/pingdotgg/t3code/-/merge_requests/1",
       author: { login: "octocat", name: null, avatarUrl: null },
       headBranch: "feat/page",
       baseBranch: "main",
@@ -67,7 +67,7 @@ const LIST_RESULT: PullRequestListResult = {
   ],
   errors: [],
   truncated: false,
-  nextCursors: { "github.com pingdotgg/t3code": "2026-07-02T00:00:00Z|1|1" },
+  nextCursors: { "gitlab.internal.test pingdotgg/t3code": "2026-07-02T00:00:00Z|1|1" },
 };
 
 describe("PullRequestListResult", () => {

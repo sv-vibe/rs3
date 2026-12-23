@@ -1,7 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as Effect from "effect/Effect";
@@ -77,7 +76,6 @@ const makeIsolatedSupport = (prefix: string) => {
     layerSettings,
     layerPolicy,
     layerDatabase,
-    FeatureFlags.layer,
     FetchHttpClient.layer,
   ).pipe(Layer.provideMerge(layerNode));
   const layerWorkspacePaths = WorkspacePaths.layer.pipe(Layer.provide(layerNode));

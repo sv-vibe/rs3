@@ -77,13 +77,13 @@ describe("load balancing shared project machines", () => {
   });
 });
 const repositoryIdentity = {
-  canonicalKey: "github.com/t3tools/t3code",
+  canonicalKey: "gitlab.com/t3tools/t3code",
   locator: {
     source: "git-remote" as const,
     remoteName: "upstream",
-    remoteUrl: "https://github.com/t3tools/t3code.git",
+    remoteUrl: "https://gitlab.com/t3tools/t3code.git",
   },
-  provider: SourceControlProviderKind.make("github"),
+  provider: SourceControlProviderKind.make("gitlab"),
   owner: "t3tools",
   name: "t3code",
   displayName: "T3 Code",
@@ -295,8 +295,8 @@ describe("buildProjectGroups", () => {
       repositoryIdentity,
     });
     const provider: ServerProvider = {
-      instanceId: ProviderInstanceId.make("codex"),
-      driver: ProviderDriverKind.make("codex"),
+      instanceId: ProviderInstanceId.make("opencode"),
+      driver: ProviderDriverKind.make("opencode"),
       enabled: true,
       installed: true,
       version: null,
@@ -353,13 +353,13 @@ describe("buildProjectGroups", () => {
       settings: settings("repository_path"),
     });
     expect(groups.map((group) => group.key)).toEqual([
-      "github.com/t3tools/t3code",
-      "github.com/t3tools/t3code::apps/web",
-      "github.com/t3tools/t3code::apps/api",
+      "gitlab.com/t3tools/t3code",
+      "gitlab.com/t3tools/t3code::apps/web",
+      "gitlab.com/t3tools/t3code::apps/api",
     ]);
     expect(isRepositoryRootProject(root)).toBe(true);
     expect(isRepositoryRootProject(web)).toBe(false);
-    expect(isSubfolderOfRepositoryGroup("github.com/t3tools/t3code", web)).toBe(true);
+    expect(isSubfolderOfRepositoryGroup("gitlab.com/t3tools/t3code", web)).toBe(true);
   });
 
   it("does not treat other shares, sibling folders or POSIX `//` roots as UNC repository members", () => {
@@ -376,7 +376,7 @@ describe("buildProjectGroups", () => {
       }),
     ];
     for (const project of cases) {
-      expect(isSubfolderOfRepositoryGroup("github.com/t3tools/t3code", project)).toBe(false);
+      expect(isSubfolderOfRepositoryGroup("gitlab.com/t3tools/t3code", project)).toBe(false);
     }
   });
 
@@ -385,7 +385,7 @@ describe("buildProjectGroups", () => {
       repositoryIdentity: {
         ...repositoryIdentity,
         origin: {
-          canonicalKey: "github.com/julius/t3code-fork",
+          canonicalKey: "gitlab.com/julius/t3code-fork",
           displayName: "julius/t3code-fork",
         },
       },
@@ -397,8 +397,8 @@ describe("buildProjectGroups", () => {
 
     const groups = buildProjectGroups({ projects, settings: settings("repository") });
     expect(groups.map((group) => group.key)).toEqual([
-      "github.com/t3tools/t3code",
-      "github.com/julius/t3code-fork",
+      "gitlab.com/t3tools/t3code",
+      "gitlab.com/julius/t3code-fork",
     ]);
     expect(groups[1]?.members.map((member) => member.project.id)).toEqual(["fork", "fork-2"]);
     expect(groups[1]?.label).toBe("julius/t3code-fork");

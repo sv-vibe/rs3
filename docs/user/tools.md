@@ -7,13 +7,6 @@ never into settings.json. You can also edit the environment's `<t3-home>/userdat
 (`~/.t3/userdata/settings.json` by default) yourself. T3 Code reads the file as soon as it's saved.
 Agent sessions get the change when they next start.
 
-The mobile app has the same page, and you can add, edit and remove servers there too.
-
-**Found in your agents** in Settings → Tools lists the servers Claude, Codex, Grok Build, Kiro,
-Antigravity and fx load from their own config files on that environment. **Add** copies one
-into T3 Code's list, so every agent gets it. `${NAME}` references come along; keys and other values
-written into the agent's config don't, so the form asks for them again. T3 Code never changes those
-files. A server that signs in with OAuth needs signing in again in T3 Code.
 
 If the file isn't valid JSON or holds a value T3 Code can't read, T3 Code runs on default settings
 until the file is fixed. The server log says what it couldn't read.
@@ -70,49 +63,18 @@ agent like any other key:
 
 With **Settings → Labs → MCP gateway** on, T3 Code signs in to such servers itself, and every agent
 that gets your servers reaches them through T3 Code, which keeps the sign-in out of the agent's
-config. With it off, only Claude and Codex use `oauth`; other agents connect without it.
-
-The gateway can also start command servers on demand in Claude sessions. The first session
-starts the server and saves the tool list Claude receives. Later sessions in the same project,
-including other worktrees, see those tools immediately and start the server on first use.
-Changing the server or its environment can require a new list. Servers that return a list
-in multiple pages start with every session because the next page can depend on that process.
-
-After 15 minutes, or longer if the server requests it, the next session that uses the server
-refreshes the list in the background. If the tool list is empty, more than four hours old,
-or the server reported a change and never sent a new list, the next session starts the server
-to get a new list. Each session has its own process, so the server can ask for consent again
-when it starts. If a connected server exits, the next call starts a new process. If startup
-fails, open the command palette and select **Restart agent session**, or start a new thread.
-
-This applies to servers in Settings → Tools and your user `~/.claude.json`. If an administrator
-manages MCP servers, your settings allow or deny specific servers, or your project sets `env`
-in Claude settings, Claude handles startup. The same applies when launch flags change which
-servers or settings Claude loads. Claude starts user commands with variable references so
-expanded values stay off disk. For other user commands, T3 Code keeps Claude's startup rules
-in a private settings file until Claude exits.
-
-Project and plugin servers stay with Claude. A subagent that uses the exact same command and
-arguments as a user server can lose access to that command.
-For these servers, or for one that must start right away to watch files or open a port, turn on
-**Start with every Claude session** in Settings → Tools. This applies to every server with the
-same name across all projects in the environment.
+config. With the gateway off, OpenCode connects without this OAuth configuration.
 
 Set `"enabled": false` on a server to switch it off without removing it. The names `t3-code` and
 `t3-code-direct` are taken by T3 Code's own servers.
 
 These servers come on top of the ones each agent loads from its own config, which T3 Code never
-edits. Claude, Codex, Grok Build, OpenCode and the ACP agents (such as Kiro and Antigravity) get
-them. An ACP agent that doesn't support URL servers gets only the command ones, plus the servers
-T3 Code signed in to through the MCP gateway. OpenCode 1.x gets
-them only when T3 Code starts the OpenCode server, not on one set by URL. Muse Code and Pi aren't
-supported yet.
+edits. OpenCode 1.x receives them only when T3 Code starts the server. An external OpenCode 1.x server uses its own configuration.
 
 ## Skills
 
 `"disabledSkills": ["grill-me"]` hides those skills from agents on the environment. Use each skill's
-exact name. Only Claude, Codex and OpenCode apply it; other agents have no way to hide one skill, so they
-can still use it.
+exact name.
 
 ## Per project
 

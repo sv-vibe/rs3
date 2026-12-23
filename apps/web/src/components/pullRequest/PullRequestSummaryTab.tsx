@@ -1065,7 +1065,6 @@ export const PullRequestSummaryTab = memo(function PullRequestSummaryTab({
               {detail.reviewDecision ? (
                 <PullRequestReviewDecisionGlyph decision={detail.reviewDecision} labeled />
               ) : null}
-              {/* Azure DevOps accepts reviewers but cannot list candidates. */}
               {detail.capabilities.reviewers.request &&
               detail.capabilities.reviewers.listCandidates ? (
                 <PullRequestReviewerPicker

@@ -1,6 +1,6 @@
 # Dev container
 
-`.devcontainer/` provides a Linux development environment matching CI, with `vp`, Rust, and the GitHub CLI installed and workspace dependencies prepared before you attach. Open the repo in VS Code ("Reopen in Container") or create a GitHub Codespace.
+`.devcontainer/` provides a Linux development environment matching CI, with `vp` and Rust installed and workspace dependencies prepared before you attach. Open the repo in VS Code ("Reopen in Container") or create a GitHub Codespace.
 
 ## What works
 
@@ -14,7 +14,6 @@
 ## Out of scope
 
 - Windowed Electron development and mobile native builds (Xcode / Android SDK) are host-only; headless desktop bundles and static checks run in the container.
-- `vp run dev --share` requires Tailscale, which is not provisioned here.
 
 ## Prebuilds
 

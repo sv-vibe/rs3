@@ -15,16 +15,11 @@ import {
   RunAttemptId,
   RunId,
   type OrchestrationV2ServerCommand,
-  SecretProviderId,
-  SecretProviderKind,
   SecretRef,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { defineSecretProviderDriver } from "@t3tools/secret-provider-core/server/driver";
-import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
-import { defineSecretProvider } from "@t3tools/secret-provider-core/shared/definition";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -39,7 +34,7 @@ import * as Tracer from "effect/Tracer";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
-import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as LegacyV1ThreadImporter from "../orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -54,8 +49,8 @@ const now = DateTime.makeUnsafe("2026-01-01T00:00:00.000Z");
 const threadId = ThreadId.make("thread-orchestrator");
 const turnItemId = TurnItemId.make("turn-item:secret-request:1");
 const projectId = ProjectId.make("project-1");
-const instanceId = ProviderInstanceId.make("codex");
-const driver = ProviderDriverKind.make("codex");
+const instanceId = ProviderInstanceId.make("opencode");
+const driver = ProviderDriverKind.make("opencode");
 const modelSelection = { instanceId, model: "gpt-5.4" };
 const providerSessionId = ProviderSessionId.make("session-1");
 const providerThreadId = ProviderThreadId.make("provider-thread-1");
@@ -67,38 +62,9 @@ const providerTurnId = ProviderTurnId.make("provider-turn-1");
 const stubAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
   instanceId,
   driver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("SecretRequests.test does not open provider sessions"),
-};
-
-const FAKE_KIND = SecretProviderKind.make("fake");
-const vault = SecretProviderId.make("vault");
-/** Reads `fake://` references from `values` while unlocked, as a password manager would. */
-const fakeVault = () => {
-  const state = { unlocked: true, values: new Map([["fake://github/token", "ghp_from_vault"]]) };
-  const secretDriver = defineSecretProviderDriver({
-    kind: FAKE_KIND,
-    definition: defineSecretProvider({
-      kind: FAKE_KIND,
-      label: "Fake",
-      configSchema: Schema.Struct({}),
-      isReference: (reference) => reference.startsWith("fake://"),
-      referencePlaceholder: "fake://item",
-      invalidReferenceMessage: "Use fake://item.",
-    }),
-    read: (_config, references) =>
-      Effect.sync(() =>
-        references.map((reference) => (state.unlocked ? state.values.get(reference) : undefined)),
-      ),
-  });
-  return {
-    state,
-    layer: SecretResolver.layer({
-      drivers: [secretDriver],
-      secretProviders: Effect.succeed({ [vault]: { kind: FAKE_KIND, label: "Vault", config: {} } }),
-    }).pipe(Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
-  };
 };
 
 const readStoredEntries = (fs: FileSystem.FileSystem, path: Path.Path, secretsDir: string) =>
@@ -132,7 +98,6 @@ const withService = <A, E>(
     readonly directory?: string;
     readonly runStatus?: "running" | "completed";
     readonly failedRecords?: number;
-    readonly resolver?: Layer.Layer<SecretResolver.SecretResolver>;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -200,7 +165,6 @@ const withService = <A, E>(
     const layerDeps = Layer.mergeAll(
       NodeCrypto.layer,
       NodeServices.layer,
-      options.resolver ?? fakeVault().layer,
       layerSecretStore,
       layerCore,
       layerProjection,
@@ -256,7 +220,7 @@ const withService = <A, E>(
           status: "ready",
           cwd: "/repo",
           model: modelSelection.model,
-          capabilities: CodexProviderCapabilities,
+          capabilities: TestProviderCapabilities,
           createdAt: now,
           updatedAt: now,
           lastError: null,
@@ -447,83 +411,6 @@ it.effect("a saved answer becomes a one-use ref, and the thread only learns it w
       assert.include(again.message, "already used");
     }),
   ),
-);
-
-it.effect("a secret provider reference is read once and saved like a typed value", () =>
-  withService(({ service, dispatched }) =>
-    Effect.gen(function* () {
-      yield* service.answer({
-        threadId,
-        turnItemId,
-        answer: {
-          type: "reference",
-          reference: { provider: vault, reference: "fake://github/token" },
-        },
-      });
-      assert.include(firstSecretRecord(dispatched), { secretStatus: "saved" });
-      assert.notInclude(JSON.stringify(dispatched), "fake://");
-      const ref = Option.getOrThrow(yield* service.savedRef({ threadId, turnItemId }));
-      assert.equal(yield* service.consume({ ref, projectId }), "ghp_from_vault");
-    }),
-  ),
-);
-
-it.effect(
-  "an unreadable reference leaves the request pending, and a retry after unlocking works",
-  () => {
-    const { state, layer } = fakeVault();
-    state.unlocked = false;
-    return withService(
-      ({ service, storedValues, dispatched }) =>
-        Effect.gen(function* () {
-          const reference = { provider: vault, reference: "fake://github/token" };
-          const locked = yield* service
-            .answer({ threadId, turnItemId, answer: { type: "reference", reference } })
-            .pipe(Effect.flip);
-          assert.equal(locked.reason, "reference_unreadable");
-          assert.include(locked.message, '"Vault"');
-          assert.deepEqual(dispatched, []);
-          assert.deepEqual(yield* storedValues, []);
-
-          state.unlocked = true;
-          yield* service.answer({ threadId, turnItemId, answer: { type: "reference", reference } });
-          const ref = Option.getOrThrow(yield* service.savedRef({ threadId, turnItemId }));
-          assert.equal(yield* service.consume({ ref, projectId }), "ghp_from_vault");
-        }),
-      { resolver: layer },
-    );
-  },
-);
-
-it.effect(
-  "a pasted secret can be read through a reference, and a locked provider writes nothing",
-  () => {
-    const { state, layer } = fakeVault();
-    state.unlocked = false;
-    return Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const directory = yield* fs.makeTempDirectoryScoped({ prefix: "secret-files-test-" });
-      yield* withService(
-        ({ service }) =>
-          Effect.gen(function* () {
-            const input = {
-              threadId,
-              requestNamespace: "composer",
-              requestKey: "key-1",
-              reference: { provider: vault, reference: "fake://github/token" },
-            };
-            const locked = yield* service.savePasted(input).pipe(Effect.flip);
-            assert.equal(locked.reason, "reference_unreadable");
-            assert.isFalse(yield* fs.exists(`${directory}/files`));
-
-            state.unlocked = true;
-            const file = yield* service.savePasted(input);
-            assert.equal(yield* fs.readFileString(file), "ghp_from_vault");
-          }),
-        { directory, resolver: layer },
-      );
-    }).pipe(Effect.provide(NodeServices.layer));
-  },
 );
 
 it.effect("a ref only works in the project it was entered for", () =>

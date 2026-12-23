@@ -1,4 +1,3 @@
-// A project bound to a standalone tracker (Linear) in settings lists it beside its git host's.
 // References outside the project's own repositories (upstream and fork) may be read on the host,
 // but every write must pass through requireWritable.
 import * as Cache from "effect/Cache";
@@ -14,7 +13,6 @@ import {
   IssueOperationError,
   IssueTrackerKind,
   IssueUnavailableError,
-  type IssueTrackerAccountId,
   SourceControlProviderKind,
   type IssueCandidates,
   type IssueCandidatesInput,
@@ -38,8 +36,6 @@ import {
   type IssueSummary,
   type IssueTemplateList,
   type IssueTrackerSummary,
-  type IssueTrackerProjectBinding,
-  issueTrackerBindingScopes,
   type IssueUpdateInput,
   type OrchestrationProjectShell,
   type ProjectId,
@@ -47,17 +43,13 @@ import {
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import {
   IssueTrackerError,
-  isStandaloneIssueTracker,
   type IssueInvolvementFilter,
   type IssueTrackerApi,
-  type StandaloneIssueTrackerApi,
   type TrackerIssueDetail,
   type TrackerIssueLink,
 } from "@t3tools/source-control-core/server/IssueTracker";
-import { asIssueTrackerAccount } from "@t3tools/source-control-core/server/IssueTrackerHost";
 import { parseUrl } from "@t3tools/shared/url";
 
-import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
@@ -87,7 +79,7 @@ class DetailRead implements Equal.Equal {
 
 /** One issue as one tracker account sees it; the host's credential is the server's own. */
 function detailCacheKey(project: ProjectTrackerBinding, key: string): string {
-  return [project.tracker, project.host, project.accountId ?? "", project.scope, key]
+  return [project.tracker, project.host, project.scope, key]
     .map((part) => part.toLowerCase())
     .join(" ");
 }
@@ -112,8 +104,6 @@ interface ProjectTrackerBinding {
   readonly tracker: IssueTrackerKind;
   readonly host: string;
   readonly scope: string;
-  /** The standalone tracker account the scope is read with; null for git hosts and first accounts. */
-  readonly accountId: IssueTrackerAccountId | null;
 }
 
 /** A project the registry has a tracker for, ready to serve reads and writes. */
@@ -132,30 +122,17 @@ function resolveGitHostBindings(
   return sourceControlDefinitions.issueBindings(project.repositoryIdentity).map((binding) => ({
     ...binding,
     tracker: IssueTrackerKind.make(binding.tracker),
-    accountId: null,
   }));
-}
-
-function findStandaloneIssueUrl(trackers: ReadonlyArray<StandaloneIssueTrackerApi>, value: string) {
-  const url = parseUrl(value);
-  if (url === null) return null;
-  for (const api of trackers) {
-    const link = api.parseIssueUrl(url);
-    if (link !== null) return { api, tracker: api.kind, link };
-  }
-  return null;
 }
 
 /** Lower case, so a scope keeps its cursor whichever project's spelling is read. Clients group by the leading host. */
 function listCursorKey(project: ProjectTrackerBinding): string {
   const scope = project.scope.toLowerCase();
-  return project.accountId === null
-    ? `${project.host} ${scope}`
-    : `${project.host} ${project.accountId}/${scope}`;
+  return `${project.host} ${scope}`;
 }
 
 function viewerKey(project: ProjectTrackerBinding): string {
-  return project.accountId === null ? project.host : `${project.host} ${project.accountId}`;
+  return project.host;
 }
 
 function isTrackerUnusable(error: IssueTrackerError): boolean {
@@ -183,9 +160,6 @@ function toIssueError(operation: string): (error: IssueTrackerError) => IssueErr
 
 /** A key naming its team or project, like ENG-7; git hosts number their issues. */
 const PREFIXED_KEY = /^[a-z][a-z0-9_]*-\d+$/i;
-
-const isNotFound = (error: IssueError) =>
-  error._tag === "IssueOperationError" && error.reason === "not-found";
 
 const readOnly = (operation: string) =>
   new IssueOperationError({
@@ -229,9 +203,6 @@ export class IssueService extends Context.Service<
     ) => Effect.Effect<IssueScopeRef & { readonly host: string }, IssueError>;
     /**
      * Resolve through a matching project, preferring `preferredProjectId`; other scopes are read-only.
-     * A standalone link with no project bound to its tracker resolves through `preferredProjectId`,
-     * and must match the workspace in the issue's canonical URL from the connected tracker; that
-     * read comes back as `issue`, so callers need not read it again.
      */
     readonly resolveUrl: (
       url: string,
@@ -251,7 +222,6 @@ const make = Effect.gen(function* () {
   const registry = yield* IssueTrackerRegistry.IssueTrackerRegistry;
   const projects = yield* ProjectService.ProjectService;
   const repositoryIdentities = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-  const bindings = yield* IssueTrackerBindings.IssueTrackerBindingsRepository;
   const details = yield* Cache.makeWith((read: DetailRead) => read.lookup, {
     capacity: DETAIL_CACHE_CAPACITY,
     timeToLive: (exit) => (Exit.isSuccess(exit) ? DETAIL_CACHE_TTL : Duration.zero),
@@ -260,38 +230,14 @@ const make = Effect.gen(function* () {
   const invalidateDetail = (project: ProjectTrackerBinding, key: string) =>
     Cache.invalidate(details, new DetailRead(detailCacheKey(project, key), Effect.never));
 
-  const resolveStandaloneBindings = Effect.fn("IssueService.resolveStandaloneBindings")(function* (
-    binding: IssueTrackerProjectBinding | undefined,
-  ) {
-    if (binding === undefined) return [];
-    const api = yield* registry.get(binding.tracker);
-    if (api === null || !isStandaloneIssueTracker(api)) return [];
-    const host = api.standalone.host;
-    const accountId = binding.accountId ?? null;
-    return issueTrackerBindingScopes(binding).map((scope) => ({
-      tracker: binding.tracker,
-      host,
-      scope,
-      accountId,
-    }));
-  });
-
-  /**
-   * Where a project's issues live: its bound standalone tracker, its git host's, or both. The
-   * tracker bound in Settings leads, as the one the user chose for the project.
-   */
-  const resolveProjectTracker = (
-    project: OrchestrationProjectShell,
-    binding: IssueTrackerProjectBinding | undefined,
-  ) =>
+  const resolveProjectTracker = (project: OrchestrationProjectShell) =>
     (project.repositoryIdentity != null
       ? Effect.succeed(project.repositoryIdentity)
       : repositoryIdentities.resolve(project.workspaceRoot).pipe(Effect.orElseSucceed(() => null))
     ).pipe(
-      Effect.zipWith(resolveStandaloneBindings(binding), (repositoryIdentity, standalone) => [
-        ...standalone,
-        ...resolveGitHostBindings({ ...project, repositoryIdentity }),
-      ]),
+      Effect.map((repositoryIdentity) =>
+        resolveGitHostBindings({ ...project, repositoryIdentity }),
+      ),
     );
 
   const listProjects = (filter: {
@@ -319,22 +265,10 @@ const make = Effect.gen(function* () {
             (project) => !filter.excludeProjectIds?.includes(project.id),
           );
           if (shells.length === 0) return [];
-          // One read per listing, not per project, and never cached so Settings changes apply.
-          const bound = yield* bindings.list(filter.projectId).pipe(
-            // A failed read is not an unbound project: that would list the git host's issues alone.
-            Effect.mapError(
-              (cause) =>
-                new IssueOperationError({
-                  operation: "listProjects",
-                  detail: "The project's issue tracker binding could not be read.",
-                  cause,
-                }),
-            ),
-          );
           return yield* Effect.forEach(
             shells,
             (project) =>
-              resolveProjectTracker(project, bound.get(project.id)).pipe(
+              resolveProjectTracker(project).pipe(
                 Effect.map((candidates) =>
                   candidates.map((candidate) => ({ project, ...candidate })),
                 ),
@@ -369,7 +303,7 @@ const make = Effect.gen(function* () {
               else counted.projectIds.add(candidate.project.id);
               continue;
             }
-            supported.push({ ...candidate, api: asIssueTrackerAccount(api, candidate.accountId) });
+            supported.push({ ...candidate, api });
           }
           return { supported, unimplemented };
         }),
@@ -377,50 +311,9 @@ const make = Effect.gen(function* () {
     );
 
   /**
-   * A project with no binding for a standalone tracker, the No project included, serves its
-   * references with the environment's credential. The tracker decides what the account may change.
-   */
-  const requireStandaloneProject = (
-    ref: IssueScopeRef,
-    api: StandaloneIssueTrackerApi,
-  ): Effect.Effect<SupportedProject & { readonly writable: boolean }, IssueError> => {
-    const host = ref.host?.trim().toLowerCase();
-    if (host !== undefined && host !== api.standalone.host) {
-      return Effect.fail(new IssueUnavailableError({ reason: "tracker-unsupported" }));
-    }
-    return projects.getShell(ref.projectId).pipe(
-      Effect.mapError(
-        (cause) =>
-          new IssueOperationError({
-            operation: "listProjects",
-            detail: "The project list could not be read.",
-            cause,
-          }),
-      ),
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Effect.fail(new IssueUnavailableError({ reason: "tracker-unsupported" })),
-          onSome: (project) =>
-            Effect.succeed({
-              project,
-              api,
-              // No binding names an account, so the tracker's first one serves.
-              accountId: null,
-              tracker: ref.tracker,
-              host: api.standalone.host,
-              scope: ref.scope.trim(),
-              writable: true,
-            }),
-        }),
-      ),
-    );
-  };
-
-  /**
    * The project whose checkout and credentials serve a reference, and whether the reference is
    * one of the project's own scopes. A reference naming another scope on the same tracker and
-   * host is served by the project but marked read-only. A project with two trackers serves the
-   * one the reference names, and one with no binding for a standalone tracker still serves it.
+   * host is served by the project but marked read-only.
    */
   const requireProject = (
     ref: IssueScopeRef,
@@ -430,10 +323,6 @@ const make = Effect.gen(function* () {
         Effect.fnUntraced(function* ({ supported }) {
           const host = ref.host?.trim().toLowerCase();
           const onTracker = supported.filter((candidate) => candidate.tracker === ref.tracker);
-          const api = yield* registry.get(ref.tracker);
-          if (onTracker.length === 0 && api !== null && isStandaloneIssueTracker(api)) {
-            return yield* requireStandaloneProject(ref, api);
-          }
           const onHost = onTracker.filter(
             (candidate) => host === undefined || candidate.host === host,
           );
@@ -467,8 +356,7 @@ const make = Effect.gen(function* () {
     });
     const host = input.host?.trim().toLowerCase();
     const limit = input.limit ?? DEFAULT_LIST_LIMIT;
-    // Worktrees of one repository are separate projects, and every repository of an Azure
-    // DevOps project shares its work items; read each scope once.
+    // Multiple worktrees can share one repository. Read each scope once.
     const scopes = new Map<string, SupportedProject>();
     for (const project of supported) {
       if (host !== undefined && project.host !== host) continue;
@@ -892,9 +780,7 @@ const make = Effect.gen(function* () {
     const own =
       named === undefined
         ? (supported.find((candidate) => prefix?.startsWith(`${candidate.scope.toLowerCase()}-`)) ??
-          (prefixed
-            ? supported.find((candidate) => registry.standaloneKinds.includes(candidate.tracker))
-            : supported[0]))
+          (prefixed ? undefined : supported[0]))
         : supported.find((candidate) => candidate.scope.toLowerCase() === named);
     if (own === undefined && named === undefined) {
       return yield* new IssueOperationError({
@@ -913,7 +799,7 @@ const make = Effect.gen(function* () {
     return { projectId, tracker: own.tracker, host: own.host, scope: own.scope };
   });
 
-  /** A host whose hostname does not name it, such as GitHub Enterprise Server, is vouched for by a project on it. */
+  /** A host whose hostname does not name it, such as self-managed GitLab, is vouched for by a project on it. */
   const parseOnProjectHost = (value: string) => {
     const url = parseUrl(value);
     if (url === null) return Effect.succeed(null);
@@ -934,12 +820,10 @@ const make = Effect.gen(function* () {
   const resolveUrl: IssueService["Service"]["resolveUrl"] = Effect.fn("IssueService.resolveUrl")(
     function* (url, preferredProjectId) {
       const recognized = sourceControlDefinitions.parseIssueUrl(url);
-      const standalone =
-        recognized === null ? findStandaloneIssueUrl(yield* registry.standalone, url) : null;
-      const gitHost = recognized ?? (standalone === null ? yield* parseOnProjectHost(url) : null);
+      const gitHost = recognized ?? (yield* parseOnProjectHost(url));
       const parsed =
         gitHost === null
-          ? standalone
+          ? null
           : { tracker: IssueTrackerKind.make(gitHost.definition.kind), link: gitHost.link };
       if (parsed === null) {
         return yield* new IssueOperationError({
@@ -983,94 +867,14 @@ const make = Effect.gen(function* () {
         };
         return { lender, served, resolved };
       };
-      if (standalone === null) {
-        const found = serve(onTracker);
-        if (found === null) {
-          return yield* new IssueOperationError({
-            operation: "resolveUrl",
-            detail: `No project in T3 Code is on ${link.host}. Add any ${link.host} project to read its issues.`,
-          });
-        }
-        return found.resolved;
-      }
-      // Team keys repeat across workspaces, and each account reaches one: try the accounts in
-      // preference order, and keep the one whose canonical issue URL names the link's workspace.
-      // The exact team before a fallback, as `serve` and the client resolver pick it.
-      const exact = onTracker.filter((project) => project.scope.toLowerCase() === scope);
-      const preferred = (projects: ReadonlyArray<SupportedProject>) => [
-        ...projects.filter((project) => project.project.id === preferredProjectId),
-        ...projects,
-      ];
-      const ordered = [...preferred(exact), ...preferred(onTracker)];
-      const accounts = [...new Set(ordered.map((project) => project.accountId))];
-      if (accounts.length === 0) {
-        // No project is bound to the tracker: the caller's project, the No project included,
-        // reads the link with the environment's credential.
-        if (preferredProjectId === undefined) {
-          return yield* new IssueUnavailableError({ reason: "tracker-unsupported" });
-        }
-        const served = yield* requireStandaloneProject(
-          { projectId: preferredProjectId, tracker, scope: link.scope },
-          standalone.api,
-        );
-        const issue = yield* served.api
-          .getIssue({
-            cwd: served.project.workspaceRoot,
-            host: served.host,
-            scope: link.scope,
-            key: link.key,
-          })
-          .pipe(Effect.mapError(toIssueError("resolveUrl")));
-        const canonicalUrl = parseUrl(issue.url);
-        const canonical = canonicalUrl === null ? null : standalone.api.parseIssueUrl(canonicalUrl);
-        if (canonical === null || canonical.workspace !== standalone.link.workspace) {
-          return yield* new IssueOperationError({
-            operation: "resolveUrl",
-            reason: "not-found",
-            detail: "This issue URL does not belong to the connected workspace.",
-          });
-        }
-        return {
-          projectId: served.project.id,
-          tracker: served.tracker,
-          host: served.host,
-          scope: served.scope,
-          key: link.key,
-          writable: served.writable,
-          issue: toDetail(served, issue),
-        };
-      }
-      let failure: IssueError | null = null;
-      for (const accountId of accounts) {
-        const found = serve(onTracker.filter((project) => project.accountId === accountId));
-        if (found === null) continue;
-        const read = yield* found.lender.api
-          .getIssue({
-            cwd: found.lender.project.workspaceRoot,
-            host: found.lender.host,
-            scope: link.scope,
-            key: link.key,
-          })
-          .pipe(Effect.mapError(toIssueError("resolveUrl")), Effect.result);
-        if (read._tag === "Failure") {
-          // Another workspace's account not having the key is a miss, not why the link failed.
-          if (failure === null || isNotFound(failure)) failure = read.failure;
-          continue;
-        }
-        const canonicalUrl = parseUrl(read.success.url);
-        const canonical = canonicalUrl === null ? null : standalone.api.parseIssueUrl(canonicalUrl);
-        if (canonical !== null && canonical.workspace === standalone.link.workspace) {
-          return { ...found.resolved, issue: toDetail(found.served, read.success) };
-        }
-      }
-      return yield* (
-        failure ??
-        new IssueOperationError({
+      const found = serve(onTracker);
+      if (found === null) {
+        return yield* new IssueOperationError({
           operation: "resolveUrl",
-          reason: "not-found",
-          detail: "This issue URL does not belong to the connected workspace.",
-        })
-      );
+          detail: `No project in T3 Code is on ${link.host}. Add any ${link.host} project to read its issues.`,
+        });
+      }
+      return found.resolved;
     },
   );
 

@@ -6,7 +6,6 @@ import {
   TrimmedString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 
 import { providerClients } from "./providerDriverMeta";
 import {
@@ -18,44 +17,7 @@ import {
 } from "./ProviderSettingsForm";
 
 describe("ProviderSettingsForm helpers", () => {
-  it("links the Bitbucket API token description to token creation with the required scopes", () => {
-    const settingsSchema = sourceControlClients.get("bitbucket").settings;
-    if (settingsSchema === undefined) throw new Error("Bitbucket has no settings schema");
-    const field = deriveProviderSettingsFields({ settingsSchema }).find(
-      (candidate) => candidate.key === "apiToken",
-    );
-    const link = field?.descriptionLink;
-    if (link === undefined) throw new Error("The API token description has no creation link");
-    const url = new URL(link.href);
-
-    expect(field).toMatchObject({
-      control: "password",
-      secret: true,
-      description: "Reaches every repository your Atlassian account can.",
-    });
-    expect(link.label).toBe("Create an API token");
-    expect(`${url.origin}${url.pathname}`).toBe(
-      "https://id.atlassian.com/manage-profile/security/api-tokens",
-    );
-    expect(Object.fromEntries(url.searchParams)).toEqual({
-      autofillToken: "",
-      appId: "bitbucket",
-      expiryDays: "30",
-      selectedScopes: JSON.stringify([
-        "read:user:bitbucket",
-        "read:workspace:bitbucket",
-        "read:repository:bitbucket",
-        "write:repository:bitbucket",
-        "admin:repository:bitbucket",
-        "read:pullrequest:bitbucket",
-        "write:pullrequest:bitbucket",
-        "read:pipeline:bitbucket",
-        "write:pipeline:bitbucket",
-      ]),
-    });
-  });
-
-  it("keeps every masked field as a stored secret and offers a reference only where typed so", () => {
+  it("keeps every masked field as a stored secret", () => {
     const settingsSchema = makeProviderSettingsSchema({
       token: TrimmedString.pipe(
         Schema.annotateKey({ providerSettingsForm: { control: "password" } }),
@@ -64,12 +26,10 @@ describe("ProviderSettingsForm helpers", () => {
     });
 
     expect(
-      deriveProviderSettingsFields({ settingsSchema }).map(
-        ({ key, secret, acceptsSecretReference }) => ({ key, secret, acceptsSecretReference }),
-      ),
+      deriveProviderSettingsFields({ settingsSchema }).map(({ key, secret }) => ({ key, secret })),
     ).toEqual([
-      { key: "token", secret: true, acceptsSecretReference: undefined },
-      { key: "apiKey", secret: true, acceptsSecretReference: true },
+      { key: "token", secret: true },
+      { key: "apiKey", secret: true },
     ]);
   });
 
@@ -92,9 +52,12 @@ describe("ProviderSettingsForm helpers", () => {
   });
 
   it("does not store a text value its field's schema rejects", () => {
-    const claude = providerClients.get(ProviderDriverKind.make("claudeAgent"));
-    expect(claude).toBeDefined();
-    const autoCompactWindow = deriveProviderSettingsFields(claude!).find(
+    const settingsSchema = makeProviderSettingsSchema({
+      autoCompactWindow: TrimmedString.check(Schema.isPattern(/^[1-9]\d{5}$/)).pipe(
+        Schema.annotateKey({ providerSettingsForm: { control: "text" } }),
+      ),
+    });
+    const autoCompactWindow = deriveProviderSettingsFields({ settingsSchema }).find(
       (field) => field.key === "autoCompactWindow",
     );
     expect(autoCompactWindow).toBeDefined();

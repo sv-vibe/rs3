@@ -49,8 +49,6 @@ vi.mock(import("../../state/server"), async (original) => {
   const commandLabels = {
     refreshProviders: "refresh",
     updateProvider: "update",
-    uninstallAcpRegistryManagedBinary: "uninstall",
-    acceptAcpRegistryUrlAuth: "accept-url-auth",
   } as const;
   const labelled = Object.fromEntries(
     Object.entries(commandLabels).map(([key, label]) => [
@@ -173,13 +171,13 @@ import { providerManualRefreshStampAtom } from "../../state/server";
 import { EnvironmentProviderSettings } from "./ProviderSettingsPanel";
 
 const environmentId = EnvironmentId.make("remote-device");
-const codexId = ProviderInstanceId.make("codex");
-const customId = ProviderInstanceId.make("codex_work");
+const opencodeId = ProviderInstanceId.make("opencode");
+const customId = ProviderInstanceId.make("opencode_work");
 
 function provider(): ServerProvider {
   return {
-    instanceId: codexId,
-    driver: ProviderDriverKind.make("codex"),
+    instanceId: opencodeId,
+    driver: ProviderDriverKind.make("opencode"),
     enabled: true,
     installed: true,
     version: "1.0.0",
@@ -193,7 +191,7 @@ function provider(): ServerProvider {
       status: "behind_latest",
       currentVersion: "1.0.0",
       latestVersion: "1.1.0",
-      updateCommand: "pnpm add -g @openai/codex@latest",
+      updateCommand: "pnpm add -g opencode-ai@latest",
       canUpdate: true,
       checkedAt: "2026-07-24T12:00:00.000Z",
       message: "Update available.",
@@ -265,7 +263,7 @@ describe("EnvironmentProviderSettings routing", () => {
       ...DEFAULT_UNIFIED_SETTINGS,
       providerInstances: {
         [customId]: {
-          driver: ProviderDriverKind.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
           enabled: true,
           displayName: "Work",
         },
@@ -278,147 +276,14 @@ describe("EnvironmentProviderSettings routing", () => {
       {
         operation: "upsert",
         instanceId: customId,
-        instance: { driver: ProviderDriverKind.make("codex"), enabled: false, displayName: "Work" },
-      },
-      {},
-    );
-  });
-
-  it("routes explicit ACP browser authentication consent to the selected environment", async () => {
-    await setup();
-    const instanceId = ProviderInstanceId.make("acpRegistry_antigravity");
-    const action = {
-      elicitationId: "google-login-1",
-      url: "https://accounts.google.com/login",
-      message: "Continue with Google",
-    };
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [instanceId]: {
-          driver: ProviderDriverKind.make("acpRegistry"),
-          enabled: true,
-          config: { agentId: "antigravity" },
-        },
-      },
-    };
-    await setProviders([
-      {
-        ...provider(),
-        instanceId,
-        driver: ProviderDriverKind.make("acpRegistry"),
-        auth: { status: "unauthenticated", action },
-      },
-    ]);
-    await using _screen = await render(panel({ targetInstanceId: instanceId }));
-    const link = page.getByRole("link", { name: "Continue authentication" });
-    link.element().addEventListener("click", (event) => event.preventDefault());
-    await userEvent.click(link);
-
-    expect(state.acceptUrlAuth).toHaveBeenCalledWith({
-      environmentId,
-      input: { instanceId, elicitationId: action.elicitationId },
-    });
-  });
-
-  it("lists an ACP instance once when its id is a built-in driver's default id", async () => {
-    await setup();
-    const instanceId = ProviderInstanceId.make("antigravity");
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [instanceId]: {
-          driver: ProviderDriverKind.make("acpRegistry"),
-          enabled: true,
-          displayName: "Antigravity",
-          config: { source: "local", commandPath: "/path/to/acp-agent", commandArgs: ["acp"] },
-        },
-      },
-    };
-    await setProviders([
-      {
-        ...provider(),
-        instanceId,
-        driver: ProviderDriverKind.make("acpRegistry"),
-        displayName: "Antigravity",
-      },
-    ]);
-    await using _screen = await render(panel());
-    await expect
-      .element(page.getByRole("switch", { name: "Enable Antigravity" }).first())
-      .toBeVisible();
-
-    expect(page.getByRole("switch", { name: "Enable Antigravity" }).elements()).toHaveLength(1);
-  });
-
-  it("lets a signed-out managed Codex account switch to the existing CLI", async () => {
-    await setup();
-    const codex = ProviderDriverKind.make("codex");
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [codexId]: {
-          driver: codex,
-          enabled: true,
-          config: { enabled: true, setupMode: "managed" },
-        },
-      },
-    };
-    state.providerAuth = {
-      instanceId: codexId,
-      phase: "idle",
-      flowId: null,
-      authorizationUrl: null,
-      expiresAt: null,
-      message: null,
-      methods: [{ id: "chatgpt-profile:work", name: "Work", description: null, type: "agent" }],
-    };
-    await setProviders([
-      {
-        ...provider(),
-        auth: { status: "unauthenticated" },
-        setup: { canAuthenticate: true, canInstall: true },
-      },
-    ]);
-    await using _screen = await render(panel({ targetInstanceId: codexId }));
-    await expect.element(page.getByRole("button", { name: "Reconnect account" })).toBeVisible();
-    await userEvent.click(page.getByRole("button", { name: "Use existing CLI" }).element());
-
-    expect(state.mutateProviderInstance).toHaveBeenCalledWith(
-      {
-        operation: "upsert",
-        instanceId: codexId,
         instance: {
-          driver: codex,
-          enabled: true,
-          config: { enabled: true, setupMode: "existing" },
+          driver: ProviderDriverKind.make("opencode"),
+          enabled: false,
+          displayName: "Work",
         },
       },
       {},
     );
-  });
-});
-
-describe("EnvironmentProviderSettings instance removal", () => {
-  it("offers delete for an ACP instance whose id is a built-in driver's default id", async () => {
-    await setup();
-    const instanceId = ProviderInstanceId.make("antigravity");
-    state.settings = {
-      ...DEFAULT_UNIFIED_SETTINGS,
-      providerInstances: {
-        [instanceId]: {
-          driver: ProviderDriverKind.make("acpRegistry"),
-          enabled: true,
-          displayName: "Antigravity",
-          config: { source: "local", commandPath: "/path/to/acp-agent", commandArgs: ["acp"] },
-        },
-      },
-    };
-    await using _screen = await render(panel({ targetInstanceId: instanceId }));
-
-    await expect
-      .element(page.getByRole("button", { name: `Delete instance ${instanceId}` }))
-      .toBeVisible();
   });
 
   it("deletes a custom instance only once the user confirms", async () => {
@@ -426,7 +291,7 @@ describe("EnvironmentProviderSettings instance removal", () => {
     state.settings = {
       ...DEFAULT_UNIFIED_SETTINGS,
       providerInstances: {
-        [customId]: { driver: ProviderDriverKind.make("codex"), enabled: true },
+        [customId]: { driver: ProviderDriverKind.make("opencode"), enabled: true },
       },
     };
     await using _screen = await render(panel({ targetInstanceId: customId }));

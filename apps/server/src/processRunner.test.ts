@@ -97,9 +97,8 @@ describe("runProcess", () => {
       Effect.sync(() => {
         expect(command.command).toBe(
           [
-            '^"C:\\Users\\tester\\AppData\\Roaming\\npm\\az.cmd^"',
-            '^"repos^"',
-            '^"pr^"',
+            '^"C:\\Users\\tester\\AppData\\Roaming\\npm\\glab.cmd^"',
+            '^"mr^"',
             '^"list^"',
             '^"--source-branch^"',
             '^"feature^ ^&^ release^"',
@@ -112,9 +111,9 @@ describe("runProcess", () => {
     );
 
     return runWith(spawner)({
-      command: "az",
-      args: ["repos", "pr", "list", "--source-branch", "feature & release"],
-      env: { AZURE_CONFIG_DIR: "C:\\Users\\tester\\.azure" },
+      command: "glab",
+      args: ["mr", "list", "--source-branch", "feature & release"],
+      env: { GLAB_CONFIG_DIR: "C:\\Users\\tester\\.glab" },
     }).pipe(
       Effect.provideService(HostProcess.Platform, "win32"),
       Effect.provideService(HostProcess.Environment, {
@@ -123,8 +122,8 @@ describe("runProcess", () => {
       }),
       Effect.provideService(SpawnExecutableResolution, (_command, _platform, env) =>
         env.PATH === "C:\\Users\\tester\\AppData\\Roaming\\npm" &&
-        env.AZURE_CONFIG_DIR === "C:\\Users\\tester\\.azure"
-          ? "C:\\Users\\tester\\AppData\\Roaming\\npm\\az.cmd"
+        env.GLAB_CONFIG_DIR === "C:\\Users\\tester\\.glab"
+          ? "C:\\Users\\tester\\AppData\\Roaming\\npm\\glab.cmd"
           : undefined,
       ),
       Effect.map((result) => {

@@ -68,7 +68,7 @@ import type { MessageResolver } from "~/i18n/messages";
 import { useArchivedThreadSnapshots } from "../../lib/archivedThreadsState";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
-import { useLinkedThreadOpener } from "../../state/linkedThreadView";
+import { useRelatedThreadOpener } from "../../state/relatedThread";
 import {
   useProjects,
   useQuietThreadProjection,
@@ -366,7 +366,7 @@ function RemoteSubagentRow(props: {
     title: childTitle ?? titles.data?.[childRef.threadId] ?? props.agent.title ?? gt`Subagent`,
     isSubagent: true,
   });
-  const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
+  const opener = useRelatedThreadOpener(props.parentRef, remoteChild);
   const trigger = useSideThreadTrigger();
   return (
     <li className="group relative flex h-8 items-center rounded-lg">
@@ -378,7 +378,7 @@ function RemoteSubagentRow(props: {
               size="sm"
               variant="ghost"
               part="row"
-              {...(opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : {})}
+              {...(opener ? trigger(opener.open, { panel: false }) : {})}
             />
           }
         >
@@ -417,14 +417,7 @@ function RemoteSubagentRow(props: {
           </span>
         </TooltipTrigger>
         <TooltipPopup side="left">
-          <LineageTooltipContent
-            title={title}
-            hint={
-              opener?.mode === "linked"
-                ? gt`Read the thread on ${{ label: remoteChild.label }}`
-                : gt`Open on ${{ label: remoteChild.label }}`
-            }
-          />
+          <LineageTooltipContent title={title} hint={gt`Open on ${{ label: remoteChild.label }}`} />
         </TooltipPopup>
       </Tooltip>
     </li>
@@ -453,7 +446,6 @@ function DelegatedFromRow(props: {
   const [opening, setOpening] = useState(false);
   const label = environmentLabel ?? props.fallbackLabel;
   const title = parentTitle ?? delegatedFrom.title;
-  const opener = useLinkedThreadOpener(props.childRef, { ...parentRef, label: label ?? "" }, title);
   // The parent may have been deleted there since delegation, and the shell can't
   // tell a deleted parent from one this client never loaded, so ask its environment.
   const openParent = async () => {
@@ -491,10 +483,7 @@ function DelegatedFromRow(props: {
               size="sm"
               variant="ghost"
               part="row"
-              onClick={() => {
-                if (opener?.mode === "linked") opener.open("main");
-                else void openParent();
-              }}
+              onClick={() => void openParent()}
             />
           }
         >
@@ -965,13 +954,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     const parked = projectedAgent?.parked === true;
     const canStop =
       agent &&
-      (agent.origin === "app_owned" ||
-        (agent.origin === "provider_native" &&
-          agent.driver === "claudeAgent" &&
-          agent.runId != null &&
-          agent.nativeTaskRef?.strength === "strong" &&
-          agent.nativeTaskRef.nativeId !== null &&
-          ["pending", "running", "waiting"].includes(agent.nativeStatus))) &&
+      agent.origin === "app_owned" &&
       agent.startedAt &&
       ["pending", "running", "waiting"].includes(agent.status);
     const threadTitle = relationshipThreadTitle({

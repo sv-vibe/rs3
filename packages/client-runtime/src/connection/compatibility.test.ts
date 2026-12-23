@@ -26,16 +26,14 @@ describe("orchestration protocol compatibility", () => {
     ).toBeNull();
 
     const socketUrl = new URL(
-      appendOrchestrationProtocol("wss://host.test/ws?wsTicket=secret&connectionMethod=relay"),
+      appendOrchestrationProtocol("wss://host.test/ws?wsTicket=secret&connectionMethod=direct"),
     );
     expect(socketUrl.searchParams.get("orchestrationProtocol")).toBe(
       String(ORCHESTRATION_PROTOCOL_VERSION),
     );
-    expect(socketUrl.searchParams.get("clientCapabilities")).toBe(
-      "settingsSecretReferences,httpUsageLimitSources",
-    );
+    expect(socketUrl.searchParams.get("clientCapabilities")).toBe("httpUsageLimitSources");
     expect(socketUrl.searchParams.get("wsTicket")).toBe("secret");
-    expect(socketUrl.searchParams.get("connectionMethod")).toBe("relay");
+    expect(socketUrl.searchParams.get("connectionMethod")).toBe("direct");
   });
 
   it("blocks a different protocol before connecting", () => {
@@ -44,29 +42,14 @@ describe("orchestration protocol compatibility", () => {
     );
     expect(error).toMatchObject({ reason: "unsupported" });
     expect(error?.message).toContain("This client is not supported");
-    expect(error).not.toHaveProperty("serverUpdateRequired");
+    expect(error).not.toHaveProperty("serverVersionMismatch");
   });
 
-  it("offers a remote update only for an older host that can update itself", () => {
-    const older = descriptor(ORCHESTRATION_PROTOCOL_VERSION - 1);
-    const withCapabilities = (capabilities: ExecutionEnvironmentDescriptor["capabilities"]) =>
-      orchestrationProtocolCompatibilityError({ ...older, capabilities });
-
-    expect(
-      withCapabilities({ repositoryIdentity: true, serverSelfUpdate: "boot-service" }),
-    ).toMatchObject({ serverUpdateRequired: true });
-    expect(withCapabilities({ repositoryIdentity: true })).not.toHaveProperty(
-      "serverUpdateRequired",
+  it("identifies a server with an older protocol", () => {
+    const error = orchestrationProtocolCompatibilityError(
+      descriptor(ORCHESTRATION_PROTOCOL_VERSION - 1),
     );
-    expect(
-      withCapabilities({ repositoryIdentity: true, serverSelfUpdate: "desktop-managed" }),
-    ).not.toHaveProperty("serverUpdateRequired");
-    expect(
-      withCapabilities({
-        repositoryIdentity: true,
-        serverSelfUpdate: "desktop-managed",
-        desktopAppUpdate: true,
-      }),
-    ).toMatchObject({ serverUpdateRequired: true });
+    expect(error).toMatchObject({ reason: "unsupported", serverVersionMismatch: true });
+    expect(error?.message).toContain("Reinstall a compatible T3 Code package");
   });
 });

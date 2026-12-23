@@ -129,6 +129,20 @@ export const definition = defineSourceControl({
             baseUrl: `https://${host}`,
           }
         : null,
+  changeRequestHost: (identity) => {
+    const host = webHost(projectChangeRequestHost(identity, KIND));
+    const remote = identity?.webUrl ?? identity?.locator?.remoteUrl;
+    if (!remote) return host;
+    try {
+      const url = new URL(remote);
+      if ((url.protocol === "https:" || url.protocol === "http:") && url.hostname === host) {
+        return url.host;
+      }
+    } catch {
+      // SCP-style remotes carry no HTTP port.
+    }
+    return host;
+  },
   repositoryKeyFromRemote,
   canonicalRepositoryKey,
   isChangeRequestInRepository: (saved, link) => {

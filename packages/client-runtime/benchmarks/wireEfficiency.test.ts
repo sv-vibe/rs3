@@ -241,12 +241,6 @@ const measureLifecycleSubscriptionsOnConnect = Effect.fn(
           payload: {
             at: "2026-06-20T00:00:00.000Z",
             environment: h.descriptor,
-            updateOutcome: {
-              id: "update-1",
-              fromVersion: "0.0.1",
-              targetVersion: "0.0.2",
-              status: "committed",
-            },
           },
         },
         {
@@ -269,7 +263,7 @@ const measureLifecycleSubscriptionsOnConnect = Effect.fn(
     }),
     Story.Client.registerBearer(host, { bearerToken: "wire-token" }),
     Story.Client.awaitConnected(host, { minGeneration: 1 }),
-    Story.do("mount welcome, updateOutcome, and legacyThreadMigration atoms", (state) =>
+    Story.do("mount welcome and legacyThreadMigration atoms", (state) =>
       Effect.scoped(
         Effect.gen(function* () {
           const runtime = Atom.runtime(state.runtimeLayer());
@@ -281,7 +275,6 @@ const measureLifecycleSubscriptionsOnConnect = Effect.fn(
           });
 
           const welcomeAtom = serverAtoms.welcome({ environmentId: ENV_ID, input: {} });
-          const updateOutcomeAtom = serverAtoms.updateOutcome({ environmentId: ENV_ID, input: {} });
           const migrationAtom = serverAtoms.legacyThreadMigration({
             environmentId: ENV_ID,
             input: {},
@@ -289,20 +282,17 @@ const measureLifecycleSubscriptionsOnConnect = Effect.fn(
 
           const unmounts = [
             state.atomRegistry.mount(welcomeAtom),
-            state.atomRegistry.mount(updateOutcomeAtom),
             state.atomRegistry.mount(migrationAtom),
           ];
           yield* Effect.addFinalizer(() =>
             Effect.sync(() => unmounts.forEach((unmount) => unmount())),
           );
 
-          const [welcome, outcome, migration] = yield* Effect.all([
+          const [welcome, migration] = yield* Effect.all([
             readStreamAtomValue(state.atomRegistry, welcomeAtom),
-            readStreamAtomValue(state.atomRegistry, updateOutcomeAtom),
             readStreamAtomValue(state.atomRegistry, migrationAtom),
           ]);
           expect(welcome?.projectName).toBe("wire-efficiency");
-          expect(outcome.id).toBe("update-1");
           expect(migration.status).toBe("complete");
         }),
       ),
@@ -424,7 +414,7 @@ function makeRichCommandProjection(): OrchestrationV2ThreadProjection {
   const scopeId = CheckpointScopeId.make("scope-root");
   const checkpointId = CheckpointId.make("cp-1");
   const sessionId = ProviderSessionId.make("session-1");
-  const providerInstanceId = ProviderInstanceId.make("codex");
+  const providerInstanceId = ProviderInstanceId.make("opencode");
   const nodeId = NodeId.make("node-root");
 
   const visibleTurnItems: OrchestrationV2ProjectedTurnItem[] = Array.from(
@@ -585,7 +575,7 @@ function makeRichCommandProjection(): OrchestrationV2ThreadProjection {
   };
   const providerSession: OrchestrationV2ProviderSession = {
     id: sessionId,
-    driver: ProviderDriverKind.make("codex"),
+    driver: ProviderDriverKind.make("opencode"),
     providerInstanceId,
     status: "ready",
     cwd: "/workspace/wire-efficiency",

@@ -14,12 +14,12 @@ import {
 import type { EnvironmentProject } from "../state/models.ts";
 
 describe("add project shared logic", () => {
-  it("routes owner/repository shorthand to GitHub over HTTPS", () => {
+  it("routes owner/repository shorthand to GitLab over SSH", () => {
     expect(normalizePastedCloneUrl("imputnet/helium")).toBe(
-      "https://github.com/imputnet/helium.git",
+      "git@gitlab.com:imputnet/helium.git",
     );
     expect(normalizePastedCloneUrl("  pingdotgg/t3code  ")).toBe(
-      "https://github.com/pingdotgg/t3code.git",
+      "git@gitlab.com:pingdotgg/t3code.git",
     );
   });
 
@@ -37,7 +37,6 @@ describe("add project shared logic", () => {
       "https://gitlab.com/acme/tools/src/branch/worker.git",
       "https://scm.example.test/acme/tools/src/branch/worker.git",
       "https://scm.example.test/acme/tools/src/branch/worker",
-      "https://scm.example.test/team/repo/src/branch/main/-/README.md",
       "https://forgejo.example.test/a/b/src/branch/mount/team/repo.git",
     ]) {
       expect(normalizePastedCloneUrl(gitlabProject)).toBe(gitlabProject);
@@ -46,73 +45,13 @@ describe("add project shared logic", () => {
 
   it("clones the repository when given a page URL copied from the browser", () => {
     for (const [pageUrl, pageRoute, repository] of [
-      ["https://github.com/pingdotgg/t3code/tree/main", "/tree/", "t3code"],
       ["https://gitlab.com/gitlab-org/gitlab-runner/-/tree/main", "/-/", "gitlab-runner"],
-      ["https://git.cafe/pingdotgg/t3code/tree/main", "/tree/", "t3code"],
       ["https://gitlab.example.test/g/p/-/blob/main/src/branch/x", "/-/", "p"],
       ["https://code.company.test/g/p/-/tree/main", "/-/", "p"],
-      ["https://github.com/pingdotgg/t3code/tree/release.git", "/tree/", "t3code"],
-      ["https://github.com/pingdotgg/pull/pull/3/files", "/pull/pull", "pull"],
     ] as const) {
       const cloneUrl = normalizePastedCloneUrl(pageUrl);
       expect(cloneUrl).not.toContain(pageRoute);
       expect(getCloneDirectoryName(cloneUrl)).toBe(repository);
-    }
-    expect(
-      normalizePastedCloneUrl("https://alice:example@bitbucket.org/workspace/repo/src/master/"),
-    ).toBe("https://alice:example@bitbucket.org/workspace/repo");
-
-    for (const [pageUrl, repositoryUrl] of [
-      [
-        "https://bitbucket.org/workspace/repo/pull-requests/5",
-        "https://bitbucket.org/workspace/repo",
-      ],
-      [
-        "https://bitbucket.org/workspace/repo/commits/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "https://bitbucket.org/workspace/repo",
-      ],
-      [
-        "https://bitbucket.org/workspace/pull-requests",
-        "https://bitbucket.org/workspace/pull-requests",
-      ],
-      ["https://git.cafe/pingdotgg/t3code/pull/3", "https://git.cafe/pingdotgg/t3code"],
-      [
-        "https://git.cafe/pingdotgg/t3code/commit/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "https://git.cafe/pingdotgg/t3code",
-      ],
-      ["https://git.cafe/pingdotgg/t3code/issues/3", "https://git.cafe/pingdotgg/t3code"],
-      [
-        "https://source.tanstack.com/@TanStack/router/pull/3",
-        "https://source.tanstack.com/@TanStack/router",
-      ],
-      [
-        "https://source.tanstack.com/%40TanStack/router/tree/main",
-        "https://source.tanstack.com/@TanStack/router",
-      ],
-      [
-        "https://source.tanstack.com/TanStack/router/tree/main",
-        "https://source.tanstack.com/TanStack/router",
-      ],
-      [
-        "https://source.tanstack.com/TanStack/router/settings",
-        "https://source.tanstack.com/TanStack/router/settings",
-      ],
-      ["https://codeberg.org/owner/repo/releases", "https://codeberg.org/owner/repo"],
-      [
-        "https://codeberg.org/owner/repo/issues/?state=closed#top",
-        "https://codeberg.org/owner/repo",
-      ],
-      ["https://codeberg.org/owner/repo/src/branch/main/a.md", "https://codeberg.org/owner/repo"],
-      ["https://codeberg.org/owner/wiki/issues/3", "https://codeberg.org/owner/wiki"],
-      ["https://codeberg.org/owner/releases", "https://codeberg.org/owner/releases"],
-      ["https://codeberg.org/user/settings/actions", "https://codeberg.org/user/settings/actions"],
-      // Below a mount path this is a repository named `wiki`.
-      [
-        "https://forgejo.example.test/git/owner/wiki",
-        "https://forgejo.example.test/git/owner/wiki",
-      ],
-    ] as const) {
-      expect.soft(normalizePastedCloneUrl(pageUrl)).toBe(repositoryUrl);
     }
   });
 

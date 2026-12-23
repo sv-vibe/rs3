@@ -1,21 +1,15 @@
 import { errorDisplayMessage } from "./errors/translatable.ts";
 import {
-  SecretReference,
   secretRequestPageUrl,
   type OrchestrationV2TurnItem,
-  type SecretProviderId,
   type SecretRequestAnswerInput,
-  type ServerSettings,
 } from "@t3tools/contracts";
-import { builtInSecretProviderDefinitions } from "@t3tools/secret-provider-definitions/registry";
 import {
   formatComposerContextHref,
   markdownLinkExclusionRanges,
   toComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-import { mSource, msg, type Msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type SecretRequestItem = Extract<
@@ -219,79 +213,6 @@ export function secretRequestDisplay(
   }
 }
 
-/** A configured secret provider a pending card can read its answer from. */
-export interface SecretRequestSource {
-  readonly id: SecretProviderId;
-  readonly label: string;
-  readonly isReference: (reference: string) => boolean;
-  readonly referencePlaceholder: string;
-  readonly invalidReferenceMessage: string;
-}
-
-// Secret provider packages author this text in English; the same English, translatable here.
-const INVALID_REFERENCE_MESSAGES: ReadonlyMap<string, string | Msg> = new Map([
-  [
-    "Use a 1Password reference like op://vault/item/field.",
-    msg`Use a 1Password reference like ${{ example: "op://vault/item/field" }}.`,
-  ],
-]);
-
-/** A secret provider's `invalidReferenceMessage` in the UI language when it is a known one. */
-export function invalidSecretReferenceText(message: string, resolve: M = mSource): string {
-  const translated = INVALID_REFERENCE_MESSAGES.get(message);
-  return translated === undefined ? message : resolve(translated);
-}
-const decodeConfigByKind = new Map(
-  builtInSecretProviderDefinitions.definitions.map((definition) => [
-    definition.kind,
-    Schema.decodeUnknownOption(definition.configSchema),
-  ]),
-);
-
-/** Providers this build cannot read are left out. */
-export function configuredSecretSources(
-  providers: ServerSettings["secretProviders"],
-  resolve: M = mSource,
-): ReadonlyArray<SecretRequestSource> {
-  return (Object.keys(providers) as Array<SecretProviderId>).flatMap((id) => {
-    const provider = providers[id];
-    const definition =
-      provider === undefined ? undefined : builtInSecretProviderDefinitions.find(provider.kind);
-    if (
-      provider === undefined ||
-      definition === undefined ||
-      decodeConfigByKind.get(definition.kind)?.(provider.config)._tag !== "Some"
-    ) {
-      return [];
-    }
-    return [
-      {
-        id,
-        label: provider.label,
-        isReference: definition.isReference,
-        referencePlaceholder: definition.referencePlaceholder,
-        invalidReferenceMessage: invalidSecretReferenceText(
-          definition.invalidReferenceMessage,
-          resolve,
-        ),
-      },
-    ];
-  });
-}
-
-const decodeSecretReference = Schema.decodeUnknownOption(SecretReference);
-
-/** The reference `text` names, or undefined when it is not `source`'s syntax. */
-export function secretRequestReference(
-  source: SecretRequestSource,
-  text: string,
-): SecretReference | undefined {
-  const decoded = decodeSecretReference({ provider: source.id, reference: text.trim() });
-  return Option.isSome(decoded) && source.isReference(decoded.value.reference)
-    ? decoded.value
-    : undefined;
-}
-
 /** A card value by input key. Own keys only: a field may be named `constructor`. */
 export const secretRequestValue = (values: Readonly<Record<string, string>>, key: string) =>
   Object.hasOwn(values, key) ? (values[key] ?? "") : "";
@@ -299,24 +220,15 @@ export const secretRequestValue = (values: Readonly<Record<string, string>>, key
 export type SecretRequestReply =
   /** Keyed by `SecretRequestInput.key`. */
   | { readonly type: "save"; readonly values: Readonly<Record<string, string>> }
-  /** Single-value cards only: the server reads it through `source`. */
-  | { readonly type: "reference"; readonly source: SecretRequestSource; readonly reference: string }
   | { readonly type: "decline" };
 
-/** Null until every required input (and at least one) has a value, or while a reference is not `source`'s syntax. */
+/** Null until every required input (and at least one) has a value. */
 export function secretRequestAnswerInput(
   item: Pick<SecretRequestItem, "id" | "threadId" | "label" | "placeholder" | "fields">,
   answer: SecretRequestReply,
 ): SecretRequestAnswerInput | null {
   const base = { threadId: item.threadId, turnItemId: item.id };
   if (answer.type === "decline") return { ...base, answer: { type: "decline" } };
-  if (answer.type === "reference") {
-    const reference =
-      item.fields === undefined
-        ? secretRequestReference(answer.source, answer.reference)
-        : undefined;
-    return reference === undefined ? null : { ...base, answer: { type: "reference", reference } };
-  }
   const entries: Array<readonly [string, string]> = [];
   for (const input of secretRequestInputs(item)) {
     const value = secretRequestValue(answer.values, input.key).trim();
@@ -509,10 +421,6 @@ export function uniquePastedSecretName(name: string, taken: ReadonlySet<string>)
   return candidate;
 }
 
-/** What `secrets.storePasted` saves: a typed key, or one read through a secret provider. */
-export type PastedSecretSource =
-  | { readonly value: string }
-  | { readonly reference: SecretReference };
 
 /** What the message carries in place of a stored key; the file path is all the agent needs. */
 export const pastedSecretReference = (name: string, file: string) =>

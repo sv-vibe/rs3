@@ -26,11 +26,11 @@ import * as TestClock from "effect/testing/TestClock";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as OrchestratorMcpService from "../mcp/OrchestratorMcpService.ts";
 import type { McpInvocationScope } from "../mcp/McpInvocationContext.ts";
-import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
+import { descriptorOf } from "../environment/ServerEnvironment.testkit.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { ClaudeProviderCapabilities } from "./Adapters/ClaudeAdapter.ts";
+import { TestProviderCapabilities as ClaudeProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -178,7 +178,7 @@ const failedThread = (failedAgoMs: number, resetAgoMs: number) => {
   const failedAt = DateTime.makeUnsafe(nowMs - failedAgoMs);
   const candidate: ProjectionStore.ProjectionLimitRecoveryCandidate = {
     id: ThreadId.make("thread:limited"),
-    providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+    providerInstanceId: ProviderInstanceId.make("opencode"),
     status: "failed",
     lastErrorClass: "usage_limit",
     usageLimitResetAt: DateTime.formatIso(DateTime.makeUnsafe(nowMs - resetAgoMs)),
@@ -215,8 +215,8 @@ describe("limitRecoveryCommand arming", () => {
     "a delegated child whose task is cancelled $cancel resumes at the reset: $resumed",
     ({ cancel, cancelStatus, resumed }) =>
       Effect.gen(function* () {
-        const driver = ProviderDriverKind.make("claudeAgent");
-        const instanceId = ProviderInstanceId.make("claudeAgent");
+        const driver = ProviderDriverKind.make("opencode");
+        const instanceId = ProviderInstanceId.make("opencode");
         const modelSelection = { instanceId, model: "claude-test" };
         const cwd = yield* checkpointWorkspace("task-cancel-usage-limit");
         let limitInFlight: Effect.Effect<void> = Effect.void;

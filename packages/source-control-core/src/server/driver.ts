@@ -1,18 +1,12 @@
 import type {
-  SourceControlAppAccess,
   SourceControlProviderKind,
-  SourceControlSignInError,
-  SourceControlSignInPrompt,
-  SourceControlSignInResult,
 } from "@t3tools/contracts";
 import type * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import type { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import * as Layer from "effect/Layer";
-import type * as Redacted from "effect/Redacted";
 import type * as Scope from "effect/Scope";
-import type * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 
 import type { SourceControlDefinition } from "../shared/definition.ts";
 
@@ -32,24 +26,6 @@ export interface SourceControlMediaRequest {
   readonly repository?: string;
 }
 
-/** The server side of a definition's `credentials.appSignIn`. */
-export interface SourceControlSignIn {
-  /** Replaces any sign-in already pending for `host`; the driver finishes it on its own. */
-  readonly start: (
-    host: string,
-  ) => Effect.Effect<SourceControlSignInPrompt, SourceControlSignInError>;
-  /** The outcome of the latest sign-in `start` began for `host`, waiting for it if pending. */
-  readonly wait: (
-    host: string,
-  ) => Effect.Effect<SourceControlSignInResult, SourceControlSignInError>;
-  /** Ends the sign-in pending for `host`; its `wait` fails as cancelled. */
-  readonly cancel: (host: string) => Effect.Effect<void>;
-  /** Whether the sign-in reaches `owner/name`, so clients can suggest installing the app there. */
-  readonly access: (
-    host: string,
-    repository: string,
-  ) => Effect.Effect<SourceControlAppAccess["status"]>;
-}
 
 export interface SourceControlDriverInstance {
   readonly sourceControl: SourceControlProvider.SourceControlProvider["Service"];
@@ -70,18 +46,6 @@ export interface SourceControlDriverInstance {
     HttpClientError.HttpClientError,
     Scope.Scope
   >;
-  readonly signIn?: SourceControlSignIn;
-  /** Whether the server's account on `host` starred `repository` (`owner/name`). */
-  readonly isRepositoryStarred?: (host: string, repository: string) => Effect.Effect<boolean>;
-  /** Stars `repository` as the server's account on `host`; false when the forge refused. */
-  readonly starRepository?: (host: string, repository: string) => Effect.Effect<boolean>;
-  /**
-   * Variables an agent working in the checkout at `cwd` gets, so the host's CLI acts as the
-   * account Settings chose for the repository there. Empty when nothing was chosen.
-   */
-  readonly agentEnvironment?: (
-    cwd: string,
-  ) => Effect.Effect<Readonly<Record<string, Redacted.Redacted<string>>>>;
 }
 
 /** What the server gives every driver. A driver builds anything else it needs itself. */
@@ -90,15 +54,14 @@ export type SourceControlDriverServices =
   | SourceControlRateLimit.SourceControlRateLimit
   | HttpClient.HttpClient
   | FileSystem.FileSystem
-  | Digest.Digest
-  | FeatureFlags.FeatureFlags;
+  | Digest.Digest;
 
 export interface SourceControlDriver {
   readonly kind: SourceControlProviderKind;
   readonly definition: SourceControlDefinition;
   /**
    * Run once per server, in a scope that lasts as long as the server. State a host shares across
-   * everything that talks to it, such as GitHub's quota reserve and rate-limit pause, lives in
+   * everything that talks to it, such as a rate-limit pause, lives in
    * what this builds, so building it twice would split that state.
    */
   readonly make: Effect.Effect<

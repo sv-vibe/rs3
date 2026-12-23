@@ -82,12 +82,11 @@ function readRepository(value: string): PromptLinkRepository | null {
     return null;
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  if (url.hostname.toLowerCase() === "www.github.com") url.hostname = "github.com";
   // A link may only clone from a host T3 Code knows.
   const kind = sourceControlClients.recognizeRemote(url.href)?.kind ?? "unknown";
   if (kind === "unknown") return null;
   const written = url.pathname.replace(/\/+$/u, "").replace(/^\/+/u, "");
-  // Most hosts drop a trailing `.git`; one whose repository keys keep it (Azure) names it literally.
+  // Most hosts drop a trailing `.git`; one whose repository keys keep it names it literally.
   const keepsGitSuffix = /\.git$/iu.test(
     sourceControlClients.repositoryKeyFromRemote(`${url.origin}/${written}`),
   );
@@ -127,12 +126,6 @@ export function parseNewThreadLink(
   return parseNewThreadLinkWith(search, promptLinkSourceControl, resolve, options);
 }
 
-// GitCafe syncs a repository two-way with GitHub under the same path, so a checkout cloned from
-// git.cafe counts as the linked GitHub repository.
-const PROMPT_LINK_REPOSITORY_MIRRORS: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "github.com": ["git.cafe", "staging.git.cafe"],
-};
-
 const repositoryKey = (key: string) =>
   sourceControlClients.canonicalRepositoryKey(key.toLowerCase());
 
@@ -146,13 +139,12 @@ export function findPromptLinkProjects<
     readonly archivedAt?: string | null | undefined;
   },
 >(projects: ReadonlyArray<P>, repository: PromptLinkRepository): P[] {
-  const hosts = [repository.host, ...(PROMPT_LINK_REPOSITORY_MIRRORS[repository.host] ?? [])];
-  const keys = new Set(hosts.map((host) => repositoryKey(`${host}/${repository.path}`)));
+  const key = repositoryKey(`${repository.host}/${repository.path}`);
   return projects.filter(
     (project) =>
       project.archivedAt == null &&
       project.repositoryIdentity != null &&
-      keys.has(repositoryKey(repositoryGroupingKeyOf(project.repositoryIdentity))),
+      key === repositoryKey(repositoryGroupingKeyOf(project.repositoryIdentity)),
   );
 }
 
@@ -204,8 +196,6 @@ export function pickPromptLinkPullRequestThread(
   return null;
 }
 
-const PROVIDER_ALIASES: Record<string, string> = { claude: "claudeagent" };
-
 /**
  * Ready instances are searched before warning ones for the requested model. `exact` is
  * false when none offers it, so the first instance's default model stands in. Null when no
@@ -221,7 +211,7 @@ export function resolvePromptLinkModelSelection(
   >,
   request: { readonly provider: string; readonly model: string | null },
 ): { readonly selection: ModelSelection; readonly exact: boolean } | null {
-  const driver = PROVIDER_ALIASES[request.provider] ?? request.provider;
+  const driver = request.provider;
   const usable = providers.filter(
     (provider) =>
       provider.driver.toLowerCase() === driver &&

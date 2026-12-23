@@ -23,9 +23,6 @@ vi.mock("@effect/atom-react", () => ({
   useAtomValue: () => ({ operation: null, error: null, isRunning: false }),
 }));
 vi.mock("../rpc/atomRegistry", () => ({ appAtomRegistry: {} }));
-vi.mock("../components/sourceControlAppAccessToast", () => ({
-  suggestAppAccessForRemote: () => Promise.resolve(),
-}));
 vi.mock("./session", () => ({
   useEnvironmentScope: (environmentId: string, scope: string) =>
     state.scopes.get(environmentId)?.has(scope) === true,
@@ -106,7 +103,7 @@ const cases = [
         isAllowed: action.isAllowed,
         run: () =>
           action.run({
-            provider: SourceControlProviderKind.make("github"),
+            provider: SourceControlProviderKind.make("gitlab"),
             repository: "owner/repo",
             visibility: "private",
             remoteName: "origin",

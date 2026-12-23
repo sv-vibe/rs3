@@ -50,65 +50,6 @@ const EFFORT_CHOICES = [
 export const DESCRIPTOR_PRESETS_BY_KIND: Partial<
   Record<ProviderDriverKind, ReadonlyArray<DescriptorPreset<string | Msg>>>
 > = {
-  [ProviderDriverKind.make("codex")]: [
-    {
-      id: "reasoningEffort",
-      label: msg({ context: "model option name" })`Reasoning`,
-      type: "select",
-      choices: EFFORT_CHOICES,
-    },
-    {
-      id: "serviceTier",
-      label: msg({ context: "model option name" })`Speed`,
-      type: "select",
-      choices: [
-        { id: "default", label: msg({ context: "speed tier" })`Standard`, isDefault: true },
-        { id: "fast", label: msg({ context: "speed tier" })`Fast` },
-      ],
-    },
-  ],
-  [ProviderDriverKind.make("claudeAgent")]: [
-    {
-      id: "effort",
-      label: msg({ context: "model option name" })`Reasoning`,
-      type: "select",
-      choices: [
-        { id: "low", label: msg({ context: "reasoning level" })`Low` },
-        { id: "medium", label: msg({ context: "reasoning level" })`Medium` },
-        { id: "high", label: msg({ context: "reasoning level" })`High`, isDefault: true },
-        { id: "xhigh", label: msg({ context: "reasoning level" })`Extra High` },
-        { id: "max", label: msg({ context: "reasoning level" })`Max` },
-      ],
-    },
-    { id: "fastMode", label: msg({ context: "model option name" })`Fast Mode`, type: "boolean" },
-    { id: "thinking", label: msg({ context: "model option name" })`Thinking`, type: "boolean" },
-  ],
-  [ProviderDriverKind.make("cursor")]: [
-    {
-      id: "reasoning",
-      label: msg({ context: "model option name" })`Reasoning`,
-      type: "select",
-      choices: EFFORT_CHOICES,
-    },
-    { id: "fastMode", label: msg({ context: "model option name" })`Fast Mode`, type: "boolean" },
-    { id: "thinking", label: msg({ context: "model option name" })`Thinking`, type: "boolean" },
-  ],
-  [ProviderDriverKind.make("pi")]: [
-    {
-      id: "thinking",
-      label: msg({ context: "model option name" })`Thinking`,
-      type: "select",
-      choices: [
-        { id: "off", label: msg({ context: "reasoning level" })`Off` },
-        { id: "minimal", label: msg({ context: "reasoning level" })`Minimal` },
-        { id: "low", label: msg({ context: "reasoning level" })`Low` },
-        { id: "medium", label: msg({ context: "reasoning level" })`Medium`, isDefault: true },
-        { id: "high", label: msg({ context: "reasoning level" })`High` },
-        { id: "xhigh", label: msg({ context: "reasoning level" })`Extra High` },
-        { id: "max", label: msg({ context: "reasoning level" })`Max` },
-      ],
-    },
-  ],
   [ProviderDriverKind.make("opencode")]: [
     {
       id: "variant",
@@ -215,14 +156,11 @@ export function draftFromDefinition(entry: CustomModelDefinition): CustomModelDr
   };
 }
 
-/** Claude context choices require runtime suffix mappings that custom entries do not carry. */
 export function descriptorsFromCapabilities(
   capabilities: ModelCapabilities | null | undefined,
-  driverKind: ProviderDriverKind | null,
+  _driverKind: ProviderDriverKind | null,
 ): EditorDescriptor[] {
-  return (capabilities?.optionDescriptors ?? [])
-    .filter((descriptor) => driverKind !== "claudeAgent" || descriptor.id !== "contextWindow")
-    .map(descriptorToEditor);
+  return (capabilities?.optionDescriptors ?? []).map(descriptorToEditor);
 }
 
 export function validateDraft(

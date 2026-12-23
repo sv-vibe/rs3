@@ -2,7 +2,6 @@ import {
   GitCommandFailureReason,
   GitManagerFailureReason,
   McpCapabilityUnavailableError,
-  OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
   PositiveInt,
   PullRequestCheck,
@@ -31,7 +30,6 @@ import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
-import * as ToolFailures from "../../ToolFailures.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as GitManager from "../../../git/GitManager.ts";
@@ -64,7 +62,6 @@ const guideDependencies = [
 const watchDependencies = [...dependencies, PullRequestWatchService.PullRequestWatchService];
 
 export const PullRequestTargetInput = Schema.Struct({
-  environmentId: OrchestratorMcpEnvironmentTarget,
   threadId: Schema.optional(
     ThreadId.annotate({
       description: "Thread. Default: this thread.",
@@ -149,17 +146,6 @@ export class PullRequestGuideFailedError extends Schema.TaggedError<PullRequestG
   }
 }
 
-/** The codes analytics reports for a host's refusal, by the reason the forge layer gave. */
-const FORGE_FAILURE_CODES = {
-  "missing-tool": "PullRequestForgeToolMissing",
-  unauthenticated: "PullRequestForgeUnauthenticated",
-  forbidden: "PullRequestForgeForbidden",
-  "rate-limited": "PullRequestForgeRateLimited",
-  "not-found": "PullRequestForgeNotFound",
-  unreachable: "PullRequestForgeUnreachable",
-  invalid: "PullRequestForgeInvalid",
-} as const satisfies Record<SourceControlFailureReason, string>;
-
 /** Why a call failed on this machine, not at the host: from this toolkit, GitManager, or Git. */
 export const PullRequestLocalFailure = Schema.Union([
   Schema.Literals([
@@ -177,45 +163,6 @@ export const PullRequestLocalFailure = Schema.Union([
 ]);
 export type PullRequestLocalFailure = typeof PullRequestLocalFailure.Type;
 
-/** The codes analytics reports for a call that failed on this machine rather than at the host. */
-const LOCAL_FAILURE_CODES = {
-  "project-unreadable": "PullRequestProjectUnreadable",
-  "several-repositories": "PullRequestSeveralRepositories",
-  "unknown-host": "PullRequestUnknownHost",
-  "push-hooks-declined": "PullRequestPushHooksDeclined",
-  "push-hooks-unconfirmed": "PullRequestPushHooksUnconfirmed",
-  "push-hooks-changing": "PullRequestPushHooksChanging",
-  "push-hooks-unapproved": "PullRequestPushHooksUnapproved",
-  "git-failed": "PullRequestGitFailed",
-  "branch-missing": "PullRequestBranchMissing",
-  "branch-not-checked-out": "PullRequestBranchNotCheckedOut",
-  "worktree-stale": "PullRequestWorktreeStale",
-  "head-moved": "PullRequestHeadMoved",
-  "detached-head": "PullRequestDetachedHead",
-  "head-is-base": "PullRequestHeadIsBase",
-  "not-pushed": "PullRequestNotPushed",
-  "unpushed-commits": "PullRequestUnpushedCommits",
-  "push-failed": "PullRequestPushFailed",
-  "upstream-not-recorded": "PullRequestUpstreamNotRecorded",
-  "push-hooks-unreadable": "PullRequestPushHooksUnreadable",
-  "private-unsupported": "PullRequestPrivateUnsupported",
-  "body-not-written": "PullRequestBodyNotWritten",
-  authentication_failed: "PullRequestGitAuthenticationFailed",
-  branch_already_exists: "PullRequestGitBranchAlreadyExists",
-  branch_checked_out_in_worktree: "PullRequestGitBranchCheckedOutInWorktree",
-  config_locked: "PullRequestGitConfigLocked",
-  host_key_unverified: "PullRequestGitHostKeyUnverified",
-  not_a_repository: "PullRequestGitNotARepository",
-  path_already_exists: "PullRequestGitPathAlreadyExists",
-  push_hook_failed: "PullRequestGitPushHookFailed",
-  push_rejected_by_remote: "PullRequestGitPushRejectedByRemote",
-  push_rejected_non_fast_forward: "PullRequestGitPushRejectedNonFastForward",
-  ref_name_conflict: "PullRequestGitRefNameConflict",
-  ref_not_found: "PullRequestGitRefNotFound",
-  remote_unreachable: "PullRequestGitRemoteUnreachable",
-  tag_would_be_clobbered: "PullRequestGitTagWouldBeClobbered",
-} as const satisfies Record<PullRequestLocalFailure, string>;
-
 export class PullRequestForgeError extends Schema.TaggedError<PullRequestForgeError>()(
   "PullRequestForgeError",
   {
@@ -227,11 +174,6 @@ export class PullRequestForgeError extends Schema.TaggedError<PullRequestForgeEr
 ) {
   override get message(): string {
     return this.detail ?? "Could not read this thread's project.";
-  }
-
-  get [ToolFailures.FailureCode](): string {
-    if (this.reason !== undefined) return FORGE_FAILURE_CODES[this.reason];
-    return this.local === undefined ? this._tag : LOCAL_FAILURE_CODES[this.local];
   }
 }
 
@@ -423,7 +365,6 @@ const LinkPullRequestsTool = Tool.make("link_pull_requests", {
   description:
     "Link several PRs to a thread. Use it instead of one `link_pull_request` per PR. URLs that are not PRs come back in `invalidUrls`.",
   parameters: Schema.Struct({
-    environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId.annotate({ description: "Thread. Default: this thread." })),
     urls: Schema.Array(TrimmedNonEmptyString).check(Schema.isMinLength(1)),
   }),
@@ -455,7 +396,6 @@ const UnlinkPullRequestsTool = Tool.make("unlink_pull_requests", {
   description:
     "Unlink a thread's PRs whose last known state is in `states`. Use it instead of one `unlink_pull_request` per PR. PRs with no known state stay linked.",
   parameters: Schema.Struct({
-    environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId.annotate({ description: "Thread. Default: this thread." })),
     states: Schema.Array(PullRequestState).check(Schema.isMinLength(1)),
   }),
@@ -473,7 +413,6 @@ const ListThreadPullRequestsTool = Tool.make("list_thread_pull_requests", {
   description:
     "List a thread's PRs, with last known state and stack order (bottom to top). Not an end-of-work check.",
   parameters: Schema.Struct({
-    environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId.annotate({ description: "Thread. Default: this thread." })),
     states: Schema.optional(Schema.Array(PullRequestState)),
     cursor: Schema.optional(Schema.String),
@@ -562,7 +501,6 @@ const WritePullRequestGuidesTool = Tool.make("write_pull_request_guides", {
   description:
     "Start PR Guide tours for up to 20 PRs. Joins runs for the same head. Runs take minutes in temp checkouts. Use `read_pull_request_guide`. Fails if guides are off.",
   parameters: Schema.Struct({
-    environmentId: OrchestratorMcpEnvironmentTarget,
     pullRequests: Schema.Array(GuideTarget).check(Schema.isMinLength(1), Schema.isMaxLength(20)),
   }),
   success: WritePullRequestGuidesResult,
@@ -578,7 +516,6 @@ const WritePullRequestGuidesTool = Tool.make("write_pull_request_guides", {
 const ReadPullRequestGuideTool = Tool.make("read_pull_request_guide", {
   description: "Read the stored PR guide (null if absent) and run state. Never starts a run.",
   parameters: Schema.Struct({
-    environmentId: OrchestratorMcpEnvironmentTarget,
     ...GuideTarget.fields,
   }),
   success: ReadPullRequestGuideResult,
@@ -592,7 +529,6 @@ const ReadPullRequestGuideTool = Tool.make("read_pull_request_guide", {
   .annotate(Tool.OpenWorld, true);
 
 export const ThreadPullRequestInput = Schema.Struct({
-  environmentId: OrchestratorMcpEnvironmentTarget,
   number: Schema.optional(PositiveInt.annotate({ description: "Default: branch PR." })),
   repository: Schema.optional(TrimmedNonEmptyString),
 });
@@ -778,7 +714,7 @@ const ReadPullRequestTool = Tool.make("pull_request_read", {
     ...ThreadPullRequestInput.fields,
     include: Schema.optional(
       Schema.Array(PullRequestReadSection).annotate({
-        description: "threads: unresolved. artifacts: GitHub metadata.",
+        description: "threads: unresolved. artifacts: metadata when available.",
       }),
     ),
     includeResolved: Schema.optional(Schema.Boolean),
@@ -803,7 +739,6 @@ const ReadPullRequestTool = Tool.make("pull_request_read", {
 const ListPullRequestsTool = Tool.make("pull_request_list", {
   description: "List PRs in this thread's repository, recently updated first.",
   parameters: Schema.Struct({
-    environmentId: OrchestratorMcpEnvironmentTarget,
     state: Schema.optional(PullRequestListState.annotate({ description: "Default: open." })),
     involvement: Schema.optional(PullRequestInvolvement),
     query: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(200))),
@@ -830,7 +765,6 @@ const CreatePullRequestTool = Tool.make("pull_request_create", {
   description:
     "Push this thread's branch, or `head` when you work in another worktree, then open its PR and link it, or return its open PR.",
   parameters: Schema.Struct({
-    environmentId: OrchestratorMcpEnvironmentTarget,
     head: Schema.optional(TrimmedNonEmptyString),
     title: TrimmedNonEmptyString,
     body: Schema.String,

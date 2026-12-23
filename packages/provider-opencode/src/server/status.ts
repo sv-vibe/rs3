@@ -8,6 +8,7 @@ import {
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
   settingsSecretLiteral,
+  DEFAULT_MODEL,
 } from "@t3tools/contracts";
 import type { OpenCodeSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
@@ -375,7 +376,7 @@ function markOpenCodeLegacy(
 }
 
 function flattenOpenCodeModels(
-  input: Pick<OpenCodeRuntime.OpenCodeInventory, "providerList" | "agents">,
+  input: Pick<OpenCodeRuntime.OpenCodeInventory, "providerList" | "agents" | "defaultModel">,
 ): ReadonlyArray<ServerProviderModel> {
   const connected = new Set(input.providerList.connected);
   const entries: Array<{ model: ServerProviderModel; release: OpenCodeRelease }> = [];
@@ -399,6 +400,9 @@ function flattenOpenCodeModels(
           name,
           ...(subProvider ? { subProvider } : {}),
           isCustom: false,
+          ...(`${provider.id}/${model.id}` === input.defaultModel
+            ? { isDefault: true, aliases: [DEFAULT_MODEL] }
+            : {}),
           capabilities: openCodeCapabilitiesForModel({
             providerID: provider.id,
             model,
@@ -423,7 +427,7 @@ function flattenOpenCodeModels(
 /** Undefined when OpenCode lists no models, so callers can keep the catalog they have. */
 export function openCodeProviderModels(
   settings: Pick<OpenCodeSettings, "customModels">,
-  catalog: Pick<OpenCodeRuntime.OpenCodeInventory, "providerList" | "agents">,
+  catalog: Pick<OpenCodeRuntime.OpenCodeInventory, "providerList" | "agents" | "defaultModel">,
 ): ReadonlyArray<ServerProviderModel> | undefined {
   const models = flattenOpenCodeModels(catalog);
   return models.length === 0
@@ -940,7 +944,7 @@ export function openCode2ProviderModels(
             name: model.name,
             ...(subProvider ? { subProvider } : {}),
             isCustom: false,
-            ...(model === defaultModel ? { isDefault: true } : {}),
+            ...(model === defaultModel ? { isDefault: true, aliases: [DEFAULT_MODEL] } : {}),
             capabilities: openCode2ModelCapabilities(model),
           },
           release: model,

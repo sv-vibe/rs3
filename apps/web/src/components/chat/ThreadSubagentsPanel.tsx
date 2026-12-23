@@ -69,7 +69,7 @@ import {
   useEnvironmentConnected,
   useEnvironmentProvidersIgnoringCheckedAt,
 } from "~/state/environments";
-import { useLinkedThreadOpener } from "~/state/linkedThreadView";
+import { useRelatedThreadOpener } from "~/state/relatedThread";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
@@ -381,7 +381,7 @@ function RemoteSubagentRow(props: {
       nonEmptyTitle(subagent.title) ??
       gt`Subagent`,
   );
-  const opener = useLinkedThreadOpener(ctx.threadRef, remoteChild, title);
+  const opener = useRelatedThreadOpener(ctx.threadRef, remoteChild);
   const provider = ctx.providersByEnvironment
     .get(remoteChild.environmentId)
     ?.find((entry) => entry.instanceId === subagent.providerInstanceId);
@@ -430,14 +430,12 @@ function RemoteSubagentRow(props: {
           ) : null
         }
         updatedAt={!row.active && row.updatedAt ? DateTime.formatIso(row.updatedAt) : null}
-        triggerProps={opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : null}
+        triggerProps={opener ? trigger(opener.open, { panel: false }) : null}
         tooltip={
           <TooltipPopup side="left">
             <span className="block font-medium">{title}</span>
             <span className="block text-muted-foreground">
-              {opener?.mode === "linked"
-                ? gt`Read the thread on ${{ label: remoteChild.label }}`
-                : gt`Open on ${{ label: remoteChild.label }}`}
+              {gt`Open on ${{ label: remoteChild.label }}`}
             </span>
           </TooltipPopup>
         }

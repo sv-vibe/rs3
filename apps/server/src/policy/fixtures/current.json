@@ -4,7 +4,6 @@
   "supportUrl": "https://it.example/t3",
   "settings": {
     "addProjectBaseDirectory": { "value": "", "locked": true },
-    "agentFeedback": { "value": { "mode": "off" }, "locked": true },
     "autoResumeLimitedThreads": { "value": false, "locked": true },
     "autoUpdateProviders": { "value": false, "locked": true },
     "automaticGitFetchInterval": { "value": 30000, "locked": true },
@@ -17,7 +16,6 @@
     "branchNameInstructions": { "value": "", "locked": true },
     "branchNamePrefix": { "value": "corp", "locked": false },
     "branchNamingMode": { "value": "static", "locked": true },
-    "codexMcpToolApprovals": { "value": [], "locked": true },
     "continueThreadsAfterServerUpdate": { "value": true, "locked": true },
     "defaultAppearance": { "value": "", "locked": true },
     "defaultAppearanceSetAt": { "value": "", "locked": true },
@@ -44,7 +42,6 @@
     "favorites": { "value": null, "locked": true },
     "ghqCloneLayout": { "value": false, "locked": true },
     "githubStarPromptDismissed": { "value": false, "locked": true },
-    "guestSharingEnabled": { "value": false, "locked": true },
     "hiddenThreadTags": { "value": [], "locked": true },
     "hideTaggedThreads": { "value": false, "locked": true },
     "idleCompaction": { "value": "off", "locked": true },
@@ -62,12 +59,10 @@
     "providerModelPreferences": { "value": null, "locked": true },
     "pullRequestMergeMethod": { "value": "squash", "locked": true },
     "removeAgentCreditsOnMerge": { "value": false, "locked": true },
-    "requireConnectDeviceApproval": { "value": true, "locked": true },
     "responseStreamingMode": { "value": "paragraph", "locked": true },
     "reviewGuideInstructions": { "value": "", "locked": true },
     "reviewGuideModelSelection": { "value": null, "locked": true },
     "reviewGuidesEnabled": { "value": false, "locked": true },
-    "secretProviders": { "value": {}, "locked": true },
     "sidebarAutoSettleAfterDays": { "value": 7, "locked": true },
     "sidebarAutoSettleKeepPullRequests": { "value": false, "locked": true },
     "sidebarAutoSettleOnMerge": { "value": true, "locked": true },
@@ -106,7 +101,7 @@
     },
     "textGenerationModelSelection": {
       "value": {
-        "instanceId": "codex",
+        "instanceId": "opencode",
         "model": "gpt-6-luna",
         "options": [{ "id": "reasoningEffort", "value": "low" }]
       },
@@ -122,7 +117,6 @@
       "value": { "include": [{ "model": "gpt-6-luna" }] },
       "locked": true
     },
-    "usagePriceOverrides": { "value": {}, "locked": true },
     "workflowSkippedRunsKept": { "value": 500, "locked": true },
     "workflowsEnabled": { "value": false, "locked": true },
     "worktreeCleanup": { "value": { "mode": "off" }, "locked": true },
@@ -132,34 +126,17 @@
   "limits": {
     "maxRuntimeMode": "auto-accept-edits",
     "clients": ["desktop", "local-browser"],
-    "connect": false,
     "webhookTasks": false,
     "telemetry": false,
     "previewTunnel": false,
     "worktreeLayoutCommands": false,
     "linkedEnvironments": false,
     "providers": {
-      "allowedDrivers": [
-        "codex",
-        "claudeAgent",
-        "cursor",
-        "fx",
-        "opencode",
-        "antigravity",
-        "kiro",
-        "pi",
-        "muse",
-        "acpRegistry"
-      ],
+      "allowedDrivers": ["opencode"],
       "instances": {
-        "claudeAgent": {
+        "opencode": {
           "locked": true,
-          "binaryPath": "/opt/claude/bin/claude",
-          "environment": [{ "name": "CLAUDE_CODE_USE_BEDROCK", "value": "1" }]
-        },
-        "codex": {
-          "locked": false,
-          "launchArgs": "--strict-config",
+          "binaryPath": "/opt/opencode",
           "environment": [{ "name": "HTTPS_PROXY", "value": "http://gateway" }]
         }
       }

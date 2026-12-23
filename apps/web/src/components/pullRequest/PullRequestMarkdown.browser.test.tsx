@@ -41,12 +41,6 @@ async function renderBody(
   );
 }
 
-it.each(["github"])("%s breaks a single newline", async (host) => {
-  await using screen = await renderBody(host);
-  await expect.element(screen.getByText(/first line/)).toBeInTheDocument();
-  expect(screen.container.querySelectorAll("p br")).toHaveLength(1);
-});
-
 it.each(["gitlab"])("%s joins a single newline", async (host) => {
   await using screen = await renderBody(host);
   await expect.element(screen.getByText(/first line/)).toBeInTheDocument();
@@ -78,9 +72,11 @@ it("keeps issue and PR paths out of the viewer's workspace", async () => {
 
 it("loads the body's host media in the pull request's repository, not the checkout's", async () => {
   setup();
-  const image = "https://github.com/user-attachments/assets/7195f963-51a9-4331-be74-3e06be760422";
-  const video = "https://github.com/user-attachments/assets/2f8c1a90-1b2c-4d5e-8f90-abcdef123456";
-  await using _screen = await renderBody("github", {
+  const image =
+    "https://gitlab.com/enterprise/private/uploads/7195f96351a94331be743e06be760422/shot.png";
+  const video =
+    "https://gitlab.com/enterprise/private/uploads/2f8c1a901b2c4d5e8f90abcdef123456/demo.mp4";
+  await using _screen = await renderBody("gitlab", {
     repository: "enterprise/private",
     text: `![shot](${image})\n\n${video}`,
   });
@@ -103,7 +99,7 @@ it("loads the body's host media in the pull request's repository, not the checko
 });
 
 it("decodes a media link label's character references as the host does", async () => {
-  await using screen = await renderBody("github", {
+  await using screen = await renderBody("gitlab", {
     text: "[Fix &amp; demo](https://example.com/shot.png)",
   });
   await expect.element(screen.getByRole("img", { name: "Fix & demo" })).toBeInTheDocument();

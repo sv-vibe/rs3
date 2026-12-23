@@ -126,8 +126,8 @@ describe("resolveThreadStatusPill", () => {
     lastVisitedAt: undefined,
     runtime: {
       status: "running" as const,
-      providerName: "Codex",
-      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerName: "OpenCode",
+      providerInstanceId: ProviderInstanceId.make("opencode"),
       activeRunId: "turn-1" as never,
       lastError: null,
       updatedAt: "2026-03-09T10:00:00.000Z",
@@ -257,7 +257,7 @@ function makeThread(overrides: ThreadFixtureOverrides = {}): Thread {
     projectId: ProjectId.make("project-1"),
     title: "Thread",
     modelSelection: {
-      instanceId: ProviderInstanceId.make("codex"),
+      instanceId: ProviderInstanceId.make("opencode"),
       model: "gpt-5.4",
       ...overrides?.modelSelection,
     },
@@ -503,8 +503,8 @@ describe("Working shelf (beta)", () => {
   const runtime = {
     status: "running" as const,
     activeRunId: null,
-    providerInstanceId: ProviderInstanceId.make("codex"),
-    providerName: "Codex",
+    providerInstanceId: ProviderInstanceId.make("opencode"),
+    providerName: "OpenCode",
     lastError: null,
     updatedAt: "2026-03-09T10:00:00.000Z",
   };

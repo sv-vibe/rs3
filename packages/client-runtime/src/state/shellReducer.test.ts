@@ -27,11 +27,11 @@ import {
 } from "./shellReducer.ts";
 
 const repositoryIdentity = {
-  canonicalKey: "github.com/example/repo",
+  canonicalKey: "gitlab.com/example/repo",
   locator: {
     source: "git-remote" as const,
     remoteName: "origin",
-    remoteUrl: "https://github.com/example/repo.git",
+    remoteUrl: "https://gitlab.com/example/repo.git",
   },
 };
 
@@ -128,10 +128,10 @@ describe("applyShellStreamEvent", () => {
 
 describe("reuseUnchangedThreadShells", () => {
   const link: ThreadPullRequestLink = {
-    host: "github.com",
+    host: "gitlab.com",
     repository: "pingdotgg/t3code",
     number: 3,
-    url: "https://github.com/pingdotgg/t3code/pull/3",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/3",
     source: "agent",
     linkedAt: "2026-06-20T00:00:00.000Z",
     snapshot: null,
@@ -241,7 +241,7 @@ describe("applyShellStreamEvents", () => {
     const tracked = {
       ...a,
       pendingBackgroundTasks: [],
-      providerInstanceHistory: [ProviderInstanceId.make("codex")],
+      providerInstanceHistory: [ProviderInstanceId.make("opencode")],
     };
     const seed = {
       ...v2ShellSnapshot,
@@ -310,7 +310,7 @@ describe("applyShellStreamEvents", () => {
     expect(batched.threads[0]?.itemCount).toBe(3);
     expect(batched.threads[0]?.visibleItemCount).toBe(3);
     expect(batched.threads[0]?.lastVisitedAt).toEqual(later);
-    expect(batched.threads[0]?.providerInstanceHistory).toEqual([ProviderInstanceId.make("codex")]);
+    expect(batched.threads[0]?.providerInstanceHistory).toEqual([ProviderInstanceId.make("opencode")]);
   });
 
   it("flags missing active thread.patched targets without advancing snapshotSequence past them", () => {
@@ -362,10 +362,10 @@ describe("decodeShellSnapshotDeferringPullRequests with compact wire", () => {
   const encodeHttp = Schema.encodeSync(Schema.toCodecJson(OrchestrationV2ShellHttpSnapshot));
   const decodeHttp = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2ShellHttpSnapshot));
   const link: ThreadPullRequestLink = {
-    host: "github.com",
+    host: "gitlab.com",
     repository: "pingdotgg/t3code",
     number: 99,
-    url: "https://github.com/pingdotgg/t3code/pull/99",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/99",
     source: "agent",
     linkedAt: "2026-06-20T00:00:00.000Z",
     snapshot: null,

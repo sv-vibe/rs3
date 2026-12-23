@@ -42,7 +42,7 @@ import { ProviderSessionManagerV2 } from "./ProviderSessionManager.ts";
 
 const now = DateTime.makeUnsafe(Date.parse("2026-12-10T12:00:00.000Z"));
 const threadId = ThreadId.make("thread-bg");
-const instanceId = ProviderInstanceId.make("claudeAgent");
+const instanceId = ProviderInstanceId.make("opencode");
 const providerThreadId = ProviderThreadId.make("provider-thread-bg");
 const modelSelection = { instanceId, model: "claude-haiku-4-5" };
 const nodeId = NodeId.make("node-bg");
@@ -69,13 +69,13 @@ const compaction: PreparedBackgroundCompaction = {
 
 const providerThread: OrchestrationV2ProviderThread = {
   id: providerThreadId,
-  driver: ProviderDriverKind.make("claudeAgent"),
+  driver: ProviderDriverKind.make("opencode"),
   providerInstanceId: instanceId,
   providerSessionId: source.providerSessionId,
   appThreadId: threadId,
   ownerNodeId: null,
   nativeThreadRef: {
-    driver: ProviderDriverKind.make("claudeAgent"),
+    driver: ProviderDriverKind.make("opencode"),
     nativeId: "native-source",
     strength: "strong",
   },
@@ -167,7 +167,7 @@ describe("invalidatesBackgroundCompaction", () => {
       completedAt: null,
       updatedAt: now,
       type: "compaction",
-      driver: ProviderDriverKind.make("claudeAgent"),
+      driver: ProviderDriverKind.make("opencode"),
     };
     const otherModel = { ...modelSelection, model: "claude-sonnet-4-6" };
     const moved = [
@@ -180,7 +180,7 @@ describe("invalidatesBackgroundCompaction", () => {
       event("run.created", run(3, { modelSelection: otherModel })),
       event(
         "run.created",
-        run(3, { providerThreadId: ProviderThreadId.make("provider-thread-codex") }),
+        run(3, { providerThreadId: ProviderThreadId.make("provider-thread-opencode") }),
       ),
       event("thread.model-selection-updated", { modelSelection: otherModel }),
       event("thread.provider-switched", {}),

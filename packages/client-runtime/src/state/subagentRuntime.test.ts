@@ -92,7 +92,7 @@ describe("projectedSubagentsToRuntime workflow expansion", () => {
     expect(settled?.speed).toBe("standard");
     expect(settled?.progress).toBe("Reply with exactly: A1");
     expect(settled?.usage).toEqual({ totalTokens: 71_141, toolUses: 3, durationMs: 1500 });
-    const instanceId = ProviderInstanceId.make("claudeAgent");
+    const instanceId = ProviderInstanceId.make("opencode");
     expect(workflowMemberModelSelection(settled!, instanceId)).toEqual({
       instanceId,
       model: "claude-opus-5[1m]",
@@ -105,7 +105,7 @@ describe("projectedSubagentsToRuntime workflow expansion", () => {
       undefined,
     );
     const provider = {
-      driver: ProviderDriverKind.make("claudeAgent"),
+      driver: ProviderDriverKind.make("opencode"),
       models: [
         { slug: "claude-opus-5", name: "Claude Opus 5", isCustom: false, capabilities: null },
       ],
@@ -248,7 +248,7 @@ describe("resolveWorkflowOpening", () => {
       childThreadId: "child",
       ...(workflow === undefined ? {} : { workflow }),
     }),
-    driver: ProviderDriverKind.make("claudeAgent"),
+    driver: ProviderDriverKind.make("opencode"),
     providerInstanceId: ProviderInstanceId.make("claude"),
   });
   const brief = (text: string, workflowScript?: boolean) => ({

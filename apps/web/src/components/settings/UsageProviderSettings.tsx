@@ -35,7 +35,7 @@ export function UsageProviderSettings({
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  const [adding, setAdding] = useState<"cliproxy" | "http" | null>(null);
+  const [adding, setAdding] = useState(false);
   const entries = Object.entries(sources);
 
   return (
@@ -45,11 +45,7 @@ export function UsageProviderSettings({
         headerAction={
           !readOnly ? (
             <div className="flex flex-wrap justify-end gap-2">
-              <Button size="xs" variant="outline" onClick={() => setAdding("cliproxy")}>
-                <PlusIcon className="size-3" aria-hidden />
-                <T>Add hub</T>
-              </Button>
-              <Button size="xs" variant="outline" onClick={() => setAdding("http")}>
+              <Button size="xs" variant="outline" onClick={() => setAdding(true)}>
                 <PlusIcon className="size-3" aria-hidden />
                 <T>Add HTTP source</T>
               </Button>
@@ -91,9 +87,8 @@ export function UsageProviderSettings({
       {adding && !readOnly ? (
         <AddUsageLimitSourceDialog
           open
-          kind={adding}
           onOpenChange={(open) => {
-            if (!open) setAdding(null);
+            if (!open) setAdding(false);
           }}
           environmentId={environmentId}
           environmentLabel={environmentLabel}

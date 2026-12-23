@@ -38,25 +38,6 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-// OpenCode provider IDs whose bare model IDs LiteLLM prices under its own prefix.
-const LITELLM_PREFIXES = new Map([["opencode-go", "opencode_go"]]);
-const OPENCODE_GATEWAYS = new Set(["opencode", "opencode-go"]);
-// Free gateway models whose IDs lack the usual `-free` suffix.
-const FREE_GATEWAY_MODELS = new Set(["opencode/big-pickle", "opencode-go/beam-contributor"]);
-// LiteLLM lists NVIDIA's vendor-namespaced IDs (z-ai/glm-5.3-flash) unpriced, so they take the
-// model maker's own rate; bare names are ambiguous across resellers.
-const NVIDIA_MAKER_PREFIXES = new Map([
-  ["minimaxai", "minimax"],
-  ["moonshotai", "moonshot"],
-  ["z-ai", "zai"],
-]);
-
-function nvidiaRateModel(model: string): string | undefined {
-  const slash = model.indexOf("/");
-  const maker = NVIDIA_MAKER_PREFIXES.get(model.slice(0, slash));
-  return slash === -1 || maker === undefined ? undefined : `${maker}${model.slice(slash)}`;
-}
-
 function parseOpenCodeMessage(
   source: string,
   fallback: {
@@ -77,7 +58,6 @@ function parseOpenCodeMessage(
   const cache = object(usage.cache);
   const modelReference = object(message.model);
   const model = text(modelReference.id) || text(modelReference.modelID) || text(message.modelID);
-  const providerId = text(modelReference.providerID) || text(message.providerID);
   const timestampMs = object(message.time).created ?? fallback.timestampMs;
   if (!model || typeof timestampMs !== "number" || !Number.isFinite(timestampMs)) return null;
   const reasoningTokens = tokens(usage.reasoning);
@@ -89,30 +69,13 @@ function parseOpenCodeMessage(
     reasoningTokens,
   };
   const id = fallback.id || text(message.id);
-  const cost = message.cost;
-  const paid = typeof cost === "number" && Number.isFinite(cost) && cost > 0;
-  if (totalTokens(totals) === 0 && !paid) return null;
-  const prefix = LITELLM_PREFIXES.get(providerId);
-  const rateModel =
-    prefix !== undefined && !model.includes("/")
-      ? `${prefix}/${model}`
-      : providerId === "nvidia"
-        ? nvidiaRateModel(model)
-        : undefined;
-  const free =
-    OPENCODE_GATEWAYS.has(providerId) &&
-    (model.endsWith("-free") || FREE_GATEWAY_MODELS.has(`${providerId}/${model}`));
+  if (totalTokens(totals) === 0) return null;
   return {
     provider: "opencode",
     timestampMs,
     model,
-    ...(rateModel ? { rateModel } : {}),
     sessionId: fallback.sessionId || text(message.sessionID),
     totals,
-    // OpenCode records zero for unknown rates and paid subscriptions alike, so only its own
-    // gateways' free models report zero; shared pricing estimates every other zero.
-    reportedCostUsd: paid || (free && cost === 0) ? cost : null,
-    speed: "standard",
     dedupeKey: id ? `opencode:${id}` : null,
   };
 }
@@ -147,7 +110,7 @@ interface CachedRootScan {
 }
 
 const OPENCODE_CACHE_FILE_NAME = "usage-opencode-cache-v1.json";
-const OPENCODE_CACHE_VERSION = 4 as const;
+const OPENCODE_CACHE_VERSION = 5 as const;
 const OPENCODE_DB_NAME_PATTERN = /^opencode(?:-[a-zA-Z0-9_-]+)?\.db$/;
 const PERSIST_DEBOUNCE_MS = 2_000;
 
@@ -178,14 +141,12 @@ const scanLock = Semaphore.makeUnsafe(1);
 type SerializedOpenCodeRecord = readonly [
   timestampMs: number,
   modelIndex: number,
-  rateModelIndex: number | null,
   sessionIndex: number,
   uncachedInputTokens: number,
   cachedInputTokens: number,
   cacheCreationTokens: number,
   outputTokens: number,
   reasoningTokens: number,
-  reportedCostUsd: number | null,
   dedupeKey: string | null,
 ];
 
@@ -217,14 +178,12 @@ function encodeOpenCodeCache(snapshots: ReadonlyMap<string, CachedDatabaseSnapsh
       r: snapshot.records.map((record) => [
         record.timestampMs,
         intern(record.model),
-        record.rateModel === undefined ? null : intern(record.rateModel),
         intern(record.sessionId),
         record.totals.uncachedInputTokens,
         record.totals.cachedInputTokens,
         record.totals.cacheCreationTokens,
         record.totals.outputTokens,
         record.totals.reasoningTokens,
-        record.reportedCostUsd,
         record.dedupeKey,
       ]),
     };
@@ -264,37 +223,32 @@ function decodeOpenCodeCache(document: unknown): Map<string, CachedDatabaseSnaps
     const records: UsageRecord[] = [];
     let valid = true;
     for (const row of entry.r) {
-      if (!Array.isArray(row) || row.length !== 11) {
+      if (!Array.isArray(row) || row.length !== 9) {
         valid = false;
         break;
       }
       const [
         timestampMs,
         modelIndex,
-        rateModelIndex,
         sessionIndex,
         uncachedInputTokens,
         cachedInputTokens,
         cacheCreationTokens,
         outputTokens,
         reasoningTokens,
-        reportedCostUsd,
         dedupeKey,
       ] = row as readonly unknown[];
       const model = stringAt(modelIndex);
-      const rateModel = rateModelIndex === null ? undefined : stringAt(rateModelIndex);
       const sessionId = stringAt(sessionIndex);
       if (
         !isFiniteNumber(timestampMs) ||
         model === undefined ||
-        (rateModelIndex !== null && rateModel === undefined) ||
         sessionId === undefined ||
         !isFiniteNumber(uncachedInputTokens) ||
         !isFiniteNumber(cachedInputTokens) ||
         !isFiniteNumber(cacheCreationTokens) ||
         !isFiniteNumber(outputTokens) ||
         !isFiniteNumber(reasoningTokens) ||
-        (reportedCostUsd !== null && !isFiniteNumber(reportedCostUsd)) ||
         (dedupeKey !== null && typeof dedupeKey !== "string")
       ) {
         valid = false;
@@ -304,7 +258,6 @@ function decodeOpenCodeCache(document: unknown): Map<string, CachedDatabaseSnaps
         provider: "opencode",
         timestampMs,
         model,
-        ...(rateModel === undefined ? {} : { rateModel }),
         sessionId,
         totals: {
           uncachedInputTokens,
@@ -313,8 +266,6 @@ function decodeOpenCodeCache(document: unknown): Map<string, CachedDatabaseSnaps
           outputTokens,
           reasoningTokens,
         },
-        reportedCostUsd,
-        speed: "standard",
         dedupeKey,
       });
     }
@@ -646,9 +597,8 @@ export const readOpenCodeUsage = Effect.fn("readOpenCodeUsage")(function* (
               readonly created: unknown;
             }>(
               `SELECT rowid AS row_id, id, session_id, ${timestamp} AS created, json_object(
-                 'tokens', data -> '$.tokens', 'cost', data -> '$.cost',
+                 'tokens', data -> '$.tokens',
                  'model', data -> '$.model', 'modelID', data -> '$.modelID',
-                 'providerID', data -> '$.providerID',
                  'time', data -> '$.time', 'id', data -> '$.id', 'sessionID', data -> '$.sessionID'
                ) AS data
                FROM ${table}

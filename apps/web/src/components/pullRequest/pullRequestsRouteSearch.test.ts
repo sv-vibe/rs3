@@ -35,7 +35,7 @@ describe("pull requests route search", () => {
   it("keeps valid filters, sort, number, and ids", () => {
     expect(
       matchedSearch(
-        "/pull-requests?draft=only&review=approved&checks=passing&sort=newest&number=42&selectedUrl=https%3A%2F%2Fgithub.com%2Fo%2Fr%2Fpull%2F42&projectId=proj-1&environmentId=env-1&selectedProjectId=proj-2&selectedEnvironmentId=env-2",
+        "/pull-requests?draft=only&review=approved&checks=passing&sort=newest&number=42&selectedUrl=https%3A%2F%2Fgitlab.com%2Fo%2Fr%2F-%2Fmerge_requests%2F42&projectId=proj-1&environmentId=env-1&selectedProjectId=proj-2&selectedEnvironmentId=env-2",
       ),
     ).toMatchObject({
       draft: "only",
@@ -43,7 +43,7 @@ describe("pull requests route search", () => {
       checks: "passing",
       sort: "newest",
       number: 42,
-      selectedUrl: "https://github.com/o/r/pull/42",
+      selectedUrl: "https://gitlab.com/o/r/-/merge_requests/42",
       projectId: "proj-1",
       environmentId: "env-1",
       selectedProjectId: "proj-2",

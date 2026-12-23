@@ -9,11 +9,6 @@ import * as SchemaGetter from "effect/SchemaGetter";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
 import {
-  AgentFeedbackPreview,
-  AgentFeedbackRequestStatus,
-  AgentFeedbackTrace,
-} from "./agentFeedback.ts";
-import {
   GitRefName,
   CheckpointId,
   CheckpointRef,
@@ -22,8 +17,6 @@ import {
   ContextHandoffId,
   ContextTransferId,
   EventId,
-  GuestMessageId,
-  GuestShareId,
   IsoDateTime,
   MessageId,
   EnvironmentId,
@@ -52,7 +45,6 @@ import {
 import { AuthMcpClientAccess } from "./auth.ts";
 import { AssetImageDimensions } from "./assets.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
-import { ThreadGuestShare } from "./guestShare.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
 import { ThreadTitleRegenerationOutcome } from "./threadTitle.ts";
 import { ThreadToolOverrides } from "./agentTools.ts";
@@ -662,7 +654,6 @@ export const OrchestrationV2AppThread = Schema.Struct({
   snoozedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   lastSnoozeWakeAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
-  guestShare: Schema.optional(Schema.NullOr(ThreadGuestShare)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   autoSettleDisabledAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   pinOrderKey: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
@@ -2223,19 +2214,6 @@ const OrchestrationV2HandoffRequestFields = {
   failure: Schema.optional(Schema.String),
 } as const;
 
-/**
- * A report the user asked the agent to send to the T3 team, shown for approval. Send stores and
- * sends exactly `preview`, with `conversationTrace` as its trace if the user included the
- * conversation. Once answered, the card keeps only what was sent.
- */
-const OrchestrationV2FeedbackRequestFields = {
-  type: Schema.Literal("feedback_request"),
-  preview: AgentFeedbackPreview,
-  /** The preview's trace with message text, sent instead if the user includes the conversation. */
-  conversationTrace: Schema.optionalKey(AgentFeedbackTrace),
-  feedbackStatus: AgentFeedbackRequestStatus,
-} as const;
-
 // Cached previews need the same omission markers as live items to fetch the full body.
 function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromString>(timestamp: T) {
   const base = {
@@ -2466,7 +2444,8 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
     }),
     Schema.Struct({
       ...base,
-      ...OrchestrationV2FeedbackRequestFields,
+      // Existing turn items must still decode during replay.
+      type: Schema.Literal("feedback_request"),
     }),
     Schema.Struct({
       ...base,
@@ -2596,6 +2575,7 @@ export const OrchestrationV2DomainEvent = Schema.Union([
       "thread.interaction-mode-updated",
       "thread.model-selection-updated",
       "thread.provider-switched",
+      // No longer emitted. Event logs recorded before guest links were removed still replay it.
       "thread.guest-share-updated",
     ]),
     payload: OrchestrationV2AppThread,
@@ -2833,8 +2813,6 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   lastErrorCode: Schema.optional(Schema.NullOr(Schema.String)),
   usageLimitResetAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   pendingRuntimeRequest: Schema.NullOr(OrchestrationV2PendingRuntimeRequestSummary),
-  /** Guest messages waiting for the owner to send or dismiss. Absent from older servers. */
-  pendingGuestMessageCount: Schema.optional(NonNegativeInt),
   latestVisibleMessage: Schema.NullOr(OrchestrationV2LatestVisibleMessageSummary),
   latestUserMessageAt: Schema.NullOr(Schema.DateTimeUtc),
   /** Excludes wakes and agent messages that advance latestUserMessageAt through the user role. */
@@ -2930,7 +2908,6 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   pendingRuntimeRequest: Schema.optionalKey(
     OrchestrationV2ThreadShell.fields.pendingRuntimeRequest,
   ),
-  pendingGuestMessageCount: OrchestrationV2ThreadShell.fields.pendingGuestMessageCount,
   latestVisibleMessage: Schema.optionalKey(OrchestrationV2ThreadShell.fields.latestVisibleMessage),
   latestUserMessageAt: Schema.optionalKey(OrchestrationV2ThreadShell.fields.latestUserMessageAt),
   latestUserAuthoredMessageAt: OrchestrationV2ThreadShell.fields.latestUserAuthoredMessageAt,
@@ -3489,6 +3466,7 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
       "thread.interaction-mode-updated",
       "thread.model-selection-updated",
       "thread.provider-switched",
+      // No longer emitted. Event logs recorded before guest links were removed still replay it.
       "thread.guest-share-updated",
     ]),
     payload: OrchestrationV2AppThreadJson,
@@ -3692,17 +3670,6 @@ export const OrchestrationV2Command = Schema.Union([
     type: Schema.Literal("thread.archive"),
     commandId: CommandId,
     threadId: ThreadId,
-  }),
-  Schema.Struct({
-    type: Schema.Literal("thread.guest-share.close"),
-    commandId: CommandId,
-    threadId: ThreadId,
-  }),
-  Schema.Struct({
-    type: Schema.Literal("thread.guest-message.dismiss"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    guestMessageId: GuestMessageId,
   }),
   Schema.Struct({
     type: Schema.Literal("thread.unarchive"),
@@ -3957,8 +3924,6 @@ export const OrchestrationV2Command = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("message.dispatch"),
     notification: Schema.optional(OrchestrationV2Notification),
-    /** Sends this pending guest message; the server uses the guest's text, not `text`. */
-    guestMessageId: Schema.optional(GuestMessageId),
     ...OrchestrationV2CreationFields,
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),
@@ -4211,31 +4176,6 @@ const OrchestrationV2InternalCommand = Schema.Union([
     runId: RunId,
     value: Schema.Json,
   }),
-  // Guest share commands the server issues after checking T3 Connect and the guest token.
-  Schema.Struct({
-    type: Schema.Literal("thread.guest-share.open"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    shareId: GuestShareId,
-    host: TrimmedNonEmptyString,
-    expiresAt: IsoDateTime,
-  }),
-  Schema.Struct({
-    type: Schema.Literal("thread.guest-share.redeem"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    shareId: GuestShareId,
-    guestName: TrimmedNonEmptyString,
-  }),
-  Schema.Struct({
-    type: Schema.Literal("thread.guest-message.submit"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    shareId: GuestShareId,
-    guestMessageId: GuestMessageId,
-    text: Schema.String,
-    attachments: Schema.optional(Schema.Array(ChatAttachment)),
-  }),
   Schema.Struct({
     type: Schema.Literal("thread.workspace.move"),
     commandId: CommandId,
@@ -4454,69 +4394,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     secretStatus: OrchestrationV2SecretRequestStatus,
   }),
   /** Internal so no client can mark a report sent without it being stored and sent. */
-  Schema.Struct({
-    type: Schema.Literal("feedback_request.record"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    runId: RunId,
-    nodeId: NodeId,
-    turnItemId: TurnItemId,
-    preview: AgentFeedbackPreview,
-    conversationTrace: Schema.optionalKey(AgentFeedbackTrace),
-    feedbackStatus: AgentFeedbackRequestStatus,
-  }),
-  /** Internal so no client can mark a move accepted without the move starting. */
-  Schema.Struct({
-    type: Schema.Literal("handoff_request.record"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    runId: RunId,
-    nodeId: NodeId,
-    turnItemId: TurnItemId,
-    environmentId: Schema.optional(EnvironmentId),
-    label: Schema.optional(Schema.String),
-    projectId: Schema.optional(ProjectId),
-    continuationPrompt: Schema.optional(Schema.String),
-    handoffStatus: OrchestrationV2HandoffRequestStatus,
-    acceptedEnvironmentId: Schema.optional(EnvironmentId),
-    acceptedLabel: Schema.optional(Schema.String),
-  }),
-  /**
-   * Records or updates a link an agent asked the user to make. Internal so no
-   * client can mark a request linked without the link being made.
-   */
-  Schema.Struct({
-    type: Schema.Literal("link_request.record"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    runId: RunId,
-    nodeId: NodeId,
-    turnItemId: TurnItemId,
-    url: Schema.optional(TrimmedNonEmptyString),
-    reason: Schema.String,
-    environmentId: Schema.optional(EnvironmentId),
-    label: Schema.optional(Schema.String),
-    hint: Schema.optional(Schema.String),
-    requestedAccess: Schema.optional(AuthMcpClientAccess),
-    linkStatus: OrchestrationV2LinkRequestStatus,
-    linkedEnvironmentId: Schema.optional(EnvironmentId),
-    linkedLabel: Schema.optional(Schema.String),
-    linkedAccess: Schema.optional(AuthMcpClientAccess),
-    failure: Schema.optional(Schema.String),
-    /**
-     * Cards still being answered when this one linked. Their own answers end
-     * them, so the link leaves them open; never stored on a card.
-     */
-    answeringTurnItemIds: Schema.optional(Schema.Array(TurnItemId)),
-    /** Tells the agent how the card ended, in the same commit that closes it. */
-    wake: Schema.optional(
-      Schema.Struct({
-        messageId: MessageId,
-        text: Schema.String,
-        notification: OrchestrationV2Notification,
-      }),
-    ),
-  }),
+
 ]);
 export type OrchestrationV2InternalCommand = typeof OrchestrationV2InternalCommand.Type;
 
@@ -4537,7 +4415,6 @@ export const ORCHESTRATION_V2_WS_METHODS = {
   getOlderSettledThreads: "orchestration.getOlderSettledThreads",
   getThreadProjection: "orchestration.getThreadProjection",
   getWorkflowScript: "orchestration.getWorkflowScript",
-  getNativeChildWork: "orchestration.getNativeChildWork",
   stopWorkflow: "orchestration.stopWorkflow",
   forceStopThread: "orchestration.forceStopThread",
   getTurnItem: "orchestration.getTurnItem",
@@ -5161,13 +5038,6 @@ export const OrchestrationV2GetWorkflowScriptResult = Schema.Struct({
 export type OrchestrationV2GetWorkflowScriptResult =
   typeof OrchestrationV2GetWorkflowScriptResult.Type;
 
-/** Names a provider-native subagent's child thread. */
-export const OrchestrationV2GetNativeChildWorkInput = Schema.Struct({
-  threadId: ThreadId,
-});
-export type OrchestrationV2GetNativeChildWorkInput =
-  typeof OrchestrationV2GetNativeChildWorkInput.Type;
-
 export const OrchestrationV2NativeChildStep = Schema.Struct({
   index: NonNegativeInt,
   type: Schema.String,
@@ -5176,37 +5046,6 @@ export const OrchestrationV2NativeChildStep = Schema.Struct({
   toolCalls: Schema.Array(Schema.Struct({ name: Schema.String, input: Schema.String })),
 });
 export type OrchestrationV2NativeChildStep = typeof OrchestrationV2NativeChildStep.Type;
-
-/** Read-only: native children cannot take messages. */
-export const OrchestrationV2NativeChildWork = Schema.Struct({
-  conversationId: TrimmedNonEmptyString,
-  role: Schema.String,
-  prompt: Schema.String,
-  /** Null when the provider has no readable transcript for this child. */
-  steps: Schema.NullOr(Schema.Array(OrchestrationV2NativeChildStep)),
-  /** Earlier steps were left out to keep the read bounded. */
-  truncated: Schema.Boolean,
-});
-export type OrchestrationV2NativeChildWork = typeof OrchestrationV2NativeChildWork.Type;
-
-/** Empty when the provider's records do not prove which children the subagent launched. */
-export const OrchestrationV2GetNativeChildWorkResult = Schema.Struct({
-  children: Schema.Array(OrchestrationV2NativeChildWork),
-});
-export type OrchestrationV2GetNativeChildWorkResult =
-  typeof OrchestrationV2GetNativeChildWorkResult.Type;
-
-export class OrchestrationV2GetNativeChildWorkError extends Schema.TaggedError<OrchestrationV2GetNativeChildWorkError>()(
-  "OrchestrationV2GetNativeChildWorkError",
-  {
-    threadId: ThreadId,
-    cause: Schema.optional(Schema.Defect()),
-  },
-) {
-  override get message(): string {
-    return "Failed to read the subagent's work.";
-  }
-}
 
 const WORKFLOW_FILE_ERROR_MESSAGES = {
   "invalid-path": "Workflow files must be absolute paths with the expected extension.",
@@ -5413,10 +5252,6 @@ export const OrchestrationV2RpcSchemas = {
   getWorkflowScript: {
     input: OrchestrationV2GetWorkflowScriptInput,
     output: OrchestrationV2GetWorkflowScriptResult,
-  },
-  getNativeChildWork: {
-    input: OrchestrationV2GetNativeChildWorkInput,
-    output: OrchestrationV2GetNativeChildWorkResult,
   },
   getTurnItem: {
     input: OrchestrationV2GetTurnItemInput,

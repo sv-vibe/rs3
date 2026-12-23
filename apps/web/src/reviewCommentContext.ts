@@ -93,7 +93,6 @@ export function buildFileReviewComment(input: {
     filePath: input.filePath,
     startIndex: startLine - 1,
     endIndex: endLine - 1,
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- stored in the review comment record sent to the agent
     rangeLabel: startLine === endLine ? `L${startLine}` : `L${startLine} to L${endLine}`,
     text: trimmedText,
     diff: selectedLines.join("\n"),
@@ -377,7 +376,7 @@ export function resolveDiffReviewPosition(
     case "delete":
       return line.oldLineNumber === null ? null : { kind: "deleted", oldLine: line.oldLineNumber };
     case "context":
-      // An expanded file also shows the gaps between hunks, and GitHub rejects a whole review
+      // An expanded file also shows the gaps between hunks, and a host can reject a whole review
       // over one comment anchored there.
       return line.oldLineNumber === null ||
         line.newLineNumber === null ||

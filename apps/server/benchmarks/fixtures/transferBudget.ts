@@ -52,7 +52,7 @@ export function diagnosticOutput(input: {
   readonly targetBytes: number;
 }): string {
   const chunks: string[] = [];
-  const providerSeed = input.provider === "codex" ? 0x43_4f_44_45 : 0x43_4c_41_55;
+  const providerSeed = input.provider === "opencode" ? 0x43_4f_44_45 : 0x43_4c_41_55;
   let length = 0;
   let lineIndex = 0;
 

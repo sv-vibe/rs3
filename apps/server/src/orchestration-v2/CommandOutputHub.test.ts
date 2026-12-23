@@ -46,10 +46,10 @@ const layerTest = Layer.mergeAll(
 ).pipe(Layer.provide(NodeCrypto.layerSecureRandom));
 
 const modelSelection = {
-  instanceId: ProviderInstanceId.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
   model: "gpt-5.4",
 } satisfies ModelSelection;
-const CODEX_DRIVER = ProviderDriverKind.make("codex");
+const OPENCODE_DRIVER = ProviderDriverKind.make("opencode");
 const ITEM_ID = TurnItemId.make("turn-item:command");
 
 function applyFrame(
@@ -119,7 +119,7 @@ const writeCommandItem = (
   Effect.gen(function* () {
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const eventSink = yield* EventSink.EventSinkV2;
-    const { driver = CODEX_DRIVER, startedAt = yield* DateTime.now, ...itemFields } = fields;
+    const { driver = OPENCODE_DRIVER, startedAt = yield* DateTime.now, ...itemFields } = fields;
     const settled = fields.status !== "running";
     const item: OrchestrationV2TurnItem = {
       id: ITEM_ID,

@@ -16,7 +16,7 @@ Example for Git Bash on Windows (PowerShell, then fully quit and reopen T3 Code)
 
 ## Links that open a browser
 
-When a command in a terminal on a Linux host opens a web page, such as `gh auth login --web` or a dev server's `--open`:
+When a command in a terminal on a Linux host opens a web page, such as `glab auth login` or a dev server's `--open`:
 
 - **Desktop app on that host**: the page follows **Open links in** (**Settings → Browser**), which picks your default browser (the default) or a new tab in the thread's built-in browser.
 - **Other hosts**, such as a server started with `t3` on a headless or remote machine: the page opens as a new tab in the thread's built-in browser, so you see it on web and mobile.

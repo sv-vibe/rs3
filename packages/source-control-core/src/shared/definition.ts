@@ -3,12 +3,8 @@ import {
   type PullRequestActor,
   type PullRequestReviewVerdict,
   type RepositoryIdentity,
-  secretSetting,
-  SettingsSecretValue,
   SourceControlProviderKind,
   type SourceControlProviderInfo,
-  TrimmedNonEmptyString,
-  TrimmedString,
 } from "@t3tools/contracts";
 import {
   canonicalRepositoryPath,
@@ -16,9 +12,7 @@ import {
   parseGitRemoteRepository,
 } from "@t3tools/shared/git";
 import { userlessScpRemoteHost } from "@t3tools/shared/sourceControl";
-import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as SchemaTransformation from "effect/SchemaTransformation";
 
 /**
  * The two strings are what `changeRequestHost` and the project's `repositoryIdentity` produce
@@ -195,110 +189,6 @@ export function isMonochromeSourceControlIcon(icon: SourceControlIcon): boolean 
 }
 
 /**
- * For a host whose server signs in per hostname, with a saved token or one of a CLI's logins.
- * Its `settings` include `hostCredentialSettingsFields`, and clients show controls for those
- * instead of the generic settings form.
- */
-export interface SourceControlHostCredentials {
-  /** The command name, as `gh`. */
-  readonly cliName: string;
-  /** The CLI's product name, as `GitHub CLI`. */
-  readonly cliLabel: string;
-  readonly loginCommand: string;
-  /** The variable the server reads a token from, which a saved token takes precedence over. */
-  readonly tokenEnvVar: string;
-  /** What a token must be granted, completing "Give it …". */
-  readonly tokenAccess: string;
-  readonly newTokenUrl: (host: string) => string;
-  /** Signing in through the forge's own app instead of a token or CLI login. */
-  readonly appSignIn?: SourceControlAppSignIn;
-  /**
-   * The CLI holds several logins per host and the server reads each repository as the one
-   * `hostAccountsFor` picks, so Settings can choose a login per owner and per repository.
-   */
-  readonly accountRules?: boolean;
-}
-
-/**
- * A forge app the server signs in to with a device code, on the hosts it is registered on. The
- * session it keeps is the `signIns` setting, which takes precedence over everything but a saved
- * token.
- */
-export interface SourceControlAppSignIn {
-  /** The app's name on the forge, as the consent screen shows it. */
-  readonly appName: string;
-  readonly hosts: ReadonlyArray<string>;
-  /** Where an account or organization installs the app so it can reach its repositories. */
-  readonly installUrl: string;
-  /** Where the user revokes the app's access entirely. */
-  readonly revokeUrl: string;
-}
-
-export const SourceControlHostName = TrimmedNonEmptyString.pipe(
-  Schema.decodeTo(Schema.String, SchemaTransformation.toLowerCase()),
-);
-
-/** An owner, or an `owner/name` repository, lowercased on decode: forges treat case as one. */
-const AccountRuleKey = TrimmedNonEmptyString.pipe(
-  Schema.decodeTo(Schema.String, SchemaTransformation.toLowerCase()),
-);
-
-export const HostAccountChoice = Schema.Struct({
-  account: Schema.optionalKey(TrimmedNonEmptyString),
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  /** The login that reads each owner's repositories, overriding `account` for them. */
-  owners: Schema.optionalKey(Schema.Record(AccountRuleKey, TrimmedNonEmptyString)),
-  /** The login that reads one `owner/name` repository, overriding its owner's. */
-  repositories: Schema.optionalKey(Schema.Record(AccountRuleKey, TrimmedNonEmptyString)),
-});
-
-/**
- * The logins Settings choose for a repository on a host, given as `owner/name` or just its owner,
- * most specific first: the repository's own rule, its owner's, then the host's pinned account.
- * None leaves the choice to the CLI; a login the CLI no longer holds gives way to the next.
- */
-export function hostAccountsFor(
-  choice: HostAccountChoice | undefined,
-  repository: string | null | undefined,
-): ReadonlyArray<string> {
-  const key = repository?.trim().toLowerCase();
-  const owner = key?.split("/")[0];
-  const chosen = [
-    key && key.includes("/") && choice?.repositories && Object.hasOwn(choice.repositories, key)
-      ? choice.repositories[key]
-      : undefined,
-    owner && choice?.owners && Object.hasOwn(choice.owners, owner)
-      ? choice.owners[owner]
-      : undefined,
-    choice?.account,
-  ].filter((account): account is string => account !== undefined);
-  return [...new Set(chosen)];
-}
-export type HostAccountChoice = typeof HostAccountChoice.Type;
-
-/** Per-hostname settings of a host with `credentials`, keyed by lower-case hostname. */
-export const hostCredentialSettingsFields = {
-  hosts: Schema.Record(SourceControlHostName, HostAccountChoice).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-    Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-  ),
-  tokens: Schema.Record(SourceControlHostName, SettingsSecretValue).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-    secretSetting,
-    Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-  ),
-  /** The serialized session of an `appSignIn`, owned by the server's driver. */
-  signIns: Schema.Record(SourceControlHostName, TrimmedString).pipe(
-    Schema.withDecodingDefault(Effect.succeed({})),
-    secretSetting,
-    Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
-  ),
-};
-
-export const HostCredentialSettings = Schema.Struct(hostCredentialSettingsFields);
-export type HostCredentialSettings = typeof HostCredentialSettings.Type;
-
-/**
  * What the server and every client know about a forge. It is plain data and pure functions so
  * one copy serves both sides; a lint rule keeps UI runtimes out of `shared/`.
  */
@@ -310,7 +200,6 @@ export interface SourceControlDefinition {
   readonly icon: SourceControlIcon | null;
   /** Further words settings search finds this host by, besides its label. */
   readonly searchKeywords?: ReadonlyArray<string>;
-  readonly credentials?: SourceControlHostCredentials;
   readonly changeRequest: ChangeRequestTerminology;
   readonly repositoryPathHint: string;
   readonly publicHost: string | null;
@@ -336,7 +225,7 @@ export interface SourceControlDefinition {
    */
   readonly repositoryUrlFromPage?: (url: URL, known: boolean) => string | null;
   /**
-   * The change request URL a `reference` autolink might name, such as a GitHub `#123` written
+   * The change request URL a `reference` autolink might name, such as a reference written
    * through the issue route. Only a candidate: the caller must read it as a change request
    * before treating it as one.
    */
@@ -434,8 +323,7 @@ export interface SourceControlDefinition {
    */
   readonly repositorySelector?: (identity: RepositorySelectorIdentity) => string | null;
   /**
-   * The container the project's issues live in, where that is not its repository: Azure DevOps
-   * keeps work items per project. Null when the repository cannot be placed.
+   * The container the project's issues live in, when it differs from the repository. Null when the repository cannot be placed.
    */
   readonly issueScope?: (identity: IssueScopeIdentity) => string | null;
   /**
@@ -521,6 +409,7 @@ export function parseChangeRequestPath(url: URL, route: RegExp): ParsedChangeReq
         repository: canonicalRepositoryPath(repository),
         number,
         repositoryUrl: `${url.origin}/${repository}`,
+        ...(url.port ? { authority: url.host.toLowerCase() } : {}),
       }
     : null;
 }
@@ -760,8 +649,7 @@ export interface SourceControlDefinitionRegistry {
   readonly find: (kind: string) => SourceControlDefinition | undefined;
   readonly findByPublicHost: (hostname: string) => SourceControlDefinition | undefined;
   /**
-   * The host whose `publicHost` is `hostname` or a parent domain of it, such as GitHub for
-   * `gist.github.com`: which host a link is on, not one T3 can read from.
+   * The host whose `publicHost` is `hostname` or a parent domain of it: which host a link is on, not one T3 can read from.
    */
   readonly findByPublicDomain: (hostname: string) => SourceControlDefinition | undefined;
   /** The first host, in registry order, that reads `url` as one of its change requests. */

@@ -52,10 +52,10 @@ class ManagedInstallError extends Schema.TaggedError<ManagedInstallError>()("Man
   }
 }
 
-const CODEX_DRIVER = ProviderDriverKind.make("codex");
+const FIXTURE_DRIVER = ProviderDriverKind.make("fixture");
 const NATIVE_CLI_DRIVER = ProviderDriverKind.make("nativeCli");
 const OPENCODE_DRIVER = ProviderDriverKind.make("opencode");
-const CODEX_INSTANCE_ID = ProviderInstanceId.make("codex");
+const FIXTURE_INSTANCE_ID = ProviderInstanceId.make("fixture");
 const NATIVE_CLI_INSTANCE_ID = ProviderInstanceId.make("nativeCli");
 const OPENCODE_INSTANCE_ID = ProviderInstanceId.make("opencode");
 const encoder = new TextEncoder();
@@ -75,19 +75,19 @@ function lifecycleFor(provider: ProviderDriverKind): ProviderMaintenanceCapabili
   }
   return makeProviderMaintenanceCapabilities({
     provider,
-    packageName: provider === OPENCODE_DRIVER ? "opencode-ai" : "@openai/codex",
+    packageName: provider === OPENCODE_DRIVER ? "opencode-ai" : "@example/fixture",
     updateExecutable: "npm",
     updateArgs:
       provider === OPENCODE_DRIVER
         ? ["install", "-g", "opencode-ai@latest"]
-        : ["install", "-g", "@openai/codex@latest"],
+        : ["install", "-g", "@example/fixture@latest"],
     updateLockKey: "npm-global",
   });
 }
 
 const baseProvider: ServerProvider = {
-  instanceId: CODEX_INSTANCE_ID,
-  driver: CODEX_DRIVER,
+  instanceId: FIXTURE_INSTANCE_ID,
+  driver: FIXTURE_DRIVER,
   enabled: true,
   installed: true,
   version: "0.0.0",
@@ -220,9 +220,7 @@ function makeRegistry(
       getProviders: Ref.get(providersRef),
       refresh: () => Ref.get(providersRef),
       refreshInstance: () => Ref.get(providersRef),
-      reloadSecretsAndRefresh: () => Ref.get(providersRef),
       rebuildMissingAndRefresh: Ref.get(providersRef),
-      applySecretAndRefresh: () => Ref.get(providersRef),
       prepareUpdate: () => Effect.void,
       refreshAfterUpdate: () => {
         const version = options?.installedVersionAfterUpdate;
@@ -241,7 +239,6 @@ function makeRegistry(
       preloadAdapter: () => Effect.void,
       runtimeModeLimits: () => Effect.succeed([]),
       invalidateModelCaches: () => Effect.void,
-      refreshModelCatalog: Effect.void,
       refreshUsageLimits: () => Effect.void,
       getProviderMaintenanceCapabilitiesForInstance: (_instanceId, provider) =>
         Effect.succeed(lifecycleFor(provider)),
@@ -262,7 +259,7 @@ const makeTestRunner = (
   manifest: ModelManifest.ModelManifestData | (() => ModelManifest.ModelManifestData) = {
     version: 1,
     currentModels: {},
-    compatibility: [CODEX_DRIVER, OPENCODE_DRIVER].map((driver) => ({
+    compatibility: [FIXTURE_DRIVER, OPENCODE_DRIVER].map((driver) => ({
       driver,
       t3CodeRange: ">=0.0.42",
       ranges: [],
@@ -278,10 +275,6 @@ const makeTestRunner = (
           Layer.succeed(ProviderRegistry.ProviderRegistry, registry),
           Layer.succeed(ModelManifest.ModelManifest, {
             current: readManifest,
-            refresh: readManifest,
-            forceRefresh: readManifest,
-            refreshOnDemand: readManifest,
-            refreshInBackground: Effect.void,
           }),
           latestVersions,
           NodeFileSystem.layer,
@@ -394,7 +387,7 @@ describe("providerMaintenanceRunner", () => {
       yield* TestClock.adjust("1 day");
       yield* sql`INSERT INTO orchestration_v2_projection_runs
         (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
-        VALUES ('run-1', 'thread-1', 1, 'codex', 'waiting', '2026-12-01', '{}')`;
+        VALUES ('run-1', 'thread-1', 1, 'fixture', 'waiting', '2026-12-01', '{}')`;
       yield* sweep;
       yield* sql`UPDATE orchestration_v2_projection_runs SET status = 'completed'`;
       yield* settings.updateSettings({ enableProviderUpdateChecks: false });
@@ -612,10 +605,10 @@ describe("providerMaintenanceRunner", () => {
       const fileSystem = yield* FileSystem.FileSystem;
       const { registry } = yield* makeRegistry(baseProvider);
       const maintenance = makeProviderMaintenanceCapabilities({
-        provider: CODEX_DRIVER,
+        provider: FIXTURE_DRIVER,
         packageName: null,
         updateExecutable: "brew",
-        updateArgs: ["upgrade", "--cask", "codex"],
+        updateArgs: ["upgrade", "--cask", "fixture"],
         updateLockKey: "homebrew",
       });
       let curlConfigPath: string | undefined;
@@ -637,7 +630,7 @@ describe("providerMaintenanceRunner", () => {
       }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
 
       for (let attempt = 0; attempt < 2; attempt++) {
-        const result = yield* updater.updateProvider(CODEX_DRIVER);
+        const result = yield* updater.updateProvider(FIXTURE_DRIVER);
         assert.equal(result.providers[0]?.updateState?.status, "failed");
         assert.include(result.providers[0]?.updateState?.output ?? "", "Operation too slow");
         assert(curlConfigPath);
@@ -673,7 +666,7 @@ describe("providerMaintenanceRunner", () => {
             ...makeManualOnlyProviderMaintenanceCapabilities({ provider, packageName: null }),
             latestVersion: "1.1.0",
             managedUpdate: {
-              lockKey: "codex-managed",
+              lockKey: "fixture-managed",
               run: (onProgress) =>
                 onProgress("Downloading the runtime.").pipe(
                   Effect.andThen(() => {
@@ -688,10 +681,10 @@ describe("providerMaintenanceRunner", () => {
       });
       // Open sessions keep the runtime they started on, so a managed update must not wait for them.
       const gate = yield* ProviderInstallationGate.ProviderInstallationGate;
-      yield* gate.execute(CODEX_INSTANCE_ID, Effect.never).pipe(Effect.forkScoped);
+      yield* gate.execute(FIXTURE_INSTANCE_ID, Effect.never).pipe(Effect.forkScoped);
       yield* Effect.yieldNow;
 
-      const result = yield* updater.updateProvider(CODEX_DRIVER);
+      const result = yield* updater.updateProvider(FIXTURE_DRIVER);
       assert.strictEqual(managedRuns, 1);
       assert.deepStrictEqual(spawned, []);
       assert.strictEqual(result.providers[0]?.updateState?.status, testCase.status);
@@ -730,7 +723,7 @@ describe("providerMaintenanceRunner", () => {
           status: "behind_latest",
           currentVersion: "2.1.309",
           latestVersion: "2.1.310",
-          updateCommand: "claude update",
+          updateCommand: "native-agent update",
           canUpdate: true,
           checkedAt: "2026-04-10T00:00:00.000Z",
           message: "Update available.",
@@ -756,18 +749,18 @@ describe("providerMaintenanceRunner", () => {
         getProviderMaintenanceCapabilitiesForInstance: () =>
           Effect.succeed(
             makeProviderMaintenanceCapabilities({
-              provider: CODEX_DRIVER,
-              packageName: "@anthropic-ai/claude-code",
-              updateExecutable: "claude",
+              provider: FIXTURE_DRIVER,
+              packageName: "@example/native-agent",
+              updateExecutable: "native-agent",
               updateArgs: ["update"],
-              updateLockKey: "claudeAgent-native",
+              updateLockKey: "native-agent",
             }),
           ),
       });
 
-      const result = yield* updater.updateProvider(CODEX_DRIVER);
-      assert.deepStrictEqual(refreshedInstanceIds, [CODEX_INSTANCE_ID]);
-      assert.deepStrictEqual(calls, skip ? [] : [{ command: "claude", args: ["update"] }]);
+      const result = yield* updater.updateProvider(FIXTURE_DRIVER);
+      assert.deepStrictEqual(refreshedInstanceIds, [FIXTURE_INSTANCE_ID]);
+      assert.deepStrictEqual(calls, skip ? [] : [{ command: "native-agent", args: ["update"] }]);
       if (!skip) return;
       assert.strictEqual(result.providers[0]?.updateState?.status, "succeeded");
       assert.strictEqual(result.providers[0]?.updateState?.message, "Already up to date.");
@@ -797,10 +790,10 @@ describe("providerMaintenanceRunner", () => {
     {
       name: "last error line",
       stdout: "checking install\n",
-      stderr: "Error: Could not detect the Codex installation method.\n\n",
+      stderr: "Error: Could not detect the Fixture installation method.\n\n",
       code: 1,
       message:
-        "Update command exited with code 1: Error: Could not detect the Codex installation method.",
+        "Update command exited with code 1: Error: Could not detect the Fixture installation method.",
       output: "checking install",
     },
     {
@@ -808,13 +801,13 @@ describe("providerMaintenanceRunner", () => {
       stdout: "",
       stderr: [
         "npm error code EACCES",
-        "npm error Error: EACCES: permission denied, rename '/usr/lib/node_modules/@openai/codex'",
+        "npm error Error: EACCES: permission denied, rename '/usr/lib/node_modules/@example/fixture'",
         "npm error If you believe this might be a permissions issue, please double-check the permissions.",
         "npm error A complete log of this run can be found in: /tmp/npm-debug-0.log",
       ].join("\n"),
       code: 243,
       message:
-        "Update command exited with code 243: npm error Error: EACCES: permission denied, rename '/usr/lib/node_modules/@openai/codex'",
+        "Update command exited with code 243: npm error Error: EACCES: permission denied, rename '/usr/lib/node_modules/@example/fixture'",
       output: "npm error code EACCES",
     },
     {
@@ -824,7 +817,7 @@ describe("providerMaintenanceRunner", () => {
         "npm error code ECONNREFUSED",
         "npm error syscall connect",
         "npm error errno ECONNREFUSED",
-        "npm error FetchError: request to http://127.0.0.1:9/@openai%2fcodex failed, reason: connect ECONNREFUSED 127.0.0.1:9",
+        "npm error FetchError: request to http://127.0.0.1:9/@example%2ffixture failed, reason: connect ECONNREFUSED 127.0.0.1:9",
         "npm error     at ClientRequest.<anonymous> (/usr/lib/node_modules/npm/node_modules/minipass-fetch/lib/index.js:130:14)",
         "npm error",
         "npm error If you are behind a proxy, please make sure that the 'proxy' config is set properly.  See: 'npm help config'",
@@ -832,7 +825,7 @@ describe("providerMaintenanceRunner", () => {
       ].join("\n"),
       code: 1,
       message:
-        "Update command exited with code 1: npm error FetchError: request to http://127.0.0.1:9/@openai%2fcodex failed, reason: connect ECONNREFUSED 127.0.0.1:9",
+        "Update command exited with code 1: npm error FetchError: request to http://127.0.0.1:9/@example%2ffixture failed, reason: connect ECONNREFUSED 127.0.0.1:9",
       output: "npm error code ECONNREFUSED",
     },
     {
@@ -840,9 +833,9 @@ describe("providerMaintenanceRunner", () => {
       stdout: "",
       stderr: [
         "npm error code E404",
-        "npm error 404 Not Found - GET https://npm.jsr.io/@openai%2fcodex",
+        "npm error 404 Not Found - GET https://npm.jsr.io/@example%2ffixture",
         "npm error 404",
-        "npm error 404  The requested resource '@openai/codex@latest' could not be found or you do not have permission to access it.",
+        "npm error 404  The requested resource '@example/fixture@latest' could not be found or you do not have permission to access it.",
         "npm error 404",
         "npm error 404 Note that you can also install from a",
         "npm error 404 tarball, folder, http url, or git url.",
@@ -850,7 +843,7 @@ describe("providerMaintenanceRunner", () => {
       ].join("\n"),
       code: 1,
       message:
-        "Update command exited with code 1: npm error 404 Not Found - GET https://npm.jsr.io/@openai%2fcodex",
+        "Update command exited with code 1: npm error 404 Not Found - GET https://npm.jsr.io/@example%2ffixture",
       output: "npm error code E404",
     },
   ] as const)(
@@ -860,7 +853,7 @@ describe("providerMaintenanceRunner", () => {
         const { registry } = yield* makeRegistry();
         const updater = yield* makeTestRunner(registry);
 
-        const result = yield* updater.updateProvider(CODEX_DRIVER);
+        const result = yield* updater.updateProvider(FIXTURE_DRIVER);
         const updateState = result.providers[0]?.updateState;
 
         assert.strictEqual(updateState?.status, "failed");
@@ -888,7 +881,7 @@ describe("providerMaintenanceRunner", () => {
         });
         const updater = yield* makeTestRunner(registry);
 
-        const result = yield* updater.updateProvider(CODEX_DRIVER);
+        const result = yield* updater.updateProvider(FIXTURE_DRIVER);
 
         assert.strictEqual(result.providers[0]?.updateState?.status, "unchanged");
         assert.include(result.providers[0]?.updateState?.message ?? "", "still detects");
@@ -903,7 +896,7 @@ describe("providerMaintenanceRunner", () => {
       ),
   );
 
-  // A native updater such as `claude update` downloads a ~300 MB binary and
+  // A native updater such as `native-agent update` downloads a ~300 MB binary and
   // prints nothing while it does. Killed mid-download, it leaves a truncated
   // binary behind that later updates mistake for an install.
   it.effect.each([
@@ -950,10 +943,10 @@ describe("providerMaintenanceRunner", () => {
       const { registry } = yield* makeRegistry();
       const updater = yield* makeTestRunner(registry);
 
-      const first = yield* updater.updateProvider(CODEX_DRIVER).pipe(Effect.forkScoped);
+      const first = yield* updater.updateProvider(FIXTURE_DRIVER).pipe(Effect.forkScoped);
       yield* Effect.promise(() => started);
 
-      const second = yield* updater.updateProvider(CODEX_DRIVER).pipe(Effect.exit);
+      const second = yield* updater.updateProvider(FIXTURE_DRIVER).pipe(Effect.exit);
       assert.strictEqual(Exit.isFailure(second), true);
       if (Exit.isFailure(second)) {
         const error = Cause.squash(second.cause);
@@ -985,15 +978,15 @@ describe("providerMaintenanceRunner", () => {
   });
 
   it.effect("holds every instance that shares the updated installation", () => {
-    const CODEX_WORK_INSTANCE_ID = ProviderInstanceId.make("codex_work");
-    const localAccount = ProviderInstanceId.make("codex_local_account");
+    const FIXTURE_WORK_INSTANCE_ID = ProviderInstanceId.make("fixture_work");
+    const localAccount = ProviderInstanceId.make("fixture_local_account");
     const updateStarted = Deferred.makeUnsafe<void>();
     const log: Array<string> = [];
     return Effect.gen(function* () {
       const { registry } = yield* makeRegistry(
         [
           baseProvider,
-          { ...baseProvider, instanceId: CODEX_WORK_INSTANCE_ID },
+          { ...baseProvider, instanceId: FIXTURE_WORK_INSTANCE_ID },
           { ...baseProvider, instanceId: localAccount },
           baseOpenCodeProvider,
         ],
@@ -1006,18 +999,18 @@ describe("providerMaintenanceRunner", () => {
           Effect.succeed({
             ...lifecycleFor(provider),
             ...(instanceId === localAccount ? { update: null } : {}),
-            ...(instanceId === CODEX_WORK_INSTANCE_ID ? {} : { installPath: "/bin/codex" }),
+            ...(instanceId === FIXTURE_WORK_INSTANCE_ID ? {} : { installPath: "/bin/fixture" }),
           }),
         prepareUpdate: (instanceIds) =>
           Effect.sync(() => log.push(`prepared ${instanceIds.join(",")}`)),
       });
       const gate = yield* ProviderInstallationGate.ProviderInstallationGate;
 
-      const update = yield* updater.updateProvider(CODEX_DRIVER).pipe(Effect.forkScoped);
+      const update = yield* updater.updateProvider(FIXTURE_DRIVER).pipe(Effect.forkScoped);
       yield* Deferred.await(updateStarted);
       const shared = yield* gate
         .execute(
-          CODEX_WORK_INSTANCE_ID,
+          FIXTURE_WORK_INSTANCE_ID,
           Effect.sync(() => log.push("shared installation ran")),
         )
         .pipe(Effect.forkScoped);
@@ -1033,7 +1026,7 @@ describe("providerMaintenanceRunner", () => {
       yield* Fiber.join(other);
 
       assert.deepStrictEqual(log, [
-        `prepared ${CODEX_INSTANCE_ID},${CODEX_WORK_INSTANCE_ID},${localAccount}`,
+        `prepared ${FIXTURE_INSTANCE_ID},${FIXTURE_WORK_INSTANCE_ID},${localAccount}`,
         "other driver ran",
         "update command exited",
         "shared installation ran",
@@ -1145,24 +1138,24 @@ describe("providerMaintenanceRunner", () => {
         getProviderMaintenanceCapabilitiesForInstance: () =>
           Effect.succeed(
             makeProviderMaintenanceCapabilities({
-              provider: CODEX_DRIVER,
-              packageName: "@openai/codex",
+              provider: FIXTURE_DRIVER,
+              packageName: "@example/fixture",
               updateExecutable: "npm",
-              updateArgs: ["install", "-g", "@openai/codex@latest"],
+              updateArgs: ["install", "-g", "@example/fixture@latest"],
               updateLockKey: "npm-global",
               env: { PATH: "C:\\fake\\npm" },
             }),
           ),
       });
 
-      const result = yield* runner.updateProvider(CODEX_DRIVER);
+      const result = yield* runner.updateProvider(FIXTURE_DRIVER);
 
       assert.strictEqual(captured.length, 1);
       const call = captured[0];
       assert.ok(call, "expected the spawner to be invoked once");
       assert.strictEqual(
         call.command,
-        '^"C:\\fake\\npm\\npm.cmd^" ^"install^" ^"-g^" ^"@openai/codex@latest^"',
+        '^"C:\\fake\\npm\\npm.cmd^" ^"install^" ^"-g^" ^"@example/fixture@latest^"',
       );
       assert.deepEqual(call.args, []);
       assert.strictEqual(call.shell, true);
@@ -1353,7 +1346,7 @@ it.effect("refuses incompatible latest versions and unapproved or unpinnable tar
     currentModels: {},
     compatibility: [
       {
-        driver: "codex",
+        driver: "fixture",
         t3CodeRange: ">=0.0.42",
         recommendedVersion: "2.0.0",
         ranges: [
@@ -1366,10 +1359,10 @@ it.effect("refuses incompatible latest versions and unapproved or unpinnable tar
   return Effect.gen(function* () {
     const { registry, providersRef } = yield* makeRegistry();
     const pinnedCapabilities = makeProviderMaintenanceCapabilities({
-      provider: CODEX_DRIVER,
-      packageName: "@openai/codex",
+      provider: FIXTURE_DRIVER,
+      packageName: "@example/fixture",
       updateExecutable: "npm",
-      updateArgs: ["install", "-g", "@openai/codex@latest"],
+      updateArgs: ["install", "-g", "@example/fixture@latest"],
       updateLockKey: "npm-global:/fixture",
     });
     const updater = yield* makeTestRunner(
@@ -1381,7 +1374,7 @@ it.effect("refuses incompatible latest versions and unapproved or unpinnable tar
     );
     for (const targetVersion of [undefined, "", "1.0.0", "2.0.0; echo unsafe"]) {
       const result = yield* updater.updateProvider({
-        provider: CODEX_DRIVER,
+        provider: FIXTURE_DRIVER,
         ...(targetVersion !== undefined ? { targetVersion } : {}),
       });
       assert.strictEqual(result.providers[0]?.updateState?.status, "failed");
@@ -1391,16 +1384,16 @@ it.effect("refuses incompatible latest versions and unapproved or unpinnable tar
       providers.map((entry) => ({ ...entry, version: "2.0.0" })),
     );
     const installed = yield* updater.updateProvider({
-      provider: CODEX_DRIVER,
+      provider: FIXTURE_DRIVER,
       targetVersion: "2.0.0",
     });
-    assert.deepStrictEqual(calls, ["install -g @openai/codex@2.0.0"]);
+    assert.deepStrictEqual(calls, ["install -g @example/fixture@2.0.0"]);
     assert.strictEqual(installed.providers[0]?.updateState?.status, "succeeded");
     yield* Ref.update(providersRef, (providers) =>
       providers.map((entry) => ({ ...entry, version: "1.0.0" })),
     );
     const unchanged = yield* updater.updateProvider({
-      provider: CODEX_DRIVER,
+      provider: FIXTURE_DRIVER,
       targetVersion: "2.0.0",
     });
     assert.strictEqual(unchanged.providers[0]?.updateState?.status, "unchanged");
@@ -1410,13 +1403,13 @@ it.effect("refuses incompatible latest versions and unapproved or unpinnable tar
         getProviderMaintenanceCapabilitiesForInstance: () =>
           Effect.succeed({
             ...pinnedCapabilities,
-            update: { ...pinnedCapabilities.update!, lockKey: "codex-native" },
+            update: { ...pinnedCapabilities.update!, lockKey: "fixture-native" },
           }),
       },
       manifest,
     );
     const refused = yield* nativeUpdater.updateProvider({
-      provider: CODEX_DRIVER,
+      provider: FIXTURE_DRIVER,
       targetVersion: "2.0.0",
     });
     assert.strictEqual(refused.providers[0]?.updateState?.status, "failed");
@@ -1445,7 +1438,7 @@ it.effect(
       currentModels: {},
       compatibility: [
         {
-          driver: CODEX_DRIVER,
+          driver: FIXTURE_DRIVER,
           t3CodeRange: ">=0.0.42",
           recommendedVersion: "1.5.22",
           ranges: [{ range: "=1.5.25", status: "broken" }],
@@ -1456,7 +1449,7 @@ it.effect(
       const { registry } = yield* makeRegistry();
       const capabilities = {
         ...makeProviderMaintenanceCapabilities({
-          provider: CODEX_DRIVER,
+          provider: FIXTURE_DRIVER,
           packageName: null,
           updateExecutable: "/home/dev/.local/bin/agy",
           updateArgs: ["update"],
@@ -1476,13 +1469,13 @@ it.effect(
         manifest,
       );
 
-      const unverified = yield* updater.updateProvider({ provider: CODEX_DRIVER });
+      const unverified = yield* updater.updateProvider({ provider: FIXTURE_DRIVER });
       assert.strictEqual(unverified.providers[0]?.updateState?.status, "failed");
       assert.match(unverified.providers[0]?.updateState?.message ?? "", /Could not verify/);
       assert.deepStrictEqual(calls, []);
 
       channelVersion = "1.5.25";
-      const withdrawn = yield* updater.updateProvider({ provider: CODEX_DRIVER });
+      const withdrawn = yield* updater.updateProvider({ provider: FIXTURE_DRIVER });
       assert.strictEqual(withdrawn.providers[0]?.updateState?.status, "failed");
       assert.match(withdrawn.providers[0]?.updateState?.message ?? "", /incompatible/);
       assert.deepStrictEqual(calls, []);
@@ -1512,7 +1505,7 @@ it.effect(
       currentModels: {},
       compatibility: [
         {
-          driver: CODEX_DRIVER,
+          driver: FIXTURE_DRIVER,
           t3CodeRange: ">=0.0.42",
           recommendedVersion: "1.5.22",
           ranges: [{ range: "=1.5.25", status: "broken" }],
@@ -1525,7 +1518,7 @@ it.effect(
       const { registry } = yield* makeRegistry();
       const capabilities = {
         ...makeProviderMaintenanceCapabilities({
-          provider: CODEX_DRIVER,
+          provider: FIXTURE_DRIVER,
           packageName: null,
           updateExecutable: "/home/dev/.local/bin/agy",
           updateArgs: ["update"],
@@ -1538,7 +1531,7 @@ it.effect(
                 ...baseManifest,
                 compatibility: [
                   {
-                    driver: CODEX_DRIVER,
+                    driver: FIXTURE_DRIVER,
                     t3CodeRange: ">=0.0.42",
                     recommendedVersion: "1.5.21",
                     ranges: [
@@ -1587,7 +1580,7 @@ it.effect(
           const releaseWork = Deferred.makeUnsafe<void>();
           const activeWork = yield* gate
             .execute(
-              CODEX_INSTANCE_ID,
+              FIXTURE_INSTANCE_ID,
               Deferred.succeed(workStarted, undefined).pipe(
                 Effect.andThen(Deferred.await(releaseWork)),
               ),
@@ -1596,7 +1589,7 @@ it.effect(
           yield* Deferred.await(workStarted);
 
           const updateFiber = yield* updater
-            .updateProvider({ provider: CODEX_DRIVER })
+            .updateProvider({ provider: FIXTURE_DRIVER })
             .pipe(Effect.forkScoped);
           yield* Deferred.await(waitingForDrain);
           channelVersion = nextVersion;
@@ -1664,7 +1657,7 @@ it.effect("fails a manual update and drops an auto-update when provider work sta
     const releaseWork = yield* Deferred.make<void>();
     const activeWork = yield* gate
       .execute(
-        CODEX_INSTANCE_ID,
+        FIXTURE_INSTANCE_ID,
         Deferred.succeed(workStarted, undefined).pipe(Effect.andThen(Deferred.await(releaseWork))),
       )
       .pipe(Effect.forkScoped);
@@ -1674,7 +1667,7 @@ it.effect("fails a manual update and drops an auto-update when provider work sta
       Effect.gen(function* () {
         waitingForDrain = Deferred.makeUnsafe<void>();
         const fiber = yield* updater
-          .updateProvider({ provider: CODEX_DRIVER, dropIfBusy })
+          .updateProvider({ provider: FIXTURE_DRIVER, dropIfBusy })
           .pipe(Effect.forkScoped);
         yield* Deferred.await(waitingForDrain);
         yield* Effect.yieldNow;

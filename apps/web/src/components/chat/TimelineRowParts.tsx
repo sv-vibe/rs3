@@ -38,7 +38,7 @@ export function TimelineRowTimestamp({
           )}
         />
       }
-      label={formatChatTimestampTooltip(createdAt, timestampFormat, m)}
+      label={formatChatTimestampTooltip(createdAt, timestampFormat)}
     >
       {formatDayAwareTimestamp(createdAt, timestampFormat, undefined, undefined, m)}
     </SharedTooltipTrigger>

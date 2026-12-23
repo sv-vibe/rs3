@@ -36,11 +36,7 @@ import { mSource, msg, T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 
 import { GitIcon, JujutsuIcon, type Icon } from "../Icons";
-import { IssueTrackerSettings } from "./IssueTrackerSettings";
 import { SourceControlHostSettings } from "./SourceControlHostSettings";
-import { SourceControlAccountSettings } from "./SourceControlAccountSettings";
-import { SourceControlAppSignInSettings } from "./SourceControlAppSignInSettings";
-import { SourceControlTokenSettings } from "./SourceControlTokenSettings";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SourceControlWritingSettingsSection } from "./SourceControlWritingSettings";
 import {
@@ -510,49 +506,6 @@ export function SourceControlSettingsPanel() {
   const hostSettingsPanel = (item: SourceControlProviderDiscoveryItem) => {
     const definition = sourceControlClients.find(item.kind);
     if (!definition?.settings || environmentId === null) return undefined;
-    const { credentials } = definition;
-    if (credentials) {
-      return (
-        <SettingsSearchTarget id={sourceControlHostSettingsSearchId(item.kind)}>
-          <div className="grid gap-6">
-            {credentials.appSignIn && item.appSignIn === true ? (
-              <SourceControlAppSignInSettings
-                key={`sign-in-${environmentId}`}
-                environmentId={environmentId}
-                definition={definition}
-                appSignIn={credentials.appSignIn}
-                account={Option.getOrNull(item.auth.account)}
-                onChanged={handleScan}
-              />
-            ) : null}
-            {credentials.appSignIn && item.appSignIn === true ? (
-              <div className="flex items-center gap-3 text-2xs text-muted-foreground">
-                <span aria-hidden className="h-px flex-1 bg-border" />
-                <T>Or use your own credentials</T>
-                <span aria-hidden className="h-px flex-1 bg-border" />
-              </div>
-            ) : null}
-            <SourceControlTokenSettings
-              key={`token-${environmentId}`}
-              environmentId={environmentId}
-              definition={definition}
-              credentials={credentials}
-              onSaved={handleScan}
-            />
-            {item.status === "available" ? (
-              <SourceControlAccountSettings
-                key={environmentId}
-                environmentId={environmentId}
-                definition={definition}
-                credentials={credentials}
-                auth={item.auth}
-                onSaved={handleScan}
-              />
-            ) : null}
-          </div>
-        </SettingsSearchTarget>
-      );
-    }
     return (
       <SettingsSearchTarget id={sourceControlHostSettingsSearchId(item.kind)}>
         <SourceControlHostSettings
@@ -672,9 +625,6 @@ export function SourceControlSettingsPanel() {
           isPending={discovery.isPending}
           onScan={handleScan}
         />
-      )}
-      {environmentId === null ? null : (
-        <IssueTrackerSettings key={environmentId} environmentId={environmentId} />
       )}
 
       <SourceControlWritingSettingsSection />

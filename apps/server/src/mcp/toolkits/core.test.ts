@@ -41,7 +41,7 @@ import {
 } from "../../../testkit/PersistenceFixtures.ts";
 import * as AssetSigner from "../../assets/AssetSigner.ts";
 import * as ServerConfig from "../../config.ts";
-import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as EffectWorker from "../../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import {
@@ -61,7 +61,6 @@ import * as McpHttpServer from "../McpHttpServer.ts";
 import * as McpInvocationContext from "../McpInvocationContext.ts";
 import * as McpToolAccessTestkit from "../McpToolAccess.testkit.ts";
 import { dispatchFailure } from "../threadAccess.ts";
-import * as ToolFailures from "../ToolFailures.ts";
 import * as AttachmentHandlers from "./attachment/handlers.ts";
 import { McpAttachmentInput } from "./attachment/input.ts";
 import * as EnvironmentHandlers from "./environment/handlers.ts";
@@ -84,7 +83,7 @@ const scope: McpInvocationContext.McpInvocationScope = {
   thread: {
     threadId,
     providerSessionId: "mcp-core-session",
-    providerInstanceId: ProviderInstanceId.make("codex"),
+    providerInstanceId: ProviderInstanceId.make("opencode"),
   },
   client: undefined,
   issuedAt: 0,
@@ -290,7 +289,7 @@ it("bounds public command rejections and redacts internal dispatch causes", () =
   });
 });
 
-it.effect("returns an HTML render reference that Codex and Claude tool rows both carry", () =>
+it.effect("returns an HTML render reference that OpenCode and Claude tool rows both carry", () =>
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
     const result = yield* server
@@ -659,7 +658,7 @@ it.effect("a read-only client reads threads and is refused every write before it
 
     const configure = yield* call("t3_thread_configure", {
       threadId: otherThreadId,
-      modelSelection: { instanceId: "codex", model: "gpt-5" },
+      modelSelection: { instanceId: "opencode", model: "gpt-5" },
     });
     expect(declaredFailure(configure)).toMatchObject({ code: "capability_denied" });
     expect(dispatched).toEqual([]);
@@ -783,7 +782,7 @@ function scheduledTask(id: string, runtimeMode: "auto" | "full-access"): Schedul
       baseRef: GitRefName.make("main"),
       startFromOrigin: true,
     },
-    modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+    modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
     runtimeMode,
     interactionMode: "default",
     createdBy: "user",
@@ -943,18 +942,8 @@ it.effect(
         );
       const result = yield* callWait(["checks"]);
       expect(result.structuredContent).toEqual({ matched: ["checks"], unmatched: [] });
-      const analytics: { code?: string } = {};
-      const missing = yield* callWait(["missing"]).pipe(
-        Effect.provideService(ToolFailures.ToolCallFailure, analytics),
-      );
+      const missing = yield* callWait(["missing"]);
       expect(declaredFailure(missing)).toMatchObject({ code: "task_not_found" });
-      expect(analytics.code).toBe("task_not_found");
-      const finished = yield* callWait(["finished"]).pipe(
-        Effect.provideService(ToolFailures.ToolCallFailure, analytics),
-      );
-      // The agent reads the same failure either way; only analytics tells the two apart.
-      expect(declaredFailure(finished)).toEqual(declaredFailure(missing));
-      expect(analytics.code).toBe("task_not_found_finished");
     }).pipe(
       Effect.provide(
         layerOrchestratorServer({
@@ -967,9 +956,6 @@ it.effect(
                     new ThreadManagement.ThreadManagementBackgroundWaitError({
                       threadId,
                       reason: "unmatched",
-                      ...(taskIds.includes("finished")
-                        ? { unmatchedKind: "finished" as const }
-                        : {}),
                     }),
                   ),
           }),
@@ -1251,11 +1237,11 @@ it.effect("replays an attachment send after the client loses the reply", () => {
             seedThreads: [McpToolAccessTestkit.liveThreadShell(threadId, { activeRunId: null })],
             adapterRegistry: ProviderAdapterRegistry.layerSingle(
               McpToolkitSupport.makeScriptedProviderAdapter({
-                instanceId: ProviderInstanceId.make("codex"),
-                driver: ProviderDriverKind.make("codex"),
+                instanceId: ProviderInstanceId.make("opencode"),
+                driver: ProviderDriverKind.make("opencode"),
                 model: "gpt-5",
                 cwd: process.cwd(),
-                capabilities: CodexProviderCapabilities,
+                capabilities: TestProviderCapabilities,
                 turns,
               }),
             ),

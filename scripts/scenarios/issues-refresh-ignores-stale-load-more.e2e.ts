@@ -15,7 +15,7 @@ test(
   async ({ t3, app, browser, screen }) => {
     await t3.project("demo");
     await browser.addInitScript(() => {
-      const cursorKey = "github.com example/demo";
+      const cursorKey = "gitlab.com example/demo";
       let refreshed = false;
       let releaseLoadMore: (() => void) | undefined;
       Object.assign(window, {
@@ -33,8 +33,8 @@ test(
             viewers: {},
             trackers: [
               {
-                tracker: "github" as IssueTrackerKind,
-                host: "github.com",
+                tracker: "gitlab" as IssueTrackerKind,
+                host: "gitlab.com",
                 projectCount: 1,
                 configured: true,
                 capabilities: null,
@@ -44,13 +44,13 @@ test(
             errors: [],
             entries: [
               {
-                tracker: "github" as IssueTrackerKind,
-                host: "github.com",
+                tracker: "gitlab" as IssueTrackerKind,
+                host: "gitlab.com",
                 scope: "example/demo",
                 key,
                 displayKey: `#${key}`,
                 title,
-                url: `https://github.com/example/demo/issues/${key}`,
+                url: `https://gitlab.com/example/demo/-/issues/${key}`,
                 projectId: "demo" as ProjectId,
                 projectTitle: "demo",
                 state: { category: "open", name: "Open" },

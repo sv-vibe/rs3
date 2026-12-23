@@ -122,9 +122,9 @@ describe("persistence error correlation", () => {
         )
         VALUES (
           ${threadId},
-          ${"codex"},
+          ${"opencode"},
           NULL,
-          ${"codex"},
+          ${"opencode"},
           ${"invalid-runtime-mode"},
           ${"running"},
           ${lastSeenAt},
@@ -136,9 +136,9 @@ describe("persistence error correlation", () => {
       const validThreadId = ThreadId.make("thread-valid");
       yield* runtimes.upsert({
         threadId: validThreadId,
-        providerName: "codex",
+        providerName: "opencode",
         providerInstanceId: null,
-        adapterKey: "codex",
+        adapterKey: "opencode",
         runtimeMode: "full-access",
         status: "running",
         lastSeenAt,
@@ -156,9 +156,9 @@ describe("persistence error correlation", () => {
       const sqlFailure = yield* Effect.flip(
         runtimes.upsert({
           threadId,
-          providerName: "codex",
+          providerName: "opencode",
           providerInstanceId: null,
-          adapterKey: "codex",
+          adapterKey: "opencode",
           runtimeMode: "full-access",
           status: "running",
           lastSeenAt,

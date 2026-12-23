@@ -159,7 +159,7 @@ describe("acceptsPrivateNetworkConnection", () => {
   const accepts = (localAddress: string | undefined, remoteAddress: string | undefined) =>
     acceptsPrivateNetworkConnection({ localAddress, remoteAddress });
 
-  it("serves loopback, LAN, and tailnet clients", () => {
+  it("serves loopback and private-network clients", () => {
     expect(accepts("127.0.0.1", "127.0.0.1")).toBe(true);
     expect(accepts("::ffff:192.168.1.20", "::ffff:192.168.1.31")).toBe(true);
     expect(accepts("100.101.102.103", "100.90.1.2")).toBe(true);
@@ -308,78 +308,6 @@ describe("headlessServeOutput", () => {
     Effect.gen(function* () {
       const { text, issued, issuedCredentials } = yield* output(false);
       expect(issued).toBe(1);
-      expectIssuedCredentialInOutput(text, "http://127.0.0.1:3773", issuedCredentials);
-    }),
-  );
-
-  it.effect("prints the Tailscale Serve address when Serve publishes this server", () =>
-    Effect.gen(function* () {
-      const servedUrl = "https://devbox.tail1234.ts.net:8443";
-      const issuedCredentials: Array<string> = [];
-      const text = yield* headlessServeOutput({ serviceManaged: false }).pipe(
-        Effect.provide(
-          layerHeadlessServe({
-            configOverrides: { tailscaleServeEnabled: true, tailscaleServePort: 8443 },
-            resolveEndpoints: () => Effect.succeed([{ kind: "tailnet", httpBaseUrl: servedUrl }]),
-            onCredentialIssued: (credential) => void issuedCredentials.push(credential),
-          }),
-        ),
-      );
-      expectIssuedCredentialInOutput(text, servedUrl, issuedCredentials);
-    }),
-  );
-
-  const serveOutput = (awaitTailscaleServePublished: Effect.Effect<boolean>) =>
-    Effect.gen(function* () {
-      const servedUrl = "https://devbox.tail1234.ts.net:8443/";
-      let resolved = 0;
-      const issuedCredentials: Array<string> = [];
-      const fiber = yield* headlessServeOutput({
-        serviceManaged: false,
-        awaitTailscaleServePublished,
-      }).pipe(
-        Effect.provide(
-          layerHeadlessServe({
-            configOverrides: { tailscaleServeEnabled: true, tailscaleServePort: 8443 },
-            resolveEndpoints: () =>
-              Effect.sync(() => {
-                resolved += 1;
-                return [{ kind: "tailnet", httpBaseUrl: servedUrl }];
-              }),
-            onCredentialIssued: (credential) => void issuedCredentials.push(credential),
-          }),
-        ),
-        Effect.forkChild({ startImmediately: true }),
-      );
-      return { fiber, resolved: () => resolved, issuedCredentials };
-    });
-
-  it.effect("waits for Tailscale Serve setup before reading the Serve address", () =>
-    Effect.gen(function* () {
-      const published = yield* Deferred.make<boolean>();
-      const { fiber, resolved, issuedCredentials } = yield* serveOutput(Deferred.await(published));
-      // Longer than any wait the output could give up after: only setup ending releases it.
-      yield* TestClock.adjust("10 minutes");
-      expect(fiber.pollUnsafe()).toBeUndefined();
-      expect(resolved()).toBe(0);
-
-      yield* Deferred.succeed(published, true);
-      const text = yield* Fiber.join(fiber);
-      expect(text).toContain("Connection string: https://devbox.tail1234.ts.net:8443\n");
-      expectIssuedCredentialInOutput(
-        text,
-        "https://devbox.tail1234.ts.net:8443",
-        issuedCredentials,
-      );
-      expect(text).not.toContain("plain HTTP");
-    }),
-  );
-
-  it.effect("prints the bound address when Tailscale Serve setup did not publish", () =>
-    Effect.gen(function* () {
-      const { fiber, resolved, issuedCredentials } = yield* serveOutput(Effect.succeed(false));
-      const text = yield* Fiber.join(fiber);
-      expect(resolved()).toBe(0);
       expectIssuedCredentialInOutput(text, "http://127.0.0.1:3773", issuedCredentials);
     }),
   );

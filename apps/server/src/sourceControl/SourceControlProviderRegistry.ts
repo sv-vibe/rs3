@@ -158,7 +158,7 @@ function selectProviderContext(
   );
 }
 
-// A host asks to place a remote it claimed (Forgejo's login lookup), so only it is consulted.
+// A host asks to place a remote it claimed, so only it is consulted.
 function claimingKind(remoteUrl: string): SourceControlProviderKind | undefined {
   const kind = sourceControlDefinitions.recognizeRemote(remoteUrl)?.kind;
   return kind === "unknown" ? undefined : kind;

@@ -1186,11 +1186,7 @@ function PullRequestCodeTab({
     );
   };
 
-  const orderedCommits =
-    // GitHub lists a PR's commits oldest first in topological order; committer dates can disagree.
-    detail.provider === "github"
-      ? detail.commits.toReversed()
-      : orderByTime(detail.commits, (commit) => commit.committedDate, true);
+  const orderedCommits = orderByTime(detail.commits, (commit) => commit.committedDate, true);
 
   const beginComment = (
     range: SelectedLineRange | null,
@@ -1234,7 +1230,6 @@ function PullRequestCodeTab({
           : buildDiffReviewComment({
               id: `pull-request-selection:${diffReviewSelectionId(draftFileKey, anchor.range)}`,
               sectionId: `pull-request:${detail.number}`,
-              // oxlint-disable-next-line t3code/no-untranslated-copy -- context title sent to the agent
               sectionTitle: `PR #${detail.number} review`,
               filePath: anchor.path,
               fileDiff: draftFile,

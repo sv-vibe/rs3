@@ -3,8 +3,6 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
-  SecretProviderId,
-  SecretProviderKind,
   ServerSettings,
   ServerSettingsPatch,
   type ServerProvider,
@@ -36,10 +34,10 @@ const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const FOLDED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, projectSettingsFolded: true };
 
 describe("fallbackTextGenerationModelSelection", () => {
-  it("uses Big Pickle when only OpenCode is enabled", () => {
+  it("uses OpenCode's own model when only OpenCode is enabled", () => {
     expect(
       fallbackTextGenerationModelSelection({}, (instanceId) => instanceId === "opencode"),
-    ).toEqual({ instanceId: "opencode", model: "opencode/big-pickle" });
+    ).toEqual({ instanceId: "opencode", model: "default" });
     const threadDefault = {
       instanceId: ProviderInstanceId.make("opencode"),
       model: "opencode-go/glm-5.3",
@@ -50,7 +48,7 @@ describe("fallbackTextGenerationModelSelection", () => {
         config: { customModels: [threadDefault.model] },
       },
     };
-    // An exhausted Go quota leaves the custom model unusable but Big Pickle still works.
+    // An exhausted Go quota leaves the custom model unusable but the default still works.
     expect(
       fallbackTextGenerationModelSelection(
         providerInstances,
@@ -58,7 +56,7 @@ describe("fallbackTextGenerationModelSelection", () => {
           instanceId === "opencode" && !model.startsWith("opencode-go/"),
         { defaultModelSelection: threadDefault },
       ),
-    ).toEqual({ instanceId: "opencode", model: "opencode/big-pickle" });
+    ).toEqual({ instanceId: "opencode", model: "default" });
   });
   it("replaces the sidebar row layout whole, so an empty one restores the stock layout", () => {
     const custom = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
@@ -68,22 +66,16 @@ describe("fallbackTextGenerationModelSelection", () => {
       applyServerSettingsPatch(custom, { defaultSidebarRowLayout: {} }).defaultSidebarRowLayout,
     ).toEqual({});
   });
-  it.each(["claude_work"])("uses the configured driver's text model for %s", (id) => {
+  it.each(["opencode_work"])("uses the configured driver's text model for %s", (id) => {
     const configured = ProviderInstanceId.make(id);
     const providerInstances = {
-      [configured]: { driver: ProviderDriverKind.make("claudeAgent"), config: {} },
+      [configured]: { driver: ProviderDriverKind.make("opencode"), config: {} },
     };
     const fallback = fallbackTextGenerationModelSelection(
       providerInstances,
       (instanceId) => instanceId === configured,
     );
-    expect(fallback).toEqual({ instanceId: configured, model: "claude-haiku-5-5" });
-  });
-  // Cursor retired Composer 2; its runs now fail with "Composer 2 is retired".
-  it("uses Composer 2.5 when only Cursor is enabled", () => {
-    expect(
-      fallbackTextGenerationModelSelection({}, (instanceId) => instanceId === "cursor"),
-    ).toEqual({ instanceId: "cursor", model: "composer-2.5" });
+    expect(fallback).toEqual({ instanceId: configured, model: "default" });
   });
 });
 
@@ -450,28 +442,6 @@ describe("serverSettings helpers", () => {
         projectSettingsOverrides: { [projectId]: null },
       }).projectSettingsOverrides[projectId],
     ).toBeUndefined();
-  });
-
-  it("upserts and removes secretProviders per entry so concurrent edits cannot clobber", () => {
-    const personal = SecretProviderId.make("personal");
-    const work = SecretProviderId.make("work");
-    const onePassword = (label: string, account: string) => ({
-      kind: SecretProviderKind.make("one_password"),
-      label,
-      config: { account },
-    });
-    const current = {
-      ...DEFAULT_SERVER_SETTINGS,
-      secretProviders: { [personal]: onePassword("Personal", "my.1password.com") },
-    };
-
-    const added = applyServerSettingsPatch(current, {
-      secretProviders: { [work]: onePassword("Work", "team.1password.com") },
-    });
-    expect(Object.keys(added.secretProviders)).toEqual([personal, work]);
-
-    const removed = applyServerSettingsPatch(added, { secretProviders: { [personal]: null } });
-    expect(Object.keys(removed.secretProviders)).toEqual([work]);
   });
 
   it("applies a text generator update only while the generator exists", () => {

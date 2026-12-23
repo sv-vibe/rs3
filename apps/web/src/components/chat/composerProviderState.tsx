@@ -12,7 +12,7 @@ import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentValue,
   getProviderOptionDescriptors,
-  isClaudeUltrathinkPrompt,
+  isUltrathinkPrompt,
   resolveSelectableModel,
   withImplicitFastModeDefault,
 } from "@t3tools/shared/model";
@@ -61,7 +61,7 @@ type ComposerTraitsTarget = {
 };
 
 export function getComposerPromptInjectionState(prompt: string): ComposerPromptInjectionState {
-  return isClaudeUltrathinkPrompt(prompt) ? "ultrathink" : "none";
+  return isUltrathinkPrompt(prompt) ? "ultrathink" : "none";
 }
 
 function resolveComposerOptionSelections(

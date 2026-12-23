@@ -27,7 +27,7 @@ import { resolveThreadProviderStack, type EnvironmentThreadShell } from "./model
 import { createInboxReturnTracker } from "./threadInbox.ts";
 import { canMarkThreadUnread } from "./threadSelection.ts";
 import { threadLimitRecoveryOwnsSnooze } from "./threadExecution.ts";
-import { threadHandoffClosesComposer } from "./peerLinks.ts";
+import { threadHandoffClosesComposer } from "./threadMoveHistory.ts";
 import {
   createMemoizedSectionThreadSorters,
   createMemoizedSettledThreadSorter,
@@ -505,7 +505,6 @@ export function resolveProjectFolderDot(
       status === "input" ||
       status === "action" ||
       status === "approval" ||
-      status === "request" ||
       status === "limited"
     )
       return "attention";
@@ -608,7 +607,7 @@ export type ThreadGroupHeadingActionPlan =
       readonly reason: string;
     };
 
-// The order canSnooze checks in: what waits on the user, then a guest's message, then a turn starting.
+// The order canSnooze checks in: what waits on the user, then a turn starting.
 function snoozeBlockedReason(thread: EnvironmentThreadShell) {
   const request = thread.source?.pendingRuntimeRequest;
   if (
@@ -617,9 +616,6 @@ function snoozeBlockedReason(thread: EnvironmentThreadShell) {
     (request != null && request.kind !== "user_input")
   ) {
     return msg("This thread is waiting on you. Respond to the pending request before snoozing it.");
-  }
-  if ((thread.pendingGuestMessageCount ?? 0) > 0) {
-    return msg("A guest sent this thread a message. Review it before snoozing the thread.");
   }
   return msg("This thread is still starting a turn. Try again once it's running.");
 }

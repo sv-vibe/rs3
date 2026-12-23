@@ -10,19 +10,7 @@ import { Atom } from "effect/reactivity";
 export type ThreadListProvider = Pick<
   ServerProvider,
   "instanceId" | "driver" | "enabled" | "displayName" | "accentColor" | "iconUrl"
-> & {
-  /** Distinct registry agents have distinct logos; local agents share one fallback glyph. */
-  readonly acpRegistryAgentId?: string | undefined;
-};
-
-function acpRegistryAgentIdFor(config: ServerConfig, provider: ServerProvider) {
-  if (provider.driver !== "acpRegistry") return undefined;
-  const instanceConfig = config.settings.providerInstances?.[provider.instanceId]?.config;
-  if (instanceConfig === null || typeof instanceConfig !== "object") return undefined;
-  if ("source" in instanceConfig && instanceConfig.source === "local") return undefined;
-  const agentId = "agentId" in instanceConfig ? instanceConfig.agentId : undefined;
-  return typeof agentId === "string" ? agentId.trim() || undefined : undefined;
-}
+>;
 
 interface ListEnvironment {
   readonly config: ServerConfig;
@@ -47,8 +35,7 @@ function sameProviders(
         provider.enabled === other.enabled &&
         provider.displayName === other.displayName &&
         provider.accentColor === other.accentColor &&
-        provider.iconUrl === other.iconUrl &&
-        provider.acpRegistryAgentId === other.acpRegistryAgentId
+        provider.iconUrl === other.iconUrl
       );
     })
   );
@@ -100,7 +87,6 @@ function selectEnvironment(
     displayName: provider.displayName,
     accentColor: provider.accentColor,
     iconUrl: provider.iconUrl,
-    acpRegistryAgentId: acpRegistryAgentIdFor(config, provider),
   }));
   const providers =
     prior !== undefined && sameProviders(prior.providers, selectedProviders)

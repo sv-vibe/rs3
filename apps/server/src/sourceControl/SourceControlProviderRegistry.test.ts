@@ -33,13 +33,10 @@ const kind = SourceControlProviderKind.make;
 const linkSubject = (host: string) => () =>
   Effect.succeed({ title: `${host} subject`, body: null });
 
-/** Only GitHub and GitLab read linked subjects, as in production. */
 const PROVIDERS = [
-  fakeSourceControlProvider("github", { resolveLink: linkSubject("github") }),
+  fakeSourceControlProvider("mock", { resolveLink: linkSubject("mock") }),
   fakeSourceControlProvider("gitlab", { resolveLink: linkSubject("gitlab") }),
-  fakeSourceControlProvider("forgejo"),
-  fakeSourceControlProvider("bitbucket"),
-  fakeSourceControlProvider("azure-devops"),
+  fakeSourceControlProvider("other"),
 ];
 
 /** A host CLI that claims every server it is signed in to, as `glab` does. */
@@ -189,35 +186,39 @@ it.effect("routes an unknown remote to the integration that claims its server", 
 it.effect("asks only the host that claims a remote to place it", () =>
   Effect.gen(function* () {
     const asked: Array<string> = [];
-    const remoteUrl = "https://codeberg.org/team/project.git";
+    const remoteUrl = "https://gitlab.example.test/team/project.git";
     const registry = yield* makeRegistry({
       remotes: [],
       discovery: [
-        claimingCli("gitlab"),
-        managedCli("forgejo", ({ context }) =>
+        claimingCli("mock"),
+        managedCli("gitlab", ({ context }) =>
           Effect.sync(() => {
-            asked.push("forgejo");
-            return { kind: kind("forgejo"), name: "Codeberg", baseUrl: context.provider.baseUrl };
+            asked.push("gitlab");
+            return { kind: kind("gitlab"), name: "GitLab", baseUrl: context.provider.baseUrl };
           }),
         ),
       ],
       run: (input) => {
         asked.push(input.command);
-        return signedIn("codeberg.org");
+        return signedIn("gitlab.example.test");
       },
     });
 
     const handle = yield* registry.resolveHandle({
       cwd: "/repo",
       context: {
-        provider: { kind: kind("unknown"), name: "codeberg.org", baseUrl: "https://codeberg.org" },
+        provider: {
+          kind: kind("unknown"),
+          name: "gitlab.example.test",
+          baseUrl: "https://gitlab.example.test",
+        },
         remoteName: "origin",
         remoteUrl,
       },
     });
 
-    assert.strictEqual(handle.provider.kind, "forgejo");
-    assert.deepStrictEqual(asked, ["forgejo"]);
+    assert.strictEqual(handle.provider.kind, "gitlab");
+    assert.deepStrictEqual(asked, ["gitlab"]);
   }).pipe(Effect.provideService(SpawnExecutableResolution, onPath)),
 );
 
@@ -235,12 +236,12 @@ it.effect("leaves an unknown remote at its server's address without running a mi
 
 it.effect("reads the host of an SSH remote that leaves its user to ssh config", () =>
   Effect.gen(function* () {
-    const url = "github.com:team/project.git";
+    const url = "gitlab.com:team/project.git";
     const registry = yield* makeRegistry({ remotes: [{ name: "origin", url }] });
 
     const handle = yield* registry.resolveHandle({ cwd: "/repo" });
 
-    assert.strictEqual(handle.provider.kind, kind("github"));
+    assert.strictEqual(handle.provider.kind, kind("gitlab"));
     assert.strictEqual(handle.context?.remoteUrl, url);
   }),
 );
@@ -248,12 +249,12 @@ it.effect("reads the host of an SSH remote that leaves its user to ssh config", 
 it.effect("falls back to a non-origin remote when origin is not configured", () =>
   Effect.gen(function* () {
     const registry = yield* makeRegistry({
-      remotes: [{ name: "upstream", url: "https://dev.azure.com/acme/project/_git/repo" }],
+      remotes: [{ name: "upstream", url: "https://gitlab.com/acme/project/repo" }],
     });
 
     const provider = yield* registry.resolve({ cwd: "/repo" });
 
-    assert.strictEqual(provider.kind, "azure-devops");
+    assert.strictEqual(provider.kind, "gitlab");
   }),
 );
 
@@ -262,10 +263,10 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const registry = yield* makeRegistry({
-        remotes: [{ name: "origin", url: "https://github.com/unrelated/checkout.git" }],
+        remotes: [{ name: "origin", url: "https://mock.com/unrelated/checkout.git" }],
       });
       for (const [url, host] of [
-        ["https://github.com/team/project/issues/1", "github"],
+        ["https://gitlab.com/team/project/-/issues/1", "gitlab"],
         ["https://gitlab.com/team/sub/project/-/merge_requests/2", "gitlab"],
       ] as const) {
         const lookup = yield* registry.resolveLink({ cwd: "/unrelated", url: new URL(url) });
@@ -274,11 +275,11 @@ it.effect(
       }
       for (const url of [
         "https://example.test/team/project/issues/1",
-        "https://codeberg.org/team/project/issues/1",
-        "https://bitbucket.org/team/project/pull-requests/1",
-        "https://dev.azure.com/org/project/_git/repo/pullrequest/1",
-        "http://github.com/team/project/issues/1",
-        "https://user:secret@github.com/team/project/issues/1",
+        "https://code.example.test/team/project/issues/1",
+        "https://github.com/team/project/pull/1",
+        "https://github.com/team/project/issues/1",
+        "http://gitlab.com/team/project/-/issues/1",
+        "https://user:secret@gitlab.com/team/project/-/issues/1",
       ]) {
         assert.strictEqual(
           yield* registry.resolveLink({ cwd: "/unrelated", url: new URL(url) }),
@@ -322,7 +323,7 @@ it.effect("asks once for every checkout of a server no integration claims", () =
       remotes: [],
       discovery: [
         claimingCli("gitlab"),
-        managedCli("github", ({ context }) => {
+        managedCli("mock", ({ context }) => {
           asked.push(`managed ${context.provider.name}`);
           return Effect.succeed(null);
         }),
@@ -388,11 +389,9 @@ it.effect("asks again once Settings change", () =>
         ),
       },
       discovery: [
-        managedCli("github", ({ context }) =>
+        managedCli("mock", ({ context }) =>
           Effect.succeed(
-            claims
-              ? { kind: kind("github"), name: "GitHub", baseUrl: context.provider.baseUrl }
-              : null,
+            claims ? { kind: kind("mock"), name: "Mock", baseUrl: context.provider.baseUrl } : null,
           ),
         ),
       ],
@@ -403,7 +402,7 @@ it.effect("asks again once Settings change", () =>
 
     yield* PubSub.publish(changes, DEFAULT_SERVER_SETTINGS);
     yield* Deferred.await(handled);
-    assert.strictEqual((yield* resolveUnknown(registry, "c")).provider.kind, "github");
+    assert.strictEqual((yield* resolveUnknown(registry, "c")).provider.kind, "mock");
   }),
 );
 
@@ -454,8 +453,8 @@ it.effect("answers discovery without waiting on a hosting API that stalls", () =
         claimingCli("gitlab"),
         {
           type: "api",
-          kind: kind("bitbucket"),
-          label: "Bitbucket",
+          kind: kind("other"),
+          label: "Other host",
           installHint: "unused",
           probeAuth: Effect.never,
         },
@@ -464,9 +463,9 @@ it.effect("answers discovery without waiting on a hosting API that stalls", () =
     const discovering = yield* registry.discover.pipe(Effect.forkChild);
     yield* TestClock.adjust("3 seconds");
     const items = yield* Fiber.join(discovering);
-    const bitbucket = items.find((item) => item.kind === "bitbucket");
-    assert.strictEqual(bitbucket?.status, "available");
-    assert.strictEqual(bitbucket?.auth.status, "unknown");
+    const other = items.find((item) => item.kind === "other");
+    assert.strictEqual(other?.status, "available");
+    assert.strictEqual(other?.auth.status, "unknown");
     assert.strictEqual(items.find((item) => item.kind === "gitlab")?.status, "available");
   }).pipe(Effect.provideService(SpawnExecutableResolution, onPath)),
 );

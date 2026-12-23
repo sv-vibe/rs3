@@ -6,7 +6,6 @@ import {
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import { msg } from "gt-i18n";
 
-import { parseCodexFeedbackCommand } from "./threadFeedback.ts";
 
 export const FORK_UNAVAILABLE = msg("Cannot fork from the last response.");
 
@@ -73,7 +72,6 @@ export function composerRunsDraftLocally(input: {
   readonly holdsOnlyText: boolean;
   readonly sideChat: boolean;
   readonly usageLimits: boolean;
-  readonly codexFeedback: boolean;
   readonly freshSession: boolean;
   readonly fork: boolean;
 }): boolean {
@@ -82,7 +80,6 @@ export function composerRunsDraftLocally(input: {
   const commandText = input.commandText ?? input.text;
   return (
     (input.usageLimits && isUsageLimitsCommand(input.text)) ||
-    (input.codexFeedback && parseCodexFeedbackCommand(commandText) !== null) ||
     (input.fork && isForkComposerCommand(commandText)) ||
     (input.freshSession && isClearComposerCommand(commandText))
   );

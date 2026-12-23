@@ -20,7 +20,7 @@ import { findBaselineSourceOrdinal } from "./ProviderTurnStartService.ts";
 
 const now = DateTime.makeUnsafe(0);
 const threadId = ThreadId.make("baseline");
-const instanceId = ProviderInstanceId.make("codex");
+const instanceId = ProviderInstanceId.make("opencode");
 
 function run(
   ordinal: number,

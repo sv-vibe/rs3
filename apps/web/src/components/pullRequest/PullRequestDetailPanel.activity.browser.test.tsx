@@ -120,7 +120,7 @@ const environmentId = EnvironmentId.make("environment");
 const projectId = ProjectId.make("project");
 
 const makeDetail = (number: number): PullRequestDetail => ({
-  provider: SourceControlProviderKind.make("github"),
+  provider: SourceControlProviderKind.make("gitlab"),
   projectId,
   projectTitle: "Project",
   workspaceRoot: "/workspace",
@@ -128,7 +128,7 @@ const makeDetail = (number: number): PullRequestDetail => ({
   number,
   title: `Pull request #${number}`,
   body: "Original description",
-  url: `https://github.com/owner/repo/pull/${number}`,
+  url: `https://gitlab.com/owner/repo/-/merge_requests/${number}`,
   author: { login: "author", name: null, avatarUrl: null },
   viewer: "author",
   state: "open",
@@ -175,7 +175,7 @@ const makeActivity = (body: string): PullRequestActivity => ({
       author: { login: "author", name: null, avatarUrl: null },
       body,
       createdAt: "2026-09-01T01:00:00Z",
-      url: "https://github.com/owner/repo/pull/1#issuecomment-1",
+      url: "https://gitlab.com/owner/repo/-/merge_requests/1#note_1",
       path: null,
       reviewState: null,
     },
@@ -193,7 +193,7 @@ const renderPanel = (number: number, background: boolean) => (
       environmentId={environmentId}
       reference={{
         projectId,
-        host: "github.com",
+        host: "gitlab.com",
         repository: "owner/repo",
         number,
       }}
@@ -221,7 +221,7 @@ it("requires a preview click to run an HTML report in an isolated frame with con
   await userEvent.click(screen.getByRole("button", { name: "Artifacts" }));
   await userEvent.click(screen.getByRole("button", { name: "Visual diff" }));
   await expect.element(screen.getByText(/<script>fetch/)).toBeVisible();
-  await expect.element(screen.getByRole("link", { name: "Open on GitHub" })).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Open on GitLab" })).toBeVisible();
   expect(screen.container.querySelector("iframe")).toBeNull();
   const ready = Promise.withResolvers<string>();
   const receive = (event: MessageEvent) => {

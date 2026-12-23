@@ -303,39 +303,6 @@ export function isNixStoreCommandPath(commandPath: string): boolean {
   return normalizeCommandPath(commandPath).startsWith("/nix/store/");
 }
 
-const winGetClaudeCommandPath =
-  /^[a-z]:\/(?:users\/[^/]+\/appdata\/local\/microsoft|program files(?: \(x86\))?)\/winget\/(?:links|packages\/anthropic\.claudecode_[^/]+)\/claude\.exe$/;
-
-function isWinGetClaudeCommandPath(commandPath: string): boolean {
-  return winGetClaudeCommandPath.test(normalizeCommandPath(commandPath));
-}
-
-const CHOCOLATEY_CLAUDE_PACKAGE_ID = "claude-code";
-
-// Chocolatey's executable shim is not a symlink, so realpath cannot prove its owner.
-const chocolateyClaudeCommandPath = /\/chocolatey\/(?:bin|lib\/claude-code\/tools)\/claude\.exe$/;
-
-function isChocolateyClaudeCommandPath(commandPath: string, env: NodeJS.ProcessEnv): boolean {
-  const normalized = normalizeCommandPath(commandPath);
-  if (chocolateyClaudeCommandPath.test(normalized)) return true;
-  const root = nonEmptyString(env.ChocolateyInstall);
-  if (!root) return false;
-  const prefix = normalizeCommandPath(root.replace(/[\\/]+$/, ""));
-  return (
-    normalized === `${prefix}/bin/claude.exe` ||
-    normalized === `${prefix}/lib/claude-code/tools/claude.exe`
-  );
-}
-
-/** `choco search --exact --limit-output` prints `<id>|<version>` for a match and nothing otherwise. */
-function parseChocolateyLatestVersion(output: string, packageId: string): string | null {
-  for (const line of output.split(/\r?\n/)) {
-    const [id, version] = line.trim().split("|", 2);
-    if (id?.toLowerCase() === packageId.toLowerCase()) return nonEmptyString(version);
-  }
-  return null;
-}
-
 function isPnpmGlobalCommandPath(commandPath: string): boolean {
   const normalized = normalizeCommandPath(commandPath);
   return (
@@ -593,7 +560,6 @@ const resolveNpmGlobalLatestVersion = Effect.fn("resolveNpmGlobalLatestVersion")
     env: { ...(yield* HostProcess.Environment), ...env },
   });
   if (!npmPath) return null;
-  // Claude's driver sets its own variables and drops ELECTRON_RUN_AS_NODE; npm reads neither.
   const npmEnv = Object.entries(env).filter(([name]) => !NPM_IGNORED_VARIABLE.test(name));
   const key = [npmPath, npmPrefix, environmentCacheKey(Object.fromEntries(npmEnv))].join("\0");
   const versions = yield* Effect.acquireUseRelease(
@@ -938,41 +904,6 @@ export const resolvePackageManagedProviderMaintenance = Effect.fn(
   });
   const commandPaths = [context.resolvedCommandPath, context.realCommandPath];
   const packageName = definition.npmPackageName;
-  // WinGet-managed claude update exits 0 without updating; T3 does not run winget upgrade.
-  if (
-    definition.provider === "claudeAgent" &&
-    context.platform === "win32" &&
-    commandPaths.some(isWinGetClaudeCommandPath)
-  ) {
-    return manual;
-  }
-  // Chocolatey's package directory is writable only by administrators, so an
-  // unelevated server cannot run `choco upgrade`; `claude update` through the
-  // shim installs a native copy elsewhere and leaves the shim's version alone.
-  if (
-    definition.provider === "claudeAgent" &&
-    context.platform === "win32" &&
-    commandPaths.some((commandPath) => isChocolateyClaudeCommandPath(commandPath, context.env))
-  ) {
-    const services = yield* Effect.context<ProviderMaintenanceResolverServices>();
-    return makeManualOnlyProviderMaintenanceCapabilities({
-      provider: definition.provider,
-      packageName,
-      installPath: context.realCommandPath,
-      manualCommand: "choco upgrade claude-code",
-      lookupLatestVersion: runProbe(
-        "choco",
-        ["search", CHOCOLATEY_CLAUDE_PACKAGE_ID, "--exact", "--limit-output"],
-        context.env,
-      ).pipe(
-        Effect.map((output) =>
-          output ? parseChocolateyLatestVersion(output, CHOCOLATEY_CLAUDE_PACKAGE_ID) : null,
-        ),
-        Effect.provideContext(services),
-      ),
-    });
-  }
-
   const mise = yield* resolveMiseProviderMaintenance(
     { provider: definition.provider, packageName },
     definition.mise,

@@ -33,7 +33,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import { isCheckpointRestoreIsolated } from "./CheckpointRestoreSafety.ts";
 import * as CheckpointRollbackService from "./CheckpointRollbackService.ts";
 import * as CheckpointService from "./CheckpointService.ts";
@@ -64,7 +64,7 @@ import {
 } from "../../testkit/CheckpointFixtures.ts";
 
 const NOW = DateTime.makeUnsafe("2026-09-20T00:00:00.000Z");
-const DRIVER = ProviderDriverKind.make("codex");
+const DRIVER = ProviderDriverKind.make("opencode");
 
 const makeIsolationStoreLayer = () => {
   const databaseLayer = SqlitePersistence.layerMemory;
@@ -464,9 +464,9 @@ it.effect.each([
                     cwd: owner === "shared-provider" ? cwd : nested,
                     model: "test",
                     capabilities: {
-                      ...CodexProviderCapabilities,
+                      ...TestProviderCapabilities,
                       sessions: {
-                        ...CodexProviderCapabilities.sessions,
+                        ...TestProviderCapabilities.sessions,
                         supportsMultipleProviderThreadsPerSession: owner === "shared-provider",
                       },
                     },

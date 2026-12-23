@@ -41,15 +41,15 @@ export function threadReadTarget(
   const threadId = id ? ThreadId.make(id) : returned ? ThreadId.make(returned.threadId) : null;
   if (threadId === null) return null;
   const thread = returned?.threadId === threadId ? returned : undefined;
-  const linkedEnvironmentId = threadLinkEnvironment(thread?.link, threadId, sourceEnvironmentId);
+  const returnedEnvironmentId = threadLinkEnvironment(thread?.link, threadId, sourceEnvironmentId);
   const inputEnvironment = typeof args?.environmentId === "string" ? args.environmentId.trim() : "";
   const environmentId = inputEnvironment
     ? EnvironmentId.make(inputEnvironment)
-    : (linkedEnvironmentId ?? sourceEnvironmentId);
+    : (returnedEnvironmentId ?? sourceEnvironmentId);
   return {
     ref: { environmentId, threadId },
     title:
-      linkedEnvironmentId === null || linkedEnvironmentId === environmentId
+      returnedEnvironmentId === null || returnedEnvironmentId === environmentId
         ? (thread?.title ?? null)
         : null,
   };

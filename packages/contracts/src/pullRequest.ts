@@ -42,7 +42,7 @@ export const PullRequestListFilters = Schema.Struct({
     Schema.Literals(["approved", "changes-requested", "review-required", "none"]),
   ),
   checks: Schema.optional(Schema.Literals(["passing", "failing"])),
-  /** GitHub label qualifiers: every group must match; any name within a group suffices. */
+  /** Every group must match; any name within a group suffices. */
   labels: Schema.optional(Schema.Array(PullRequestQualifierValues).check(Schema.isMaxLength(10))),
   excludedLabels: Schema.optional(PullRequestQualifierValues),
   author: Schema.optional(PullRequestQualifierValue),
@@ -290,7 +290,7 @@ export type PullRequestReviewerCapabilities = typeof PullRequestReviewerCapabili
 export const PullRequestViewedFilesStore = Schema.Literals(["host", "environment"]);
 export type PullRequestViewedFilesStore = typeof PullRequestViewedFilesStore.Type;
 
-/** `#` references issues (and GitHub pull requests); `!` references GitLab merge requests. */
+/** `#` references issues; `!` references GitLab merge requests. */
 export const PullRequestReferenceSigil = Schema.Literals(["#", "!"]);
 export type PullRequestReferenceSigil = typeof PullRequestReferenceSigil.Type;
 
@@ -373,8 +373,7 @@ export const PullRequestListEntry = Schema.Struct({
   stack: Schema.optional(PullRequestStackMembership),
   /**
    * The login this row was read as, which is what "authored" compares its author with. Absent
-   * from a server that predates it, where `viewers` names the host's one account. Two rows on one
-   * host can differ: GitHub reads each repository owner as the account Settings choose for it.
+   * from a server that predates it, where `viewers` names the host's one account.
    */
   viewer: Schema.optional(TrimmedNonEmptyString),
   provider: SourceControlProviderKind,
@@ -392,7 +391,7 @@ export const PullRequestListEntry = Schema.Struct({
   isDraft: Schema.Boolean,
   mergeability: PullRequestMergeability,
   rebaseRequired: Schema.optional(Schema.Boolean),
-  /** Zero until fetched through `PullRequestListStatsInput`; GitHub listings omit counts. */
+  /** Zero until fetched through `PullRequestListStatsInput`. */
   additions: NonNegativeInt,
   deletions: NonNegativeInt,
   createdAt: IsoDateTime,
@@ -798,7 +797,7 @@ export const PullRequestDetailView = Schema.Struct({
 });
 export type PullRequestDetailView = typeof PullRequestDetailView.Type;
 
-/** GitHub refuses diffs past 300 files, so callers must page large changes. */
+/** Page large diffs when the host limits the number of files per response. */
 export const PullRequestDiffInput = Schema.Struct({
   ...PullRequestRef.fields,
   cursor: Schema.optional(TrimmedNonEmptyString),
@@ -938,7 +937,7 @@ export const PullRequestUpdateInput = Schema.Struct({
 });
 export type PullRequestUpdateInput = typeof PullRequestUpdateInput.Type;
 
-/** Comment kind selects the endpoint; GitHub uses separate mutations for conversation and line comments. */
+/** Comment kind selects the endpoint; hosts can use separate mutations for conversation and line comments. */
 export const PullRequestCommentUpdateInput = Schema.Struct({
   ...PullRequestRef.fields,
   commentId: TrimmedNonEmptyString,
@@ -1104,7 +1103,7 @@ export const PullRequestUnavailableReason = Schema.Literals([
 export type PullRequestUnavailableReason = typeof PullRequestUnavailableReason.Type;
 
 /**
- * `author:me` names whoever is signed in to the host being read, GitHub's `@me` spelled either
+ * `author:me` names whoever is signed in to the host being read, with `@me` spelled either
  * way. A host's own search would answer it, but the page and the server both re-check an author
  * against the row's login, so the name is resolved before either comparison rather than being
  * matched as the literal login "me".
@@ -1170,7 +1169,6 @@ export class PullRequestOperationError extends Schema.TaggedError<PullRequestOpe
     listResult: Schema.optional(PullRequestListResult),
     cause: Schema.optional(Schema.Defect()),
   },
-  // Not 502: Cloudflare, in front of T3 Connect, swaps an origin 502 for its own page.
   { httpApiStatus: 503 },
 ) {
   [HttpServerRespondable.symbol]() {

@@ -9,13 +9,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { useClosedViewStore } from "./closedViewStore";
 import { resolveStorage } from "./lib/storage";
-import type { LinkedThreadTarget } from "@t3tools/client-runtime/linked-thread";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import {
-  decodeLinkedThreadSurface,
-  linkedThreadSurface,
-  type LinkedThreadSurface,
-} from "./linkedThreadSurface";
 import type { ThreadPanelPresentation } from "./rightPanelLayout";
 import type { ChatFileAttachment } from "./types";
 
@@ -29,7 +23,6 @@ const RIGHT_PANEL_KINDS = [
   "subagents",
   "issue",
   "thread",
-  "linked-thread",
   "workflow-run",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
@@ -101,8 +94,6 @@ export type RightPanelSurface =
    * the thread's own lineage, so the surface only names it.
    */
   | ThreadSurface
-  /** A linked environment's thread, read through `viaEnvironmentId`; it has no thread here. */
-  | LinkedThreadSurface
   /** A run opened on the Workflows page, titled as the run is for its tab. */
   | {
       id: `workflow-run:${string}`;
@@ -200,14 +191,11 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      "file" | "terminal" | "pull-request" | "issue" | "thread" | "workflow-run"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
-  openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
-  /** Records the title the linked environment gave, so the tab and a reopened one show it. */
-  setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
   openFile: (
     ref: ScopedThreadRef,
     relativePath: string,
@@ -314,7 +302,7 @@ const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
 const singletonSurface = (
   kind: Exclude<
     RightPanelKind,
-    "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+    "file" | "terminal" | "pull-request" | "issue" | "thread" | "workflow-run"
   >,
 ): RightPanelSurface => {
   switch (kind) {
@@ -427,7 +415,7 @@ function issueSurface(target: IssueSurfaceTarget): IssueSurface {
 
 /**
  * A host-less pull request (a legacy thread link, an old saved tab) still names its host in its
- * URL, which need not be the project's: a Source PR in a GitHub checkout is not a GitHub PR.
+ * URL, which need not be the project's.
  */
 export function withPullRequestUrlHost<
   T extends { readonly host?: string | undefined; readonly url?: string; readonly number: number },
@@ -734,10 +722,6 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                     }
                     // Also drops kinds this build does not know, such as one a newer build saved.
                     if (!(RIGHT_PANEL_KINDS as ReadonlyArray<unknown>).includes(kind)) return [];
-                    if (surface.kind === "linked-thread") {
-                      const decoded = decodeLinkedThreadSurface(surface);
-                      return decoded === null ? [] : [decoded];
-                    }
                     if (
                       (surface.kind === "file" || surface.kind === "files") &&
                       "folderTrail" in surface &&
@@ -1061,38 +1045,6 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                 upsertSurface(current, threadSurface(threadId)),
               ),
         ),
-      openLinkedThread: (ref, target) =>
-        set((state) =>
-          userAction(state, scopedThreadKey(ref), (current) => {
-            const surface = linkedThreadSurface(target);
-            const next = upsertSurface(current, surface);
-            return {
-              ...next,
-              // A later click may know the title or label an earlier one did not.
-              surfaces: next.surfaces.map((entry) =>
-                entry.id === surface.id && entry.kind === "linked-thread"
-                  ? { ...surface, title: surface.title ?? entry.title }
-                  : entry,
-              ),
-            };
-          }),
-        ),
-      setLinkedThreadTitle: (ref, surfaceId, title) =>
-        set((state) => {
-          const threadKey = scopedThreadKey(rightPanelHostRef(ref));
-          const existing = state.byThreadKey[threadKey]?.surfaces.find(
-            (surface) => surface.id === surfaceId,
-          );
-          if (existing?.kind !== "linked-thread" || existing.title === title) return state;
-          return automaticUpdate(state, threadKey, (current) => ({
-            ...current,
-            surfaces: current.surfaces.map((surface) =>
-              surface.id === surfaceId && surface.kind === "linked-thread"
-                ? { ...surface, title }
-                : surface,
-            ),
-          }));
-        }),
       openPullRequest: (ref, target) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
@@ -1647,7 +1599,7 @@ useRightPanelStore.subscribe((next, previous) => {
 });
 
 function isConversationSurface(surface: RightPanelSurface) {
-  return surface.kind === "thread" || surface.kind === "linked-thread";
+  return surface.kind === "thread";
 }
 
 /**

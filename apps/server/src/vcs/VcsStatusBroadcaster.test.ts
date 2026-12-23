@@ -46,9 +46,9 @@ const TEST_EPOCH = DateTime.makeUnsafe("1970-01-01T00:00:00.000Z");
 const baseLocalStatus: VcsStatusLocalResult = {
   isRepo: true,
   sourceControlProvider: {
-    kind: SourceControlProviderKind.make("github"),
+    kind: SourceControlProviderKind.make("gitlab"),
     name: "GitHub",
-    baseUrl: "https://github.com",
+    baseUrl: "https://gitlab.com",
   },
   hasPrimaryRemote: true,
   isDefaultRef: false,
@@ -69,7 +69,7 @@ const remoteStatusWithPr: VcsStatusRemoteResult = {
   pr: {
     number: 2978,
     title: "[codex] Rewrite client connection architecture",
-    url: "https://github.com/pingdotgg/t3code/pull/2978",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/2978",
     baseRef: "main",
     headRef: "upstream-topic",
     state: "open",

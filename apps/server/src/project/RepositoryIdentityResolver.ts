@@ -2,7 +2,7 @@ import type { RepositoryIdentity, SourceControlProviderError } from "@t3tools/co
 import { parseGitRemoteHost } from "@t3tools/source-control-core/shared/definition";
 import { repositoryPathFromRemoteUrl } from "@t3tools/source-control-core/server/SourceControlProvider";
 import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
-import { canonicalRepositoryPath, normalizeGitRemoteUrl } from "@t3tools/shared/git";
+import { canonicalRepositoryPath } from "@t3tools/shared/git";
 import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";
@@ -37,7 +37,7 @@ const GIT_CHECKS_PER_FOLDER = 5;
 // keeps the positive TTL until one of them changes, so sweeps stop re-running Git for it.
 class Unresolved extends Data.Class<{ readonly stamp: string | undefined }> {}
 
-const REMOTE_CONFIG_PATTERN = "^(remote\\..*\\.(url|gh-resolved)|include(if\\..*)?\\.path)$";
+const REMOTE_CONFIG_PATTERN = "^(remote\\..*\\.url|include(if\\..*)?\\.path)$";
 const INCLUDE_CONFIG_LINE = /^include(?:if\..*)?\.path(?: |$)/u;
 
 // Git did not answer (a stalled disk or FUSE mount), so the repository is unknown, not missing.
@@ -81,7 +81,7 @@ function isLocalRemoteUrl(url: string): boolean {
   return colonIndex === -1 || (slashIndex !== -1 && slashIndex < colonIndex);
 }
 
-// `github:owner/repo` reads as scp syntax with a dotless host; an explicit `https://gitlab/` does not.
+// `gitlab:owner/repo` reads as scp syntax with a dotless host; an explicit `https://gitlab/` does not.
 function isInsteadOfShorthand(url: string): boolean {
   return (
     !/^[a-z][a-z0-9+.-]*:\/\//i.test(url) &&
@@ -92,8 +92,8 @@ function isInsteadOfShorthand(url: string): boolean {
 const isRecognizedRemote = (url: string) =>
   (sourceControlDefinitions.recognizeRemote(url)?.kind ?? "unknown") !== "unknown";
 
-// `git remote -v` applies url.*.insteadOf, which can point a GitHub remote at a proxy or mirror.
-// A recognized configured URL wins unless it is a shorthand like `github:` rewritten to a forge.
+// `git remote -v` applies url.*.insteadOf, which can point a GitLab remote at a proxy or mirror.
+// A recognized configured URL wins unless it is a shorthand like `gitlab:` rewritten to a forge.
 function parseConfiguredRemoteUrls(config: string, emptyClears: boolean): Map<string, string> {
   const urls = new Map<string, string>();
   for (const line of config.split("\n")) {
@@ -142,43 +142,9 @@ function parseRemoteFetchUrls(
   return remotes;
 }
 
-// `gh repo set-default` marks one remote with `base`, or with OWNER/REPO when it picked a
-// parent repository. gh reads PRs from that repository, so the identity follows the mark when
-// a remote fetches it. The locator must name a real remote: review checkouts fetch through it.
-function pickMarkedRemote(
-  remotes: ReadonlyMap<string, string>,
-  resolved: string,
-): { readonly remoteName: string; readonly remoteUrl: string } | null {
-  const marks = resolved.split("\n").flatMap((line) => {
-    const match = /^remote\.(.+)\.gh-resolved\s+(\S+)$/u.exec(line.trim());
-    const remoteUrl = match?.[1] === undefined ? undefined : remotes.get(match[1]);
-    return match?.[1] && match[2] && remoteUrl
-      ? [{ remoteName: match[1], remoteUrl, value: match[2] }]
-      : [];
-  });
-  // gh's choice is ambiguous with several marks; GitHubSourceControlProvider ignores them too.
-  const [mark, ...others] = marks;
-  if (!mark || others.length > 0) return null;
-  if (mark.value === "base") return { remoteName: mark.remoteName, remoteUrl: mark.remoteUrl };
-  // Compare hosts with HTTP ports kept: one hostname can serve separate forges on two ports.
-  const host = parseGitRemoteHost(mark.remoteUrl)?.host;
-  const markedPath = mark.value.toLowerCase();
-  const [remoteName, remoteUrl] =
-    [...remotes.entries()].find(
-      ([, url]) =>
-        parseGitRemoteHost(url)?.host === host &&
-        normalizeGitRemoteUrl(url).split("/").slice(1).join("/") === markedPath,
-    ) ?? [];
-  return remoteName && remoteUrl ? { remoteName, remoteUrl } : null;
-}
-
 function pickPrimaryRemote(
   remotes: ReadonlyMap<string, string>,
-  resolved: string,
 ): { readonly remoteName: string; readonly remoteUrl: string } | null {
-  const marked = pickMarkedRemote(remotes, resolved);
-  if (marked) return marked;
-
   for (const preferredRemoteName of ["upstream", "origin"] as const) {
     const remoteUrl = remotes.get(preferredRemoteName);
     if (remoteUrl) {
@@ -443,7 +409,7 @@ const resolveRepositoryIdentityFromCacheKey = Effect.fn(
     remoteResult.stdout,
     parseConfiguredRemoteUrls(resolved, emptyClears),
   );
-  const remote = pickPrimaryRemote(remotes, resolved);
+  const remote = pickPrimaryRemote(remotes);
   if (!remote) {
     // The stamp cannot see a file that an include pulls in, so a config with one keeps retrying.
     const stampCoversConfig =

@@ -31,8 +31,8 @@ function subagent(
     parentNodeId: NodeId.make("node-1"),
     origin: "app_owned",
     createdBy: "agent",
-    driver: ProviderDriverKind.make("codex"),
-    providerInstanceId: ProviderInstanceId.make("codex"),
+    driver: ProviderDriverKind.make("opencode"),
+    providerInstanceId: ProviderInstanceId.make("opencode"),
     providerThreadId: null,
     childThreadId: ThreadId.make(`thread-child-${id}`),
     nativeTaskRef: null,
@@ -299,7 +299,7 @@ const stopAgent = {
   childThreadId: ThreadId.make("child"),
   status: "running" as const,
   origin: "app_owned" as const,
-  driver: ProviderDriverKind.make("codex"),
+  driver: ProviderDriverKind.make("opencode"),
   runId: RunId.make("run"),
   nativeTaskRef: null,
 };
@@ -335,13 +335,6 @@ describe("resolveSubagentStopTarget", () => {
     },
   };
 
-  it("targets a supported native task without interrupting its parent run", () => {
-    expect(resolveSubagentStopTarget(native)).toEqual({
-      kind: "subagent",
-      input: { threadId: native.threadId, subagentId: native.id },
-    });
-  });
-
   it("hides native Stop when the task cannot be identified or stopped", () => {
     expect(resolveSubagentStopTarget({ ...native, nativeTaskRef: null })).toBeNull();
     expect(
@@ -359,7 +352,7 @@ describe("resolveSubagentStopTarget", () => {
     expect(resolveSubagentStopTarget({ ...native, runId: null })).toBeNull();
     expect(resolveSubagentStopTarget({ ...native, status: "completed" })).toBeNull();
     expect(
-      resolveSubagentStopTarget({ ...native, driver: ProviderDriverKind.make("codex") }),
+      resolveSubagentStopTarget({ ...native, driver: ProviderDriverKind.make("opencode") }),
     ).toBeNull();
   });
 

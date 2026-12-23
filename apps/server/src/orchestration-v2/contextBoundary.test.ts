@@ -113,7 +113,7 @@ describe("scheduledRunTaskId", () => {
 });
 
 const threadId = ThreadId.make("thread-1");
-const driver = ProviderDriverKind.make("claudeAgent");
+const driver = ProviderDriverKind.make("opencode");
 
 function providerThread(
   id: string,

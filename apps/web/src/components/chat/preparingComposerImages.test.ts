@@ -47,7 +47,7 @@ it("holds a message send until its images join the draft, and cancels on edit, c
   for (const cancel of [
     () => drafts.setPrompt(draftTarget, "check again"),
     () =>
-      drafts.setProviderModelOptions(draftTarget, ProviderDriverKind.make("codex"), [
+      drafts.setProviderModelOptions(draftTarget, ProviderDriverKind.make("opencode"), [
         { id: "reasoningEffort", value: "high" },
       ]),
     () => cancelHeldComposerSend(target),
@@ -80,7 +80,7 @@ it("distinguishes draft edits from attachment progress while routing a send", ()
   const file = new File(["text"], "notes.txt", { type: "text/plain" });
   drafts.setPrompt(draftTarget, "read these");
   const setEffort = (value: string) =>
-    drafts.setProviderModelOptions(draftTarget, ProviderDriverKind.make("codex"), [
+    drafts.setProviderModelOptions(draftTarget, ProviderDriverKind.make("opencode"), [
       { id: "reasoningEffort", value },
     ]);
   setEffort("medium");

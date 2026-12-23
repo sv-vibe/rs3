@@ -44,12 +44,12 @@ it.each([{ label: "Merge stack", detail: HEAD_MOVED, description: HEAD_MOVED }])
             repository: "owner/repository",
             number: 2,
           }}
-          hostLabel="GitHub"
-          terminology={sourceControlClients.get("github").changeRequest}
+          hostLabel="GitLab"
+          terminology={sourceControlClients.get("gitlab").changeRequest}
           stack={{
             id: "stack",
             number: 1,
-            url: "https://github.com/owner/repository/stack/1",
+            url: "https://gitlab.com/owner/repository/stack/1",
             base: "main",
             layers: [{ number: 2, headBranch: "feature", headSha: "abc123", state: "open" }],
           }}

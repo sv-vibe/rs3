@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { managedInstanceLocks } from "./managedPolicy";
 
-const codex = ProviderDriverKind.make("codex");
+const opencode = ProviderDriverKind.make("opencode");
 
 const policy: ManagedPolicySummary = {
   organization: "Example Corp",
@@ -11,7 +11,7 @@ const policy: ManagedPolicySummary = {
   limits: {
     providers: {
       lockedInstanceFields: {
-        [codex]: ["config.binaryPath", "environment.OPENAI_BASE_URL", "environment.HTTPS_PROXY"],
+        [opencode]: ["config.binaryPath", "environment.OPENAI_BASE_URL", "environment.HTTPS_PROXY"],
       },
     },
   },
@@ -19,7 +19,7 @@ const policy: ManagedPolicySummary = {
 
 describe("managedInstanceLocks", () => {
   it("splits locked instance paths into config keys and environment names", () => {
-    const locks = managedInstanceLocks(policy, codex);
+    const locks = managedInstanceLocks(policy, opencode);
     expect(locks && [...locks.configKeys]).toEqual(["binaryPath"]);
     expect(locks && [...locks.environmentNames]).toEqual(["OPENAI_BASE_URL", "HTTPS_PROXY"]);
     expect(locks?.reason).toBe("Managed by Example Corp.");

@@ -17,7 +17,7 @@ import {
   type InputCategoryDigests,
   type Step,
 } from "./check-changed.ts";
-import { decide, readWorkspace } from "../.github/scripts/ci-changes.cjs";
+import { decide, readWorkspace } from "./lib/ci-changes.cjs";
 
 describe("check:changed", () => {
   it.effect(
@@ -99,7 +99,6 @@ describe("check:changed", () => {
     for (const file of [
       "apps/server/src/orchestration-v2/ThreadSettlementService.test.ts",
       "apps/web/src/components/chat/ChatView.tsx",
-      "apps/desktop/src/updates/DesktopRemoteUpdates.ts",
       "packages/contracts/src/orchestration.ts",
     ]) {
       assert.isFalse(launches(file), file);
@@ -148,7 +147,7 @@ function launcherFixture() {
   for (const file of [
     "scripts/check-changed.ts",
     "scripts/check-changed-command.ts",
-    ".github/scripts/ci-changes.cjs",
+    "scripts/lib/ci-changes.cjs",
   ]) {
     write(file, NodeFS.readFileSync(NodePath.join(import.meta.dirname, "..", file), "utf8"));
   }

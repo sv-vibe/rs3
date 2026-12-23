@@ -24,7 +24,7 @@ layer("075_SubagentDeliveryState", (it) => {
             subagent_id, thread_id, parent_node_id, provider, origin, status, updated_at,
             payload_json
           ) VALUES (
-            ${id}, 'thread-1', 'node-1', 'codex', 'delegated', 'cancelled', ${updatedAt},
+            ${id}, 'thread-1', 'node-1', 'opencode', 'delegated', 'cancelled', ${updatedAt},
             ${payload}
           )
         `;

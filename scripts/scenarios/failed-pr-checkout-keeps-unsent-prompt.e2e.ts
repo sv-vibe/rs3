@@ -21,7 +21,7 @@ test(
       "t3.json": JSON.stringify({ defaultThreadEnvMode: "local" }),
     });
     await runPromise(
-      run("git", ["remote", "add", "origin", "https://github.com/example/demo.git"], {
+      run("git", ["remote", "add", "origin", "https://gitlab.com/example/demo.git"], {
         cwd: project,
       }),
     );

@@ -11,14 +11,7 @@ import {
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  formatComposerContextReference,
-  projectComposerContextForProvider,
-} from "@t3tools/shared/composerContextReferences";
-import {
-  reviewCommentContextLabel,
-  reviewCommentContextRecord,
-} from "~/lib/composerContextRecords";
+import { reviewCommentContextLabel } from "~/lib/composerContextRecords";
 
 import {
   buildAddSelectionToAgentHandoff,
@@ -55,18 +48,16 @@ import {
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
 describe("pull request checkout commands", () => {
-  it("quotes shell metacharacters in Forgejo repository URLs", () => {
+  it("uses the merge request number without passing repository text to the shell", () => {
     expect(
       pullRequestCheckoutCommand(
-        SourceControlProviderKind.make("forgejo"),
+        SourceControlProviderKind.make("gitlab"),
         42,
         "feature",
         null,
-        "https://forgejo.local/maria/repo'$(echo nope)",
+        "https://gitlab.local/maria/repo'$(echo nope)",
       ),
-    ).toBe(
-      "git fetch 'https://forgejo.local/maria/repo'\\''$(echo nope)' refs/pull/42/head && git checkout -B pulls/42 FETCH_HEAD",
-    );
+    ).toBe("glab mr checkout 42");
   });
 });
 
@@ -74,7 +65,7 @@ const TIMELINE_SOURCE: Pick<
   PullRequestDetailView,
   "provider" | "createdAt" | "author" | "commits" | "comments" | "mergedAt" | "closedAt"
 > = {
-  provider: SourceControlProviderKind.make("github"),
+  provider: SourceControlProviderKind.make("gitlab"),
   createdAt: "2026-07-01T00:00:00Z",
   author: { login: "octocat", name: null, avatarUrl: null },
   commits: [
@@ -252,7 +243,7 @@ describe("review thread conversations", () => {
     kind: "review-comment",
     body: `Current ${id}`,
     createdAt: `2026-07-0${day}T12:00:00Z`,
-    url: `https://example.test/pull/1#${id}`,
+    url: `https://example.test/-/merge_requests/1#${id}`,
     path: "src/a.ts",
   });
   const finding = { ...comment("finding", 2), author: bot };
@@ -366,7 +357,7 @@ describe("fix findings handoff", () => {
   const base = {
     number: 42,
     title: "Add the pull requests page",
-    url: "https://github.com/pingdotgg/t3code/pull/42",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
     headBranch: "feat/page",
     baseBranch: "main",
     state: "open" as const,
@@ -446,7 +437,7 @@ describe("findings that cannot be attached", () => {
   const base = {
     number: 42,
     title: "Add the pull requests page",
-    url: "https://github.com/pingdotgg/t3code/pull/42",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
     headBranch: "feat/page",
     baseBranch: "main",
     state: "open" as const,
@@ -482,7 +473,7 @@ describe("one finding handed over on its own", () => {
   const base = {
     number: 42,
     title: "Add the pull requests page",
-    url: "https://github.com/pingdotgg/t3code/pull/42",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
     headBranch: "feat/page",
     baseBranch: "main",
     state: "open" as const,
@@ -527,7 +518,7 @@ describe("asking about a change rather than working on it", () => {
   const base = {
     number: 42,
     title: "Add the pull requests page",
-    url: "https://github.com/pingdotgg/t3code/pull/42",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
     headBranch: "feat/page",
     baseBranch: "main",
     state: "open" as const,
@@ -564,7 +555,7 @@ describe("asking about a change rather than working on it", () => {
 describe("adding a remark to the chat", () => {
   const pullRequest = {
     number: 42,
-    url: "https://github.com/pingdotgg/t3code/pull/42",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
     reviewThreads: [],
   };
   const remark = (id: string, body: string): PullRequestComment => ({
@@ -586,127 +577,6 @@ describe("adding a remark to the chat", () => {
 
     expect(context && reviewCommentContextLabel(context)).toBe("#42 @octocat comment");
     expect(context?.text).toBe("octocat: Why not reuse the existing parser?");
-  });
-
-  it("gives a GitHub review summary its link and the line comments it posted", () => {
-    const url = "https://github.com/pingdotgg/t3code/pull/42";
-    const review: PullRequestComment = {
-      ...remark("r9", "One misplaced doc comment inline."),
-      kind: "review",
-      url: `${url}#pullrequestreview-9`,
-      reviewState: "COMMENTED",
-    };
-    const lineComment = (id: string, reviewUrl: string, body: string) => ({
-      id,
-      author: { login: "octocat", name: null, avatarUrl: null },
-      body,
-      createdAt: "2026-07-03T00:00:00Z",
-      url: `${url}#discussion_${id}`,
-      reviewUrl,
-    });
-    const reviewThreads = [
-      {
-        id: "t1",
-        path: "src/main.rs",
-        line: 12,
-        side: "right" as const,
-        isResolved: false,
-        isOutdated: false,
-        comments: [
-          lineComment("r1", `${url}#pullrequestreview-9`, "This doc comment belongs below."),
-          lineComment("r2", `${url}#pullrequestreview-10`, "Moved."),
-        ],
-      },
-    ];
-
-    expect(
-      buildPullRequestCommentContext(
-        { ...pullRequest, reviewThreads, reviewThreadsTruncated: false },
-        { kind: "comment", comment: review },
-      )?.text,
-    ).toBe(
-      [
-        "octocat: One misplaced doc comment inline.",
-        `Review: ${url}#pullrequestreview-9`,
-        "Line comments in this review:\n\noctocat on `src/main.rs` line 12: This doc comment belongs below.",
-      ].join("\n\n"),
-    );
-    expect(
-      buildPullRequestCommentContext(
-        { ...pullRequest, reviewThreadsTruncated: false },
-        { kind: "comment", comment: review },
-      )?.text,
-    ).toBe(
-      [
-        "octocat: One misplaced doc comment inline.",
-        `Review: ${url}#pullrequestreview-9`,
-        "This review posted no line comments.",
-      ].join("\n\n"),
-    );
-    // A failed or partial thread read must not read as a review with no line comments.
-    expect(
-      buildPullRequestCommentContext(
-        { ...pullRequest, reviewThreadsTruncated: true },
-        { kind: "comment", comment: review },
-      )?.text,
-    ).toBe(
-      [
-        "octocat: One misplaced doc comment inline.",
-        `Review: ${url}#pullrequestreview-9`,
-        "No line comments from this review were loaded.",
-        "More may exist; see the review link.",
-      ].join("\n\n"),
-    );
-
-    const beforeContext = buildPullRequestCommentContext(
-      {
-        ...pullRequest,
-        reviewThreads: reviewThreads.map((thread) => ({ ...thread, side: "left" as const })),
-        reviewThreadsTruncated: false,
-      },
-      { kind: "comment", comment: review },
-    )!;
-    const beforeRecord = reviewCommentContextRecord(beforeContext);
-    const beforePrompt = projectComposerContextForProvider({
-      text: formatComposerContextReference(beforeRecord),
-      records: [beforeRecord],
-    });
-    expect(beforePrompt).toContain("`src/main.rs` line 12 (before)");
-
-    const sent = reviewCommentContextRecord(
-      buildPullRequestCommentContext(
-        { ...pullRequest, reviewThreads, reviewThreadsTruncated: false },
-        { kind: "comment", comment: { ...review, body: `Summary ${"x".repeat(15_990)}` } },
-      )!,
-    ).text;
-    expect(sent).toContain(`Review: ${url}#pullrequestreview-9`);
-    expect(sent).toContain("This doc comment belongs below.");
-    expect(sent).toContain("more characters of the review summary are omitted");
-  });
-
-  it("keeps a flag or joined emoji at a long review summary's cut whole", () => {
-    const url = "https://github.com/pingdotgg/t3code/pull/42";
-    const after = [`Review: ${url}#pullrequestreview-9`, "This review posted no line comments."];
-    const room = 16_000 - after.join("\n\n").length - 200;
-    const kept = (emoji: string, before: number) => {
-      const body = `${"x".repeat(room - "octocat: ".length - before)}${emoji}${"x".repeat(100)}`;
-      const text = buildPullRequestCommentContext(
-        { ...pullRequest, url, reviewThreads: [], reviewThreadsTruncated: false },
-        {
-          kind: "comment",
-          comment: {
-            ...remark("r9", body),
-            kind: "review",
-            url: `${url}#pullrequestreview-9`,
-            reviewState: "COMMENTED",
-          },
-        },
-      )!.text;
-      return text.slice(0, text.indexOf("\n… "));
-    };
-
-    expect(kept("🇧🇩", 2).slice(-3)).toBe("xxx");
-    expect(kept("👨‍👩‍👧", 3).slice(-3)).toBe("xxx");
   });
 
   it("drops a bot's bookkeeping so it cannot crowd the remark out of the bound", () => {
@@ -818,10 +688,10 @@ describe("pull request panel context beside a thread", () => {
     number: number,
     overrides: Partial<ThreadPullRequestLink> = {},
   ): ThreadPullRequestLink => ({
-    host: "github.com",
+    host: "gitlab.com",
     repository: "pingdotgg/t3code",
     number,
-    url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+    url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${number}`,
     source: "manual",
     linkedAt: "2026-09-09T00:00:00Z",
     snapshot: null,
@@ -833,7 +703,7 @@ describe("pull request panel context beside a thread", () => {
     overrides: Partial<Parameters<typeof pullRequestPanelContext>[1]> = {},
   ) => ({
     projectId: "proj-a",
-    host: "github.com",
+    host: "gitlab.com",
     repository: "pingdotgg/t3code",
     number,
     ...overrides,
@@ -851,7 +721,7 @@ describe("pull request panel context beside a thread", () => {
       projectId: "proj-a",
       repository: "pingdotgg/t3code",
       number: 10856,
-      url: "https://github.com/pingdotgg/t3code/pull/10856",
+      url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/10856",
     },
   };
 
@@ -874,7 +744,7 @@ describe("pull request panel context beside a thread", () => {
       projectId: ProjectId.make("proj-a"),
       repository: "pingdotgg/t3code",
       number,
-      url: `https://github.com/pingdotgg/t3code/pull/${number}`,
+      url: `https://gitlab.com/pingdotgg/t3code/-/merge_requests/${number}`,
     });
 
     it("opens a linked pull request the legacy field never named, ahead of the branch PR", () => {
@@ -885,19 +755,18 @@ describe("pull request panel context beside a thread", () => {
           linkedPullRequest: null,
           branchPullRequest: legacy(30),
         }),
-      ).toEqual({ ...legacy(15046), host: "github.com" });
+      ).toEqual({ ...legacy(15046), host: "gitlab.com" });
     });
 
-    // regression: a Source PR in a GitHub checkout opened as a GitHub PR "not found"
     it("names the linked pull request's host even when the legacy field names the same one", () => {
-      const url = "https://source.tanstack.com/@pingdotgg/t3code/pull/49038";
+      const url = "https://gitlab.example.test/pingdotgg/t3code/-/merge_requests/49038";
       expect(
         threadPullRequestPanelTarget({
           projectId: "proj-a",
-          pullRequests: [link(49038, { host: "source.tanstack.com", url })],
+          pullRequests: [link(49038, { host: "gitlab.example.test", url })],
           linkedPullRequest: { ...legacy(49038), url },
         }),
-      ).toEqual({ ...legacy(49038), url, host: "source.tanstack.com" });
+      ).toEqual({ ...legacy(49038), url, host: "gitlab.example.test" });
     });
 
     // regression: #15061 Pull request panel entry ignored the branch PR
@@ -959,7 +828,7 @@ describe("cached pull request detail", () => {
   const reference = { projectId: ProjectId.make("project-1"), repository: "acme/web", number: 7 };
   const detail = (overrides: Partial<PullRequestDetail> = {}): PullRequestDetail =>
     ({
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       capabilities: {
         diff: true,
         comment: true,
@@ -988,7 +857,7 @@ describe("cached pull request detail", () => {
       number: 7,
       title: "Cache the title",
       body: "who made it",
-      url: "https://github.com/acme/web/pull/7",
+      url: "https://gitlab.com/acme/web/-/merge_requests/7",
       author: { login: "octocat", name: null, avatarUrl: "https://avatars.example/octocat" },
       state: "open",
       isDraft: false,
@@ -1033,12 +902,12 @@ describe("cached pull request detail", () => {
 
   it("isolates stored and displayed details between hosts with the same repository and number", () => {
     const storage = makeStorage();
-    const publicRef = { ...reference, host: "github.com" };
-    const enterpriseRef = { ...reference, host: "ghe.example.com" };
+    const publicRef = { ...reference, host: "gitlab.com" };
+    const enterpriseRef = { ...reference, host: "code.example.com" };
     const publicDetail = detail();
     const enterpriseDetail = detail({
       title: "Enterprise change",
-      url: "https://ghe.example.com/acme/web/pull/7",
+      url: "https://code.example.com/acme/web/-/merge_requests/7",
     });
     writePullRequestDetailSnapshot(storage, "env-1", publicRef, publicDetail);
     expect(readPullRequestDetailSnapshot(storage, "env-1", enterpriseRef)).toBeNull();
@@ -1223,8 +1092,8 @@ describe("shouldRefreshPullRequestActivityRead", () => {
 });
 
 describe("pullRequestLinkSubject", () => {
-  it("expands GitHub emoji shortcodes in a linked comment's excerpt, as the comment shows them", () => {
-    const url = "https://github.com/acme/app/pull/7#issuecomment-5";
+  it("expands GitLab emoji shortcodes in a linked comment's excerpt, as the comment shows them", () => {
+    const url = "https://gitlab.com/acme/app/-/merge_requests/7#note_5";
     const comment: PullRequestComment = {
       id: "c5",
       kind: "issue-comment",
@@ -1254,7 +1123,7 @@ describe("pullRequestLinkSubject", () => {
   });
 
   it("reads a linked comment's direction from its prose, not its inline code", () => {
-    const url = "https://github.com/acme/app/pull/7#issuecomment-5";
+    const url = "https://gitlab.com/acme/app/-/merge_requests/7#note_5";
     const subject = pullRequestLinkSubject(url, {
       comments: [
         {
@@ -1292,7 +1161,7 @@ describe("pullRequestLinkSubject", () => {
   });
 
   it("keeps raw HTML breaks, images and blocks between words in a linked comment's excerpt", () => {
-    const url = "https://github.com/acme/app/pull/7#issuecomment-5";
+    const url = "https://gitlab.com/acme/app/-/merge_requests/7#note_5";
     const excerpt = (body: string) =>
       pullRequestLinkSubject(url, {
         comments: [
@@ -1323,7 +1192,7 @@ describe("pullRequestLinkSubject", () => {
   });
 
   it("keeps task list markers in a linked comment's excerpt, as the comment shows them", () => {
-    const url = "https://github.com/acme/app/pull/7#issuecomment-5";
+    const url = "https://gitlab.com/acme/app/-/merge_requests/7#note_5";
     const subject = pullRequestLinkSubject(url, {
       comments: [
         {
@@ -1344,7 +1213,7 @@ describe("pullRequestLinkSubject", () => {
   });
 
   it("does not let a task list tick decide an excerpt's direction", () => {
-    const url = "https://github.com/acme/app/pull/7#issuecomment-6";
+    const url = "https://gitlab.com/acme/app/-/merge_requests/7#note_6";
     const subject = pullRequestLinkSubject(url, {
       comments: [
         {

@@ -13,14 +13,11 @@ import {
   type BinaryWorkerResult,
 } from "./binaryPreviewProtocol";
 import { isPreviewError, previewFailure, PreviewError } from "./previewFailure";
-import { bytesSource, httpByteSource, listDiskImage, type DiskImageListing } from "./diskImage";
 
 let database: Database | null = null;
 let tables: string[] = [];
 // Entries over the preview limit keep only their size, so their payload is never copied.
 let files = new Map<string, Uint8Array<ArrayBuffer> | number>();
-let diskImage: DiskImageListing | null = null;
-let activeEntry: { readonly id: number; readonly controller: AbortController } | null = null;
 const reply = (result: BinaryWorkerResult) => self.postMessage(result, { transfer: [] });
 const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
@@ -249,28 +246,12 @@ function storedEntry(path: string) {
 }
 
 async function handle(input: Exclude<BinaryWorkerRequest, { type: "unlock" }>, password?: string) {
-  if (input.type === "cancel-entry") {
-    if (activeEntry?.id === input.id) {
-      activeEntry.controller.abort();
-      activeEntry = null;
-    }
-    return;
-  }
   if (input.type === "entry") {
-    activeEntry?.controller.abort();
-    const current = { id: input.id, controller: new AbortController() };
-    activeEntry = current;
-    const { signal } = current.controller;
     try {
-      const bytes = diskImage
-        ? await diskImage.readFile(input.path, ARCHIVE_ENTRY_MAX_BYTES, signal)
-        : storedEntry(input.path);
-      if (!signal.aborted) reply({ type: "entry", id: input.id, path: input.path, bytes });
+      const bytes = storedEntry(input.path);
+      reply({ type: "entry", id: input.id, path: input.path, bytes });
     } catch (cause) {
-      if (!signal.aborted)
-        reply({ type: "error", id: input.id, ...previewFailure(cause, "preview-failed") });
-    } finally {
-      if (activeEntry === current) activeEntry = null;
+      reply({ type: "error", id: input.id, ...previewFailure(cause, "preview-failed") });
     }
     return;
   }
@@ -306,20 +287,6 @@ async function handle(input: Exclude<BinaryWorkerRequest, { type: "unlock" }>, p
             cell === null ? "NULL" : typeof cell === "number" ? { blob: cell } : String(cell),
           ),
         ) ?? [],
-    });
-    return;
-  }
-  if ("src" in input) {
-    const source = await httpByteSource(
-      input.src,
-      input.fullDownloadLimit ?? BINARY_PREVIEW_MAX_BYTES,
-    );
-    diskImage = await listDiskImage(source);
-    reply({
-      type: "archive",
-      entries: diskImage.entries,
-      volume: diskImage.volume,
-      sizeBytes: source.size,
     });
     return;
   }
@@ -399,14 +366,6 @@ async function handle(input: Exclude<BinaryWorkerRequest, { type: "unlock" }>, p
           entries = [{ path, size: bytes.length, directory: false, modified: null }];
         }
       }
-    } else if (
-      input.bytes.byteLength >= 512 &&
-      new DataView(input.bytes, input.bytes.byteLength - 512).getUint32(0) === 0x6b6f6c79
-    ) {
-      // A disk image whose name did not say so ends in a UDIF "koly" trailer.
-      diskImage = await listDiskImage(bytesSource(new Uint8Array(input.bytes)));
-      reply({ type: "archive", entries: diskImage.entries, volume: diskImage.volume });
-      return;
     } else entries = tarEntries(new Uint8Array(input.bytes));
     reply({ type: "archive", entries });
   }

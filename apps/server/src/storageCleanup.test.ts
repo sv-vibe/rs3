@@ -61,7 +61,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { storageCleanupPullRequestMerged, storageCleanupThreadIdle } from "./storageCleanup.ts";
-import { CodexProviderCapabilities } from "./orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 
 const NOW_MS = Date.parse("2026-06-10T12:00:00.000Z");
 const DAY_MS = 24 * 60 * 60 * 1_000;
@@ -75,8 +75,8 @@ function shell(overrides: Partial<OrchestrationV2ThreadShell> = {}): Orchestrati
     id: ThreadId.make("thread-1"),
     projectId: ProjectId.make("project-1"),
     title: "Thread",
-    providerInstanceId: ProviderInstanceId.make("codex"),
-    modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+    providerInstanceId: ProviderInstanceId.make("opencode"),
+    modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5.4" },
     runtimeMode: "full-access",
     interactionMode: "default",
     worktreePath: null,
@@ -511,12 +511,12 @@ const cleanupFixture = (
                       {
                         payload_json: JSON.stringify({
                           id: "session-1",
-                          driver: "codex",
-                          providerInstanceId: "codex",
+                          driver: "opencode",
+                          providerInstanceId: "opencode",
                           status: "ready",
                           cwd: openSessionCwd,
                           model: null,
-                          capabilities: CodexProviderCapabilities,
+                          capabilities: TestProviderCapabilities,
                           createdAt: "2026-06-01T12:00:00.000Z",
                           updatedAt: "2026-06-01T12:00:00.000Z",
                           lastError: null,
@@ -764,7 +764,7 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
       thread_id: id,
       project_id: "project-1",
       title: id,
-      default_provider: "codex",
+      default_provider: "opencode",
       runtime_mode: "full-access",
       interaction_mode: "default",
       created_at: timestamp,
@@ -1407,7 +1407,7 @@ it.live.each([
         task: {
           number: 7,
           title: "Task",
-          url: "https://github.com/example/repo/pull/7",
+          url: "https://gitlab.com/example/repo/-/merge_requests/7",
           baseRef: "main",
           headRef: "task",
           headSha,
@@ -1516,7 +1516,7 @@ it.live.each([
         [`${trackedCheckout}#task`]: {
           number: 7,
           title: "Task",
-          url: "https://github.com/example/api/pull/7",
+          url: "https://gitlab.com/example/api/-/merge_requests/7",
           baseRef: "main",
           headRef: "task",
           headSha,
@@ -1696,7 +1696,7 @@ if (operation === "create") {
         task: {
           number: 7,
           title: "Task",
-          url: "https://github.com/example/repo/pull/7",
+          url: "https://gitlab.com/example/repo/-/merge_requests/7",
           baseRef: "main",
           headRef: "task",
           headSha: (yield* command(repo, ["rev-parse", "task"])).stdout.trim(),
@@ -2101,7 +2101,7 @@ describe("subagent worktree ownership", () => {
           "parent-branch": {
             number: 7,
             title: "Parent work",
-            url: "https://github.com/example/repo/pull/7",
+            url: "https://gitlab.com/example/repo/-/merge_requests/7",
             baseRef: "main",
             headRef: "parent-branch",
             headSha: parentHead,
@@ -2180,7 +2180,7 @@ describe("subagent worktree ownership", () => {
           "pr-branch": {
             number: 7,
             title: "Reviewed work",
-            url: "https://github.com/example/repo/pull/7",
+            url: "https://gitlab.com/example/repo/-/merge_requests/7",
             baseRef: "main",
             headRef: "pr-branch",
             headSha: prHead,
@@ -2575,12 +2575,12 @@ describe("deleted thread worktrees", () => {
         occurredAt: at(0),
         payload: {
           id: ProviderSessionId.make("session-1"),
-          driver: ProviderDriverKind.make("codex"),
-          providerInstanceId: ProviderInstanceId.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
+          providerInstanceId: ProviderInstanceId.make("opencode"),
           status: "stopped",
           cwd,
           model: null,
-          capabilities: CodexProviderCapabilities,
+          capabilities: TestProviderCapabilities,
           createdAt: at(-DAY_MS),
           updatedAt: at(0),
           lastError: null,
@@ -2781,7 +2781,7 @@ describe("orphan worktree reports", () => {
             INSERT INTO orchestration_v2_projection_threads
               (thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
                created_at, updated_at, archived_at, payload_json)
-            VALUES (${id}, 'project-1', ${id}, 'codex', 'full-access', 'default',
+            VALUES (${id}, 'project-1', ${id}, 'opencode', 'full-access', 'default',
                     ${timestamp}, ${timestamp}, ${timestamp}, ${payload})
           `;
         }
@@ -3232,7 +3232,7 @@ describe("storage cleanup reports and local file policies", () => {
           thread_id: "thread-wsl",
           project_id: "project-wsl",
           title: "app",
-          default_provider: "codex",
+          default_provider: "opencode",
           runtime_mode: "full-access",
           interaction_mode: "default",
           created_at: timestamp,
@@ -3248,17 +3248,17 @@ describe("storage cleanup reports and local file policies", () => {
         })}`;
         yield* sql`INSERT INTO orchestration_v2_projection_provider_sessions ${sql.insert({
           provider_session_id: "session-wsl",
-          provider: "codex",
+          provider: "opencode",
           status: "error",
           updated_at: timestamp,
           payload_json: JSON.stringify({
             id: "session-wsl",
-            driver: "codex",
-            providerInstanceId: "codex",
+            driver: "opencode",
+            providerInstanceId: "opencode",
             status: "error",
             cwd: wslRoot,
             model: null,
-            capabilities: CodexProviderCapabilities,
+            capabilities: TestProviderCapabilities,
             createdAt: timestamp,
             updatedAt: timestamp,
             lastError: null,

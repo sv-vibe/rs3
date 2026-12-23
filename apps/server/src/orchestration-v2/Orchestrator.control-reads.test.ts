@@ -48,7 +48,7 @@ import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 
 declare module "node:sqlite" {
   interface StatementSync {
@@ -57,12 +57,12 @@ declare module "node:sqlite" {
   }
 }
 
-const instanceId = ProviderInstanceId.make("codex");
+const instanceId = ProviderInstanceId.make("opencode");
 const modelSelection = { instanceId, model: "gpt-5.1-codex" };
 const adapter = {
   instanceId,
-  driver: ProviderDriverKind.make("codex"),
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  driver: ProviderDriverKind.make("opencode"),
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("No provider process needed for metadata controls"),
 } as ProviderAdapter.ProviderAdapter["Service"];
@@ -106,7 +106,7 @@ const layerLiveSessionTest = makeTestLayer(undefined, {
             status: "ready",
             cwd: runtimePolicy.cwd,
             model: modelSelection.model,
-            capabilities: CodexProviderCapabilities,
+            capabilities: TestProviderCapabilities,
             createdAt: now,
             updatedAt: now,
             lastError: null,
@@ -163,7 +163,7 @@ it.effect.each(
         status: "ready",
         cwd: "/repo",
         model: modelSelection.model,
-        capabilities: CodexProviderCapabilities,
+        capabilities: TestProviderCapabilities,
         createdAt: now,
         updatedAt: now,
         lastError: null,
@@ -244,7 +244,7 @@ it.effect.each(
     const commandId = CommandId.make("switch-instance");
     const target = {
       instanceId:
-        selectionChange === "instance" ? ProviderInstanceId.make("codex-other") : instanceId,
+        selectionChange === "instance" ? ProviderInstanceId.make("opencode-other") : instanceId,
       model: selectionChange === "instance" ? modelSelection.model : "gpt-6",
     };
     const outcome = yield* orchestrator
@@ -298,7 +298,7 @@ it.effect.each(
                     : { type: "apply_on_next_turn" as const },
                 ),
             },
-            { ...adapter, instanceId: ProviderInstanceId.make("codex-other") },
+            { ...adapter, instanceId: ProviderInstanceId.make("opencode-other") },
           ]),
           { databaseLayer: layerDatabase, runEffectWorker: false },
         ),
@@ -343,7 +343,7 @@ it.effect(
           status: "ready",
           cwd: "/repo",
           model: modelSelection.model,
-          capabilities: CodexProviderCapabilities,
+          capabilities: TestProviderCapabilities,
           createdAt: now,
           updatedAt: now,
           lastError: null,
@@ -517,7 +517,7 @@ it.effect("a change to a thread's tool overrides waits for its work and replaces
         status: "ready",
         cwd: "/repo",
         model: modelSelection.model,
-        capabilities: CodexProviderCapabilities,
+        capabilities: TestProviderCapabilities,
         createdAt: now,
         updatedAt: now,
         lastError: null,
@@ -797,7 +797,7 @@ it.effect(
           status: "ready",
           cwd: "/repo",
           model: "gpt-6",
-          capabilities: CodexProviderCapabilities,
+          capabilities: TestProviderCapabilities,
           createdAt: now,
           updatedAt: now,
           lastError: null,
@@ -872,7 +872,7 @@ it.effect(
             type: "user_input_request",
             requestId,
             // "invalid" keeps the value checks below from failing on the key instead.
-            questions: ["text", "list", "codex", "invalid"].map((id) => ({
+            questions: ["text", "list", "opencode", "invalid"].map((id) => ({
               id,
               header: id,
               question: id,
@@ -880,8 +880,8 @@ it.effect(
             })),
           },
         });
-        const answers = { text: "Blue", list: ["Red"], codex: { answers: ["Green"] } };
-        const normalizedAnswers = { ...answers, codex: ["Green"] };
+        const answers = { text: "Blue", list: ["Red"], opencode: { answers: ["Green"] } };
+        const normalizedAnswers = { ...answers, opencode: ["Green"] };
         if (mode === "live") {
           const pending = yield* projections.getRuntimeResponseContext(threadId, requestId);
           const sequence = yield* orchestrator.getThreadEventSequence(threadId);
@@ -1010,7 +1010,7 @@ it.effect(
       yield* sql`INSERT INTO orchestration_v2_projection_subagents
         (subagent_id, thread_id, run_id, parent_node_id, provider, provider_thread_id,
           child_thread_id, origin, status, updated_at, payload_json, completion_delivery_state)
-        VALUES ('obsolete-task', ${threadId}, 'old-run', 'old-node', 'codex', 'obsolete-task-thread',
+        VALUES ('obsolete-task', ${threadId}, 'old-run', 'old-node', 'opencode', 'obsolete-task-thread',
           'old-child', 'app_owned', 'completed', ${DateTime.formatIso(now)}, '{"obsolete":true}',
           'delivered')`;
       yield* sql`INSERT INTO orchestration_v2_projection_nodes
@@ -1019,7 +1019,7 @@ it.effect(
           '{"obsolete":true}')`;
       yield* sql`INSERT INTO orchestration_v2_projection_provider_threads
         (provider_thread_id, thread_id, provider, status, updated_at, payload_json)
-        VALUES ('obsolete-task-thread', 'old-child', 'codex', 'idle', ${DateTime.formatIso(now)},
+        VALUES ('obsolete-task-thread', 'old-child', 'opencode', 'idle', ${DateTime.formatIso(now)},
           '{"obsolete":true}')`;
       yield* orchestrator.dispatch({
         type: "message.dispatch",
@@ -2080,7 +2080,7 @@ it.effect("a delegated question reads neither the parent's nor the task's old re
     yield* sql`INSERT INTO orchestration_v2_projection_subagents
       (subagent_id, thread_id, run_id, parent_node_id, provider, origin, status, updated_at,
         completion_delivery_state, payload_json)
-      VALUES ('obsolete-task', ${parentThreadId}, 'old-run', 'old-node', 'codex', 'app_owned',
+      VALUES ('obsolete-task', ${parentThreadId}, 'old-run', 'old-node', 'opencode', 'app_owned',
         'completed', '2026-01-01T00:00:00.000Z', 'delivered', '{"obsolete":true}')`;
     yield* sql`INSERT INTO orchestration_v2_projection_nodes
       (node_id, thread_id, run_id, root_node_id, kind, status, payload_json)
@@ -2623,7 +2623,6 @@ it.effect("replays a thread.create receipt without changing the thread", () =>
     const before = yield* projections.getThread(threadId);
     const replayed = yield* orchestrator.dispatch(create);
     assert.equal(replayed.sequence, original.sequence);
-    // Marked so client analytics do not count the retry again.
     assert.deepEqual(replayed, { ...original, replayed: true });
     assert.deepEqual(yield* projections.getThread(threadId), before);
     assert.equal(yield* orchestrator.getThreadEventSequence(threadId), original.sequence);
@@ -2773,7 +2772,7 @@ const checkQueueAndStopReads = (type: "thread.stop" | "run.interrupt") =>
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sql = yield* SqlClient.SqlClient;
     const threadId = ThreadId.make("thread:long-history-reads");
-    const driver = ProviderDriverKind.make("codex");
+    const driver = ProviderDriverKind.make("opencode");
     const now = yield* DateTime.now;
     yield* orchestrator.dispatch({
       type: "thread.create",
@@ -3159,7 +3158,7 @@ it.effect(
           status: "ready",
           cwd: "/repo",
           model: modelSelection.model,
-          capabilities: CodexProviderCapabilities,
+          capabilities: TestProviderCapabilities,
           createdAt: now,
           updatedAt: now,
           lastError: null,
@@ -3447,7 +3446,7 @@ it.effect("refuses a live question answer keyed by an unknown question id", () =
         status: "ready",
         cwd: "/repo",
         model: modelSelection.model,
-        capabilities: CodexProviderCapabilities,
+        capabilities: TestProviderCapabilities,
         createdAt: now,
         updatedAt: now,
         lastError: null,
@@ -3582,7 +3581,7 @@ it.effect("keeps a live question's answer after the provider reports it resolved
         status: "ready",
         cwd: "/repo",
         model: modelSelection.model,
-        capabilities: CodexProviderCapabilities,
+        capabilities: TestProviderCapabilities,
         createdAt: now,
         updatedAt: now,
         lastError: null,
@@ -3745,7 +3744,7 @@ it.effect("deletes a thread without reading its finished runs' history", () =>
     yield* sql`INSERT INTO orchestration_v2_projection_run_attempts
       (attempt_id, thread_id, run_id, attempt_ordinal, root_node_id, provider,
         provider_thread_id, status, payload_json)
-      VALUES ('obsolete-attempt', ${threadId}, 'old-run', 1, 'old-node', 'codex',
+      VALUES ('obsolete-attempt', ${threadId}, 'old-run', 1, 'old-node', 'opencode',
         'old-provider-thread', 'completed', '{"obsolete":true}')`;
     yield* sql`INSERT INTO orchestration_v2_projection_nodes
       (node_id, thread_id, run_id, root_node_id, kind, status, payload_json)
@@ -3794,7 +3793,7 @@ it.effect("snoozes a thread without reading its finished runs or answered reques
     // Older than the run above; reading either row fails.
     yield* sql`INSERT INTO orchestration_v2_projection_runs
       (run_id, thread_id, ordinal, provider, status, requested_at, completed_at, payload_json)
-      VALUES ('obsolete-run', ${threadId}, 0, 'codex', 'completed', '2026-01-01T00:00:00.000Z',
+      VALUES ('obsolete-run', ${threadId}, 0, 'opencode', 'completed', '2026-01-01T00:00:00.000Z',
         '2026-01-01T00:00:00.000Z', '{"obsolete":true}')`;
     yield* sql`INSERT INTO orchestration_v2_projection_runtime_requests
       (runtime_request_id, thread_id, node_id, kind, status, created_at, payload_json)
@@ -3819,7 +3818,7 @@ it.effect("control and workspace commands do not read finished runs or answered 
     const nowIso = DateTime.formatIso(now);
     const sourceProjectId = ProjectId.make("project:control-guards-source");
     const targetProjectId = ProjectId.make("project:control-guards-target");
-    const otherInstanceId = ProviderInstanceId.make("codex-other");
+    const otherInstanceId = ProviderInstanceId.make("opencode-other");
     const threadId = ThreadId.make("thread:control-guards-history");
     const workspaceRoot = process.cwd();
 
@@ -3862,9 +3861,9 @@ it.effect("control and workspace commands do not read finished runs or answered 
         cwd: workspaceRoot,
         model: modelSelection.model,
         capabilities: {
-          ...CodexProviderCapabilities,
+          ...TestProviderCapabilities,
           sessions: {
-            ...CodexProviderCapabilities.sessions,
+            ...TestProviderCapabilities.sessions,
             supportsRuntimeModeSwitchInSession: false,
           },
         },
@@ -3876,7 +3875,7 @@ it.effect("control and workspace commands do not read finished runs or answered 
     // Unfiltered reads decode these rows and fail.
     yield* sql`INSERT INTO orchestration_v2_projection_runs
         (run_id, thread_id, ordinal, provider, status, requested_at, completed_at, payload_json)
-        VALUES ('obsolete-run', ${threadId}, 0, 'codex', 'completed', '2026-01-01T00:00:00.000Z',
+        VALUES ('obsolete-run', ${threadId}, 0, 'opencode', 'completed', '2026-01-01T00:00:00.000Z',
           '2026-01-01T00:00:00.000Z', '{"obsolete":true}')`;
     yield* sql`INSERT INTO orchestration_v2_projection_runtime_requests
         (runtime_request_id, thread_id, node_id, kind, status, created_at, payload_json)
@@ -3928,7 +3927,7 @@ it.effect("control and workspace commands do not read finished runs or answered 
     Effect.provide(
       makeTestLayer(undefined, adapter, {
         ...adapter,
-        instanceId: ProviderInstanceId.make("codex-other"),
+        instanceId: ProviderInstanceId.make("opencode-other"),
       }),
     ),
   ),
@@ -3990,7 +3989,7 @@ it.effect("a send to a thread with an unused fork does not read its finished run
     yield* sql`INSERT INTO orchestration_v2_projection_run_attempts
       (attempt_id, thread_id, run_id, attempt_ordinal, root_node_id, provider,
         provider_thread_id, status, payload_json)
-      VALUES ('obsolete-attempt', ${threadId}, 'old-run', 1, 'old-node', 'codex',
+      VALUES ('obsolete-attempt', ${threadId}, 'old-run', 1, 'old-node', 'opencode',
         'old-provider-thread', 'completed', '{"obsolete":true}')`;
     const exit = yield* Effect.exit(send("after-fork"));
     assert.isTrue(Exit.isSuccess(exit), String(exit));
@@ -4020,18 +4019,18 @@ it.effect("starts an agent pull request watch without reading runs Stop cannot h
     yield* sql`INSERT INTO orchestration_v2_projection_runs
       (run_id, thread_id, ordinal, provider, status, requested_at, payload_json,
         provider_instance_id)
-      VALUES ('never-started', ${threadId}, 1, 'codex', 'cancelled', '2026-12-01T00:00:00.000Z',
-        '{"obsolete":true}', 'codex')`;
+      VALUES ('never-started', ${threadId}, 1, 'opencode', 'cancelled', '2026-12-01T00:00:00.000Z',
+        '{"obsolete":true}', 'opencode')`;
     const exit = yield* Effect.exit(
       orchestrator.dispatch({
         type: "thread.pull-request.watch",
         commandId: CommandId.make("agent-watch-history"),
         threadId,
-        host: "github.com",
+        host: "gitlab.com",
         repository: "pingdotgg/t3code",
         number: 15,
         watching: true,
-        link: { url: "https://github.com/pingdotgg/t3code/pull/15", source: "agent" },
+        link: { url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/15", source: "agent" },
       }),
     );
     assert.isTrue(Exit.isSuccess(exit), String(exit));

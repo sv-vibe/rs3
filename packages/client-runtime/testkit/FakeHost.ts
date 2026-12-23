@@ -288,7 +288,7 @@ export interface FakeHostOptions {
   readonly label?: string;
   readonly httpBaseUrl: string;
   readonly wsBaseUrl?: string;
-  /** Additional HTTP/WS origins routed to this same host (e.g. LAN, tailnet, tunnel). */
+  /** Additional HTTP/WS origins routed to this same host (e.g. LAN, tunnel). */
   readonly aliasOrigins?: ReadonlyArray<string>;
   readonly serverVersion?: string;
   readonly orchestrationProtocolVersion?: number;

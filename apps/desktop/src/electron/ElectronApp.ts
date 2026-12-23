@@ -12,7 +12,6 @@ export interface ElectronAppMetadata {
   readonly appPath: string;
   readonly isPackaged: boolean;
   readonly resourcesPath: string;
-  readonly runningUnderArm64Translation: boolean;
 }
 
 export class ElectronAppMetadataReadError extends Schema.TaggedError<ElectronAppMetadataReadError>()(
@@ -65,9 +64,6 @@ export class ElectronApp extends Context.Service<
     readonly getAppMetrics: Effect.Effect<ReadonlyArray<Electron.ProcessMetric>>;
     readonly setDockIcon: (iconPath: string) => Effect.Effect<void>;
     readonly appendCommandLineSwitch: (switchName: string, value?: string) => Effect.Effect<void>;
-    readonly onBeforeQuitForUpdate: (
-      listener: () => void,
-    ) => Effect.Effect<void, never, Scope.Scope>;
     readonly removeCommandLineSwitch: (switchName: string) => Effect.Effect<void>;
     readonly on: <Args extends ReadonlyArray<unknown>>(
       eventName: string,
@@ -130,7 +126,6 @@ export const make = ElectronApp.of({
       appPath,
       isPackaged: Electron.app.isPackaged,
       resourcesPath: process.resourcesPath,
-      runningUnderArm64Translation: Electron.app.runningUnderARM64Translation === true,
     };
   }),
   systemLocale: Effect.gen(function* () {
@@ -213,17 +208,6 @@ export const make = ElectronApp.of({
       });
     },
   ),
-  onBeforeQuitForUpdate: Effect.fn("ElectronApp.onBeforeQuitForUpdate")(function (listener) {
-    return Effect.acquireRelease(
-      Effect.sync(() => {
-        Electron.autoUpdater.on("before-quit-for-update", listener);
-      }),
-      () =>
-        Effect.sync(() => {
-          Electron.autoUpdater.removeListener("before-quit-for-update", listener);
-        }),
-    ).pipe(Effect.asVoid);
-  }),
   removeCommandLineSwitch: Effect.fn("ElectronApp.removeCommandLineSwitch")(function (switchName) {
     return Effect.sync(() => {
       Electron.app.commandLine.removeSwitch(switchName);

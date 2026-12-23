@@ -20,7 +20,7 @@ test(
   async ({ t3, app, browser, screen }) => {
     const workspace = await t3.project("Release");
     await runPromise(
-      run("git", ["remote", "add", "origin", "https://github.com/scenario/release.git"], {
+      run("git", ["remote", "add", "origin", "https://gitlab.com/scenario/release.git"], {
         cwd: workspace,
       }),
     );
@@ -41,7 +41,7 @@ test(
       }).pipe(Effect.provide(FetchHttpClient.layer)),
     );
     const detail = {
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       projectId: project.id,
       projectTitle: project.title,
       workspaceRoot: workspace,
@@ -49,7 +49,7 @@ test(
       number: 40,
       title: "Release verification",
       body: "Compare #41 with #42.",
-      url: "https://github.com/scenario/release/pull/40",
+      url: "https://gitlab.com/scenario/release/-/merge_requests/40",
       author: null,
       state: "open",
       isDraft: false,
@@ -101,7 +101,7 @@ test(
           return send.call(this, data);
         }
         const title = number === 41 ? "First release review" : "Second release review";
-        const url = "https://github.com/" + detail.repository + "/pull/" + number;
+        const url = "https://gitlab.com/" + detail.repository + "/-/merge_requests/" + number;
         const reply = (value: unknown) =>
           queueMicrotask(() =>
             this.dispatchEvent(

@@ -1,11 +1,5 @@
 import type { UsageTokenTotals } from "@t3tools/contracts";
-import {
-  isModelCostUnknown,
-  splitOutputTokens,
-  type CategoryCost,
-  type ModelTotals,
-  type SpeedCost,
-} from "@t3tools/shared/usageMerge";
+import { splitOutputTokens, type ModelTotals } from "@t3tools/shared/usageMerge";
 import { formatDateTimeShort, formatHourShort } from "@t3tools/shared/usageFormat";
 
 import { msg } from "gt-react";
@@ -30,30 +24,10 @@ export function breakdownHourLabel(
     : label(hourStart);
 }
 
-export function sortModelsByTokens(models: readonly ModelTotals[]) {
-  return models.toSorted(
-    (left, right) => right.totalTokens - left.totalTokens || right.costUsd - left.costUsd,
-  );
-}
-
-/** Unknown cost yields null cost share; unpriced models still have token shares. */
-export function modelShare(model: ModelTotals, metric: "cost" | "tokens"): number | null {
-  if (metric === "tokens") return model.tokenShare;
-  return isModelCostUnknown(model) ? null : model.costShare;
-}
-
 /** Returns null without input; cache writes count as misses because input was fully processed. */
 export function cacheHitRate({ tokens }: ModelTotals): number | null {
   const input = tokens.uncachedInputTokens + tokens.cachedInputTokens + tokens.cacheCreationTokens;
   return input === 0 ? null : tokens.cachedInputTokens / input;
-}
-
-/** Effective USD per million priced tokens, or `null` when none were priced. */
-export function costPerMillionTokens(model: ModelTotals): number | null {
-  const pricedTokens = model.totalTokens - model.unpricedTokens;
-  return pricedTokens <= 0 || isModelCostUnknown(model)
-    ? null
-    : (model.costUsd / pricedTokens) * 1_000_000;
 }
 
 const ink = (percent: number) =>
@@ -66,24 +40,6 @@ const TYPE_COLORS = {
   output: ink(100),
   other: ink(44),
 };
-
-export function costTypeSegments(cost: CategoryCost): readonly ShareSegment[] {
-  return [
-    {
-      label: msg({ context: "input tokens" })`Input`,
-      value: cost.input,
-      color: TYPE_COLORS.input,
-    },
-    { label: msg("Cache read"), value: cost.cacheRead, color: TYPE_COLORS.cacheRead },
-    { label: msg("Cache write"), value: cost.cacheWrite, color: TYPE_COLORS.cacheWrite },
-    { label: msg("Output"), value: cost.output, color: TYPE_COLORS.output },
-    {
-      label: msg("Other"),
-      value: cost.unsplit >= 0.005 ? cost.unsplit : 0,
-      color: TYPE_COLORS.other,
-    },
-  ];
-}
 
 export function tokenTypeSegments(tokens: UsageTokenTotals): readonly ShareSegment[] {
   const { thinking, otherOutput } = splitOutputTokens(tokens);
@@ -101,13 +57,5 @@ export function tokenTypeSegments(tokens: UsageTokenTotals): readonly ShareSegme
       value: otherOutput,
       color: TYPE_COLORS.output,
     },
-  ];
-}
-
-export function speedCostSegments(cost: SpeedCost): readonly ShareSegment[] {
-  return [
-    { label: msg("Standard"), value: cost.standard, color: ink(34) },
-    { label: msg("Fast"), value: cost.fast, color: ink(66) },
-    { label: msg("Ultrafast"), value: cost.ultrafast, color: ink(100) },
   ];
 }

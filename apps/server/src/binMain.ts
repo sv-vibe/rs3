@@ -1,8 +1,6 @@
 import { enableCliCompileCache } from "./cliCompileCache.ts";
 
 // Packaged builds load this graph with require(esm): top-level await anywhere in it breaks them.
-// ACP agents spawn `acp-mcp-bridge` per session and `acp-mcp-call` per tool call, so those fast
-// paths dispatch before the full CLI module graph (seconds of evaluation) loads.
 export async function runCliCommand() {
   const command = process.argv[2];
   if (process.argv.length === 3 && (command === "--version" || command === "-v")) {
@@ -12,7 +10,6 @@ export async function runCliCommand() {
     return;
   }
   // Install the socket guards before importing code that can open outbound connections.
-  // Fast paths such as the Cursor SDK worker never reach runCli, so they need these here too.
   const { extendConnectionAttemptTimeout, ignoreMacosTypeOfServiceEinval } =
     await import("./outboundHttp.ts");
   ignoreMacosTypeOfServiceEinval();
@@ -36,29 +33,11 @@ export async function runCliCommand() {
     enableCliCompileCache();
     const { runServicePreflightCli } = await import("./cli/servicePreflight.ts");
     runServicePreflightCli(process.argv.slice(3));
-  } else if (command === "__managed-chatgpt-token") {
-    const { runManagedChatGptTokenCli } = await import("./cli/managedChatGptToken.ts");
-    await runManagedChatGptTokenCli(process.argv.slice(3));
-  } else if (command === "acp-mcp-bridge" || command === "acp-mcp-call") {
-    // Spawned per ACP session and per fallback tool call, so reuse the compiled Effect chunks.
-    enableCliCompileCache();
-    const { runAcpMcpCliFastPath } = await import("./mcp/AcpMcpStdioBridge.ts");
-    await runAcpMcpCliFastPath(command, process.argv.slice(3));
   } else if (command === "__shell-open") {
     const { runWindowsShellOpenWorker } = await import("./process/windowsShellOpenWorker.ts");
     runWindowsShellOpenWorker();
-  } else if (command === "__peer-name-lookup") {
-    const { runPeerNameLookupWorker } = await import("./peer/peerNameLookupWorker.ts");
-    runPeerNameLookupWorker();
-  } else if (command === "__cursor-sdk-worker") {
-    const [NodeServices, { runCursorSdkWorker }] = await Promise.all([
-      import("@effect/platform-node/NodeServices"),
-      import("@t3tools/provider-cursor/server/worker"),
-    ]);
-    await runCursorSdkWorker(NodeServices.layer);
   } else {
     enableCliCompileCache();
-    // Windows desktop launches without stdin; attach before reading, except on fast paths using pipes.
     const { attachConsoleStdin } = await import("./cli/consoleStdin.ts");
     attachConsoleStdin();
     const importStart = performance.now();

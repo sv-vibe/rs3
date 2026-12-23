@@ -5,7 +5,7 @@ import { workflowInboxNext, workflowInboxRows } from "./workflowInbox.logic";
 
 const run = (runId: string, title: string, url: string) => ({
   runId,
-  workflow: url.includes("/pull/") ? "pr-review" : "issue-triage",
+  workflow: url.includes("/-/merge_requests/") ? "pr-review" : "issue-triage",
   version: 1,
   title,
   status: "waiting" as const,
@@ -33,7 +33,7 @@ const snapshot: WorkflowRunsSnapshot = {
   workflows: [],
   runs: [
     run("a", "#1 Crash on start", "https://example.com/o/r/issues/1"),
-    run("b", "PR #2 Fix crash", "https://example.com/o/r/pull/2"),
+    run("b", "PR #2 Fix crash", "https://example.com/o/r/-/merge_requests/2"),
     run("c", "#3 Slow diff", "https://example.com/o/r/issues/3"),
   ],
   questions: [
@@ -47,8 +47,8 @@ const keys = (list: ReadonlyArray<{ readonly key: string }>) => list.map((row) =
 
 describe("workflow inbox queue", () => {
   it("reads a subject's kind before its address, and only the address's path, even where URL.parse is missing", () => {
-    const issueUrl = "https://github.com/acme/app/issues/7?next=/pull/8";
-    const pageUrl = "https://example.com/report?next=/pull/8#/issues/9";
+    const issueUrl = "https://gitlab.com/acme/app/-/issues/7?next=/-/merge_requests/8";
+    const pageUrl = "https://example.com/report?next=/-/merge_requests/8#/issues/9";
     const parse = URL.parse;
     Reflect.deleteProperty(URL, "parse");
     try {
@@ -60,8 +60,8 @@ describe("workflow inbox queue", () => {
             subject: { ...run("a", "", issueUrl).subject, kind: "issue" },
           },
           run("b", "Page", pageUrl),
-          run("c", "PR", "https://github.com/acme/app/pull/8"),
-          run("d", "Broken", "not a url /pull/8"),
+          run("c", "PR", "https://gitlab.com/acme/app/-/merge_requests/8"),
+          run("d", "Broken", "not a url /-/merge_requests/8"),
         ],
         questions: ["a", "b", "c", "d"].map((id) =>
           question(id, "2026-12-01T10:00:00.000Z", "bug"),

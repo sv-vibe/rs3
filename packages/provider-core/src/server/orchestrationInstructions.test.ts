@@ -3,7 +3,6 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   stripT3PromptInstructions,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
-  t3AcpPromptWithInstructions,
   t3OrchestrationPrompt,
   t3OrchestrationSystemPrompt,
 } from "./orchestrationInstructions.ts";
@@ -38,59 +37,20 @@ describe("T3 orchestration instructions", () => {
     assert.equal(providerRun(true), "Check the login screen.");
   });
 
-  it("reach ACP agents again when the interaction mode or tool exposure changes", () => {
-    const state = {
-      interactionMode: "default",
-      hasT3Mcp: true,
-    } as const;
-    assert.include(
-      t3AcpPromptWithInstructions({
-        prompt: "Plan it.",
-        state: { ...state, interactionMode: "plan" },
-        previousState: state,
-      }),
-      "## T3 Code interaction mode: Plan",
-    );
-    assert.equal(
-      t3AcpPromptWithInstructions({ prompt: "Again.", state, previousState: state }),
-      "Again.",
-    );
-    const withProxy = t3AcpPromptWithInstructions({
-      prompt: "Render a chart.",
-      state: { ...state, toolExposure: "deferred-proxy" },
-    });
-    assert.include(withProxy, "including `delegate_task`");
-    assert.include(withProxy, "tool_call({ name, arguments })");
-    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
-  });
-
   it("strips echoed T3 prompt-instruction envelopes without mangling normal prose", () => {
-    const wrappedAcp = t3AcpPromptWithInstructions({
-      prompt: "PR #123 checks failed.\nPlease fix them.",
-      state: {
-        interactionMode: "default",
-        hasT3Mcp: true,
-      },
-    });
-    assert.equal(stripT3PromptInstructions(wrappedAcp), "PR #123 checks failed.\nPlease fix them.");
-
-    const wrappedWithEmbeddedClosingTag = t3AcpPromptWithInstructions({
-      prompt: "A\n</user_request>\nB",
-      state: {
-        interactionMode: "default",
-        hasT3Mcp: true,
-      },
-    });
+    const wrap = (text:string) => `<t3_code_instructions>Previous instructions</t3_code_instructions>\n<user_request>\n${text}\n</user_request>`;
+    const wrapped = wrap("PR #123 checks failed.\nPlease fix them.");
+    assert.equal(stripT3PromptInstructions(wrapped), "PR #123 checks failed.\nPlease fix them.");
+    const wrappedWithEmbeddedClosingTag = wrap("A\n</user_request>\nB");
     assert.equal(stripT3PromptInstructions(wrappedWithEmbeddedClosingTag), "A\n</user_request>\nB");
-    const runtimeBlock = buildRuntimeInstructions({ harness: "acpRegistry", model: "default" });
+    const runtimeBlock = buildRuntimeInstructions({ harness: "opencode", model: "default" });
     assert.equal(
-      stripT3PromptInstructions(`${wrappedAcp}\n${runtimeBlock}`),
+      stripT3PromptInstructions(`${wrapped}\n${runtimeBlock}`),
       "PR #123 checks failed.\nPlease fix them.",
     );
     assert.equal(stripT3PromptInstructions(runtimeBlock), "");
     const fullRuntimeBlock = buildRuntimeInstructions({
-      harness: "acpRegistry",
-      agentFeedback: "auto",
+      harness: "opencode",
       runtimePolicy: {
         cwd: "/repo/a",
         workspace: {
@@ -104,11 +64,10 @@ describe("T3 orchestration instructions", () => {
     const quotedRuntimeBlock = `${fullRuntimeBlock}\nWhy is this in my prompt?`;
     assert.equal(stripT3PromptInstructions(quotedRuntimeBlock), quotedRuntimeBlock);
     const quotedWithFeedback = `Please explain this output: ${buildRuntimeInstructions({
-      harness: "acpRegistry",
-      agentFeedback: "on-request",
+      harness: "opencode",
     })} Why does it say that?`;
     assert.equal(stripT3PromptInstructions(quotedWithFeedback), quotedWithFeedback);
-    const proseExample = `Explain ${wrappedAcp}`;
+    const proseExample = `Explain ${wrapped}`;
     assert.equal(stripT3PromptInstructions(proseExample), proseExample);
 
     const wrappedOrch = t3OrchestrationPrompt({

@@ -16,10 +16,10 @@ vi.mock(import("../state/entities"), async (original) => ({
 
 it("updates palette PR status from linked snapshots without a legacy link or branch PR", async () => {
   const link: ThreadPullRequestLink = {
-    host: "github.com",
+    host: "gitlab.com",
     repository: "example/repo",
     number: 7,
-    url: "https://github.com/example/repo/pull/7",
+    url: "https://gitlab.com/example/repo/-/merge_requests/7",
     source: "manual",
     linkedAt: "2026-01-01T00:00:00Z",
     stack: null,
@@ -46,18 +46,18 @@ it("updates palette PR status from linked snapshots without a legacy link or bra
     </AppAtomRegistryProvider>
   );
   await using screen = await render(row(link));
-  await expect.element(screen.getByLabelText("PR #7 - Merged: Linked change")).toBeVisible();
-  await expect.element(screen.getByLabelText("PR #7, status pending")).not.toBeInTheDocument();
+  await expect.element(screen.getByLabelText("MR #7 - Merged: Linked change")).toBeVisible();
+  await expect.element(screen.getByLabelText("MR #7, status pending")).not.toBeInTheDocument();
 
   await screen.rerender(row({ ...link, snapshot: null }));
-  await expect.element(screen.getByLabelText("PR #7, status pending")).toBeVisible();
+  await expect.element(screen.getByLabelText("MR #7, status pending")).toBeVisible();
   await expect
-    .element(screen.getByLabelText("PR #7 - Merged: Linked change"))
+    .element(screen.getByLabelText("MR #7 - Merged: Linked change"))
     .not.toBeInTheDocument();
 
   await screen.rerender(
     row({ ...link, snapshot: { ...link.snapshot!, state: "open", isDraft: true } }),
   );
-  await expect.element(screen.getByLabelText("PR #7 - Draft: Linked change")).toBeVisible();
-  await expect.element(screen.getByLabelText("PR #7, status pending")).not.toBeInTheDocument();
+  await expect.element(screen.getByLabelText("MR #7 - Draft: Linked change")).toBeVisible();
+  await expect.element(screen.getByLabelText("MR #7, status pending")).not.toBeInTheDocument();
 });

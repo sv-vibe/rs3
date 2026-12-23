@@ -165,7 +165,7 @@ const run = Effect.fn("Story.run")(function* (
   const commandContext: CommandContext = {
     orchestrator,
     defaultModel: defaultModel ?? {
-      instanceId: ProviderInstanceId.make(providers[0]?.[0] ?? "codex"),
+      instanceId: ProviderInstanceId.make(providers[0]?.[0] ?? "opencode"),
       model: "test-model",
     },
     defaultProjectId: ProjectId.make(`project:${storyName}`),
@@ -526,7 +526,7 @@ const run = Effect.fn("Story.run")(function* (
   }).pipe(Effect.catchTags({ StepFailed: report }));
 });
 
-const defaultProviders = { codex: { driver: "codex" } } as const;
+const defaultProviders = { opencode: { driver: "opencode" } } as const;
 
 /** Builds a story runner: `story(...steps)` runs the steps against a fresh in-memory server. */
 export function make<
@@ -534,7 +534,7 @@ export function make<
 >(
   options: StoryOptions & { readonly providers: Providers },
 ): StoryRunner<Extract<keyof Providers, string>>;
-export function make(options?: StoryOptions): StoryRunner<"codex">;
+export function make(options?: StoryOptions): StoryRunner<"opencode">;
 export function make(
   options: StoryOptions & {
     readonly providers?: Readonly<Record<string, StubAdapter.StoryProviderConfig>>;

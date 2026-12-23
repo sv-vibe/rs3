@@ -38,7 +38,7 @@ describe("shouldBundleCliDependency", () => {
       "@ff-labs/fff-node",
       "@napi-rs/keyring",
       "koffi",
-      "@clerk/electron-passkeys",
+
       "node-addon-api",
     ]) {
       assert.strictEqual(shouldBundleCliDependency(id), false, id);

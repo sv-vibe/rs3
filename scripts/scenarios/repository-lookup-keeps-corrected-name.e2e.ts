@@ -35,11 +35,11 @@ test(
               versionControlSystems: [],
               sourceControlProviders: [
                 {
-                  kind: "github",
-                  label: "GitHub",
+                  kind: "gitlab",
+                  label: "GitLab",
                   status: "available",
                   version: none,
-                  installHint: "Install GitHub CLI",
+                  installHint: "Install GitLab CLI",
                   detail: none,
                   auth: { status: "authenticated", account: none, host: none, detail: none },
                 },
@@ -55,10 +55,10 @@ test(
             "release-repository-lookup",
             () =>
               reply({
-                provider: "github",
+                provider: "gitlab",
                 nameWithOwner: "example/slow",
-                url: "https://github.com/example/slow",
-                sshUrl: "git@github.com:example/slow.git",
+                url: "https://gitlab.com/example/slow",
+                sshUrl: "git@gitlab.com:example/slow.git",
               }),
             { once: true },
           );
@@ -73,7 +73,7 @@ test(
     const palette = screen.getByRole("dialog", "Command palette");
     await palette.getByRole("combobox").fill("> Add project");
     await palette.getByText("Add project", { exact: true }).tap();
-    await palette.getByRole("option", /^GitHub repository/).tap();
+    await palette.getByRole("option", /^GitLab repository/).tap();
     await palette.getByRole("combobox").fill("example/slow");
     await screen.getByRole("button", "Lookup (Enter)").tap();
     await browser.locator("html[data-scenario-lookup=pending]").waitFor();
@@ -89,7 +89,7 @@ test(
       const { appAtomRegistry } = await import(String("/src/rpc/atomRegistry.ts"));
       const { sourceControlEnvironment } = await import(String("/src/state/sourceControl.ts"));
       const environmentId = location.pathname.split("/")[1];
-      const input = { provider: "github", repository: "example/slow" };
+      const input = { provider: "gitlab", repository: "example/slow" };
       const atom = sourceControlEnvironment.repository({ environmentId, input });
       await react.act(async () => {
         const settled = Promise.withResolvers<void>();

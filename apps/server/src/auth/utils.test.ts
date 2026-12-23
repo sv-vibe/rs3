@@ -3,17 +3,16 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   deriveAuthClientMetadata,
   isDirectRouteRequest,
-  isTailscalePeerRequest,
   resolveSessionCookieName,
 } from "./utils.ts";
 
 describe("deriveAuthClientMetadata", () => {
-  it("records the forwarded client address of a request proxied by Tailscale Serve", () => {
+  it("records the forwarded client address of a request through a local reverse proxy", () => {
     const metadata = deriveAuthClientMetadata({
       request: {
         headers: {
           "x-forwarded-for": "100.64.0.2",
-          "x-forwarded-host": "host-a.tailnet-name.ts.net",
+          "x-forwarded-host": "proxy.example.com",
           "x-forwarded-proto": "https",
         },
         source: { remoteAddress: "127.0.0.1" },
@@ -35,36 +34,9 @@ describe("deriveAuthClientMetadata", () => {
 describe("isDirectRouteRequest", () => {
   it.each([
     { route: "this machine", peer: "127.0.0.1", headers: {}, direct: true },
+    // A reverse proxy reaches the server on loopback, so only its headers show the tunnel.
     {
-      route: "a tailnet peer",
-      peer: "100.101.102.103",
-      headers: {},
-      direct: true,
-      tailscalePeer: true,
-    },
-    {
-      route: "a tailnet IPv6 peer",
-      peer: "fd7a:115c:a1e0::1",
-      headers: {},
-      direct: true,
-      tailscalePeer: true,
-    },
-    // The proxy's address is on the tailnet; the client behind it may not be.
-    {
-      route: "a proxy on another tailnet machine",
-      peer: "100.101.102.103",
-      headers: { "x-forwarded-for": "203.0.113.7" },
-      direct: true,
-    },
-    {
-      route: "Tailscale Serve",
-      peer: "127.0.0.1",
-      headers: { "x-forwarded-for": "100.101.102.103" },
-      direct: true,
-    },
-    // cloudflared reaches the server on loopback, so only its headers show the tunnel.
-    {
-      route: "a T3 Connect tunnel",
+      route: "a reverse proxy on loopback",
       peer: "127.0.0.1",
       headers: { "x-forwarded-for": "203.0.113.7", "cf-ray": "8f1-SJC" },
       direct: false,
@@ -95,11 +67,9 @@ describe("isDirectRouteRequest", () => {
       direct: false,
     },
     { route: "a public peer", peer: "203.0.113.7", headers: {}, direct: false },
-  ])("$route is direct: $direct", ({ peer, headers, direct, tailscalePeer = false }) => {
+  ])("$route is direct: $direct", ({ peer, headers, direct }) => {
     const request = { headers, source: { remoteAddress: peer } } as never;
     expect(isDirectRouteRequest(request)).toBe(direct);
-    // Only a peer the server sees on Tailscale itself vouches for a name the client dialed.
-    expect(isTailscalePeerRequest(request)).toBe(tailscalePeer);
   });
 });
 

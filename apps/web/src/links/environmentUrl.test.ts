@@ -23,7 +23,7 @@ describe("resolveReachableUrl", () => {
   });
 
   it("refuses a localhost URL the client has no route to", () => {
-    readPreparedConnection.mockReturnValue({ httpBaseUrl: "https://relay.example.com" });
+    readPreparedConnection.mockReturnValue({ httpBaseUrl: "https://remote.example.com" });
     expect(() => resolve("http://localhost:3000/docs")).toThrow();
     expect(() => resolve("http://[::]:8000/")).toThrow();
     readPreparedConnection.mockReturnValue(undefined);

@@ -6,7 +6,7 @@ import { normalizeCliError } from "./textGenerationUtils.ts";
 describe("normalizeCliError", () => {
   it("does not expose CLI failure details in the public error message", () => {
     const result = normalizeCliError(
-      "codex",
+      "opencode",
       "generateCommitMessage",
       new Error("request failed with access_token=secret-token"),
       "Failed to generate a commit message",

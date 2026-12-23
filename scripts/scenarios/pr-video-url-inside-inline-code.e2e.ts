@@ -34,7 +34,7 @@ test(
     );
     const video = `${origin}/release-demo.mp4`;
     const detail: PullRequestDetail = {
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       projectId: project.id,
       projectTitle: project.title,
       workspaceRoot: workspace,
@@ -42,7 +42,7 @@ test(
       number: 42,
       title: "Release verification",
       body: `Example <span title="\`">syntax</span>: \`fetch\n${video}\n--output clip\`\n\nEnd of description.`,
-      url: "https://github.com/scenario/release/pull/42",
+      url: "https://gitlab.com/scenario/release/-/merge_requests/42",
       author: null,
       state: "closed",
       isDraft: false,

@@ -32,13 +32,13 @@ const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
 
 const projectIdentity: RepositoryIdentity = {
-  canonicalKey: "github.acme.test/platform/api",
+  canonicalKey: "gitlab.acme.test/platform/api",
   locator: {
     source: "git-remote",
     remoteName: "origin",
-    remoteUrl: "git@github.acme.test:Platform/API.git",
+    remoteUrl: "git@gitlab.acme.test:Platform/API.git",
   },
-  provider: SourceControlProviderKind.make("github"),
+  provider: SourceControlProviderKind.make("gitlab"),
   displayName: "Platform/API",
   owner: "Platform",
   name: "API",
@@ -46,11 +46,11 @@ const projectIdentity: RepositoryIdentity = {
 
 const trackedIdentity: RepositoryIdentity = {
   ...projectIdentity,
-  canonicalKey: "github.acme.test/platform/tracked",
+  canonicalKey: "gitlab.acme.test/platform/tracked",
   locator: {
     source: "git-remote",
     remoteName: "origin",
-    remoteUrl: "git@github.acme.test:Platform/Tracked.git",
+    remoteUrl: "git@gitlab.acme.test:Platform/Tracked.git",
   },
   displayName: "Platform/Tracked",
   name: "Tracked",
@@ -120,7 +120,7 @@ describe("linkCreatedPullRequest", () => {
         threadId: THREAD_ID,
         projectId: PROJECT_ID,
         title: "Thread",
-        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+        modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
         runtimeMode: "full-access",
         interactionMode: "default",
         branch: null,
@@ -132,7 +132,7 @@ describe("linkCreatedPullRequest", () => {
         result: prResult({
           status: "created",
           number: 42,
-          url: "https://github.com/t3tools/t3code/pull/42",
+          url: "https://gitlab.com/t3tools/t3code/-/merge_requests/42",
         }),
         cwd: "/work/project",
         commandId: Effect.succeed(CommandId.make("server:pr-created-link:1")),
@@ -148,14 +148,14 @@ describe("linkCreatedPullRequest", () => {
       const linked = (yield* orchestrator.getThreadShell(THREAD_ID))?.pullRequests ?? [];
       expect(linked.map((pr) => pr.repository)).toEqual(["t3tools/t3code", "platform/tracked"]);
       expect(linked[0]).toMatchObject({
-        host: "github.com",
+        host: "gitlab.com",
         repository: "t3tools/t3code",
         number: 42,
-        url: "https://github.com/t3tools/t3code/pull/42",
+        url: "https://gitlab.com/t3tools/t3code/-/merge_requests/42",
         source: "created",
       });
       expect(linked[1]).toMatchObject({
-        host: "github.acme.test",
+        host: "gitlab.acme.test",
         repository: "platform/tracked",
         number: 7,
         url: "https://ghe.internal/x/7",
@@ -170,7 +170,7 @@ describe("linkCreatedPullRequest", () => {
         prResult({
           status: "created",
           number: 7,
-          url: "http://forge.example:3000/acme/web/pulls/7",
+          url: "http://forge.example:3000/acme/web/-/merge_requests/7",
         }),
         null,
       ),
@@ -178,7 +178,7 @@ describe("linkCreatedPullRequest", () => {
       host: "forge.example:3000",
       repository: "acme/web",
       number: 7,
-      url: "http://forge.example:3000/acme/web/pulls/7",
+      url: "http://forge.example:3000/acme/web/-/merge_requests/7",
     });
   });
 
@@ -194,7 +194,7 @@ describe("linkCreatedPullRequest", () => {
         threadId: THREAD_ID,
         projectId: PROJECT_ID,
         title: "Thread",
-        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5" },
+        modelSelection: { instanceId: ProviderInstanceId.make("opencode"), model: "gpt-5" },
         runtimeMode: "full-access",
         interactionMode: "default",
         branch: null,
@@ -229,7 +229,11 @@ describe("linkCreatedPullRequest", () => {
       expect(lookups).toEqual({ thread: 0, identity: 0 });
 
       yield* link(
-        { status: "created", number: 42, url: "https://github.com/t3tools/t3code/pull/42" },
+        {
+          status: "created",
+          number: 42,
+          url: "https://gitlab.com/t3tools/t3code/-/merge_requests/42",
+        },
         "/work/tracked",
       );
       expect(lookups).toEqual({ thread: 1, identity: 0 });

@@ -89,7 +89,7 @@ describe("Spec: Checkpoint Rollback & Conversation Rewind", () => {
     const t1 = Thread.ref("rollback-edit-only-message");
     return Story.make({
       name: "rollback-edit-only-message",
-      providers: { codex: { scriptResumeThread: true } },
+      providers: { opencode: { scriptResumeThread: true } },
     })(
       Story.runningTurn(t1, "one"),
       Story.emit(Provider.turnCompleted(t1)),

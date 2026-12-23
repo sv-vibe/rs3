@@ -15,7 +15,6 @@ import {
   type EnvironmentPresentation,
 } from "@t3tools/client-runtime/connection";
 import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
-import { createOutdatedServerUpdateCommand } from "@t3tools/client-runtime/state/outdatedServerUpdate";
 import { createEnvironmentServerConfigsAtom } from "@t3tools/client-runtime/state/shell";
 import { mergeWithDefaultKeybindings } from "@t3tools/shared/keybindings";
 import * as Option from "effect/Option";
@@ -24,7 +23,6 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { isConnectedWithConfig } from "../components/settings/scopedSettings";
 import { environmentCatalog } from "../connection/catalog";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { environmentAtomList } from "./environmentAtomList";
 import { primaryEnvironmentIdAtom, localEnvironmentIdAtom } from "./primaryEnvironment";
 import { environmentSession } from "./session";
 import { reuseProvidersIgnoringCheckedAt } from "./serverProviders.logic";
@@ -37,11 +35,6 @@ export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRunt
   initialConfigValueAtom: environmentSession.initialConfigValueAtom,
   omitRefreshedProviders: true,
 });
-export const environmentUpdateStatesAtom = environmentAtomList(
-  "web-environment-update-states",
-  serverEnvironment.updateStateAtom,
-);
-export const updateOutdatedServer = createOutdatedServerUpdateCommand(connectionAtomRuntime);
 export const environmentServerConfigsAtom = createEnvironmentServerConfigsAtom({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   serverConfigValueAtom: serverEnvironment.configValueAtom,
@@ -85,41 +78,6 @@ export const primaryServerConfigAtom = Atom.make(
   (get): ServerConfig | null => get(primaryServerStateAtom).config,
 ).pipe(Atom.withLabel("web-primary-server-config"));
 
-// The config cache can outlive the session and predate an opt-out, so nothing is allowed until
-// this session has its own config. From then on the server's current permission counts, so a
-// host that goes from Off to Minimal resumes tracing without a reload.
-const primaryRelayTracingSessionAtom = Atom.make((get) => {
-  const environmentId = get(primaryEnvironmentIdAtom);
-  const initial =
-    environmentId === null ? null : get(environmentSession.initialConfigValueAtom(environmentId));
-  // Only the observability part counts: other parts of the config change without a new session.
-  const live = get(primaryServerConfigAtom)?.observability ?? null;
-  const previous = Option.getOrNull(
-    get.self<{
-      readonly initial: ServerConfig | null;
-      readonly staleLive: ServerConfig["observability"] | null;
-      readonly allowed: boolean | null;
-    }>(),
-  );
-  if (initial === null) return { initial, staleLive: live, allowed: null };
-  // A new session starts from its own config. The live config it finds can be the last value of
-  // the session before, so it counts only after it changes.
-  if (previous?.initial !== initial) {
-    return {
-      initial,
-      staleLive: live,
-      // A live Off counts at once, also when it may be the last value of the session before.
-      allowed:
-        initial.observability.relayTracingAllowed !== false && live?.relayTracingAllowed !== false,
-    };
-  }
-  if (live === null || live === previous.staleLive) return previous;
-  return { initial, staleLive: null, allowed: live.relayTracingAllowed !== false };
-}).pipe(Atom.withLabel("web-primary-relay-tracing-session"));
-
-export const primaryRelayTracingAllowedAtom = Atom.make(
-  (get): boolean | null => get(primaryRelayTracingSessionAtom).allowed,
-).pipe(Atom.withLabel("web-primary-relay-tracing-allowed"));
 
 export const primaryServerConfigEventAtom = Atom.make(
   (get): ServerConfigStreamEvent | null => get(primaryServerStateAtom).latestEvent,

@@ -19,7 +19,6 @@ import {
   remainingPercent,
 } from "@t3tools/shared/usageLimits";
 import { collectLimitNotices } from "@t3tools/shared/usageLimitsCopy";
-import { CacheSavings } from "@t3tools/shared/usageMerge";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -110,19 +109,7 @@ function limitsReport(snapshot: ServerConfigSnapshot, readAt: string) {
   };
 }
 
-function usageReport(name: "tokens" | "cost", summary: UsageSummary) {
-  if (name === "cost") {
-    const savings = new CacheSavings();
-    for (const bucket of summary.buckets) savings.add(bucket);
-    return {
-      ...summary,
-      costKind: "api-equivalent",
-      costUsd: summary.buckets.reduce((sum, bucket) => sum + bucket.costUsd, 0),
-      cacheSavingsUsd: savings.amount,
-      cacheSavingsStatus: savings.status,
-      unpricedRecords: summary.buckets.reduce((sum, bucket) => sum + bucket.unpricedRecords, 0),
-    };
-  }
+function usageReport(summary: UsageSummary) {
   const totals = {
     uncachedInputTokens: 0,
     cachedInputTokens: 0,
@@ -150,7 +137,7 @@ function usageReport(name: "tokens" | "cost", summary: UsageSummary) {
 
 const runUsage = Effect.fn("cli.usage")(
   function* (
-    name: "limits" | "tokens" | "cost",
+    name: "limits" | "tokens",
     flags: CliAuthLocationFlags & {
       readonly since?: Option.Option<UsageDay>;
       readonly until?: Option.Option<UsageDay>;
@@ -245,7 +232,7 @@ const runUsage = Effect.fn("cli.usage")(
                 untilDay,
                 timeZone: "UTC",
               });
-              return usageReport(name, summary);
+              return usageReport(summary);
             }).pipe(
               Effect.scoped,
               Effect.provide(protocolLayer),
@@ -290,27 +277,21 @@ export const usageCommand = Command.make("usage").pipe(
       ),
       Command.withHandler((flags) => runUsage("limits", flags)),
     ),
-    ...(["tokens", "cost"] as const).map((name) =>
-      Command.make(name, {
-        baseDir: baseDirFlag,
-        since: Flag.String("since").pipe(
-          Flag.withSchema(CalendarDay),
-          Flag.withDescription("Inclusive first UTC day (YYYY-MM-DD). Defaults to today."),
-          Flag.optional,
-        ),
-        until: Flag.String("until").pipe(
-          Flag.withSchema(CalendarDay),
-          Flag.withDescription("Inclusive last UTC day (YYYY-MM-DD). Defaults to today."),
-          Flag.optional,
-        ),
-      }).pipe(
-        Command.withDescription(
-          name === "tokens"
-            ? "Read token totals and per-model daily buckets."
-            : "Read estimated API-equivalent cost, not subscription charges.",
-        ),
-        Command.withHandler((flags) => runUsage(name, flags)),
+    Command.make("tokens", {
+      baseDir: baseDirFlag,
+      since: Flag.String("since").pipe(
+        Flag.withSchema(CalendarDay),
+        Flag.withDescription("Inclusive first UTC day (YYYY-MM-DD). Defaults to today."),
+        Flag.optional,
       ),
+      until: Flag.String("until").pipe(
+        Flag.withSchema(CalendarDay),
+        Flag.withDescription("Inclusive last UTC day (YYYY-MM-DD). Defaults to today."),
+        Flag.optional,
+      ),
+    }).pipe(
+      Command.withDescription("Read token totals and per-model daily buckets."),
+      Command.withHandler((flags) => runUsage("tokens", flags)),
     ),
   ]),
 );

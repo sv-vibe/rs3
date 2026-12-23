@@ -19,7 +19,7 @@ const checkedAt = "2026-10-19T03:00:00.000Z";
 function provider(status: "running" | "succeeded" | "failed"): ServerProvider {
   return {
     instanceId: ProviderInstanceId.make("claude"),
-    driver: ProviderDriverKind.make("claudeAgent"),
+    driver: ProviderDriverKind.make("opencode"),
     enabled: true,
     installed: true,
     version: "2.1.303",

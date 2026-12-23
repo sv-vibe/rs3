@@ -11,7 +11,7 @@ import {
 
 const provider: ServerProvider = {
   instanceId: ProviderInstanceId.make("codex-work"),
-  driver: ProviderDriverKind.make("codex"),
+  driver: ProviderDriverKind.make("opencode"),
   enabled: true,
   installed: true,
   version: "1.0.0",
@@ -66,7 +66,7 @@ describe("banner dismissal", () => {
     ...healthy,
     instanceId: ProviderInstanceId.make("codex-dismissal"),
     status: "error",
-    message: "Could not start Codex CLI.",
+    message: "Could not start OpenCode CLI.",
   };
 
   it("keeps a dismissed status hidden in other views until the status changes", () => {
@@ -82,7 +82,7 @@ describe("banner dismissal", () => {
     ).toBe(true);
     expect(
       isProviderStatusBannerDismissedForSession(
-        getProviderStatusDismissalKey("environment-a", { ...failing, message: "Codex exited." }),
+        getProviderStatusDismissalKey("environment-a", { ...failing, message: "OpenCode exited." }),
       ),
     ).toBe(false);
   });

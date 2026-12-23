@@ -1,6 +1,5 @@
 import { RouterProvider } from "@tanstack/react-router";
 import { isElectron } from "./env";
-import { startDesktopUpdateLaunchNotice } from "./components/sidebar/updateEverythingRun";
 import { useMessages } from "gt-react";
 import { useEffect } from "react";
 
@@ -32,7 +31,6 @@ function AppNotifications({ router }: { readonly router: AppRouter }) {
       startPermissionUpdateNotices(router, m),
       startGuideRunNotifications(appAtomRegistry, router, m),
     ];
-    if (isElectron) stop.push(startDesktopUpdateLaunchNotice(m));
     return () => {
       for (const unsubscribe of stop) unsubscribe();
     };

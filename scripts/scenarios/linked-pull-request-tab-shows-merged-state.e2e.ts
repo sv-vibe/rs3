@@ -31,11 +31,11 @@ test(
     });
     const key = {
       threadId: ThreadId.make(thread.threadId),
-      host: "github.scenario.invalid",
+      host: "gitlab.scenario.invalid",
       repository: "example/demo",
       number: 42,
     };
-    const url = "https://github.scenario.invalid/example/demo/pull/42";
+    const url = "https://gitlab.scenario.invalid/example/demo/-/merge_requests/42";
     const title = "Publish release notes";
     const openAt = "2026-01-01T00:00:00.000Z";
     const mergedAt = "2026-01-02T00:00:00.000Z";
@@ -109,7 +109,7 @@ test(
           }
           if (request.tag !== "pullRequests.detail") return send.call(this, data);
           const value: PullRequestDetail = {
-            provider: "github" as PullRequestDetail["provider"],
+            provider: "gitlab" as PullRequestDetail["provider"],
             projectId: request.payload.projectId,
             projectTitle: "demo",
             workspaceRoot: project,

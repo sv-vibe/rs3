@@ -24,7 +24,6 @@ const defaultEnvironmentInput = {
   appPath: "/Applications/T3 Code.app/Contents/Resources/app.asar",
   isPackaged: true,
   resourcesPath: "/Applications/T3 Code.app/Contents/Resources",
-  runningUnderArm64Translation: false,
 } satisfies DesktopEnvironment.MakeDesktopEnvironmentInput;
 
 type TestEnvironmentInput = Partial<DesktopEnvironment.MakeDesktopEnvironmentInput> & {
@@ -63,7 +62,6 @@ const layerElectronApp = (calls: ElectronAppCalls) =>
         calls.setDockIcon.push(iconPath);
       }),
     appendCommandLineSwitch: () => Effect.void,
-    onBeforeQuitForUpdate: () => Effect.void,
     removeCommandLineSwitch: () => Effect.void,
     on: () => Effect.void,
   } satisfies ElectronApp.ElectronApp["Service"]);

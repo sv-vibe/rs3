@@ -13,33 +13,7 @@ export {
 import { GENERIC_MIME_TYPES } from "./image.ts";
 import { createLegacyTextEncodingDetector } from "./legacyTextEncoding.ts";
 export { createLegacyTextEncodingDetector, type LegacyTextEncoding } from "./legacyTextEncoding.ts";
-import { parseUrl } from "./url.ts";
 import { videoMimeType } from "./video.ts";
-
-const EPUB_PREVIEW_PATH = "/epub-preview.html";
-
-export function epubPreviewRequest(url: URL): { src: string; name: string } | null {
-  const params = new URLSearchParams(url.hash.slice(1));
-  const path = params.get("file");
-  if (!path?.startsWith("/api/assets/")) return null;
-  const asset = parseUrl(path, url.origin);
-  if (asset?.origin !== url.origin || !asset.pathname.startsWith("/api/assets/")) return null;
-  const name = params.get("name")?.slice(0, 300) ?? "";
-  const last = name.charCodeAt(name.length - 1);
-  return {
-    src: asset.href,
-    name: (last >= 0xd800 && last <= 0xdbff ? name.slice(0, -1) : name) || "EPUB",
-  };
-}
-
-export function epubPreviewUrl(uri: string, name: string) {
-  const asset = parseUrl(uri);
-  if (!asset || (asset.protocol !== "https:" && asset.protocol !== "http:")) return null;
-  if (!asset.pathname.startsWith("/api/assets/") || asset.username || asset.password) return null;
-  const viewer = new URL(EPUB_PREVIEW_PATH, asset.origin);
-  viewer.hash = new URLSearchParams({ file: asset.pathname + asset.search, name }).toString();
-  return viewer.href;
-}
 
 export type FilePreviewKind =
   | "image"
@@ -59,7 +33,6 @@ export type FilePreviewKind =
   | "ods"
   | "odp"
   | "rtf"
-  | "epub"
   | "ipynb"
   | "text"
   | "unsupported";
@@ -121,7 +94,6 @@ const BINARY_MIME_TYPES = new Map([
   [".tar", "application/x-tar"],
   [".gz", "application/gzip"],
   [".tgz", "application/gzip"],
-  [".dmg", "application/x-apple-diskimage"],
   [".sqlite", "application/vnd.sqlite3"],
   [".sqlite3", "application/vnd.sqlite3"],
   [".db", "application/vnd.sqlite3"],
@@ -144,7 +116,6 @@ export function binaryPreviewKind(file: {
       "application/gzip",
       "application/x-gzip",
       "application/x-compressed-tar",
-      "application/x-apple-diskimage",
     ].includes(mime)
   )
     return "archive";
@@ -164,7 +135,6 @@ const OFFICE_MIME_TYPES = {
   ods: "application/vnd.oasis.opendocument.spreadsheet",
   odp: "application/vnd.oasis.opendocument.presentation",
   rtf: "application/rtf",
-  epub: "application/epub+zip",
   ipynb: "application/x-ipynb+json",
 } as const;
 

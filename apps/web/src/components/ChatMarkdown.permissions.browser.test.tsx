@@ -150,10 +150,10 @@ const threadRef = {
 };
 const projectId = ProjectId.make("project");
 const linkedPullRequest: ThreadPullRequestLink = {
-  host: "github.com",
+  host: "gitlab.com",
   repository: "example/repo",
   number: 42,
-  url: "https://github.com/example/repo/pull/42",
+  url: "https://gitlab.com/example/repo/-/merge_requests/42",
   source: "manual",
   linkedAt: "2026-09-08T00:00:00.000Z",
   snapshot: null,

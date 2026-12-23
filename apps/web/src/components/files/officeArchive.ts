@@ -47,7 +47,7 @@ function xmlParser() {
   return parser;
 }
 
-export function officeXmlDecoder(bytes: Uint8Array) {
+function officeXmlDecoder(bytes: Uint8Array) {
   if ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0x3c && bytes[1] === 0))
     return new TextDecoder("utf-16le");
   if ((bytes[0] === 0xfe && bytes[1] === 0xff) || (bytes[0] === 0 && bytes[1] === 0x3c))
@@ -1149,7 +1149,7 @@ export async function boundedArchive(
   const { bytes } = input;
   const spreadsheet = input.kind === "xlsx";
   const openDocument = input.kind === "odt" || input.kind === "ods" || input.kind === "odp";
-  const entryLimit = input.kind === "epub" ? 8192 : 2048;
+  const entryLimit = 2048;
   const { encrypted } = checkZipDirectory(bytes, entryLimit);
   const source = encrypted
     ? await readEncryptedOfficeArchive(bytes, entryLimit, password)

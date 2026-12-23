@@ -21,7 +21,7 @@ function status(overrides: Partial<VcsStatusResult> = {}): VcsStatusResult {
     pr: {
       number: 42,
       title: "PR branch",
-      url: "https://github.com/pingdotgg/t3code/pull/42",
+      url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
       baseRef: "main",
       headRef: "feature/current",
       state: "open",
@@ -34,7 +34,7 @@ function mergedFeaturePr(): NonNullable<VcsStatusResult["pr"]> {
   return {
     number: 42,
     title: "Feature PR",
-    url: "https://github.com/pingdotgg/t3code/pull/42",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
     baseRef: "main",
     headRef: "feature/current",
     state: "merged",
@@ -48,12 +48,12 @@ describe("resolveDisplayedThreadPr", () => {
     projectId: ProjectId.make("project-1"),
     repository: "pingdotgg/t3code",
     number: 42,
-    url: "https://github.com/pingdotgg/t3code/pull/42",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/42",
   };
   const provider = {
-    kind: SourceControlProviderKind.make("github"),
-    name: "GitHub",
-    baseUrl: "https://github.com",
+    kind: SourceControlProviderKind.make("gitlab"),
+    name: "GitLab",
+    baseUrl: "https://gitlab.com",
   };
 
   it("shows a linked pull request when the checkout has a different branch", () => {
@@ -87,7 +87,7 @@ describe("resolveDisplayedThreadPr", () => {
   it("hides the open branch PR once it is unlinked from the thread", () => {
     const branchPr = { ...mergedPr, state: "open" as const };
     const dismissed = {
-      host: "github.com",
+      host: "gitlab.com",
       repository: "pingdotgg/t3code",
       number: branchPr.number,
       url: branchPr.url,
@@ -109,7 +109,7 @@ describe("resolveDisplayedThreadPr", () => {
     const mainPr = {
       number: 99,
       title: "Unrelated main PR",
-      url: "https://github.com/pingdotgg/t3code/pull/99",
+      url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/99",
       baseRef: "develop",
       headRef: "main",
       state: "merged" as const,

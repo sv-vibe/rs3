@@ -30,7 +30,6 @@ export type WorkbookView = {
 export type OfficeWorkerRequest =
   | PreviewUnlock
   | { readonly type: "open"; readonly kind: OfficePreviewKind; readonly bytes: ArrayBuffer }
-  | { readonly type: "epub-page"; readonly index: number }
   | { readonly type: "sheet-page"; readonly sheet: number; readonly index: number }
   | { readonly type: "sheet-copy"; readonly sheet: number };
 
@@ -45,38 +44,8 @@ export type NotebookCell = {
   }[];
 };
 
-export type EpubLocation = { readonly index: number; readonly anchor?: string };
-export type EpubNarrationCue = {
-  readonly src: string;
-  readonly begin: number;
-  readonly end?: number;
-  readonly anchor?: string;
-};
-export type EpubPage = {
-  readonly html: string;
-  readonly title?: string | undefined;
-  readonly styles?: readonly { css: string; media: string }[];
-  readonly htmlAttrs?: string | undefined;
-  readonly bodyAttrs?: string | undefined;
-  readonly fixed?: { width: number; height: number } | undefined;
-  readonly imagePage?: boolean;
-  readonly narration?: readonly EpubNarrationCue[];
-};
-
 export type OfficeWorkerResult =
   | PreviewPassword
-  | {
-      readonly type: "epub";
-      readonly first: number;
-      readonly rtl: boolean;
-      readonly chapters: readonly { title: string | undefined; linear: boolean }[];
-      readonly contents: readonly (EpubLocation & { title: string })[];
-    }
-  | {
-      readonly type: "epub-page";
-      readonly index: number;
-      readonly result: EpubPage | PreviewFailure;
-    }
   | {
       readonly type: "document";
       readonly navigation: "page" | "slide";

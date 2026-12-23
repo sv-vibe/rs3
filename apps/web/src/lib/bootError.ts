@@ -1,6 +1,5 @@
-import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopBridge } from "@t3tools/contracts";
 
-const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";
 const DOWNLOAD_URL = "https://t3.codes/download";
 const ISSUE_URL = "https://github.com/pingdotgg/t3code/issues/new";
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
@@ -8,51 +7,10 @@ const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
 const MAX_ERROR_CHARS = 6_000;
 const COPY_BLOCKED = "Copy was blocked. The text is selected so you can copy it manually.";
-const UPDATE_DOWNLOAD_FAILED = "The update download failed. Try Download update again.";
-const UPDATE_INSTALL_FAILED = "The update install failed. Try Restart to update again.";
 
 /** The Windows launcher is a `.cmd` run from PowerShell, which needs `&` to run a quoted path. */
-function launcherCommand(launcherPath: string) {
-  if (launcherPath.endsWith(".cmd")) {
-    return /^[\w:\\.-]+$/.test(launcherPath)
-      ? launcherPath
-      : `& '${launcherPath.replace(/['\u2018\u2019\u201A\u201B]/g, "$&$&")}'`;
-  }
-  return /^[\w@%+=:,./-]+$/.test(launcherPath)
-    ? launcherPath
-    : `'${launcherPath.replaceAll("'", `'"'"'`)}'`;
-}
 
 /** Desktop can run its bundled launcher without Node; everything else falls back to npx. */
-export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
-  try {
-    const state = await bridge?.cliCommand.getState();
-    // Windows reports onPath from its PATH entry alone; only an existing launcher proves it runs.
-    if (state?.launcherPath) {
-      // In WSL-only mode onPath describes the distro, not the host shell this command is pasted into.
-      return state.onPath && state.wslDistro === undefined
-        ? "t3 triage"
-        : `${launcherCommand(state.launcherPath)} triage`;
-    }
-  } catch (error) {
-    console.warn("Could not read the desktop CLI state.", error);
-  }
-  return FALLBACK_TRIAGE_COMMAND;
-}
-
-/** The update button only appears when the desktop updater has a newer build to offer. */
-function updateActionFor(state: DesktopUpdateState | null | undefined) {
-  switch (state?.status) {
-    case "available":
-      return { kind: "download" } as const;
-    case "downloading":
-      return { kind: "downloading", percent: Math.round(state.downloadPercent ?? 0) } as const;
-    case "downloaded":
-      return { kind: "install" } as const;
-    default:
-      return null;
-  }
-}
 
 function safeString(value: unknown) {
   try {
@@ -157,12 +115,6 @@ function isRepeatFailure(now: number) {
   }
 }
 
-const icon = (paths: string) =>
-  `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-const COPY_ICON = icon(
-  '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
-);
-const CHECK_ICON = icon('<path d="M20 6 9 17l-5-5"/>');
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -204,62 +156,6 @@ function copyText(target: HTMLElement, onCopied: () => void, onBlocked: (hint: s
   clipboard.writeText(target.textContent ?? "").then(onCopied, fallback);
 }
 
-function mountUpdateButton(
-  bridge: DesktopBridge,
-  button: HTMLButtonElement,
-  note: HTMLParagraphElement,
-  announce: (text: string) => void,
-) {
-  let action: ReturnType<typeof updateActionFor> = null;
-  const render = (state: DesktopUpdateState) => {
-    action = updateActionFor(state);
-    button.hidden = action === null;
-    // aria-disabled keeps keyboard focus on the button while the download runs.
-    button.setAttribute("aria-disabled", String(action?.kind === "downloading"));
-    if (action?.kind === "download") button.textContent = "Download update";
-    if (action?.kind === "downloading")
-      button.textContent = `Downloading update (${action.percent}%)`;
-    if (action?.kind === "install") button.textContent = "Restart to update";
-    const failure = !action
-      ? ""
-      : state.errorContext === "download"
-        ? UPDATE_DOWNLOAD_FAILED
-        : state.errorContext === "install"
-          ? UPDATE_INSTALL_FAILED
-          : "";
-    if (failure === note.textContent) return;
-    note.textContent = failure;
-    note.hidden = !failure;
-    if (failure) announce(failure);
-  };
-  button.addEventListener("click", () => {
-    const run =
-      action?.kind === "install"
-        ? bridge.installUpdate()
-        : action?.kind === "download"
-          ? bridge.downloadUpdate()
-          : undefined;
-    run?.then(
-      (result) => render(result.state),
-      (error: unknown) => console.warn("Could not update T3 Code.", error),
-    );
-  });
-  // A pushed state is newer than the initial read, so the read must not overwrite it.
-  let pushed = false;
-  try {
-    bridge.onUpdateState((state) => {
-      pushed = true;
-      render(state);
-    });
-    bridge.getUpdateState().then(
-      (state) => pushed || render(state),
-      (error: unknown) => console.warn("Could not read the desktop update state.", error),
-    );
-  } catch (error) {
-    console.warn("Could not read the desktop update state.", error);
-  }
-}
-
 export function showBootError(error: unknown) {
   console.error("T3 Code failed to start.", error);
   const bootShell = document.getElementById("boot-shell");
@@ -295,40 +191,6 @@ export function showBootError(error: unknown) {
     textContent: "Reload",
   });
   reload.addEventListener("click", () => window.location.reload());
-  const update = element("button", { id: "boot-error-update", type: "button", hidden: true });
-  const updateNote = element("p", { id: "boot-error-update-note", hidden: true });
-  if (bridge) mountUpdateButton(bridge, update, updateNote, announce);
-
-  const command = element("code", { textContent: FALLBACK_TRIAGE_COMMAND });
-  const copyCommand = element("button", {
-    className: "boot-error-icon",
-    type: "button",
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
-    title: "Copy command",
-    innerHTML: COPY_ICON,
-  });
-  // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
-  copyCommand.setAttribute("aria-label", "Copy command");
-  copyCommand.addEventListener("click", () =>
-    copyText(
-      command,
-      () => {
-        copyCommand.innerHTML = CHECK_ICON;
-        copyCommand.title = "Copied";
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
-        copyCommand.setAttribute("aria-label", "Copied");
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
-        announce("Copied to clipboard.");
-      },
-      (hint) => {
-        copyCommand.textContent = hint;
-        copyCommand.title = hint;
-        copyCommand.setAttribute("aria-label", hint);
-        announce(COPY_BLOCKED);
-      },
-    ),
-  );
-  void resolveTriageCommand(bridge).then((value) => (command.textContent = value));
 
   let report = "(no error message)";
   try {
@@ -343,7 +205,6 @@ export function showBootError(error: unknown) {
       details,
       () => {
         copyDetails.textContent = "Copied";
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- boot failure page renders before the i18n runtime loads
         announce("Copied to clipboard.");
       },
       (hint) => {
@@ -376,13 +237,6 @@ export function showBootError(error: unknown) {
         ]
       : []),
     element("div", {}, [
-      element("p", {
-        textContent:
-          "Run this on the computer that runs T3 Code. Your agent can check the local logs and help you file a bug report.",
-      }),
-      element("div", { id: "boot-error-command" }, [command, copyCommand]),
-    ]),
-    element("div", {}, [
       details,
       element("p", {
         textContent: "Details may include local file paths and names. Check before sharing.",
@@ -397,8 +251,7 @@ export function showBootError(error: unknown) {
   bootShell.replaceChildren(
     element("div", { id: "boot-error" }, [
       message,
-      element("div", { id: "boot-error-actions" }, [reload, update]),
-      updateNote,
+      element("div", { id: "boot-error-actions" }, [reload]),
       more,
       status,
     ]),

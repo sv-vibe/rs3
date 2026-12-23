@@ -38,7 +38,7 @@ describe("nextThreadFindAnnouncement", () => {
 
 describe("buildThreadFindInput", () => {
   const threadId = ThreadId.make("thread-find-input");
-  const providerInstanceId = ProviderInstanceId.make("claudeAgent");
+  const providerInstanceId = ProviderInstanceId.make("opencode");
   const skills = [{ name: "file-pr", displayName: "File PR" }];
 
   it("omits skills when the server resolves them from its catalog", () => {

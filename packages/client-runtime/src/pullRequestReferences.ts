@@ -38,7 +38,7 @@ function pageRepositoryUrl(page: {
 }
 
 /**
- * Forges link uploads root-relative, as GitCafe's `/api/attachments/<id>`. In a change request or
+ * Forges link uploads root-relative. In a change request or
  * issue body that always means the forge, never a path on the machine rendering it: the repository for
  * a host that says so, as GitLab's `/uploads/<secret>/<name>`, otherwise its origin.
  * An absolute link loses the host's `referenceFormat`.

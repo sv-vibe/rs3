@@ -62,7 +62,7 @@ describe("reading qualifiers out of a typed query", () => {
     ]);
   });
 
-  // regression: #30131 a query pasted from github.com lists nothing
+  // regression: #30131 a query pasted from gitlab.com lists nothing
   it("ignores GitHub's own search qualifiers instead of reading them as labels", () => {
     expect(
       parsePullRequestQuery(
@@ -114,9 +114,9 @@ describe("colon-namespaced labels typed as a search", () => {
   });
 
   it("leaves a pasted link alone rather than naming a label after its scheme", () => {
-    const parsed = parsePullRequestQuery("https://github.com/pingdotgg/t3code/pull/1");
+    const parsed = parsePullRequestQuery("https://gitlab.com/pingdotgg/t3code/-/merge_requests/1");
     expect(parsed.filters.labels).toBeUndefined();
-    expect(parsed.text).toBe("https://github.com/pingdotgg/t3code/pull/1");
+    expect(parsed.text).toBe("https://gitlab.com/pingdotgg/t3code/-/merge_requests/1");
   });
 });
 

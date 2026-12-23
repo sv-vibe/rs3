@@ -54,7 +54,7 @@ const layerTest = Layer.mergeAll(NodeServices.layer, NetService.layer, FetchHttp
 
 it.layer(layerTest)("service commands", (it) => {
   it.effect.each(
-    (["install", "update"] as const).flatMap((command) => [
+    (["install"] as const).flatMap((command) => [
       {
         command,
         label: "a downgrade",

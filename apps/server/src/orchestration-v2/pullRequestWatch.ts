@@ -46,9 +46,6 @@ export interface PullRequestWatchReport {
 const isFailedCheck = (check: PullRequestCheck) =>
   check.status === "failure" || check.status === "cancelled";
 
-// A GitHub Actions job's URL extends its workflow run's URL; their names need not match.
-const workflowRunOf = (url: string | null) => url?.match(/^.*\/actions\/runs\/\d+/)?.[0] ?? null;
-const approvalKey = (check: PullRequestCheck) => workflowRunOf(check.url) ?? check.name;
 
 const runningReview = Schema.Struct({
   status: Schema.Literal("running"),
@@ -151,7 +148,7 @@ export function evaluatePullRequestWatch(
     const newlyAwaiting: PullRequestCheck[] = [];
     for (const check of checks) {
       if (check.status !== "action-required") continue;
-      const key = approvalKey(check);
+      const key = check.name;
       if (awaitingNow.has(key)) continue;
       awaitingNow.add(key);
       if (!awaitingApproval.includes(key)) newlyAwaiting.push(check);
@@ -168,25 +165,12 @@ export function evaluatePullRequestWatch(
         matching.some((check) => check.status === "pending" || check.status === "action-required")
       );
     };
-    // GitHub deduplicates jobs across runs, so a visible pending job may hide one in an awaited run.
-    // A pending check without a URL could be such a job; one with another host's URL cannot.
-    const jobsPending = checks.some(
-      (check) =>
-        check.status === "pending" && (check.url === null || workflowRunOf(check.url) !== null),
-    );
-    const finished = new Set(
-      jobsPending
-        ? []
-        : checks
-            .filter((check) => check.status !== "action-required" && check.status !== "pending")
-            .map((check) => workflowRunOf(check.url)),
-    );
     awaitingApproval = [
       ...awaitingNow,
       ...awaitingApproval.filter(
         (key) =>
           !awaitingNow.has(key) &&
-          (workflowRunOf(key) === key ? !finished.has(key) : nameUnfinished(key)),
+          nameUnfinished(key),
       ),
     ];
   }
@@ -364,7 +348,7 @@ export function evaluatePullRequestWatch(
   };
 }
 
-// GitHub renders these, so in a remark's prose they are presentation, not what the reviewer said.
+// Markdown renders these, so in a remark's prose they are presentation, not what the reviewer said.
 // Lowercase only: `Promise<T>` is a type argument.
 const TAG_NAMES =
   "a|abbr|b|blockquote|br|caption|cite|code|dd|del|details|div|dl|dt|em|h[1-6]|hr|i|img|ins|kbd|li|mark|ol|p|picture|pre|q|s|samp|small|source|span|strike|strong|sub|summary|sup|table|tbody|td|tfoot|th|thead|tr|tt|ul|var";

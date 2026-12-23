@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
-  ANTIGRAVITY_DEFAULT_MODEL,
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
   ProviderInstanceId,
@@ -9,13 +8,13 @@ import {
 
 import { scheduledTaskDefaultModel } from "./scheduledTaskModel.ts";
 
-const codex = ProviderInstanceId.make("codex");
-const claude = ProviderInstanceId.make("claudeAgent");
+const opencode = ProviderInstanceId.make("opencode");
+const work = ProviderInstanceId.make("opencode_work");
 const projectId = ProjectId.make("project");
 
 const provider = (instanceId: ProviderInstanceId, models: ReadonlyArray<object>, extra = {}) => ({
   instanceId,
-  driver: instanceId === codex ? "codex" : "claudeAgent",
+  driver: "opencode",
   enabled: true,
   installed: true,
   status: "ready",
@@ -25,14 +24,14 @@ const provider = (instanceId: ProviderInstanceId, models: ReadonlyArray<object>,
 });
 
 describe("scheduledTaskDefaultModel", () => {
-  const projectSelection = { instanceId: codex, model: "project-model" };
+  const projectSelection = { instanceId: opencode, model: "project-model" };
   const config = {
     settings: {
       ...DEFAULT_SERVER_SETTINGS,
-      defaultModelSelection: { instanceId: codex, model: "environment-model" },
+      defaultModelSelection: { instanceId: opencode, model: "environment-model" },
     },
     providers: [
-      provider(codex, [
+      provider(opencode, [
         { slug: "environment-model", name: "Environment" },
         { slug: "project-model", name: "Project" },
       ]),
@@ -54,20 +53,18 @@ describe("scheduledTaskDefaultModel", () => {
   });
 
   it("keeps a default model saved as the alias of the provider's default", () => {
-    const antigravity = ProviderInstanceId.make("antigravity");
-    const saved = { instanceId: antigravity, model: ANTIGRAVITY_DEFAULT_MODEL };
+    const opencode = ProviderInstanceId.make("opencode");
+    const saved = { instanceId: opencode, model: "alias" };
     const withAlias = {
       settings: {
         ...DEFAULT_SERVER_SETTINGS,
         defaultModelSelection: saved,
-        providerInstances: { [antigravity]: { driver: "antigravity", enabled: true } },
+        providerInstances: { [opencode]: { driver: "opencode", enabled: true } },
       },
       providers: [
         {
-          ...provider(antigravity, [
-            { slug: "gemini-4-carbon", isDefault: true, aliases: [ANTIGRAVITY_DEFAULT_MODEL] },
-          ]),
-          driver: "antigravity",
+          ...provider(opencode, [{ slug: "gemini-4-carbon", isDefault: true, aliases: ["alias"] }]),
+          driver: "opencode",
         },
       ],
     } as unknown as ServerConfig;
@@ -79,12 +76,13 @@ describe("scheduledTaskDefaultModel", () => {
     const drifted = {
       settings: {
         ...DEFAULT_SERVER_SETTINGS,
-        defaultModelSelection: { instanceId: claude, model: "opus" },
-        providerModelPreferences: { [codex]: { hiddenModels: ["hidden"], modelOrder: [] } },
+        defaultModelSelection: { instanceId: work, model: "opus" },
+        providerInstances: { [work]: { driver: "opencode", enabled: true } },
+        providerModelPreferences: { [opencode]: { hiddenModels: ["hidden"], modelOrder: [] } },
       },
       providers: [
-        provider(claude, [{ slug: "opus" }], { auth: { status: "unauthenticated" } }),
-        provider(codex, [
+        provider(work, [{ slug: "opus" }], { auth: { status: "unauthenticated" } }),
+        provider(opencode, [
           { slug: "legacy", isLegacy: true },
           { slug: "hidden", isDefault: true },
           { slug: "listed" },
@@ -92,7 +90,7 @@ describe("scheduledTaskDefaultModel", () => {
       ],
     } as unknown as ServerConfig;
     expect(scheduledTaskDefaultModel(drifted, null)).toEqual({
-      instanceId: codex,
+      instanceId: opencode,
       model: "listed",
     });
   });

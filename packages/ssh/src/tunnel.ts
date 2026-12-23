@@ -1,7 +1,3 @@
-import {
-  DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
-  DESKTOP_UPDATE_IN_PROGRESS_TTL_MS,
-} from "@t3tools/contracts";
 import type {
   DesktopSshEnvironmentBootstrap,
   DesktopSshEnvironmentEnsureOptions,
@@ -87,18 +83,12 @@ const REMOTE_PID_EXIT_WAIT_MS = 2_000;
 // The server answers HTTP before it writes server-runtime.json, which is how
 // a launch for another alias finds it.
 const REMOTE_RUNTIME_RECORD_WAIT_SECONDS = 10;
-// The desktop update wait runs under the home lock. Its last poll and the
-// adoption after it each add a reuse probe, and the poll adds one sleep.
-const REMOTE_UPDATE_WAIT_MS =
-  DESKTOP_UPDATE_IN_PROGRESS_TTL_MS +
-  2 * (REMOTE_REUSE_READY_TIMEOUT_MS + SSH_READY_PROBE_TIMEOUT_MS) +
-  1_000;
 // A launch waits this long for a server that holds the home to answer; its
 // last poll adds a reuse probe.
 const REMOTE_OWNER_WAIT_MS =
   REMOTE_READY_TIMEOUT_MS + REMOTE_REUSE_READY_TIMEOUT_MS + SSH_READY_PROBE_TIMEOUT_MS;
 // The lock covers two reuse probes, readiness, migration grace, three server exit waits,
-// the runtime record wait, the update wait and the owner wait. Each probe can overrun
+// the runtime record wait and the owner wait. Each probe can overrun
 // its deadline by one request.
 const REMOTE_LAUNCH_LOCK_WAIT_SECONDS = Math.ceil(
   (REMOTE_READY_TIMEOUT_MS +
@@ -107,13 +97,11 @@ const REMOTE_LAUNCH_LOCK_WAIT_SECONDS = Math.ceil(
     3 * REMOTE_PID_EXIT_WAIT_MS +
     REMOTE_RUNTIME_RECORD_WAIT_SECONDS * 1000 +
     5 * SSH_READY_PROBE_TIMEOUT_MS +
-    REMOTE_UPDATE_WAIT_MS +
     REMOTE_OWNER_WAIT_MS) /
     1000,
 );
 const REMOTE_LAUNCH_TIMEOUT_MS =
   REMOTE_LAUNCH_LOCK_WAIT_SECONDS * 1000 +
-  REMOTE_UPDATE_WAIT_MS +
   REMOTE_OWNER_WAIT_MS +
   REMOTE_MIGRATION_GRACE_MS +
   REMOTE_LAUNCH_BASE_TIMEOUT_MS;
@@ -856,10 +844,6 @@ elif ! ensure_remote_node_path; then
 fi
 # Hold the home lock until the server is recorded and ready for other launches to reuse.
 t3_acquire_lock "$LAUNCH_LOCK" @@T3_LAUNCH_LOCK_WAIT_SECONDS@@ "T3 server" launch
-RUNNER_CHANGED=0
-if [ ! -f "$RUNNER_FILE" ] || ! cmp -s "$RUNNER_NEXT" "$RUNNER_FILE"; then
-  RUNNER_CHANGED=1
-fi
 mv "$RUNNER_NEXT" "$RUNNER_FILE"
 # Desktops with the same connection details share this record. A server
 # another desktop launched is only borrowed: it is neither replaced nor
@@ -915,11 +899,6 @@ wait_for_new_server() {
   wait_ready "@@T3_READY_TIMEOUT_MS@@" && return 0
   server_migrating && wait_ready "@@T3_MIGRATION_GRACE_MS@@"
 }
-# An older client replacing a same-or-newer server would run below the database's migrations.
-keeps_running_server() {
-  [ "$T3_ARCHIVE_MODE" = "1" ] &&
-    "$RUNNER_FILE" __ssh-helper keep-server "$DEFAULT_RUNTIME_FILE" "$REMOTE_PID" >/dev/null 2>&1
-}
 @@T3_MANAGED_SERVER_RUNNING_SCRIPT@@
 # The server publishes its runtime record only after it answers, so one that
 # has published and now refuses every connection has closed its listener to
@@ -934,8 +913,7 @@ managed_server_stopping() {
 }
 # Both are SQLite locks the OS drops with their holder: a server holds
 # server-owner.sqlite, and a boot service holds service-serving.lock from
-# before it starts a server, between two of them during its own update, until
-# it stops or idles behind another server.
+# before it starts a server until it stops or idles behind another server.
 home_owned() {
   if [ "$T3_ARCHIVE_MODE" = "1" ]; then
     "$RUNNER_FILE" __ssh-helper home-owned "$DEFAULT_SERVER_HOME" 2>/dev/null
@@ -1034,25 +1012,6 @@ try {
 }
 NODE
 }
-# This script ships with the SSH client; older clients do not honor this marker.
-update_remaining() {
-  if [ "$T3_ARCHIVE_MODE" = "1" ]; then
-    "$RUNNER_FILE" __ssh-helper update-remaining "$DEFAULT_SERVER_HOME/runtime/@@T3_UPDATE_MARKER_FILE@@"
-    return
-  fi
-  node - "$DEFAULT_SERVER_HOME/runtime/@@T3_UPDATE_MARKER_FILE@@" <<'NODE'
-const fs = require("node:fs");
-const path = process.argv[2];
-try {
-  const { startedAt, expiresAt } = JSON.parse(fs.readFileSync(path, "utf8"));
-  const now = Date.now();
-  if (Number.isFinite(startedAt) && Number.isFinite(expiresAt) &&
-      startedAt <= now && expiresAt > now && expiresAt > startedAt) {
-    process.stdout.write(String(Math.min(expiresAt - now, @@T3_UPDATE_TTL_MS@@)));
-  }
-} catch {}
-NODE
-}
 REMOTE_PID="$(cat "$PID_FILE" 2>/dev/null || true)"
 REMOTE_PORT="$(cat "$PORT_FILE" 2>/dev/null || true)"
 REMOTE_MANAGED="$(cat "$MANAGED_FILE" 2>/dev/null || true)"
@@ -1119,9 +1078,8 @@ return 1
 }
 # Editing a connection's alias, host, user or port changes its key, so the
 # adopted server may be one this desktop started under another key. Ownership
-# then moves here, leaving one managed record, so updates keep replacing it.
-# Another desktop's server stays external. Only this first adoption runs
-# before the replace decision, which the previous key's runner settles.
+# then moves here, leaving one managed record.
+# Another desktop's server stays external.
 if adopt_default_server && [ -n "$ADOPTED_PID" ] && [ -n "$LAUNCHER_ID" ]; then
   for SIBLING_DIR in "$DEFAULT_SERVER_HOME"/ssh-launch/*; do
     [ "$SIBLING_DIR" != "$STATE_DIR" ] && [ "$(cat "$SIBLING_DIR/managed" 2>/dev/null || true)" = "managed" ] || continue
@@ -1135,10 +1093,6 @@ if adopt_default_server && [ -n "$ADOPTED_PID" ] && [ -n "$LAUNCHER_ID" ]; then
     rm -f "$SIBLING_DIR/pid"
     printf '%s\\n' "$LAUNCHER_ID" >"$STATE_DIR/launcher"
     FOREIGN_LAUNCHER=0
-    RUNNER_CHANGED=1
-    if cmp -s "$RUNNER_FILE" "$SIBLING_DIR/run-t3.sh"; then
-      RUNNER_CHANGED=0
-    fi
     break
   done
 fi
@@ -1155,15 +1109,7 @@ if [ "$REMOTE_MANAGED" = "external" ]; then
     REMOTE_MANAGED=""
   fi
 elif [ -n "$REMOTE_PORT" ] && managed_server_running "$REMOTE_PID"; then
-  # Reconnect owns the local tunnel, not the lifetime of an already running
-  # server. A changed runner is the update path and replaces an older server.
-  if [ "$RUNNER_CHANGED" -eq 1 ] && [ "$FOREIGN_LAUNCHER" -eq 0 ] && ! keeps_running_server; then
-    kill "$REMOTE_PID" 2>/dev/null || true
-    wait_for_pid_exit "$REMOTE_PID"
-    REMOTE_PID=""
-    REMOTE_PORT=""
-    REMOTE_MANAGED=""
-  elif managed_server_stopping; then
+  if managed_server_stopping; then
     wait_for_pid_exit "$REMOTE_PID"
     # A server already in its teardown ignores another SIGTERM and has no exit deadline.
     if managed_server_running "$REMOTE_PID"; then
@@ -1208,35 +1154,12 @@ if [ -z "$REMOTE_PORT" ] && [ -z "$DEFAULT_RUNTIME_INFO" ]; then
     break
   done
 fi
-if [ -z "$REMOTE_PORT" ]; then
-  # The sleep count bounds a host clock that stops advancing.
-  UPDATE_WAITED=0
-  UPDATE_SAW_MARKER=0
-  while [ "$UPDATE_WAITED" -le @@T3_UPDATE_TTL_SECONDS@@ ]; do
-    UPDATE_REMAINING="$(update_remaining 2>/dev/null || true)"
-    [ -n "$UPDATE_REMAINING" ] || break
-    UPDATE_SAW_MARKER=1
-    [ "$UPDATE_WAITED" -lt @@T3_UPDATE_TTL_SECONDS@@ ] || break
-    if adopt_default_server; then break; fi
-    REMOTE_PID=""
-    REMOTE_PORT=""
-    REMOTE_MANAGED=""
-    sleep 1
-    UPDATE_WAITED=$((UPDATE_WAITED + 1))
-  done
-  # The desktop clears the marker after publishing runtime, possibly before the first marker read,
-  # so refresh once more before falling back. A cleanly stopped server leaves no runtime file.
-  if { [ "$UPDATE_SAW_MARKER" -eq 1 ] || [ -f "$DEFAULT_RUNTIME_FILE" ]; } && [ -z "$REMOTE_PORT" ] && ! adopt_default_server; then
-    REMOTE_PID=""
-    REMOTE_PORT=""
-    REMOTE_MANAGED=""
-  fi
+if [ -z "$REMOTE_PORT" ] && [ -f "$DEFAULT_RUNTIME_FILE" ] && ! adopt_default_server; then
+  REMOTE_PID=""
+  REMOTE_PORT=""
+  REMOTE_MANAGED=""
 fi
-# A server that holds the home without answering yet is still starting, and a
-# boot service holds it between two servers while it updates. A second server
-# would lose the home to it or take the home from it, so wait while the home is
-# held and start one only once it is free. The managed server an update just
-# stopped may still be exiting. The sleep count bounds a host clock that stops.
+# Wait for the process holding the home to publish its address before starting a server.
 OWNER_WAITED=0
 OWNER_DEADLINE=$(($(date +%s) + @@T3_READY_TIMEOUT_SECONDS@@))
 while [ -z "$REMOTE_PORT" ] && ! managed_server_running "$(cat "$PID_FILE" 2>/dev/null || true)" && home_owned; do
@@ -1448,9 +1371,6 @@ export function buildRemoteNodeEnvScript(input?: RemoteT3RunnerOptions): string 
 
 export function buildRemoteLaunchScript(input?: RemoteT3RunnerOptions): string {
   return applyScriptPlaceholders(REMOTE_LAUNCH_SCRIPT, {
-    T3_UPDATE_MARKER_FILE: DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE,
-    T3_UPDATE_TTL_MS: String(DESKTOP_UPDATE_IN_PROGRESS_TTL_MS),
-    T3_UPDATE_TTL_SECONDS: String(DESKTOP_UPDATE_IN_PROGRESS_TTL_MS / 1000),
     T3_ARCHIVE_MODE: isNodeScriptRunner(input) ? "0" : "1",
     T3_NODE_ENV_SCRIPT: buildRemoteNodeEnvScript(input),
     T3_RUNNER_SCRIPT: stripTrailingNewlines(buildRemoteT3RunnerScript(input)),

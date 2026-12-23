@@ -65,7 +65,6 @@ type Loaded =
   | {
       readonly status: "invalid";
       readonly message: string;
-      readonly deviceCode?: string | undefined;
     }
   | { readonly status: "ready"; readonly details: AuthMcpApprovalDetails };
 
@@ -78,8 +77,6 @@ export type McpApprovalAnswer<A> =
   | {
       readonly kind: "error";
       readonly message: string;
-      /** Set when the environment is waiting for its owner to approve this device. */
-      readonly deviceCode?: string;
     };
 
 /** Where the consent page reads the sign-in request and sends the decision. */
@@ -189,7 +186,7 @@ export function McpConsent({
       }
       setLoaded(
         answer.kind === "error"
-          ? { status: "invalid", message: answer.message, deviceCode: answer.deviceCode }
+          ? { status: "invalid", message: answer.message }
           : { status: "ready", details: answer.value },
       );
     });
@@ -254,26 +251,11 @@ export function McpConsent({
     return (
       <StandalonePage>
         <ConnectAgentHeading
-          title={
-            loaded.deviceCode === undefined
-              ? gt`This sign-in cannot continue`
-              : gt`Waiting for approval`
-          }
+          title={gt`This sign-in cannot continue`}
           description={loaded.message}
         />
         <p className="mt-4 text-sm text-muted-foreground">
-          {loaded.deviceCode === undefined ? (
-            <T>Close this page and start the sign-in again from your agent.</T>
-          ) : (
-            <T>
-              On a device already connected to this environment, open Settings → Sharing & access
-              and approve the code. Or run{" "}
-              <code>
-                t3 auth connect-device approve <Var>{loaded.deviceCode}</Var>
-              </code>{" "}
-              on the environment's machine. Then reload this page.
-            </T>
-          )}
+          <T>Close this page and start the sign-in again from your agent.</T>
         </p>
         {footer}
       </StandalonePage>
@@ -286,7 +268,7 @@ export function McpConsent({
     pending === null &&
     access !== null &&
     resolveApprovalDecision({ code: pairingCode, access, details }) !== null;
-  // A code from "Use T3 Code in another app" names its level, so the page does not ask again.
+  // An access-specific approval code already names the access level.
   const codeAccess = parseMcpApprovalCode(pairingCode)?.access;
   const approveLevel = codeAccess ?? access;
 
@@ -378,8 +360,8 @@ export function McpConsent({
             />
             <p className="text-xs text-muted-foreground">
               <T>
-                Get one from Use T3 Code in another app (MCP), Settings → Sharing & access, or{" "}
-                <code>t3 auth pairing create</code> on this machine.
+                Get one from Settings → Sharing & access, or <code>t3 auth pairing create</code> on
+                this machine.
               </T>
             </p>
           </div>

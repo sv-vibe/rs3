@@ -49,7 +49,7 @@ export function threadCreated(
       providerInstanceId: ProviderInstanceId.make(provider),
       modelSelection: {
         instanceId: ProviderInstanceId.make(provider),
-        model: provider === "codex" ? "gpt-5.4" : "claude-sonnet-4-6",
+        model: provider === "opencode" ? "gpt-5.4" : "claude-sonnet-4-6",
       },
       runtimeMode: "full-access",
       interactionMode: "default",
@@ -88,7 +88,7 @@ export function turnEvents(
     providerInstanceId,
     modelSelection: {
       instanceId: ProviderInstanceId.make(provider),
-      model: provider === "codex" ? "gpt-5.4" : "claude-sonnet-4-6",
+      model: provider === "opencode" ? "gpt-5.4" : "claude-sonnet-4-6",
     },
     providerThreadId: null,
     userMessageId,
@@ -231,7 +231,7 @@ export function longTurnThreadBatches(
   const providerInstanceId = ProviderInstanceId.make(provider);
   const modelSelection = {
     instanceId: providerInstanceId,
-    model: provider === "codex" ? "gpt-5.4" : "claude-sonnet-4-6",
+    model: provider === "opencode" ? "gpt-5.4" : "claude-sonnet-4-6",
   };
   let ordinal = 0;
   const text = (turn: number, row: number, targetBytes: number) =>
@@ -474,7 +474,7 @@ export function staleTodoListThreadBatches(
   const providerInstanceId = ProviderInstanceId.make(provider);
   const modelSelection = {
     instanceId: providerInstanceId,
-    model: provider === "codex" ? "gpt-5.4" : "claude-sonnet-4-6",
+    model: provider === "opencode" ? "gpt-5.4" : "claude-sonnet-4-6",
   };
   const providerThreadId = ProviderThreadId.make(
     `provider-thread:provider:${provider}:native-thread:stale-todo-lists`,

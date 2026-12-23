@@ -39,13 +39,13 @@ const now = DateTime.makeUnsafe("2026-09-17T00:00:00Z");
 const threadId = ThreadId.make("thread:handoff");
 const providerThread: OrchestrationV2ProviderThread = {
   id: ProviderThreadId.make("provider-thread:target"),
-  driver: ProviderDriverKind.make("codex"),
-  providerInstanceId: ProviderInstanceId.make("codex"),
+  driver: ProviderDriverKind.make("opencode"),
+  providerInstanceId: ProviderInstanceId.make("opencode"),
   providerSessionId: null,
   appThreadId: threadId,
   ownerNodeId: null,
   nativeThreadRef: {
-    driver: ProviderDriverKind.make("codex"),
+    driver: ProviderDriverKind.make("opencode"),
     strength: "strong",
     nativeId: "native:target",
   },

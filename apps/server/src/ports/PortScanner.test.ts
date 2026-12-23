@@ -960,18 +960,18 @@ effectIt.effect.each(
     (["binary", "npm launcher"] as const).map((cli) => ({ platform, cli })),
   ),
 )(
-  "does not pin a session on a stdio MCP server Codex starts outside its group ($platform, $cli)",
+  "does not pin a session on a stdio MCP server OpenCode starts outside its group ($platform, $cli)",
   ({ platform, cli }) => {
-    // `codex app-server` starts each stdio MCP server as the leader of a new process group, with
+    // `opencode app-server` starts each stdio MCP server as the leader of a new process group, with
     // the thread id T3 Code passes in its env. The server opens a loopback port for itself.
     const thread = ThreadId.make("thread-agent");
     const missing = FileSystem.makeNoop({});
-    // From npm, `codex` is a Node launcher that runs the binary in its own group.
+    // From npm, `opencode` is a Node launcher that runs the binary in its own group.
     const codexParent = cli === "binary" ? process.pid : 4200;
     // A dev server an MCP tool starts detached inherits the MCP server's whole environment.
     const processes = new Map([
-      [4200, { parent: process.pid, group: 4200, command: "node codex.js", marked: false }],
-      [4300, { parent: codexParent, group: codexParent, command: "codex", marked: false }],
+      [4200, { parent: process.pid, group: 4200, command: "node opencode.js", marked: false }],
+      [4300, { parent: codexParent, group: codexParent, command: "opencode", marked: false }],
       [4500, { parent: 4300, group: 4500, command: "node firecrawl-local mcp", marked: true }],
       [4600, { parent: 4500, group: 4600, command: "node vite", marked: true }],
       // Default spawn options leave a dev server in the MCP server's group.

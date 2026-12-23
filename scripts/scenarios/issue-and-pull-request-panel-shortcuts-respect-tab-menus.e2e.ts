@@ -26,7 +26,7 @@ test(
     );
 
     for (const [page, route] of [
-      ["issue", `/issues?selectedProjectId=${projectId}&tracker=github&scope=example/demo&key=42`],
+      ["issue", `/issues?selectedProjectId=${projectId}&tracker=gitlab&scope=example/demo&key=42`],
       [
         "pull-request",
         `/pull-requests?selectedProjectId=${projectId}&repository=example/demo&number=42`,

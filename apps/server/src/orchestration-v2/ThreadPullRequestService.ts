@@ -501,7 +501,7 @@ export const make = Effect.gen(function* () {
               }).pipe(Effect.tap(() => Effect.sync(() => failBackfill(group)))),
           ),
         ),
-      // Batch concurrent branch lookups into one GitHub GraphQL document.
+      // Batch concurrent branch lookups into one host request.
       { concurrency: 32, discard: true },
     );
 

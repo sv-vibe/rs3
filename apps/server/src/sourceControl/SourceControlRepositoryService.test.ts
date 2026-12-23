@@ -36,7 +36,7 @@ function makeProvider(
     Effect.die(`unexpected provider operation ${operation}`);
 
   return {
-    kind: SourceControlProviderKind.make("github"),
+    kind: SourceControlProviderKind.make("gitlab"),
     listChangeRequests: () => unsupported("listChangeRequests"),
     getChangeRequest: () => unsupported("getChangeRequest"),
     createChangeRequest: () => unsupported("createChangeRequest"),
@@ -122,7 +122,7 @@ const lookupFailingWith = (cause: unknown, detail: string) =>
   Effect.gen(function* () {
     const service = yield* SourceControlRepositoryService.SourceControlRepositoryService;
     return yield* service
-      .lookupRepository({ provider: SourceControlProviderKind.make("bitbucket"), repository: "x" })
+      .lookupRepository({ provider: SourceControlProviderKind.make("test"), repository: "x" })
       .pipe(Effect.flip);
   }).pipe(
     Effect.provide(
@@ -131,7 +131,7 @@ const lookupFailingWith = (cause: unknown, detail: string) =>
           getRepositoryCloneUrls: (input) =>
             Effect.fail(
               new SourceControlProviderError({
-                provider: SourceControlProviderKind.make("bitbucket"),
+                provider: SourceControlProviderKind.make("test"),
                 operation: "getRepositoryCloneUrls",
                 cwd: input.cwd,
                 detail,
@@ -167,7 +167,7 @@ it.effect("clones a looked-up repository after creating missing parent directori
     yield* Effect.gen(function* () {
       const service = yield* SourceControlRepositoryService.SourceControlRepositoryService;
       const result = yield* service.cloneRepository({
-        provider: SourceControlProviderKind.make("github"),
+        provider: SourceControlProviderKind.make("gitlab"),
         repository: "octocat/t3code",
         destinationPath,
         protocol: "https",
@@ -176,7 +176,7 @@ it.effect("clones a looked-up repository after creating missing parent directori
       assert.deepStrictEqual(result, {
         cwd: destinationPath,
         remoteUrl: CLONE_URLS.url,
-        repository: { provider: SourceControlProviderKind.make("github"), ...CLONE_URLS },
+        repository: { provider: SourceControlProviderKind.make("gitlab"), ...CLONE_URLS },
       });
       assert.deepStrictEqual(cloneCalls, [
         {
@@ -314,22 +314,6 @@ it.effect("retries a clone over HTTPS when the SSH login is refused", () =>
   }),
 );
 
-it.effect("retries an Azure SSH URL using its HTTPS host and repository path", () =>
-  Effect.gen(function* () {
-    const remoteUrl = "git@ssh.dev.azure.com:v3/Fabrikam/Project1/fab_repo";
-    const urls: Array<string> = [];
-    const result = yield* cloneInTemporaryDirectory(rejectingSsh(urls), {
-      remoteUrl,
-    });
-
-    assert.deepStrictEqual(urls, [
-      remoteUrl,
-      "https://dev.azure.com/Fabrikam/Project1/_git/fab_repo",
-    ]);
-    assert.strictEqual(result.remoteUrl, "https://dev.azure.com/Fabrikam/Project1/_git/fab_repo");
-  }),
-);
-
 it.effect("does not retry over HTTPS when the caller asked for SSH", () =>
   Effect.gen(function* () {
     const urls: Array<string> = [];
@@ -369,29 +353,12 @@ function rejectingHttps(
   } satisfies Partial<GitVcsDriver.GitVcsDriver["Service"]>;
 }
 
-it.effect("retries a GitHub HTTPS clone over SSH when HTTPS authentication is refused", () =>
-  Effect.gen(function* () {
-    const calls: Array<{ readonly url: string; readonly env: NodeJS.ProcessEnv | undefined }> = [];
-    const result = yield* cloneInTemporaryDirectory(rejectingHttps(calls), {
-      remoteUrl: "https://github.com/octocat/t3code.git",
-    });
-
-    assert.deepStrictEqual(
-      calls.map((call) => call.url),
-      ["https://github.com/octocat/t3code.git", "git@github.com:octocat/t3code.git"],
-    );
-    assert.strictEqual(calls[1]?.env?.SSH_ASKPASS, "");
-    assert.strictEqual(calls[1]?.env?.SSH_ASKPASS_REQUIRE, "never");
-    assert.strictEqual(result.remoteUrl, "git@github.com:octocat/t3code.git");
-  }),
-);
-
 it.effect.each([
   ["the caller asked for HTTPS", "https://github.com/octocat/t3code.git", undefined, "https"],
   [
-    "the remote is not GitHub",
+    "the remote uses HTTPS by default",
     "https://gitlab.com/octocat/t3code.git",
-    SourceControlProviderKind.make("github"),
+    SourceControlProviderKind.make("gitlab"),
     undefined,
   ],
 ] as const)("does not retry over SSH when %s", ([, remoteUrl, provider, protocol]) =>
@@ -577,7 +544,7 @@ it.effect("publishes to the remote name returned by ensureRemote", () => {
     const service = yield* SourceControlRepositoryService.SourceControlRepositoryService;
     const result = yield* service.publishRepository({
       cwd: "/workspace",
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       repository: "octocat/t3code",
       visibility: "private",
       remoteName: "origin",
@@ -615,7 +582,7 @@ it.effect("switches an auto-selected remote to HTTPS when the SSH push is refuse
     const service = yield* SourceControlRepositoryService.SourceControlRepositoryService;
     const result = yield* service.publishRepository({
       cwd: "/workspace",
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       repository: "octocat/t3code",
       visibility: "private",
     });
@@ -667,7 +634,7 @@ it.effect("publish succeeds with status remote_added when the local repo has no 
     const service = yield* SourceControlRepositoryService.SourceControlRepositoryService;
     const result = yield* service.publishRepository({
       cwd: "/workspace",
-      provider: SourceControlProviderKind.make("github"),
+      provider: SourceControlProviderKind.make("gitlab"),
       repository: "octocat/t3code",
       visibility: "private",
       remoteName: "origin",
@@ -675,7 +642,7 @@ it.effect("publish succeeds with status remote_added when the local repo has no 
     });
 
     assert.deepStrictEqual(result, {
-      repository: { provider: SourceControlProviderKind.make("github"), ...CLONE_URLS },
+      repository: { provider: SourceControlProviderKind.make("gitlab"), ...CLONE_URLS },
       remoteName: "origin",
       remoteUrl: CLONE_URLS.sshUrl,
       branch: "main",

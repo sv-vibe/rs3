@@ -36,7 +36,6 @@ import {
 } from "@t3tools/shared/databaseMigrationLog";
 import * as NetService from "@t3tools/shared/Net";
 import { waitForHttpReady as waitForHttpReadyShared } from "@t3tools/shared/httpReadiness";
-import { manageTailscaleServe } from "@t3tools/tailscale";
 
 import { m } from "../i18n/messages.ts";
 import * as DesktopObservability from "../app/DesktopObservability.ts";
@@ -102,10 +101,6 @@ export interface DesktopBackendStartConfig extends BackendProcessContext {
   readonly preflightFailure: Option.Option<PreflightFailure>;
   /** Set for a backend without a control channel; each evaluation yields a fresh probe. */
   readonly readinessProbe?: Effect.Effect<BackendReadinessProbe>;
-  readonly hostTailscaleServe?: {
-    readonly tailscaleServeEnabled: boolean;
-    readonly tailscaleServePort: number;
-  };
   readonly runningDistro?: string;
   readonly wslRuntimeId?: string;
   readonly wslT3Home?: string | null;
@@ -721,52 +716,7 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
     ),
   );
 
-  const hostServe = options.hostTailscaleServe?.tailscaleServeEnabled
-    ? options.hostTailscaleServe
-    : undefined;
-  const hostServeScope = hostServe === undefined ? undefined : yield* Scope.make("sequential");
-  const publishHostServe =
-    hostServe === undefined || hostServeScope === undefined
-      ? Effect.void
-      : Effect.gen(function* () {
-          const loopbackReady = waitForHttpReady({
-            ...readinessContext,
-            ...(options.readinessProbe === undefined
-              ? {}
-              : { readinessProbe: options.readinessProbe }),
-            httpBaseUrl: new URL(`http://127.0.0.1:${options.bootstrap.port}`),
-            timeout: Duration.seconds(10),
-          });
-          // Tailscale Serve proxies to Windows loopback, which WSL can forward after the distro IP is ready.
-          yield* loopbackReady.pipe(
-            Effect.catchTags({
-              BackendReadinessTimeoutError: () =>
-                logBackendProcessWarning(
-                  "WSL localhost forwarding is not yet reachable; waiting before enabling Tailscale HTTPS",
-                  { localPort: options.bootstrap.port, servePort: hostServe.tailscaleServePort },
-                ).pipe(Effect.andThen(loopbackReady.pipe(Effect.retry({ while: () => true })))),
-            }),
-          );
-          yield* manageTailscaleServe({
-            localPort: options.bootstrap.port,
-            servePort: hostServe.tailscaleServePort,
-          }).pipe(Scope.provide(hostServeScope));
-        });
-
-  const readinessFiber = yield* probeReadiness().pipe(
-    Effect.repeat({ while: (ready) => !ready }),
-    Effect.andThen(publishHostServe),
-    Effect.forkScoped,
-  );
-  const stopHostServe =
-    hostServeScope === undefined
-      ? Effect.void
-      : Fiber.interrupt(readinessFiber).pipe(
-          Effect.andThen(Scope.close(hostServeScope, Exit.void)),
-        );
-  if (hostServeScope !== undefined) {
-    yield* Effect.addFinalizer(() => stopHostServe);
-  }
+  yield* probeReadiness().pipe(Effect.repeat({ while: (ready) => !ready }), Effect.forkScoped);
 
   const exit = yield* handle.exitCode.pipe(
     Effect.withSpan("desktop.backendProcess.awaitExit"),
@@ -800,7 +750,6 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
   );
   yield* options.onExitObserved?.() ?? Effect.void;
   // Retire the host Serve route before the supervisor can start the next launch.
-  yield* stopHostServe;
   // A cancelled run may leave a survivor. Only forget after observing a real exit.
   if (tracking && Exit.isSuccess(exit)) {
     const forgetProcess = yield* Fiber.join(tracking);

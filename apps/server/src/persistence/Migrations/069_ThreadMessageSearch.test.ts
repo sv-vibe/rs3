@@ -66,7 +66,7 @@ it.effect.each(["message", "thread"])(
           created_at, updated_at, payload_json
         )
         VALUES (
-          'thread-1', 'project-1', 'Thread', 'codex', 'full-access', 'default',
+          'thread-1', 'project-1', 'Thread', 'opencode', 'full-access', 'default',
           ${timestamp}, ${timestamp}, ${corrupt === "thread" ? "{not json" : "{}"}
         )
       `;

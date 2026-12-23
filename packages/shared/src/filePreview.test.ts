@@ -3,8 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   filePreviewKind,
   decodeFilePreviewText,
-  epubPreviewRequest,
-  epubPreviewUrl,
   hostPreviewMimeTypeFromExtension,
   isWorkspaceFontPreviewPath,
   isWorkspaceImagePreviewPath,
@@ -14,27 +12,6 @@ import {
 } from "./filePreview.ts";
 
 describe("workspace file previews", () => {
-  it("passes only a same-origin signed file to the EPUB reader", () => {
-    const source = "https://code.example/api/assets/signed/Example.epub?version=1";
-    const viewer = new URL(epubPreviewUrl(source, "Example #1.epub")!);
-    expect(viewer.pathname).toBe("/epub-preview.html");
-    expect(viewer.search).toBe("");
-    expect(epubPreviewRequest(viewer)).toEqual({ src: source, name: "Example #1.epub" });
-    expect(epubPreviewUrl("file:///user/Example.epub", "Example.epub")).toBeNull();
-    viewer.hash = new URLSearchParams({ file: "/api/assets/../../admin" }).toString();
-    expect(epubPreviewRequest(viewer)).toBeNull();
-  });
-
-  it("does not split an emoji at the EPUB preview name limit", () => {
-    const prefix = "a".repeat(299);
-    const source = "https://code.example/api/assets/book.epub";
-    const split = new URL(epubPreviewUrl(source, `${prefix}📚.epub`)!);
-    const fits = new URL(epubPreviewUrl(source, `${prefix.slice(1)}📚.epub`)!);
-
-    expect(epubPreviewRequest(split)?.name).toBe(prefix);
-    expect(epubPreviewRequest(fits)?.name).toBe(`${prefix.slice(1)}📚`);
-  });
-
   it.each([
     ["zip", "archive", "application/zip"],
     ["sqlite", "sqlite", "application/vnd.sqlite3"],

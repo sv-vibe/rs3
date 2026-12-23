@@ -19,7 +19,7 @@ test(
       const refresh = new Promise<void>((resolve) => {
         Object.assign(window, { releaseIssueRefresh: () => resolve() });
       });
-      // The first issue read succeeds; the refresh then hits GitHub's rate limit.
+      // The first issue read succeeds; the refresh then hits GitLab's rate limit.
       const send = WebSocket.prototype.send;
       WebSocket.prototype.send = function (data) {
         const request: { _tag: string; id: string; tag: string; payload: IssueRef } | null =
@@ -42,7 +42,7 @@ test(
                   error: {
                     _tag: "IssueOperationError",
                     operation: "detail",
-                    detail: "GitHub API rate limit exceeded.",
+                    detail: "GitLab API rate limit exceeded.",
                     reason: "rate-limited",
                   },
                 },
@@ -57,12 +57,12 @@ test(
           tracker,
           scope,
           key,
-          host: "github.com",
+          host: "gitlab.com",
           displayKey: "#42",
           projectTitle: "demo",
           title: "Issue before the rate limit",
           body: "The details from the last successful read.",
-          url: "https://github.com/example/demo/issues/42",
+          url: "https://gitlab.com/example/demo/-/issues/42",
           author: null,
           state: { category: "open", name: "Open" },
           createdAt: "2026-10-01T00:00:00.000Z",
@@ -102,7 +102,7 @@ test(
       };
     });
 
-    await t3.open("/issues?selectedProjectId=demo&tracker=github&scope=example/demo&key=42");
+    await t3.open("/issues?selectedProjectId=demo&tracker=gitlab&scope=example/demo&key=42");
     await screen.getByText("Issue before the rate limit", { exact: true }).waitFor();
     await browser.evaluate(() => {
       (window as unknown as { armIssueRefreshFailure: () => void }).armIssueRefreshFailure();
@@ -118,7 +118,7 @@ test(
     await refreshing.waitFor({ state: "hidden" });
     await app.screenshot("after-failed-refresh");
     await expect(
-      screen.getByText("GitHub API rate limit exceeded.", { exact: false }),
+      screen.getByText("GitLab API rate limit exceeded.", { exact: false }),
     ).toBeVisible();
     await expect(screen.getByText("Issue before the rate limit", { exact: true })).toBeVisible();
   },

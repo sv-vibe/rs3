@@ -34,7 +34,6 @@ const watch = (overrides: Partial<ThreadPullRequestWatch> = {}): ThreadPullReque
   ...overrides,
 });
 
-const run = (id: number) => `https://github.com/o/r/actions/runs/${id}`;
 
 const check = (name: string, status: PullRequestCheck["status"]): PullRequestCheck => ({
   name,
@@ -76,7 +75,7 @@ const remark = (
   author: { login, name: null, avatarUrl: null },
   body,
   createdAt,
-  url: `https://github.com/o/r/pull/1#${login}`,
+  url: `https://gitlab.com/o/r/-/merge_requests/1#${login}`,
   path: "src/index.ts",
   reviewState: null,
 });
@@ -362,20 +361,20 @@ describe("evaluatePullRequestWatch", () => {
 
   it("reports each workflow awaiting approval once, even across incomplete reads", () => {
     const bot = check("bot", "success");
-    const approval = { ...check("CI", "action-required"), url: run(1) };
+    const approval = { ...check("CI", "action-required"), url: "https://ci.example/1" };
     const gated = detail({ checks: [bot, approval] });
     const first = evaluatePullRequestWatch(watch(), gated, noRemarks);
     assert.deepEqual(first.changes, [{ kind: "checks-awaiting-approval", checks: [approval] }]);
 
-    // GitHub's approval read can answer empty while the rest of the checks read fine.
+    // The approval read can answer empty while the rest of the checks read fine.
     const missing = evaluatePullRequestWatch(first.next, detail({ checks: [bot] }), noRemarks);
     assert.deepEqual(missing.changes, []);
     assert.isFalse(missing.next.passed);
     assert.deepEqual(evaluatePullRequestWatch(missing.next, gated, noRemarks).changes, []);
-    const later = { ...check("Preview", "action-required"), url: run(2) };
-    const another = { ...approval, url: run(3) };
+    const later = { ...check("Preview", "action-required"), url: "https://ci.example/2" };
+    const another = check("Build", "action-required");
     const batch = detail({
-      checks: [approval, later, another, { ...later, url: `${run(2)}/job/7` }],
+      checks: [approval, later, another, { ...later, url: "https://ci.example/3" }],
     });
     const more = evaluatePullRequestWatch(missing.next, batch, noRemarks);
     assert.deepEqual(more.changes, [
@@ -426,48 +425,7 @@ describe("evaluatePullRequestWatch", () => {
       { kind: "checks-passed", count: 1, required: false },
     ]);
 
-    // Approved, the run's jobs carry their own names under the run's URL.
-    const job = { ...check("lint", "success"), url: `${run(1)}/job/7` };
-    const pending = { ...check("test", "pending"), url: `${run(1)}/job/8` };
-    const required = { ...bot, required: true };
-    const running = evaluatePullRequestWatch(
-      missing.next,
-      detail({ checks: [required, job, pending] }),
-      noRemarks,
-    );
-    assert.deepEqual(running.changes, []);
-    assert.isFalse(running.next.passed);
-    assert.deepEqual(running.next.awaitingApproval, [run(1)]);
-    const overlap = evaluatePullRequestWatch(
-      running.next,
-      detail({ checks: [required, job, { ...pending, url: `${run(2)}/job/9` }] }),
-      noRemarks,
-    );
-    assert.deepEqual(overlap.changes, []);
-    assert.isFalse(overlap.next.passed);
-    assert.deepEqual(overlap.next.awaitingApproval, [run(1)]);
-    const unlinked = evaluatePullRequestWatch(
-      overlap.next,
-      detail({ checks: [required, job, { ...pending, url: null }] }),
-      noRemarks,
-    );
-    assert.deepEqual(unlinked.changes, []);
-    assert.isFalse(unlinked.next.passed);
-    assert.deepEqual(unlinked.next.awaitingApproval, [run(1)]);
-    const advisory = evaluatePullRequestWatch(
-      unlinked.next,
-      detail({ checks: [required, job, { ...pending, url: "https://ci.example/test" }] }),
-      noRemarks,
-    );
-    assert.deepEqual(advisory.changes, [{ kind: "checks-passed", count: 1, required: true }]);
-    assert.deepEqual(advisory.next.awaitingApproval, []);
-    const completed = detail({ checks: [required, job, { ...pending, status: "success" }] });
-    const finished = evaluatePullRequestWatch(unlinked.next, completed, noRemarks);
-    assert.deepEqual(finished.changes, [{ kind: "checks-passed", count: 1, required: true }]);
-    assert.deepEqual(finished.next.awaitingApproval, []);
-    assert.deepEqual(evaluatePullRequestWatch(finished.next, completed, noRemarks).changes, []);
-
-    const done = evaluatePullRequestWatch(missing.next, detail({ checks: [bot, job] }), noRemarks);
+    const done = evaluatePullRequestWatch(missing.next, detail({ checks: [bot, check("CI", "success")] }), noRemarks);
     assert.deepEqual(done.changes, [{ kind: "checks-passed", count: 2, required: false }]);
   });
 
@@ -488,7 +446,7 @@ describe("evaluatePullRequestWatch", () => {
     const pushed = detail({ ...second, headSha: "bbbbbbbbbb" });
     assert.equal(evaluatePullRequestWatch(test.next, pushed, noRemarks).changes.length, 1);
 
-    const approval = { ...check("CI", "action-required"), url: run(1) };
+    const approval = { ...check("CI", "action-required"), url: "https://ci.example/1" };
     const gated = detail({ checks: [approval, check("lint", "failure")] });
     assert.deepEqual(evaluatePullRequestWatch(watch(), gated, noRemarks).changes, [
       { kind: "checks-failed", failed: [check("lint", "failure")] },
@@ -592,7 +550,7 @@ describe("evaluatePullRequestWatch", () => {
       assert.equal(
         pullRequestWatchMessage({
           number: 1,
-          url: "https://github.com/o/r/pull/1",
+          url: "https://gitlab.com/o/r/-/merge_requests/1",
           baseBranch: "main",
           headSha: finished.next.headSha,
           report: finished,
@@ -808,7 +766,7 @@ describe("evaluatePullRequestWatch", () => {
   it.each([
     [
       "a bot's leading badge",
-      '<a href="https://app.coderabbit.ai/change-stack/o/r/pull/1?cs_source=review_comment"><picture><source media="(prefers-color-scheme: dark)" srcset="https://coderabbit.ai/badge-dark.svg"><img alt="Severity > `Minor`" src="https://coderabbit.ai/badge.svg"></picture></a>\r\n\r\n_⚠️ Potential issue_ | _🟠 Major_\r\n\r\n**Guard the empty list.**',
+      '<a href="https://app.coderabbit.ai/change-stack/o/r/-/merge_requests/1?cs_source=review_comment"><picture><source media="(prefers-color-scheme: dark)" srcset="https://coderabbit.ai/badge-dark.svg"><img alt="Severity > `Minor`" src="https://coderabbit.ai/badge.svg"></picture></a>\r\n\r\n_⚠️ Potential issue_ | _🟠 Major_\r\n\r\n**Guard the empty list.**',
       "_⚠️ Potential issue_ | _🟠 Major_ **Guard the empty list.**",
     ],
   ])("quotes a remark's text without its HTML tags: %s", (_name, body, quoted) => {
@@ -817,7 +775,7 @@ describe("evaluatePullRequestWatch", () => {
     ]);
     const { text } = pullRequestWatchMessage({
       number: 1,
-      url: "https://github.com/o/r/pull/1",
+      url: "https://gitlab.com/o/r/-/merge_requests/1",
       baseBranch: "main",
       headSha: null,
       report,
@@ -873,7 +831,7 @@ describe("evaluatePullRequestWatch", () => {
     assert.deepEqual(first.changes, [{ kind: "merge-queue-removed", reason: "Merge conflict" }]);
     const wake = pullRequestWatchMessage({
       number: 1,
-      url: "https://github.com/o/r/pull/1",
+      url: "https://gitlab.com/o/r/-/merge_requests/1",
       baseBranch: "main",
       headSha: first.next.headSha,
       report: first,
@@ -957,7 +915,7 @@ describe("pullRequestWatchMessage", () => {
   it("is never offered back as a Tab suggestion", () => {
     const { text } = pullRequestWatchMessage({
       number: 42,
-      url: "https://github.com/acme/app/pull/42",
+      url: "https://gitlab.com/acme/app/-/merge_requests/42",
       baseBranch: "main",
       headSha: "0123456789abcdef",
       report: {

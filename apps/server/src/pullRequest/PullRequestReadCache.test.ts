@@ -87,7 +87,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PR filesystem ca
     }),
   );
 
-  it.effect("does not persist failed GitHub reads", () =>
+  it.effect("does not persist failed host reads", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-pr-cache-" });

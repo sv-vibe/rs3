@@ -12,7 +12,7 @@ import * as Path from "effect/Path";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 
-import type { McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
+import type { McpToolSession } from "../mcp/McpToolSession.ts";
 import {
   makePersistedServerRuntimeState,
   persistServerRuntimeState,

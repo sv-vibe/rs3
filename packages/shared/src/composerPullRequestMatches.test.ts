@@ -13,7 +13,7 @@ const keyOf = (entry: ThreadPullRequestKey) =>
 
 const entry = (number: number, updatedAt: string) => ({
   number,
-  host: "github.com",
+  host: "gitlab.internal.test",
   projectId: "p1",
   repository: "owner/repo",
   updatedAt,
@@ -39,10 +39,10 @@ describe("linked pull requests", () => {
     number: number,
     overrides: Partial<ThreadPullRequestLink> = {},
   ): ThreadPullRequestLink => ({
-    host: "github.com",
+    host: "gitlab.internal.test",
     repository,
     number,
-    url: `https://github.com/${repository}/pull/${number}`,
+    url: `https://gitlab.internal.test/${repository}/-/merge_requests/${number}`,
     source: "agent",
     linkedAt: "2026-01-01T00:00:00.000Z",
     snapshot: {

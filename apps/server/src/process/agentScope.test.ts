@@ -16,7 +16,6 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
-import { makeCodexAppServerSpawnCommand } from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProviderProcesses from "./providerProcesses.ts";
 import { make, ownedAgentSlice } from "./agentScope.ts";
@@ -227,19 +226,12 @@ const exitedAgent = (
 
 const stopsOf = (calls: ReadonlyArray<ReadonlyArray<string>>) =>
   calls.filter(([, verb]) => verb === "stop");
-const launchCodex = (
+const launchSharedAgent = (
   scope: Effect.Success<typeof make>,
   threadId: string,
   env?: NodeJS.ProcessEnv,
 ) =>
-  makeCodexAppServerSpawnCommand({ command: "agent", args: ["app-server"], threadId, env }).pipe(
-    Effect.provideService(AgentScope, scope),
-    Effect.provideService(HostProcess.Platform, "linux"),
-    Effect.map(({ command }) => {
-      assert(ChildProcess.isStandardCommand(command));
-      return command;
-    }),
-  );
+  scope.wrap({ command: "agent", args: ["serve"], name: "shared", threadId, shared: true, ...(env ? {env} : {}) });
 
 describe("AgentScope service", () => {
   it.effect("labels a thread from its newest scope until its next session clears it", () =>
@@ -263,7 +255,7 @@ describe("AgentScope service", () => {
   );
 
   it.effect(
-    "keeps shared Codex scopes running without attributing their OOM to the launch thread",
+    "keeps shared agent scopes running without attributing their OOM to the launch thread",
     () =>
       withFakeSystemd(({ scope, units, calls }) =>
         Effect.gen(function* () {
@@ -273,23 +265,23 @@ describe("AgentScope service", () => {
           expect(yield* scope.oomKilled("a")).toBe(true);
 
           const executable = String(agent.args.at(-1));
-          const codex = yield* launchCodex(scope, "a", {
+          const sharedAgent = yield* launchSharedAgent(scope, "a", {
             PATH: NodePath.relative(process.cwd(), NodePath.dirname(executable)),
           });
           // Anchored to the cwd for systemd-run, with its ".." kept; it names the same file.
-          const anchored = String(codex.args.at(-2));
+          const anchored = String(sharedAgent.args.at(-2));
           expect(NodePath.isAbsolute(anchored)).toBe(true);
           expect(NodePath.resolve(anchored)).toBe(executable);
-          expect(codex.args).toContain("--property=OOMPolicy=continue");
-          expect(codex.args).not.toContain("--property=OOMPolicy=stop");
-          expect(codex.args).toContain("--property=TimeoutStopSec=10s");
-          expect(codex.args).toContain("--collect");
-          units.set(unitOf(codex), { activeState: "active", result: "success" });
+          expect(sharedAgent.args).toContain("--property=OOMPolicy=continue");
+          expect(sharedAgent.args).not.toContain("--property=OOMPolicy=stop");
+          expect(sharedAgent.args).toContain("--property=TimeoutStopSec=10s");
+          expect(sharedAgent.args).toContain("--collect");
+          units.set(unitOf(sharedAgent), { activeState: "active", result: "success" });
           expect(yield* scope.oomKilled("a")).toBe(false);
-          units.set(unitOf(codex), { activeState: "failed", result: "oom-kill" });
+          units.set(unitOf(sharedAgent), { activeState: "failed", result: "oom-kill" });
           expect(yield* scope.oomKilled("a")).toBe(false);
           expect(
-            calls.filter(([, verb, unit]) => verb === "show" && unit === unitOf(codex)),
+            calls.filter(([, verb, unit]) => verb === "show" && unit === unitOf(sharedAgent)),
           ).toEqual([]);
         }),
       ),
@@ -430,7 +422,7 @@ describe("AgentScope service", () => {
   );
 
   it.effect.each([{ oomPolicy: true }, { oomPolicy: false }])(
-    "Force stop kills a thread's own scope but never a shared Codex scope (OOM policy $oomPolicy)",
+    "Force stop kills a thread's own scope but never a shared agent scope (OOM policy $oomPolicy)",
     ({ oomPolicy }) =>
       withFakeSystemd(
         ({ scope, units, calls, cgroupRoot }) =>
@@ -442,15 +434,15 @@ describe("AgentScope service", () => {
               threadId: "a",
             });
             exitedAgent(units, cgroupRoot, unitOf(agent), { populated: true, oomKills: 0 });
-            const codex = yield* launchCodex(scope, "b");
-            exitedAgent(units, cgroupRoot, unitOf(codex), { populated: true, oomKills: 0 });
+            const sharedAgent = yield* launchSharedAgent(scope, "b");
+            exitedAgent(units, cgroupRoot, unitOf(sharedAgent), { populated: true, oomKills: 0 });
 
             expect(yield* scope.kill("a")).toBe(true);
             expect(
               NodeFS.readFileSync(NodePath.join(cgroupRoot, unitOf(agent), "cgroup.kill"), "utf8"),
             ).toBe("1");
             expect(yield* scope.kill("b")).toBe(false);
-            expect(NodeFS.existsSync(NodePath.join(cgroupRoot, unitOf(codex), "cgroup.kill"))).toBe(
+            expect(NodeFS.existsSync(NodePath.join(cgroupRoot, unitOf(sharedAgent), "cgroup.kill"))).toBe(
               false,
             );
             expect(calls.filter(([, verb]) => verb === "kill")).toEqual([]);

@@ -18,27 +18,12 @@ import {
   PullRequestState,
 } from "./pullRequest.ts";
 
-/**
- * Which tracker an issue lives in. Git hosts reuse their `SourceControlProviderKind` spelling
- * (`github`, `gitlab`); standalone trackers get their own (`linear`). Branded apart from
- * the source control kind because the two sets are not the same: Bitbucket is a git host with no
- * tracker, and Linear is a tracker with no git host.
- */
+/** Older thread links can name trackers that are unavailable on this server. */
 export const IssueTrackerKind = TrimmedNonEmptyString.check(
   Schema.isMaxLength(64),
   Schema.isPattern(/^[a-z][a-z0-9-]*$/),
 ).pipe(Schema.brand("IssueTrackerKind"));
 export type IssueTrackerKind = typeof IssueTrackerKind.Type;
-
-/**
- * One saved account of a standalone tracker. A tracker's first account has none: it predates
- * accounts, and keeps its credential and bindings unchanged.
- */
-export const IssueTrackerAccountId = TrimmedNonEmptyString.check(
-  Schema.isMaxLength(64),
-  Schema.isPattern(/^[a-z0-9][a-z0-9-]*$/),
-).pipe(Schema.brand("IssueTrackerAccountId"));
-export type IssueTrackerAccountId = typeof IssueTrackerAccountId.Type;
 
 export const IssueActor = PullRequestActor;
 export type IssueActor = typeof IssueActor.Type;
@@ -120,7 +105,7 @@ export const IssueSummary = Schema.Struct({
   host: TrimmedNonEmptyString,
   scope: TrimmedNonEmptyString,
   key: TrimmedNonEmptyString,
-  /** How the tracker writes the key for people: `#123` on a git host, `ENG-123` on Linear. */
+  /** How the tracker writes the key for people: `#123` on GitLab. */
   displayKey: TrimmedNonEmptyString,
   title: TrimmedNonEmptyString,
   url: TrimmedNonEmptyString,
@@ -379,8 +364,7 @@ export const IssueListResult = Schema.Struct({
   /** Where each scope carries on, sent straight back as `cursors`. Absent once a scope is done. */
   nextCursors: IssueListCursors,
   /**
-   * Every scope the listing covers, matched or not, with one project that reads it. A Linear team
-   * bound in settings is named nowhere else. Absent from servers that predate it.
+   * Every scope the listing covers, matched or not, with one project that reads it. Absent from servers that predate it.
    */
   scopes: Schema.optional(Schema.Array(IssueScopeRef)),
 });
@@ -448,11 +432,7 @@ export const IssueReactionInput = Schema.Struct({
 });
 export type IssueReactionInput = typeof IssueReactionInput.Type;
 
-/**
- * One starting point a scope offers for a new issue. Only the body-shaped kind travels here:
- * GitHub's typed issue forms are flattened to a body by the driver, so a composer on any
- * tracker is one text box with a draft in it.
- */
+/** A starting point for the issue composer. */
 export const IssueTemplate = Schema.Struct({
   key: TrimmedNonEmptyString,
   name: TrimmedNonEmptyString,
@@ -464,7 +444,7 @@ export const IssueTemplate = Schema.Struct({
 });
 export type IssueTemplate = typeof IssueTemplate.Type;
 
-/** A starting point only the tracker's own site can render: Linear's form and rich templates. */
+/** A starting point only the tracker's own site can render. */
 export const IssueExternalTemplate = Schema.Struct({
   name: TrimmedNonEmptyString,
   about: Schema.String,
@@ -548,7 +528,6 @@ export class IssueOperationError extends Schema.TaggedError<IssueOperationError>
     retryAt: Schema.optional(Schema.Number),
     cause: Schema.optional(Schema.Defect()),
   },
-  // Not 502: Cloudflare, in front of T3 Connect, swaps an origin 502 for its own page.
   { httpApiStatus: 503 },
 ) {
   [HttpServerRespondable.symbol]() {
@@ -617,155 +596,3 @@ export const IssueLinkedThreadsResult = Schema.Struct({
   ),
 });
 export type IssueLinkedThreadsResult = typeof IssueLinkedThreadsResult.Type;
-
-/**
- * A tracker that is not a git host: it is reached with its own credential rather than a
- * checkout's, and a project opts into it by binding one of the tracker's scopes. Everything a
- * client needs to draw the connect flow for any such tracker without knowing which one it is.
- */
-export const StandaloneIssueTrackerDescriptor = Schema.Struct({
-  tracker: IssueTrackerKind,
-  displayName: TrimmedNonEmptyString,
-  /** Where the tracker is served from; what `IssueRef.host` carries for its issues. */
-  host: TrimmedNonEmptyString,
-  /** What the tracker calls its container, in the singular: "team" on Linear. */
-  scopeNoun: TrimmedNonEmptyString,
-  credential: Schema.Struct({
-    /** What the tracker calls the credential: "Personal API key", "API token". */
-    label: TrimmedNonEmptyString,
-    /** Where to mint one, or null when the tracker has no stable page for it. */
-    helpUrl: Schema.NullOr(TrimmedNonEmptyString),
-    /**
-     * What the tracker must be told beside the secret, in the order a form asks: a site, the
-     * account's email. None of it is secret. Absent for a tracker its key alone identifies.
-     */
-    fields: Schema.optional(
-      Schema.Array(
-        Schema.Struct({
-          key: TrimmedNonEmptyString,
-          label: TrimmedNonEmptyString,
-          placeholder: Schema.NullOr(TrimmedNonEmptyString),
-        }),
-      ),
-    ),
-  }),
-});
-export type StandaloneIssueTrackerDescriptor = typeof StandaloneIssueTrackerDescriptor.Type;
-
-export const MAX_ISSUE_TRACKER_ADDITIONAL_SCOPES = 250;
-
-/**
- * Which standalone tracker scopes a project's issues come from, beside its git host's own.
- * `scope` is where agents file new issues; `additionalScopes` are listed and written too.
- */
-export const IssueTrackerProjectBinding = Schema.Struct({
-  tracker: IssueTrackerKind,
-  /** The account the scope is read with; absent for the tracker's first account. */
-  accountId: Schema.optional(IssueTrackerAccountId),
-  scope: TrimmedNonEmptyString,
-  additionalScopes: Schema.optionalKey(
-    Schema.Array(TrimmedNonEmptyString).check(
-      Schema.isMaxLength(MAX_ISSUE_TRACKER_ADDITIONAL_SCOPES),
-    ),
-  ),
-});
-export type IssueTrackerProjectBinding = typeof IssueTrackerProjectBinding.Type;
-
-export const issueTrackerBindingScopes = (binding: IssueTrackerProjectBinding) => [
-  binding.scope,
-  ...(binding.additionalScopes ?? []),
-];
-
-/** One container the connected account can read, offered when a project is bound. */
-export const IssueTrackerScope = Schema.Struct({
-  key: TrimmedNonEmptyString,
-  name: TrimmedNonEmptyString,
-});
-export type IssueTrackerScope = typeof IssueTrackerScope.Type;
-
-/**
- * A standalone tracker as the settings page sees it: the descriptor, whether a credential is
- * stored and still works, and the scopes it can reach. `scopes` is empty until connected.
- */
-export const IssueTrackerConnection = Schema.Struct({
-  ...StandaloneIssueTrackerDescriptor.fields,
-  /** Which of the tracker's accounts this is; absent for its first. */
-  accountId: Schema.optional(IssueTrackerAccountId),
-  /** A credential is stored. It may still be rejected, which `account` being null reports. */
-  connected: Schema.Boolean,
-  /** Who the credential signs in as, or null when there is none or it was refused. */
-  account: Schema.NullOr(TrimmedNonEmptyString),
-  /** Why a stored credential did not work, when it did not. */
-  detail: Schema.NullOr(TrimmedNonEmptyString),
-  /** The workspace the credential reaches, as its issue URLs name it; links elsewhere are foreign. */
-  workspace: Schema.optional(TrimmedNonEmptyString),
-  scopes: Schema.Array(IssueTrackerScope),
-  /** What was saved for each of `credential.fields`, so a form can show and resend it. */
-  fields: Schema.optional(Schema.Record(Schema.String, Schema.String)),
-});
-export type IssueTrackerConnection = typeof IssueTrackerConnection.Type;
-
-export const IssueTrackerConnectionList = Schema.Struct({
-  /** Each standalone tracker's first account. */
-  trackers: Schema.Array(IssueTrackerConnection),
-  /** The accounts added beside a tracker's first, oldest first. Absent from older servers. */
-  accounts: Schema.optional(Schema.Array(IssueTrackerConnection)),
-  /**
-   * Which standalone tracker scopes each project bound with a tracker's first account reads. A
-   * project bound with an added account is in `accountBindings` instead, so older clients never
-   * read another account's team as the first account's.
-   */
-  bindings: Schema.Record(ProjectId, IssueTrackerProjectBinding),
-  /** Projects bound with an added account. Absent from older servers. */
-  accountBindings: Schema.optional(Schema.Record(ProjectId, IssueTrackerProjectBinding)),
-});
-export type IssueTrackerConnectionList = typeof IssueTrackerConnectionList.Type;
-
-/**
- * A credential for one standalone tracker account; `null` disconnects it and unbinds its
- * projects. `addAccount` saves the credential as a new account beside the existing ones.
- */
-export const IssueTrackerConnectInput = Schema.Struct({
-  tracker: IssueTrackerKind,
-  accountId: Schema.optional(IssueTrackerAccountId),
-  addAccount: Schema.optional(Schema.Boolean),
-  token: Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(4_096))),
-  /** A value for each of the tracker's `credential.fields`; ignored when disconnecting. */
-  fields: Schema.optional(
-    Schema.Record(Schema.String, TrimmedNonEmptyString.check(Schema.isMaxLength(512))),
-  ),
-});
-export type IssueTrackerConnectInput = typeof IssueTrackerConnectInput.Type;
-
-export const IssueTrackerBindProjectInput = Schema.Struct({
-  projectId: ProjectId,
-  /** Null unbinds. */
-  binding: Schema.NullOr(IssueTrackerProjectBinding),
-  /** On an unbind, the account the binding was made with; absent for a tracker's first. */
-  accountId: Schema.optionalKey(IssueTrackerAccountId),
-});
-export type IssueTrackerBindProjectInput = typeof IssueTrackerBindProjectInput.Type;
-
-/**
- * A standalone tracker the connect flow could not reach or that refused the credential, or a
- * binding that could not be saved.
- */
-export class IssueTrackerConnectionError extends Schema.TaggedError<IssueTrackerConnectionError>()(
-  "IssueTrackerConnectionError",
-  {
-    tracker: IssueTrackerKind,
-    reason: Schema.Literals(["unknown-tracker", "rejected", "failed"]),
-    detail: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect()),
-  },
-  // Not 502: Cloudflare, in front of T3 Connect, swaps an origin 502 for its own page.
-  { httpApiStatus: 503 },
-) {
-  [HttpServerRespondable.symbol]() {
-    return HttpServerResponse.schemaJson(IssueTrackerConnectionError)(this, { status: 503 });
-  }
-
-  override get message(): string {
-    return `${this.tracker} connection failed: ${this.detail}`;
-  }
-}

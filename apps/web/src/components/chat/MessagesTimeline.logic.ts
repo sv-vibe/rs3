@@ -18,7 +18,7 @@ import {
 } from "@t3tools/client-runtime/state/subagentRuntime";
 import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
-import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
+import { resumeCompactionAge } from "@t3tools/shared/resumeCompaction";
 import {
   IDLE_COMPACTING_LABELS,
   IDLE_COMPACTION_TITLES,
@@ -104,12 +104,7 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (entry.kind === "proposed-plan") {
     return entry.proposedPlan.runId;
   }
-  if (
-    entry.kind === "html-render" ||
-    entry.kind === "home-widget" ||
-    entry.kind === "mcp-app" ||
-    entry.kind === "sent-message"
-  ) {
+  if (entry.kind === "html-render" || entry.kind === "mcp-app" || entry.kind === "sent-message") {
     return entry.runId;
   }
   return entry.kind === "work" ? (entry.entry.runId ?? null) : null;
@@ -758,12 +753,6 @@ type MessagesTimelineRowContent =
       text: string;
     }
   | {
-      kind: "home-widget";
-      id: string;
-      createdAt: string;
-      widgetId: string;
-    }
-  | {
       kind: "mcp-app";
       id: string;
       createdAt: string;
@@ -950,7 +939,6 @@ function deriveSupersededAttemptFolds(
       (entry.kind === "message" && entry.message.role === "user") ||
       (entry.kind === "event" && entry.projectedItem.item.type === "handoff") ||
       entry.kind === "html-render" ||
-      entry.kind === "home-widget" ||
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
       timelineEntryIsPersistentResourceCard(entry) ||
@@ -2303,7 +2291,7 @@ export function deriveMessagesTimelineRows(
         }
       }
       const age = entry.entry.questionAnswer
-        ? claudeResumeCompactionAge(entry.entry.questionAnswer)
+        ? resumeCompactionAge(entry.entry.questionAnswer)
         : null;
       if (age !== null) pendingResumeCompactionAgeByRunId.set(entry.entry.runId, age);
     }
@@ -2550,7 +2538,7 @@ export function deriveMessagesTimelineRows(
       timelineEntry.entry.runId != null &&
       compactedRunIds.has(timelineEntry.entry.runId) &&
       timelineEntry.entry.questionAnswer !== undefined &&
-      claudeResumeCompactionAge(timelineEntry.entry.questionAnswer) !== null
+      resumeCompactionAge(timelineEntry.entry.questionAnswer) !== null
     ) {
       continue;
     }
@@ -2741,17 +2729,6 @@ export function deriveMessagesTimelineRows(
         historyEndOrdinal: timelineEntry.historyOrdinal,
         createdAt: timelineEntry.createdAt,
         htmlRender: timelineEntry.htmlRender,
-      });
-      continue;
-    }
-
-    if (timelineEntry.kind === "home-widget") {
-      nextRows.push({
-        kind: "home-widget",
-        id: timelineEntry.id,
-        historyEndOrdinal: timelineEntry.historyOrdinal,
-        createdAt: timelineEntry.createdAt,
-        widgetId: timelineEntry.widgetId,
       });
       continue;
     }
@@ -3445,11 +3422,6 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
     case "sent-message": {
       const bs = b as typeof a;
       return a.createdAt === bs.createdAt && a.text === bs.text;
-    }
-
-    case "home-widget": {
-      const bw = b as typeof a;
-      return a.createdAt === bw.createdAt && a.widgetId === bw.widgetId;
     }
 
     case "mcp-app": {

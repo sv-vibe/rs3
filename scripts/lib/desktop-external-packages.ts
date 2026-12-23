@@ -1,7 +1,6 @@
 /** Keep bundler externals aligned with the staged production dependency list. */
 const DESKTOP_RUNTIME_EXTERNAL_PREFIXES = [
   "@napi-rs/keyring",
-  "@clerk/electron-passkeys",
   "ffi-rs",
   "koffi",
   "@koromix/",

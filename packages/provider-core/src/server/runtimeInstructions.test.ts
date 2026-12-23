@@ -35,11 +35,9 @@ describe("buildRuntimeInstructions", () => {
       },
     });
     assert.isTrue(listed.startsWith(`${single}\n\n<workspace_folders>\n`));
-    const withFeedback = buildRuntimeInstructions({ harness: "Codex", agentFeedback: "auto" });
     assert.isTrue(
       buildRuntimeInstructions({
         harness: "Codex",
-        agentFeedback: "auto",
         runtimePolicy: {
           ...base,
           cwd: "/work/app",
@@ -48,7 +46,7 @@ describe("buildRuntimeInstructions", () => {
             extraRoots: [],
           },
         },
-      }).startsWith(`${withFeedback}\n\n<workspace_folders>\n`),
+      }).startsWith(`${single}\n\n<workspace_folders>\n`),
     );
     assert.deepEqual(
       listed

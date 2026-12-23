@@ -99,7 +99,7 @@ function layer(input: {
                 thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
                 created_at, updated_at, deleted_at, payload_json
               ) VALUES (
-                ${`thread-${index}`}, 'project-0', 'Thread', 'codex', 'full-access', 'default',
+                ${`thread-${index}`}, 'project-0', 'Thread', 'opencode', 'full-access', 'default',
                 '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z',
                 ${thread.deleted ? "2026-01-02T00:00:00.000Z" : null},
                 ${JSON.stringify({ worktreePath: thread.worktreePath })}

@@ -5,7 +5,7 @@ import "~/index.css";
 import { render } from "../../../test/render";
 import { MarkdownCodeBlock } from "./MarkdownCodeBlock";
 
-// Insecure origins (a LAN or tailnet address over plain http) have no async clipboard.
+// Insecure origins (a LAN address over plain http) have no async clipboard.
 function withoutAsyncClipboard() {
   const original = Object.getOwnPropertyDescriptor(Navigator.prototype, "clipboard");
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });

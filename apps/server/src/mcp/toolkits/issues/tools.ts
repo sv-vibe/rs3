@@ -289,7 +289,7 @@ const CreateIssueTool = Tool.make("create_issue", {
     ),
     scope: Schema.optional(
       TrimmedNonEmptyString.annotate({
-        description: "A bound team or repository, such as OPS. Defaults to the project's first.",
+        description: "A repository, such as owner/repo. Defaults to the project's first.",
       }),
     ),
     title: TrimmedNonEmptyString.check(Schema.isMaxLength(1024)),

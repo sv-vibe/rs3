@@ -21,7 +21,6 @@ import {
   ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
-import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -30,15 +29,8 @@ import * as SqlError from "effect/sql/SqlError";
 
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
-import {
-  ProviderTurnAnalytics,
-  type ProviderTurnAnalyticsContext,
-} from "../telemetry/ProviderUsageAnalytics.ts";
-import { TOOL_COUNT_FIELDS, type ToolCountField } from "../telemetry/eventProjection.ts";
-import { countToolNames, toolNameKey } from "../telemetry/toolNames.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
-import { UsageLimitResetFallback } from "../usage/UsageLimitSources.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { isLaunchNoticeItem } from "./NotificationMailbox.ts";
@@ -226,7 +218,6 @@ export interface ProviderEventIngestInput {
   readonly nodeId?: NodeId;
   readonly rawEventId?: RawEventId;
   readonly event: ProviderAdapter.ProviderAdapterEvent;
-  readonly analyticsContext?: ProviderTurnAnalyticsContext;
 }
 
 export interface ProviderEventIngestorV2Shape {
@@ -298,24 +289,11 @@ export const layer: Layer.Layer<
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
-    const analytics = yield* ProviderTurnAnalytics;
     const agentScope = yield* AgentScope;
     const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
-    const usageLimitResets = yield* UsageLimitResetFallback;
     const scope = yield* Effect.scope;
-    const completedTurnAnalytics = new Set<string>();
     // Events built here pass the domain schema; events assembled elsewhere (rewind retirements) do not.
     const decodedEvents = new WeakSet<OrchestrationV2DomainEvent>();
-    // When each open provider turn first produced reasoning, a plan or text, for `ttftMs`.
-    const firstOutputAt = new Map<string, number>();
-    // The tool call items each open provider turn made, by item id, for the Full tool counts.
-    // A generic tool call also keeps the key its name is counted under.
-    interface CountedTool {
-      readonly field: ToolCountField;
-      readonly name?: string;
-    }
-    const toolItems = new Map<string, Map<string, CountedTool>>();
-    const MAX_COUNTED_TOOL_ITEMS = 10_000;
 
     const makeDomainEvent =
       /* This helper runs for individual orchestration events; the enclosing operation owns the span. */
@@ -771,38 +749,7 @@ export const layer: Layer.Layer<
                   nodeId: input.event.message.nodeId,
                 }),
               ];
-            case "turn_item.updated": {
-              const { type, providerTurnId } = input.event.turnItem;
-              const outputKey = `${input.providerInstanceId}:${providerTurnId}`;
-              // A late update of a turn already reported must not start its entries again.
-              const open = providerTurnId != null && !completedTurnAnalytics.has(outputKey);
-              if (
-                open &&
-                (type === "assistant_message" ||
-                  type === "reasoning" ||
-                  type === "proposed_plan") &&
-                !firstOutputAt.has(outputKey)
-              ) {
-                firstOutputAt.set(outputKey, yield* Clock.currentTimeMillis);
-                if (firstOutputAt.size > 4096) {
-                  firstOutputAt.delete(firstOutputAt.keys().next().value!);
-                }
-              }
-              if (open && Object.hasOwn(TOOL_COUNT_FIELDS, type)) {
-                const items = toolItems.get(outputKey) ?? new Map<string, CountedTool>();
-                const { turnItem } = input.event;
-                // Each update of an item arrives here, so the count is by item id, up to a cap.
-                if (items.size < MAX_COUNTED_TOOL_ITEMS || items.has(turnItem.id)) {
-                  items.set(turnItem.id, {
-                    field: TOOL_COUNT_FIELDS[type as keyof typeof TOOL_COUNT_FIELDS],
-                    ...(turnItem.type === "dynamic_tool"
-                      ? { name: toolNameKey(turnItem.toolName) }
-                      : {}),
-                  });
-                }
-                toolItems.set(outputKey, items);
-                if (toolItems.size > 4096) toolItems.delete(toolItems.keys().next().value!);
-              }
+            case "turn_item.updated":
               return [
                 yield* makeDomainEvent(input, {
                   type: "turn-item.updated",
@@ -816,7 +763,6 @@ export const layer: Layer.Layer<
                   nodeId: input.event.turnItem.nodeId,
                 }),
               ];
-            }
             case "runtime_request.updated":
               return [
                 yield* makeDomainEvent(input, {
@@ -909,39 +855,9 @@ export const layer: Layer.Layer<
                 return ended;
               }
               const occurredAt = yield* DateTime.now;
-              const reported = (yield* agentScope.oomKilled(input.threadId))
+              const failure = (yield* agentScope.oomKilled(input.threadId))
                 ? { ...input.event.failure, message: "Killed: out of memory.", code: "oom_kill" }
                 : input.event.failure;
-              // A proxied CLI can drop the reset time; the hub still knows when its pool refills.
-              const endpoint =
-                reported.class === "usage_limit" && reported.resetAt == null
-                  ? (yield* Effect.flatMap(
-                      instances.getInstance(input.providerInstanceId),
-                      (instance) => instance?.snapshot.getSnapshot ?? Effect.undefined,
-                    ))?.auth.endpoint
-                  : undefined;
-              const hubResetAt =
-                endpoint === undefined
-                  ? null
-                  : yield* Effect.gen(function* () {
-                      // The failing run's model, which may differ from a selection changed mid-turn.
-                      const { runs } =
-                        input.runId === undefined
-                          ? { runs: [] }
-                          : yield* projections.getThreadRecords(input.threadId, ["runs"], {
-                              runIds: [input.runId],
-                            });
-                      return (
-                        runs[0]?.modelSelection ??
-                        (yield* projections.getThread(input.threadId)).modelSelection
-                      ).model;
-                    }).pipe(
-                      Effect.orElseSucceed(() => null),
-                      Effect.flatMap((model) =>
-                        usageLimitResets.resetAt(input.event.driver, endpoint, model),
-                      ),
-                    );
-              const failure = hubResetAt === null ? reported : { ...reported, resetAt: hubResetAt };
               return [
                 ...ended,
                 yield* makeDomainEvent(input, {
@@ -1129,58 +1045,6 @@ export const layer: Layer.Layer<
                           }),
                       ),
                     ),
-              ),
-              Effect.tap((storedEvents) =>
-                Effect.gen(function* () {
-                  if (
-                    input.event.type !== "provider_turn.updated" &&
-                    input.event.type !== "turn.terminal"
-                  )
-                    return;
-                  let providerTurn: OrchestrationV2ProviderTurn | undefined;
-                  for (const { event } of storedEvents) {
-                    if (
-                      event.type === "provider-turn.updated" &&
-                      isEndedProviderTurn(event.payload.status)
-                    )
-                      providerTurn = event.payload;
-                  }
-                  if (providerTurn === undefined) return;
-                  const key = `${input.providerInstanceId}:${providerTurn.id}`;
-                  if (completedTurnAnalytics.has(key)) return;
-                  completedTurnAnalytics.add(key);
-                  if (completedTurnAnalytics.size > 4096) {
-                    const oldest = completedTurnAnalytics.values().next().value;
-                    if (oldest !== undefined) completedTurnAnalytics.delete(oldest);
-                  }
-                  const outputAt = firstOutputAt.get(key);
-                  firstOutputAt.delete(key);
-                  const counted = [...(toolItems.get(key)?.values() ?? [])];
-                  const toolCounts: Partial<Record<ToolCountField, number>> = {};
-                  for (const { field } of counted) {
-                    toolCounts[field] = (toolCounts[field] ?? 0) + 1;
-                  }
-                  toolItems.delete(key);
-                  yield* analytics.turnCompleted({
-                    driver: input.event.driver,
-                    providerTurn,
-                    toolCounts,
-                    toolNameCounts: countToolNames(
-                      counted.flatMap(({ name }) => (name === undefined ? [] : [name])),
-                    ),
-                    ...(outputAt === undefined || providerTurn.startedAt === null
-                      ? {}
-                      : {
-                          ttftMs: Math.max(
-                            0,
-                            outputAt - DateTime.toEpochMillis(providerTurn.startedAt),
-                          ),
-                        }),
-                    ...(input.analyticsContext === undefined
-                      ? {}
-                      : { context: input.analyticsContext }),
-                  });
-                }),
               ),
               (effect) =>
                 input.event.type === "app_thread.created"

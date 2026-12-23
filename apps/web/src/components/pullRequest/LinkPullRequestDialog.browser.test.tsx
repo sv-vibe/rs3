@@ -24,7 +24,7 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { act, render } from "../../../test/render";
 import { LinkPullRequestDialogHost, openLinkPullRequestDialog } from "./LinkPullRequestDialog";
 
-const PR_URL = "https://github.com/acme/demo-app/pull/7";
+const PR_URL = "https://gitlab.com/acme/demo-app/-/merge_requests/7";
 
 const enterEvent = (init?: KeyboardEventInit) =>
   new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init });

@@ -36,22 +36,22 @@ interface TestSettings {
 }
 
 const maintenanceCapabilities = {
-  provider: ProviderDriverKind.make("codex"),
-  packageName: "@openai/codex",
+  provider: ProviderDriverKind.make("opencode"),
+  packageName: "opencode-ai",
   update: {
-    command: "npm install -g @openai/codex@latest",
+    command: "npm install -g opencode-ai@latest",
 
     executable: "npm",
 
-    args: ["install", "-g", "@openai/codex@latest"],
+    args: ["install", "-g", "opencode-ai@latest"],
 
     lockKey: "npm-global",
   },
 } as const;
 
 const initialSnapshot: ServerProvider = {
-  instanceId: ProviderInstanceId.make("codex"),
-  driver: ProviderDriverKind.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
+  driver: ProviderDriverKind.make("opencode"),
   enabled: true,
   installed: true,
   version: null,
@@ -65,8 +65,8 @@ const initialSnapshot: ServerProvider = {
 };
 
 const refreshedSnapshot: ServerProvider = {
-  instanceId: ProviderInstanceId.make("codex"),
-  driver: ProviderDriverKind.make("codex"),
+  instanceId: ProviderInstanceId.make("opencode"),
+  driver: ProviderDriverKind.make("opencode"),
   enabled: true,
   installed: true,
   version: "1.0.0",
@@ -348,7 +348,7 @@ describe("makeManagedServerProvider", () => {
           ...refreshedSnapshot,
           status: "error",
           auth: { status: "unknown" },
-          message: "Codex app-server provider probe failed: workspace routing discovery timed out.",
+          message: "OpenCode app-server provider probe failed: workspace routing discovery timed out.",
         };
         const provider = yield* makeManagedServerProvider<TestSettings>({
           resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
@@ -805,7 +805,7 @@ describe("makeManagedServerProvider", () => {
             status: "behind_latest",
             currentVersion: "1.0.0",
             latestVersion: "2.0.0",
-            updateCommand: "npm install -g @openai/codex@latest",
+            updateCommand: "npm install -g opencode-ai@latest",
             canUpdate: true,
             canInstallVersion: true,
             checkedAt: "2026-04-10T00:00:02.000Z",
@@ -916,7 +916,7 @@ describe("makeManagedServerProvider", () => {
                   status: "behind_latest",
                   currentVersion: snapshot.version,
                   latestVersion: "2.0.0",
-                  updateCommand: "npm install -g @openai/codex@latest",
+                  updateCommand: "npm install -g opencode-ai@latest",
                   canUpdate: true,
                   canInstallVersion: true,
                   checkedAt: "2026-04-10T00:00:02.000Z",
@@ -967,7 +967,7 @@ describe("makeManagedServerProvider", () => {
             status: "behind_latest",
             currentVersion: "1.0.0",
             latestVersion: "2.0.0",
-            updateCommand: "npm install -g @openai/codex@latest",
+            updateCommand: "npm install -g opencode-ai@latest",
             canUpdate: true,
             canInstallVersion: true,
             checkedAt: "2026-04-10T00:00:02.000Z",
@@ -1108,7 +1108,7 @@ describe("makeManagedServerProvider", () => {
             status: "behind_latest",
             currentVersion: "1.0.0",
             latestVersion: "2.0.0",
-            updateCommand: "npm install -g @openai/codex@latest",
+            updateCommand: "npm install -g opencode-ai@latest",
             canUpdate: true,
             canInstallVersion: true,
             checkedAt: "2026-04-10T00:00:02.000Z",

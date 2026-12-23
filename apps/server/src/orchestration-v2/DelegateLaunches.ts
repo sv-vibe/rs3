@@ -185,8 +185,6 @@ function loginChanged(previous: ServerProvider["auth"], auth: ServerProvider["au
 
 function checkedAt(provider: UsageReport) {
   const probe = provider.partial ? 0 : Date.parse(usageProbeTime(provider, "workspace") ?? "") || 0;
-  if (provider.driver === "codex" && provider.auth.workspaceId && provider.usageLimits)
-    return probe;
   return Math.max(Date.parse(provider.checkedAt), probe);
 }
 
@@ -885,8 +883,7 @@ const make = Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       const restoring = "resetAt" in item;
       const instance = restoring ? yield* instances.getInstance(instanceId) : undefined;
-      // Claude can report a known account limit alongside an undated model limit.
-      if (restoring && !item.resetAt && instance?.driverKind !== "claudeAgent") return;
+      if (restoring && !item.resetAt) return;
       const checkQuota =
         restoring ||
         reset > now ||

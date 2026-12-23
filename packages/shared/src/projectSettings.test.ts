@@ -53,7 +53,7 @@ describe("resolveProjectSettings", () => {
   });
 
   it("honours the aggregate's own fields only until the server has folded them", () => {
-    const aggregateModel = createModelSelection(ProviderInstanceId.make("codex"), "gpt-5.5");
+    const aggregateModel = createModelSelection(ProviderInstanceId.make("opencode"), "gpt-5.5");
     const project = {
       defaultModelSelection: aggregateModel,
       defaultThreadEnvMode: "local" as const,
@@ -86,14 +86,14 @@ describe("resolveProjectSettings", () => {
   });
 
   it("keeps the environment default model when the override's provider is disabled", () => {
-    const envSelection = createModelSelection(ProviderInstanceId.make("codex"), "gpt-5.6-mini");
-    const disabledSelection = createModelSelection(ProviderInstanceId.make("claudeAgent"), "opus");
+    const envSelection = createModelSelection(ProviderInstanceId.make("opencode"), "gpt-5.6-mini");
+    const disabledSelection = createModelSelection(ProviderInstanceId.make("opencode_work"), "opus");
     const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       sourceControlWriterModelSelection: envSelection,
       reviewGuideModelSelection: envSelection,
       providerInstances: {
-        [ProviderInstanceId.make("claudeAgent")]: {
-          driver: ProviderDriverKind.make("claudeAgent"),
+        [ProviderInstanceId.make("opencode_work")]: {
+          driver: ProviderDriverKind.make("opencode"),
           enabled: false,
         },
       },
@@ -121,15 +121,15 @@ describe("resolveProjectSettings", () => {
   ] as const)(
     "resolves a %s project default model against the environment default",
     (_visibility, hiddenModels, customModels, expectedModel, expectedSource) => {
-      const codex = ProviderInstanceId.make("codex");
+      const opencode = ProviderInstanceId.make("opencode");
       const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-        defaultModelSelection: createModelSelection(codex, "gpt-6.1-sol"),
+        defaultModelSelection: createModelSelection(opencode, "gpt-6.1-sol"),
         providerInstances: {
-          [codex]: { driver: ProviderDriverKind.make("codex"), config: { customModels } },
+          [opencode]: { driver: ProviderDriverKind.make("opencode"), config: { customModels } },
         },
-        providerModelPreferences: { [codex]: { hiddenModels, modelOrder: [] } },
+        providerModelPreferences: { [opencode]: { hiddenModels, modelOrder: [] } },
         projectSettingsOverrides: {
-          [projectId]: { defaultModelSelection: createModelSelection(codex, "gpt-5.6-sol") },
+          [projectId]: { defaultModelSelection: createModelSelection(opencode, "gpt-5.6-sol") },
         },
       });
       const resolved = resolveProjectSettings(settings, projectId);
@@ -140,17 +140,18 @@ describe("resolveProjectSettings", () => {
   );
 
   it("moves text generation off an instance the project turned off", () => {
-    const codex = ProviderInstanceId.make("codex");
+    const opencode = ProviderInstanceId.make("opencode");
     const settings = {
       ...DEFAULT_SERVER_SETTINGS,
-      textGenerationModelSelection: createModelSelection(codex, "gpt-5"),
+      providerInstances: { [ProviderInstanceId.make("opencode_work")]: {driver: ProviderDriverKind.make("opencode"),enabled:true}},
+      textGenerationModelSelection: createModelSelection(opencode, "gpt-5"),
       projectSettingsOverrides: {
-        [projectId]: { providerInstances: { [codex]: { enabled: false } } },
+        [projectId]: { providerInstances: { [opencode]: { enabled: false } } },
       },
     };
     expect(
       resolveProjectSettings(settings, projectId).settings.textGenerationModelSelection.instanceId,
-    ).toBe(ProviderInstanceId.make("claudeAgent"));
+    ).toBe(ProviderInstanceId.make("opencode_work"));
     expect(
       resolveProjectSettings(settings, otherProjectId).settings.textGenerationModelSelection,
     ).toEqual(settings.textGenerationModelSelection);

@@ -53,7 +53,7 @@ const threadScope: McpInvocationContext.McpThreadInvocationScope = {
   thread: {
     threadId: ThreadId.make("thread-agent"),
     providerSessionId: "provider-session",
-    providerInstanceId: ProviderInstanceId.make("codex"),
+    providerInstanceId: ProviderInstanceId.make("opencode"),
   },
   client: undefined,
   capabilities: new Set(["orchestration"]),

@@ -450,15 +450,15 @@ it("lists a linked issue when the project root is not a repository", async () =>
     folder: "/work/plain",
     issues: [
       decodeIssueLink({
-        tracker: "linear",
-        host: "example.atlassian.net",
-        scope: "PROJ",
-        key: "PROJ-7",
+        tracker: "gitlab",
+        host: "gitlab.com",
+        scope: "example/app",
+        key: "7",
         projectId: "project",
-        url: "https://example.atlassian.net/browse/PROJ-7",
+        url: "https://gitlab.com/example/app/-/issues/7",
         source: "agent",
         linkedAt: "2026-12-10T00:00:00.000Z",
-        displayKey: "PROJ-7",
+        displayKey: "#7",
         title: "Linked from a plain folder",
       }),
     ],
@@ -467,6 +467,6 @@ it("lists a linked issue when the project root is not a repository", async () =>
   await using _screen = await render(<Panel fixture={fixture} />);
 
   await expect
-    .element(page.getByRole("link", { name: "Issue PROJ-7: Linked from a plain folder" }))
+    .element(page.getByRole("link", { name: "Issue #7: Linked from a plain folder" }))
     .toBeInTheDocument();
 });

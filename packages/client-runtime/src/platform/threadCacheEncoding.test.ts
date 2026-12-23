@@ -67,7 +67,7 @@ const everydayItems = (count: number): OrchestrationV2TurnItem[] =>
     const base = {
       ...itemBase(index),
       nativeItemRef: {
-        driver: ProviderDriverKind.make("codex"),
+        driver: ProviderDriverKind.make("opencode"),
         nativeId: `native-${index}`,
         strength: "strong" as const,
       },
@@ -273,7 +273,7 @@ describe("cooperative thread cache encoding", () => {
           type: "subagent",
           subagentId: NodeId.make("child"),
           origin: "app_owned",
-          driver: ProviderDriverKind.make("codex"),
+          driver: ProviderDriverKind.make("opencode"),
           providerInstanceId: v2Projection.thread.providerInstanceId,
           childThreadId: null,
           prompt: "",
