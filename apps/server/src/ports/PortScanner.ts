@@ -1025,12 +1025,9 @@ export const make = Effect.gen(function* PortDiscoveryMake() {
     acquire: Effect.acquireRelease(
       Effect.try({
         try: () => {
-          const worker = new NodeWorkerThreads.Worker(
-            rawAsset("preview/procSocketOwners.raw.cjs"),
-            {
-              eval: true,
-            },
-          );
+          const worker = new NodeWorkerThreads.Worker(rawAsset("ports/procSocketOwners.raw.cjs"), {
+            eval: true,
+          });
           // A worker can die between walks, when no walk is listening for it.
           const exited = Deferred.makeUnsafe<null>();
           worker.on("error", () => {});
