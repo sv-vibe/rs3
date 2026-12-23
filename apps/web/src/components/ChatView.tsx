@@ -1099,13 +1099,12 @@ export default function ChatView(props: ChatViewProps) {
           lineage: activeThread.lineage,
           forkedFrom: activeThread.forkedFrom,
           delegatedFrom,
-          workflowRun: activeThread.workflowRun,
           launchedFrom: serverProjection?.thread.launchedFrom ?? null,
         },
         environmentId,
       )
     : null;
-  const originRef = origin === null || origin.kind === "workflow" ? null : origin.ref;
+  const originRef = origin === null ? null : origin.ref;
   const originTitle = useThreadTitle(originRef, environmentId);
   // Named beside the thread when it is on another machine.
   const originEnvironmentId =
@@ -2825,16 +2824,6 @@ export default function ChatView(props: ChatViewProps) {
   });
   const originLink = (() => {
     if (origin === null) return null;
-    if (origin.kind === "workflow") {
-      const { environmentId: env, runId: run, workflow, step } = origin.run;
-      const title = `${workflow} · ${step}`;
-      return {
-        kind: origin.kind,
-        title,
-        description: gt`Open workflow run: ${{ title }}`,
-        open: (): void => void navigate({ to: "/workflows", search: { env, run } }),
-      };
-    }
     const { ref } = origin;
     const isSource = origin.kind === "fork" || origin.kind === "launched";
     const title =
@@ -2870,9 +2859,6 @@ export default function ChatView(props: ChatViewProps) {
           sideChat: originLink.kind === "side-chat",
           ...("environmentLabel" in originLink
             ? { environmentLabel: originLink.environmentLabel }
-            : {}),
-          ...(originLink.kind === "workflow"
-            ? { relation: { label: gt`Step of the workflow run`, actionLabel: gt`Open run` } }
             : {}),
           ...(originLink.open === undefined ? {} : { open: openOriginStable }),
         };
@@ -4636,12 +4622,10 @@ export default function ChatView(props: ChatViewProps) {
         onConfirm={onConfirmRevertStable}
       />
       {embedded ? null : <LinkPullRequestDialogHost />}
-      {/* A side chat's files open over its parent. A workflow step's thread has no parent chat. */}
-      {!activeThreadRef ||
-      (parentPanel && scopedThreadKey(parentPanel.hostRef) !== activeThreadKey) ? null : (
+      {/* A side chat's files open over its parent. */}
+      {embedded || !activeThreadRef ? null : (
         <FilePreviewDialogHost
           threadRef={activeThreadRef}
-          panelOnThreadPage={embedded}
           workspaceRoot={activeWorkspaceRoot}
           projectName={activeProject?.title ?? null}
           projectId={activeProject?.id}

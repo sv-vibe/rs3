@@ -79,7 +79,6 @@ import {
   PinOffIcon,
   SquarePenIcon,
   TextSearchIcon,
-  WorkflowIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -131,7 +130,6 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { useScratchProject } from "../hooks/useScratchProject";
-import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useNewProject } from "../hooks/useNewProject";
 import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
@@ -592,7 +590,6 @@ function OpenCommandPaletteDialog(props: {
           project.id === activeCopyThreadOrDraft.projectId,
       )
     : undefined;
-  const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
   const serverConfigs = useServerConfigs();
   const activeThreadServerConfig = serverConfigs.get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
@@ -1040,7 +1037,7 @@ function OpenCommandPaletteDialog(props: {
         )
       : null;
     const now = new Date().toISOString();
-    // Exclude subagents, delegated tasks, side chats, workflow steps, and departed copies so opening a project lands on a top-level thread.
+    // Exclude subagents, delegated tasks, side chats, and departed copies so opening a project lands on a top-level thread.
     const openableThreads = filterSearchableThreads(readVisibleThreadShells()).filter(
       (thread) => thread.settledOverride !== "settled" && !effectiveSnoozed(thread, { now }),
     );
@@ -1996,19 +1993,6 @@ function OpenCommandPaletteDialog(props: {
       icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/issues", search: readIssueListPreferences() });
-      },
-    });
-  }
-
-  if (workflowsReachable) {
-    actionItems.push({
-      kind: "action",
-      value: "action:workflows",
-      searchTerms: ["workflows", "workflow", "runs", "automation", "definitions", "schedule"],
-      title: gt`Open workflows`,
-      icon: <WorkflowIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        await navigate({ to: "/workflows" });
       },
     });
   }

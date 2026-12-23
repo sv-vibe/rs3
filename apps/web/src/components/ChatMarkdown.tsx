@@ -92,8 +92,6 @@ import React, {
 import { parseAssistantCitationHref } from "@rs3/shared/assistantCitations";
 import { parseComposerContextHref } from "@rs3/shared/composerContextReferences";
 import { parseThreadLinkHref } from "@rs3/shared/threadLinks";
-import { parseWorkflowRunHref } from "@rs3/shared/workflowRunLinks";
-import { Link } from "@tanstack/react-router";
 import { AssistantCitationEmbed } from "./chat/AssistantCitationChip";
 import { MarkdownThreadLink, threadLinkOrigins } from "./chat/MarkdownThreadLink";
 import { artifactTemplateFromHastProperties } from "@rs3/shared/codexArtifactTemplates";
@@ -1549,19 +1547,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
         renderContextReference({ ...contextReference, label, leading, trailing })
       ) : (
         <span>{label}</span>
-      );
-    }
-    const workflowRun = href ? parseWorkflowRunHref(href) : null;
-    if (workflowRun) {
-      return (
-        <Link
-          to="/workflows"
-          search={{ env: workflowRun.environmentId, run: workflowRun.runId }}
-          className={props.className}
-          data-markdown-image-link={!hastHasText(node) || undefined}
-        >
-          <MarkdownLinkContext value>{children}</MarkdownLinkContext>
-        </Link>
       );
     }
     // Prose is linked by its shape alone. On a host that cannot open drive paths, `C:\x` names a

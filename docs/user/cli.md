@@ -1,6 +1,6 @@
 # CLI reference (`rs3`)
 
-The `rs3` command runs and manages rs3 servers, background services, remote access, threads, workflows, and diagnostics. Run `rs3 --help` or `rs3 <command> --help` for full flags.
+The `rs3` command runs and manages rs3 servers, background services, remote access, threads, and diagnostics. Run `rs3 --help` or `rs3 <command> --help` for full flags.
 
 See [Install rs3](./install.md#command-line) for installation.
 
@@ -24,13 +24,12 @@ See [Install rs3](./install.md#command-line) for installation.
 | `rs3 install`   | Install this version as the `rs3` command. To install the background service, run `rs3 service install`.                                            |
 | `rs3 uninstall` | Remove the launcher, background service, and downloaded versions (keeps `~/.rs3/userdata` and `service.env`).                                       |
 
-## Threads, projects, and workflows
+## Threads and projects
 
-| Command        | Description                                                                                                                                                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rs3 thread`   | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-rs3-thread). |
-| `rs3 project`  | Manage projects on the host (e.g. `rs3 project add <path> --track <folder>`).                                                                                                                                               |
-| `rs3 workflow` | Start and steer durable workflows (`start`, `list`, `show`, `resume`, `cancel`, `questions`, `signal`, `withdraw`, `hooks`, `store`). See [Workflows](./workflows.md).                                                      |
+| Command       | Description                                                                                                                                                                                                                 |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rs3 thread`  | Script threads on the host (`start`, `send`, `show`, `configure`, `list`; supports `--wait`, `--json`, `--worktree`, `--provider`, `--model`, `--option`). See [Host scripts](./outside-agents.md#host-scripts-rs3-thread). |
+| `rs3 project` | Manage projects on the host (e.g. `rs3 project add <path> --track <folder>`).                                                                                                                                               |
 
 ## Environments, auth, themes, and policy
 

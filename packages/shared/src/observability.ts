@@ -603,7 +603,7 @@ function redactExitCredentials(exit: Exit.Exit<unknown, unknown>): Exit.Exit<unk
 
 export { routineSpan } from "./routineSpan.ts";
 
-/** Runs real work that a routine context (such as the workflow engine) calls without the routine marker. */
+/** Runs real work that a routine context calls without the routine marker. */
 export const withoutRoutineSpans = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.updateService(effect, References.TracerSpanAnnotations, (annotations) => {
     const { [ROUTINE_ATTRIBUTE]: _, ...rest } = annotations;

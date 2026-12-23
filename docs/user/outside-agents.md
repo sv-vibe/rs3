@@ -14,7 +14,7 @@ In the client, add a custom remote MCP server pointing to `https://<environment-
 The first time an outside agent connects, approve its sign-in page (via an already-authorized browser, or a one-time pairing code from **Settings → Sharing & access** / `rs3 auth pairing create`).
 
 - **Read only**: Inspect projects, threads, providers, and models.
-- **Supervised → Full access**: Also launch, message, and stop threads up to the granted permission mode. Managing [workflow runs](./workflows.md) or using approval-skipping agent modes requires **Full access** (or your policy's maximum mode).
+- **Supervised → Full access**: Also launch, message, and stop threads up to the granted permission mode. Using approval-skipping agent modes requires **Full access** (or your policy's maximum mode).
 - Sign-ins last **30 days**; revoke anytime in **Settings → Sharing & access**.
 
 ## Available tools and limits
@@ -24,7 +24,7 @@ Tools that act as a running rs3 thread (`delegate_task`, `create_threads`, `requ
 - Use `rs3_thread_launch` + `rs3_thread_wait` / `rs3_thread_read` to run and follow work.
 - If a launch reply is lost, call `rs3_thread_list` from the same session with the original `clientRequestId` and project. Use `allProjects: true` for Scratch. An empty list can mean the launch is still in flight. Retrying `rs3_thread_launch` can start work if the first request never arrived.
 - Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `rs3_thread_list`).
-- **MCP Events (`io.modelcontextprotocol/events`)**: Bots can poll, stream, or subscribe via HTTPS webhooks (up to 1-hour leases; latest 1,000 milestones buffered in memory) for turn, approval, PR watch, and workflow events. For local webhook testing, set `RS3_MCP_WEBHOOK_ALLOWED_HOSTS=localhost,127.0.0.1` on the server.
+- **MCP Events (`io.modelcontextprotocol/events`)**: Bots can poll, stream, or subscribe via HTTPS webhooks (up to 1-hour leases; latest 1,000 milestones buffered in memory) for turn, approval, and PR watch events. For local webhook testing, set `RS3_MCP_WEBHOOK_ALLOWED_HOSTS=localhost,127.0.0.1` on the server.
 
 ## Host scripts (`rs3 thread`)
 

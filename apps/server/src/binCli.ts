@@ -34,7 +34,6 @@ import type { traceCommand } from "./cli/trace.ts";
 import type { uninstallCommand } from "./cli/uninstall.ts";
 import type { statusCommand, upCommand } from "./cli/up.ts";
 import type { usageCommand } from "./cli/usage.ts";
-import type { workflowCommand } from "./cli/workflow.ts";
 import { isServerRunning } from "./cli/serverStop.ts";
 import {
   extendConnectionAttemptTimeout,
@@ -97,7 +96,6 @@ type LoadedCliSubcommand =
   | typeof projectCommand
   | typeof threadCommand
   | typeof usageCommand
-  | typeof workflowCommand
   | typeof upCommand
   | typeof statusCommand
   | typeof serviceCommand
@@ -176,11 +174,6 @@ function makeSubcommandEntries(): ReadonlyArray<CliSubcommand | LazySubcommandDe
       name: "usage",
       description: "Read usage and subscription limits as JSON from the running local server.",
       load: () => import("./cli/usage.ts").then((m) => m.usageCommand),
-    },
-    {
-      name: "workflow",
-      description: "Start, inspect and steer durable workflow runs on the running server.",
-      load: () => import("./cli/workflow.ts").then((m) => m.workflowCommand),
     },
     {
       name: "up",

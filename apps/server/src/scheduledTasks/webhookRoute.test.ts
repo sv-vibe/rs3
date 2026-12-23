@@ -8,7 +8,6 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Etag from "effect/http/Etag";
 import * as HttpPlatform from "effect/http/HttpPlatform";
 import * as HttpRouter from "effect/http/HttpRouter";
@@ -23,9 +22,7 @@ import {
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
-import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import * as Workflows from "../workflows/Workflows.ts";
 import { makeScheduledTaskServiceLayer } from "../../testkit/ScheduledTaskHarness.ts";
 import {
   ScheduledTaskService,
@@ -44,7 +41,6 @@ const makeWebhookRouteHarness = (
 ) =>
   Effect.gen(function* () {
     const clock = yield* Clock.Clock;
-    const workflowDeliveries: Array<Parameters<Workflows.Workflows["Service"]["deliver"]>[0]> = [];
     const layerNode = Layer.mergeAll(
       NodeServices.layer,
       PlatformNodeCrypto.layer,
@@ -72,23 +68,6 @@ const makeWebhookRouteHarness = (
       ),
     ).pipe(Layer.provide(makeScheduledTaskServiceLayer()));
 
-    const layerWorkflows = Layer.succeed(
-      Workflows.Workflows,
-      Workflows.Workflows.of({
-        ...Workflows.off,
-        deliver: (delivery) =>
-          Effect.sync(() => {
-            workflowDeliveries.push(delivery);
-            return delivery.token === "tok" ? Option.some({ runId: "run-1" }) : Option.none();
-          }).pipe(
-            Effect.filterOrFail(
-              () => delivery.token !== "busy",
-              () => new Workflows.WorkflowHookBusyError({ hook: "push" }),
-            ),
-          ),
-      }),
-    );
-
     const seedContext = yield* Layer.build(Layer.mergeAll(layerSecretStore, layerEnvironment)).pipe(
       Effect.orDie,
     );
@@ -98,7 +77,6 @@ const makeWebhookRouteHarness = (
     const routes = HttpApiBuilder.layer(WebhookTestApi).pipe(
       Layer.provide(WebhookRoute.layer),
       Layer.provide(layerObservedScheduledTasks),
-      Layer.provide(Layer.mergeAll(layerWorkflows, ManagedPolicy.layerTest())),
       Layer.provide(Layer.succeed(ServerSecretStore.ServerSecretStore, secretStore)),
       Layer.provide(Layer.succeed(ServerEnvironment.ServerEnvironment, env)),
       Layer.provide(
@@ -112,7 +90,7 @@ const makeWebhookRouteHarness = (
     );
     const { handler, dispose } = HttpRouter.toWebHandler(routes, { disableLogger: true });
     yield* Effect.addFinalizer(() => Effect.promise(dispose));
-    return { handler, environmentId, workflowDeliveries };
+    return { handler, environmentId };
   });
 
 const post = (
@@ -122,41 +100,6 @@ const post = (
 ) => new Request(`http://env.local${path}`, { method: "POST", body, headers });
 
 describe("webhook route", () => {
-  it.effect("a workflow's hook starts a run and never reaches the scheduled tasks", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        let tasks = 0;
-        const { handler, workflowDeliveries } = yield* makeWebhookRouteHarness(() => {
-          tasks += 1;
-          return Effect.succeed({ _tag: "not_found" });
-        });
-        const send = (token: string) =>
-          Effect.promise(() =>
-            handler(
-              post(`/api/hooks/wf-inbound.push/${token}?a=1`, "hello", { "X-Delivery": "d1" }),
-            ),
-          );
-        const accepted = yield* send("tok");
-        expect(accepted.status).toBe(202);
-        expect(yield* Effect.promise(() => accepted.json())).toEqual({ runId: "run-1" });
-        expect((yield* send("wrong")).status).toBe(404);
-        const busy = yield* send("busy");
-        expect([busy.status, busy.headers.get("retry-after")]).toEqual([429, "60"]);
-        expect(yield* Effect.promise(() => busy.json())).toEqual({ error: "rate_limited" });
-        expect(tasks).toBe(0);
-        expect(workflowDeliveries[0]).toMatchObject({
-          hookId: "wf-inbound.push",
-          request: {
-            method: "POST",
-            query: "a=1",
-            body: "hello",
-            headers: { "x-delivery": "d1" },
-          },
-        });
-      }),
-    ),
-  );
-
   it.effect("keeps a browser's session cookie out of the request a task reads", () =>
     Effect.scoped(
       Effect.gen(function* () {

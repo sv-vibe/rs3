@@ -1,4 +1,3 @@
-import { EnvironmentId } from "@rs3/contracts";
 import type { ResolvedKeybindingsConfig } from "@rs3/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@rs3/shared/keybindings";
 import {
@@ -9,8 +8,6 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import * as Cause from "effect/Cause";
-import { AsyncResult, type Atom } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../test/render";
@@ -21,13 +18,9 @@ const state = vi.hoisted(() => ({
   workspaceAvailable: true,
   navigate: vi.fn(),
   toast: vi.fn(),
-  workflowIds: ["remote"],
   shellLive: true,
 }));
 
-vi.mock(import("./workflows/useWorkflowEnvironmentIds"), () => ({
-  readWorkflowEnvironmentIds: () => state.workflowIds.map((id) => EnvironmentId.make(id)),
-}));
 vi.mock(import("@effect/atom-react"), async (original) => ({
   ...(await original()),
   useAtomValue: (() => state.keybindings) as never,
@@ -68,18 +61,6 @@ vi.mock(import("../state/shell"), async (original) => {
     },
   };
 });
-vi.mock(import("../state/server"), async (original) => {
-  const actual = await original();
-  const { Atom } = await import("effect/reactivity");
-  const workflows = Atom.keepAlive(Atom.make<unknown>(null));
-  return {
-    ...actual,
-    serverEnvironment: {
-      ...actual.serverEnvironment,
-      workflowsLive: (() => workflows) as never,
-    },
-  };
-});
 vi.mock(import("../state/entities"), async (original) => ({
   ...(await original()),
   readThreadShell: (() => ({ projectId: "project-1", worktreePath: null })) as never,
@@ -92,32 +73,10 @@ vi.mock(import("./ui/toast"), async (original) => {
 });
 
 import { useClosedViewStore } from "../closedViewStore";
-import { appAtomRegistry } from "../rpc/atomRegistry";
-import { serverEnvironment } from "../state/server";
 import { PULL_REQUESTS_PANEL_REF, useRightPanelStore } from "../rightPanelStore";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { writePullRequestListPreferences } from "./pullRequest/pullRequestListPreferences";
 import { ReopenClosedViewShortcut } from "./ReopenClosedViewShortcut";
-
-/** Sets what every environment's workflow run list currently reports. */
-function setWorkflowRuns(result: readonly string[] | "pending" | "failed") {
-  appAtomRegistry.set(
-    // The mock serves one writable atom for every environment.
-    serverEnvironment.workflowsLive({
-      environmentId: EnvironmentId.make("remote"),
-      input: {},
-    }) as unknown as Atom.Writable<unknown>,
-    result === "pending"
-      ? AsyncResult.initial(true)
-      : result === "failed"
-        ? AsyncResult.failure(Cause.fail(new Error("offline")))
-        : AsyncResult.success({
-            runs: result.map((runId) => ({ runId })),
-            workflows: [],
-            questions: [],
-          }),
-  );
-}
 
 function setup() {
   vi.clearAllMocks();
@@ -125,10 +84,8 @@ function setup() {
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
     params: {},
     workspaceAvailable: true,
-    workflowIds: ["remote"],
     shellLive: true,
   });
-  setWorkflowRuns(["run-1"]);
   state.navigate.mockResolvedValue(undefined);
   useClosedViewStore.setState({ entries: [] });
   useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });

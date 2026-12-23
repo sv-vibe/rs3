@@ -23,7 +23,6 @@ const RIGHT_PANEL_KINDS = [
   "subagents",
   "issue",
   "thread",
-  "workflow-run",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -93,15 +92,7 @@ export type RightPanelSurface =
    * A thread of the panel's environment shown beside it: a side chat or a subagent. Which one is
    * the thread's own lineage, so the surface only names it.
    */
-  | ThreadSurface
-  /** A run opened on the Workflows page, titled as the run is for its tab. */
-  | {
-      id: `workflow-run:${string}`;
-      kind: "workflow-run";
-      environmentId: string;
-      runId: string;
-      title: string;
-    };
+  | ThreadSurface;
 
 export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
 
@@ -136,13 +127,11 @@ export const ISSUES_PANEL_REF = scopeThreadRef(
 );
 
 /**
- * The pull-request, issues and workflows pages' shared panels are session
+ * The pull-request and issues pages' shared panels are session
  * state: reopening the app should show the list, not last session's tabs and detail fetches.
  */
 const isPullRequestsPanelKey = (threadKey: string) =>
-  threadKey.endsWith(":pull-requests-panel") ||
-  threadKey.endsWith(":issues-panel") ||
-  threadKey.endsWith(":workflows-panel");
+  threadKey.endsWith(":pull-requests-panel") || threadKey.endsWith(":issues-panel");
 
 export interface ThreadRightPanelState {
   isOpen: boolean;
@@ -189,10 +178,7 @@ interface RightPanelStoreState {
   ) => boolean;
   open: (
     ref: ScopedThreadRef,
-    kind: Exclude<
-      RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "workflow-run"
-    >,
+    kind: Exclude<RightPanelKind, "file" | "terminal" | "pull-request" | "issue" | "thread">,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
   openThread: (ref: ScopedThreadRef, threadId: ThreadId) => void;
@@ -229,14 +215,6 @@ interface RightPanelStoreState {
     },
   ) => void;
   openIssue: (ref: ScopedThreadRef, target: IssueSurfaceTarget) => void;
-  /**
-   * Makes `target` the panel's one tab, in place of the run it held. The panel opens only the
-   * first time; after that it stays as the user left it.
-   */
-  openWorkflowRun: (
-    ref: ScopedThreadRef,
-    target: { environmentId: string; runId: string; title: string },
-  ) => void;
   setPullRequestDetailTab: (
     ref: ScopedThreadRef,
     surfaceId: string,
@@ -300,10 +278,7 @@ const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
 };
 
 const singletonSurface = (
-  kind: Exclude<
-    RightPanelKind,
-    "file" | "terminal" | "pull-request" | "issue" | "thread" | "workflow-run"
-  >,
+  kind: Exclude<RightPanelKind, "file" | "terminal" | "pull-request" | "issue" | "thread">,
 ): RightPanelSurface => {
   switch (kind) {
     case "diff":
@@ -1076,31 +1051,6 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
                   ),
                 }
               : next;
-          }),
-        ),
-      openWorkflowRun: (ref, target) =>
-        set((state) =>
-          automaticUpdate(state, scopedThreadKey(ref), (current) => {
-            const surface = {
-              id: `workflow-run:${target.environmentId}:${target.runId}`,
-              kind: "workflow-run",
-              ...target,
-            } as const;
-            const [shown] = current.surfaces;
-            if (
-              current.surfaces.length === 1 &&
-              shown?.kind === "workflow-run" &&
-              shown.id === surface.id &&
-              shown.title === surface.title
-            ) {
-              return current;
-            }
-            return {
-              ...current,
-              isOpen: current.isOpen || current.surfaces.length === 0,
-              activeSurfaceId: surface.id,
-              surfaces: [surface],
-            };
           }),
         ),
       setPullRequestDetailTab: (ref, surfaceId, detailTab) =>

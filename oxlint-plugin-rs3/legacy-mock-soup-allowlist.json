@@ -151,7 +151,6 @@
   "apps/web/src/components/sidebar/SidebarProviderUpdatePill.browser.test.tsx",
   "apps/web/src/components/sidebar/SidebarUpdatePill.browser.test.tsx",
   "apps/web/src/components/usage/UsageAccessDialog.browser.test.tsx",
-  "apps/web/src/components/workflows/WorkflowInbox.browser.test.tsx",
   "apps/web/src/editorPreferences.test.ts",
   "apps/web/src/fileContextMenu.test.ts",
   "apps/web/src/hooks/showThreadUndoNotice.test.ts",

@@ -269,7 +269,6 @@ const RS3_MCP_TOOL_DEFINITIONS = {
     ["Handle", "Handling", "Handled", "pending questions"],
     "question-respond",
   ),
-  rs3_workflow: tool(["Use", "Using", "Used", "workflow runs"], "thread-send"),
   rs3_submit_output: tool(["Submit", "Submitting", "Submitted", "the result"], "thread-send"),
   rs3_queue_list: tool(["List", "Listing", "Listed", "queued messages"], "queue-list"),
   rs3_queue_read: tool(["Read", "Reading", "Read", "a queued message"], "queue-read"),

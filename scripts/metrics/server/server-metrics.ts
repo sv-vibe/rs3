@@ -700,7 +700,7 @@ const seedBaseDir = Effect.fn("serverMetrics.seedBaseDir")(function* (
     );
     if (tables.has("projection_threads"))
       yield* sql`UPDATE projection_threads SET worktree_path = NULL`;
-    // Durable workflows postdate migrate-dev-db's list of pending work, so none may resume here.
+    // Rows of the removed workflows feature stay in older databases and can name real paths.
     for (const table of tables) {
       if (table === "task_folders" || table.startsWith("workflow_")) {
         yield* sql`DELETE FROM ${sql(table)}`;

@@ -14,7 +14,7 @@ New to rs3? Start with the **[User Guide & Index](./user/README.md)** for how rs
 ### Workspace tools & automation
 
 - [Terminal](./user/terminal.md) · [Visual replies & MCP apps](./user/html-renders.md)
-- [Workflows](./user/workflows.md) · [Text generation models](./user/text-generation.md) · [Prompt links](./user/prompt-links.md) · [MCP servers and skills](./user/tools.md)
+- [Text generation models](./user/text-generation.md) · [Prompt links](./user/prompt-links.md) · [MCP servers and skills](./user/tools.md)
 - [Activity log](./user/activity-log.md) · [Appearance and themes](./user/appearance.md) · [Keybindings](./user/keybindings.md) · [Keyboard focus](./user/keyboard-focus.md)
 
 ### Remote, security & operations

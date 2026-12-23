@@ -52,7 +52,6 @@ import {
   MessagesSquare,
   Plus,
   TerminalSquare,
-  WorkflowIcon,
 } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -543,8 +542,6 @@ function surfaceTitle(
     case "thread":
       // Until the thread's own title loads.
       return resolve(msg("Thread"));
-    case "workflow-run":
-      return surface.title;
   }
 }
 
@@ -606,8 +603,6 @@ function SurfaceIcon({
       return <IssueSurfaceIcon surface={surface} environmentId={environmentId} />;
     case "thread":
       return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
-    case "workflow-run":
-      return <WorkflowIcon className="size-3 shrink-0" />;
   }
 }
 

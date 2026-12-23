@@ -42,7 +42,6 @@ import {
   type AuthEnvironmentScope,
   type RpcScopeAuthorization,
   type ScheduledTaskListResult,
-  WorkflowRequestError,
   AuthSessionId,
   type DiscoveredLocalServerList,
   type EditorId,
@@ -143,8 +142,6 @@ import * as ThreadLaunchService from "./orchestration-v2/ThreadLaunchService.ts"
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
-import * as Workflows from "./workflows/Workflows.ts";
-import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import {
   SHELL_EVENT_BATCH_SIZE,
@@ -3199,11 +3196,6 @@ const layerWsRpc = (
         const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
         const threadViewers = yield* ThreadViewers.ThreadViewers;
         const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
-        const workflows = yield* Workflows.Workflows;
-        const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
-        // The service's messages are built from its own attributes, so they are safe to send.
-        const toWorkflowRequestError = (error: Workflows.WorkflowError) =>
-          new WorkflowRequestError({ message: error.message });
         const secretRequests = yield* SecretRequests.SecretRequests;
         const pullRequests = yield* PullRequestService.PullRequestService;
         const issues = yield* IssueService.IssueService;
@@ -3254,7 +3246,6 @@ const layerWsRpc = (
         const layoutCommandApprovalWrites =
           yield* LayoutCommandApprovalWrites.LayoutCommandApprovalWrites;
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
-        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
         const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
         const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
         const textGenerators = yield* TextGenerators.TextGenerators;
@@ -3594,46 +3585,6 @@ const layerWsRpc = (
                   ),
               ),
             ),
-          [WS_METHODS.workflowsSubscribe]: (input) =>
-            input.changes === true ? workflows.watch : Workflows.wholeLists(workflows.watch),
-          [WS_METHODS.workflowsCounts]: (_input) => workflows.counts,
-          [WS_METHODS.workflowsGet]: (input) =>
-            workflows.get(input.runId).pipe(Effect.mapError(toWorkflowRequestError)),
-          [WS_METHODS.workflowsAbout]: (input) =>
-            workflows.about(input).pipe(Effect.mapError(toWorkflowRequestError)),
-          [WS_METHODS.workflowsAnswer]: (input) =>
-            serverAuth.listClientSessions(currentSessionId).pipe(
-              Effect.map((sessions) =>
-                EnvironmentAuth.clientSessionLabel(
-                  sessions.find((session) => session.current)?.client,
-                ),
-              ),
-              Effect.orElseSucceed(() => EnvironmentAuth.clientSessionLabel(undefined)),
-              // The label names it to others; the session tells its own client the answer is its own.
-              Effect.map((label) => ({ label, sessionId: currentSessionId })),
-              Effect.flatMap((answeredBy) =>
-                workflows.answer(
-                  input.runId,
-                  input.name,
-                  {
-                    choice: input.choice,
-                    ...(input.reason === undefined ? {} : { reason: input.reason }),
-                  },
-                  answeredBy,
-                ),
-              ),
-              Effect.mapError(toWorkflowRequestError),
-            ),
-          [WS_METHODS.workflowsResume]: (input) =>
-            workflows.resume(input.runId).pipe(Effect.mapError(toWorkflowRequestError)),
-          [WS_METHODS.workflowsCancel]: (input) =>
-            workflows
-              .cancel(input.runId, input.reason)
-              .pipe(Effect.mapError(toWorkflowRequestError)),
-          [WS_METHODS.workflowsGetDefinition]: (_input) => workflowDefinitions.read,
-          [WS_METHODS.workflowsSaveDefinition]: (input) =>
-            workflowDefinitions.save(input.name, input.source),
-          [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
           [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
             scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
           [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),

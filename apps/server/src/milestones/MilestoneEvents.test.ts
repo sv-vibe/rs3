@@ -172,7 +172,7 @@ const serve = Effect.gen(function* () {
           }),
         ),
       ),
-      Layer.provide(ServerSettings.layerTest({ workflowsEnabled: true })),
+      Layer.provide(ServerSettings.layerTest()),
       Layer.provide(
         Layer.succeed(
           McpHttpServer.McpClientAuthenticator,

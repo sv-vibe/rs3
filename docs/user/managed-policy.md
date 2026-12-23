@@ -130,7 +130,7 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 
 ### Other capabilities
 
-- `webhookTasks: false`: Disables scheduled-task and workflow webhooks.
+- `webhookTasks: false`: Disables scheduled-task webhooks.
 - `previewTunnel: false`: Disables remote `localhost` port forwarding.
 - `worktreeLayoutCommands: false`: Disables `rs3.json` `worktreeLayout` `create`/`remove` commands.
 

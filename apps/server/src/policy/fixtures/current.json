@@ -444,14 +444,6 @@
       "value": {},
       "locked": true
     },
-    "workflowsEnabled": {
-      "value": false,
-      "locked": true
-    },
-    "workflowSkippedRunsKept": {
-      "value": 500,
-      "locked": true
-    },
     "worktreeCleanup": {
       "value": {
         "mode": "off"
