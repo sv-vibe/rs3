@@ -278,7 +278,6 @@ overrides:
   '@vitest/browser': 5.1.2
   app-builder-lib: 26.16.1
   '@opencode-ai/sdk': 1.15.13
-  blume@2.2.7>@astrojs/mdx: 8.1.6
   dbus-next>usocket: '-'
   '@effect/atom-react': 4.2.0
   '@effect/platform-node': 4.2.0
