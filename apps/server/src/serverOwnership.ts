@@ -62,7 +62,7 @@ export class OlderBootServiceError extends Schema.TaggedError<OlderBootServiceEr
   override readonly [Runtime.errorExitCode] = SERVER_EXIT_CODE_STATE_DIR_OWNED;
 
   override get message(): string {
-    return `A T3 Code background service set up for ${this.baseDir} may still run a release without the ownership lock. On that machine, uninstall the service with \`t3 service uninstall\` and reinstall it with \`t3 service install\` from a current CLI. Pass \`--base-dir ${this.baseDir}\` to each command, and use \`npx t3@latest\` if \`t3\` is not installed or is outdated. Then retry. No server was stopped.`;
+    return `A T3 Code background service set up for ${this.baseDir} may still run a release without the ownership lock. If the current CLI is already installed on that machine, run \`t3 service restart\`. Otherwise, uninstall the service with \`t3 service uninstall\` and reinstall it with \`t3 service install\` from a current CLI. Pass \`--base-dir ${this.baseDir}\` to each command, and use \`npx t3@latest\` if \`t3\` is not installed or is outdated. Then retry. No server was stopped.`;
   }
 }
 

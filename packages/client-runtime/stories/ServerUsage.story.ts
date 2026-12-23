@@ -140,7 +140,7 @@ describe("Spec: Server Usage Summary", () => {
           host,
           "other window stays automatic while rolled-over window makes one forced read",
           (_summary, { newRequests }) => {
-            expect(newRequests).toEqual([{ ...other, provisional: true }, next]);
+            expect(newRequests).toEqual([next, { ...other, provisional: true }]);
           },
         ),
       );

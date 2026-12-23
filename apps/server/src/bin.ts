@@ -67,6 +67,10 @@ if (
   process.stdout.on("error", ignoreOutputError);
   process.stderr.on("error", ignoreOutputError);
 
+  // glab asks gitlab.com for its latest release, which a private network cannot reach.
+  // Agents and every glab call inherit this.
+  process.env.GLAB_CHECK_UPDATE ??= "false";
+
   // The launcher owns shutdown until its child exits, so it bypasses the Effect CLI runtime.
   // A service unit passes nothing, or on Windows the launcher's own flags; help and anything
   // else go through the full CLI.

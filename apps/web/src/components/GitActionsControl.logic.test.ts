@@ -67,7 +67,7 @@ describe("when: ref is clean, up to date, and has no open PR", () => {
 
     const quick = resolveQuickAction(syncedFeature, false);
     assert.deepInclude(quick, {
-      label: "Create PR",
+      label: "Create MR",
       disabled: false,
       kind: "run_action",
       action: "create_pr",
@@ -148,7 +148,7 @@ describe("when: ref has no upstream configured", () => {
     assert.deepInclude(quick, {
       kind: "run_action",
       action: "create_pr",
-      label: "Push & create PR",
+      label: "Push & create MR",
       disabled: false,
     });
   });

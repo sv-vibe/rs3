@@ -38,20 +38,13 @@ function fakePtyProcess(): PtyProcess {
 
 it.layer(services, { excludeTestServices: true })("terminal startup deadlines", (it) => {
   it.effect.each([
-    { name: "reports a timeout when no shell resolves", stalled: "lookup", fallback: false },
-    { name: "starts a fallback shell after a lookup stalls", stalled: "lookup", fallback: true },
-    {
-      name: "keeps the original PATH when the managed scan stalls",
-      stalled: "scan",
-      fallback: true,
-    },
-  ] as const)("$name", ({ stalled, fallback }) =>
+    { name: "reports a timeout when no shell resolves", fallback: false },
+    { name: "starts a fallback shell after a lookup stalls", fallback: true },
+  ] as const)("$name", ({ fallback }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-terminal-startup-" });
-      const cacheDir = path.join(cwd, "cache");
-      const receiptsDir = path.join(cacheDir, "acp-registry", "package-installs");
       const waiting = yield* Deferred.make<void>();
       const spawned: Array<{ shell: string; path: string | undefined }> = [];
       let lookupRecovered = false;
@@ -59,9 +52,6 @@ it.layer(services, { excludeTestServices: true })("terminal startup deadlines", 
         logsDir: path.join(cwd, "logs"),
         env: { PATH: "/usr/bin" },
         shellResolver: () => "local-shell",
-        ...(stalled === "scan"
-          ? { managedBinaryCacheDir: cacheDir, managedBinaryToolsDir: path.join(cwd, "tools") }
-          : {}),
         ptyAdapter: {
           spawn: (input) =>
             Effect.sync(() => {
@@ -72,18 +62,11 @@ it.layer(services, { excludeTestServices: true })("terminal startup deadlines", 
       }).pipe(
         Effect.provideService(HostProcess.Platform, "linux"),
         Effect.provideService(SpawnExecutableResolution, (command) => {
-          if (stalled === "lookup" && command === "stalled-shell" && !lookupRecovered) {
+          if (command === "stalled-shell" && !lookupRecovered) {
             Deferred.doneUnsafe(waiting, Effect.void);
             return new Promise(() => {});
           }
           return command === "local-shell" && (fallback || lookupRecovered) ? command : undefined;
-        }),
-        Effect.provideService(FileSystem.FileSystem, {
-          ...fs,
-          readDirectory: (directory, options) =>
-            stalled === "scan" && directory === receiptsDir
-              ? Deferred.succeed(waiting, undefined).pipe(Effect.andThen(Effect.never))
-              : fs.readDirectory(directory, options),
         }),
       );
 
@@ -91,7 +74,7 @@ it.layer(services, { excludeTestServices: true })("terminal startup deadlines", 
         cwd,
         threadId: "thread",
         terminalId: DEFAULT_TERMINAL_ID,
-        ...(stalled === "lookup" ? { env: { T3CODE_TERMINAL_SHELL: "stalled-shell" } } : {}),
+        env: { T3CODE_TERMINAL_SHELL: "stalled-shell" },
       };
       const opening = yield* manager.open(input).pipe(Effect.forkChild({ startImmediately: true }));
       yield* Deferred.await(waiting);

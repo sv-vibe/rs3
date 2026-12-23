@@ -80,7 +80,7 @@ it.each([
       };
       expect((await load("/asset.bin?v=1")).equals(asset)).toBe(true);
       const client = await load(clientPath);
-      const target = new URL(clientPath, "https://dev.example.ts.net");
+      const target = new URL(clientPath, "https://dev.example.lan");
       const rewritten = desktopViteClient(client.toString(), target);
       expect(rewritten).toContain(`new URL("${target.href}")`);
       expect(rewritten).toContain("const directSocketHost = socketHost;");

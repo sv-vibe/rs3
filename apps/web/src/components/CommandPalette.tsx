@@ -2717,7 +2717,13 @@ function OpenCommandPaletteDialog(props: {
         projectId: newProjectId(),
         title: inferProjectTitleFromPath(destinationPath),
         createdAt: new Date().toISOString(),
-        remoteUrl: addProjectCloneFlow.remoteUrl,
+        // The server keeps a looked-up repository's web address for hosts that refuse SSH.
+        ...(addProjectCloneFlow.repository
+          ? {
+              provider: addProjectCloneFlow.repository.provider,
+              repository: addProjectCloneFlow.repositoryInput,
+            }
+          : { remoteUrl: addProjectCloneFlow.remoteUrl }),
         destinationPath,
       },
     });

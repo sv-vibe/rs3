@@ -768,8 +768,6 @@ const modelRef = (
     ...(variant === undefined ? {} : { variant: Model.VariantID.make(variant) }),
   });
 };
-const malformedModel = (model: string) =>
-  `OpenCode model '${model}' must use provider/model format`;
 // OpenCode 2 reports a session created without a variant as variant "default".
 const sameModel = (left: ModelRef, right: ModelRef | undefined) =>
   left.providerID === right?.providerID &&
@@ -5524,7 +5522,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           if (model === undefined) {
             return yield* new ProviderAdapter.ProviderAdapterProtocolError({
               driver: OPENCODE_PROVIDER,
-              detail: malformedModel(threadInput.modelSelection.model),
+              detail: OpenCodeRuntime.unusableModelMessage(threadInput.modelSelection.model),
             });
           }
           const directory = threadInput.runtimePolicy.cwd ?? host.paths.cwd;
@@ -5707,7 +5705,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                 return yield* finishTurn(state, {
                   status: "failed",
                   failure: makeProviderFailure({
-                    message: malformedModel(turnInput.modelSelection.model),
+                    message: OpenCodeRuntime.unusableModelMessage(turnInput.modelSelection.model),
                     class: "validation_error",
                   }),
                 });

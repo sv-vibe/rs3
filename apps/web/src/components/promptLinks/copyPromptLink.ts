@@ -27,7 +27,7 @@ import { draftModelSelectionApplies } from "~/lib/chatThreadActions";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { getMessages, msg } from "gt-react";
 
-/** A shareable link to a prompt on the hosted app, or null when the prompt cannot fit in one. */
+/** A shareable link to a prompt on this server, or null when the prompt cannot fit in one. */
 export function promptLinkFor(
   prompt: string,
   context?: {

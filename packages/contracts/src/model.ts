@@ -129,13 +129,12 @@ const OPENCODE_DRIVER_KIND = ProviderDriverKind.make("opencode");
 
 /** Whatever OpenCode's own config picks. rs3 never names a model itself. */
 export const DEFAULT_MODEL = "default";
-export const DEFAULT_TEXT_GENERATION_MODEL = DEFAULT_MODEL;
 export const DEFAULT_MODEL_BY_PROVIDER: Partial<Record<ProviderDriverKind, string>> = {
   [OPENCODE_DRIVER_KIND]: DEFAULT_MODEL,
 };
 export const DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER: Partial<
   Record<ProviderDriverKind, string>
-> = { [OPENCODE_DRIVER_KIND]: DEFAULT_TEXT_GENERATION_MODEL };
+> = { [OPENCODE_DRIVER_KIND]: DEFAULT_MODEL };
 
 export const PROVIDER_DISPLAY_NAMES: Partial<Record<ProviderDriverKind, string>> = {
   [OPENCODE_DRIVER_KIND]: "OpenCode",

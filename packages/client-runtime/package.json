@@ -253,7 +253,6 @@
     "entities": "8.1.0",
     "gt-i18n": "12.0.0",
     "jszip": "3.10.1",
-    "lucide": "0.564.0",
     "unbash": "^5.0.0"
   },
   "devDependencies": {

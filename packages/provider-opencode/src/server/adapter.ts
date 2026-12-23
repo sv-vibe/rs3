@@ -4445,7 +4445,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
             }
             if (model === null) {
               return yield* backgroundCompactionError(
-                `OpenCode model '${prepareInput.modelSelection.model}' must use provider/model format`,
+                OpenCodeRuntime.unusableModelMessage(prepareInput.modelSelection.model),
               );
             }
             if (
@@ -4918,7 +4918,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
               );
               if (parsedModel === null) {
                 return yield* protocolError(
-                  `OpenCode model '${turnInput.modelSelection.model}' must use provider/model format`,
+                  OpenCodeRuntime.unusableModelMessage(turnInput.modelSelection.model),
                 );
               }
               yield* applyPermissionRules(state, turnInput.runtimePolicy);
@@ -5223,7 +5223,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
               const parsedModel = OpenCodeRuntime.parseOpenCodeModelSlug(turn.modelSelection.model);
               if (parsedModel === null) {
                 return yield* protocolError(
-                  `OpenCode model '${turn.modelSelection.model}' must use provider/model format`,
+                  OpenCodeRuntime.unusableModelMessage(turn.modelSelection.model),
                 );
               }
               const text = trimMessageText(

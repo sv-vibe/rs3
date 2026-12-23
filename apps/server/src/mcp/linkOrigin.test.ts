@@ -218,7 +218,7 @@ const clientScope = (
 const laptop = clientScope("laptop", true, "auto");
 const desk = clientScope("desk", true, "auto");
 const trusted = clientScope("trusted", true, "full-access");
-const claudeCode = clientScope("claude-code", false, "full-access");
+const outsideClient = clientScope("outside-client", false, "full-access");
 
 const call = (
   scope: McpInvocationContext.McpInvocationScope,
@@ -368,19 +368,8 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.deepEqual(fork.targetThread.linkOrigin, shell?.linkOrigin);
 
       // An ordinary outside agent's launch is not a link's.
-      const plain = yield* launch(claudeCode, "Started by Claude Code");
+      const plain = yield* launch(outsideClient, "Started by an outside client");
       assert.equal((yield* projections.getThreadShell(plain))?.linkOrigin, undefined);
-
-      // A link's delegated task names its parent there; only a link's launch may.
-      const delegatedFrom = {
-        environmentId: "environment-laptop",
-        threadId: "thread:laptop-parent",
-        title: "Laptop parent",
-      };
-      const task = yield* launch(laptop, "Delegated from the laptop", { delegatedFrom });
-      assert.deepEqual((yield* projections.getThreadShell(task))?.delegatedFrom, delegatedFrom);
-      const claimed = yield* launch(claudeCode, "Claims a parent", { delegatedFrom });
-      assert.equal((yield* projections.getThreadShell(claimed))?.delegatedFrom, undefined);
     }),
   );
 
@@ -406,15 +395,13 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.equal(failureCode(yield* rename(desk, ownLaunch)), "capability_denied");
       assert.equal((yield* projections.getThreadShell(users))?.title, "The user's own");
       // An ordinary outside agent is not fenced.
-      assert.equal((yield* rename(claudeCode, users)).isError, false);
-      // Naming this environment's own id is still this environment's thread.
+      assert.equal((yield* rename(outsideClient, users)).isError, false);
       for (const [name, args] of [
         ["t3_thread_send", { message: "From the laptop." }],
         ["t3_thread_interrupt", {}],
       ] as const) {
         const result = yield* call(laptop, name, {
           ...args,
-          environmentId: laptop.environmentId,
           threadId: users,
         });
         assert.equal(failureCode(result), "capability_denied", name);

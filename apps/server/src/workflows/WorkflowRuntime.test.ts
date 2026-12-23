@@ -662,7 +662,7 @@ it.effect(
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
-it.effect("cancellation stops linked launches and corrections acknowledged late", () =>
+it.effect("cancellation stops launches and corrections acknowledged late", () =>
   Effect.gen(function* () {
     for (const late of ["work/0", "work/0/correct/0"]) {
       const started = yield* Deferred.make<void>();
@@ -693,7 +693,7 @@ it.effect("cancellation stops linked launches and corrections acknowledged late"
             (input.key.endsWith(`/${late}`)
               ? Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(reply)))
               : Effect.void
-            ).pipe(Effect.as({ threadId: "thread", environment: "env-b", turnId: input.key })),
+            ).pipe(Effect.as({ threadId: "thread", turnId: input.key })),
           result: () => Effect.succeed({ ending: "completed", detail: "", reply: "" }),
           interrupt: (turn) =>
             Effect.sync(() => {
@@ -707,7 +707,7 @@ it.effect("cancellation stops linked launches and corrections acknowledged late"
       yield* fileSystem.writeFileString(
         at("helper.ts"),
         `T3.workflow("helper", { version: 1, payload: Schema.Struct({}) }, () =>
-  Effect.asVoid(T3.agent("work", { brief: "Do it.", project: "p", environment: "env-b", returns: Schema.Struct({ head: Schema.String }) })),
+  Effect.asVoid(T3.agent("work", { brief: "Do it.", project: "p", returns: Schema.Struct({ head: Schema.String }) })),
 );
 `,
       );
@@ -719,9 +719,7 @@ it.effect("cancellation stops linked launches and corrections acknowledged late"
         yield* Deferred.succeed(reply, undefined);
         yield* Deferred.await(recorded);
         yield* workflows.sweep;
-        assert.deepStrictEqual(stops, [
-          { threadId: "thread", environment: "env-b", turnId: `${runId}/${late}` },
-        ]);
+        assert.deepStrictEqual(stops, [{ threadId: "thread", turnId: `${runId}/${late}` }]);
       }).pipe(
         Effect.provide(runtime),
         Effect.scoped,

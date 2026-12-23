@@ -77,6 +77,36 @@ export function deniedBy(
   return policy.document?.limits?.[capability] === false ? policy.document.organization : undefined;
 }
 
+/** Settings of removed features. A policy written for T3 Code may still name them. */
+const RETIRED_SETTINGS: ReadonlySet<string> = new Set([
+  "agentFeedback",
+  "cloudSpeechCredentials",
+  "codexMcpToolApprovals",
+  "deviceHosts",
+  "deviceOnboardingCompleted",
+  "easDeviceHosts",
+  "enableAgentBrowserAccess",
+  "enableAgentDeviceAccess",
+  "enableDeviceSupport",
+  "githubStarPromptDismissed",
+  "guestSharingEnabled",
+  "linkedEnvironmentsEnabled",
+  "projectAgentBrowserAccessOverrides",
+  "providerDisplayNamesMigrated",
+  "requireConnectDeviceApproval",
+  "secretProviders",
+  "simlockDeviceHosts",
+  "simlockDeviceHostsEnabled",
+  "speechAcceleration",
+  "speechModelId",
+  "speechModelUnloadTimeout",
+  "speechPostProcessingModelSelection",
+  "speechProjectCustomWords",
+  "telemetryTier",
+  "telemetryTierUpdatedAt",
+  "usagePriceOverrides",
+]);
+
 /** Build the service from a decoded document; fails when the document cannot be enforced. */
 export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
   path: string,
@@ -93,7 +123,9 @@ export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
     });
   }
   const maxRuntimeMode = document.limits?.maxRuntimeMode;
-  const { linkedEnvironmentsEnabled: _legacy, ...policySettings } = document.settings ?? {};
+  const policySettings = Object.fromEntries(
+    Object.entries(document.settings ?? {}).filter(([name]) => !RETIRED_SETTINGS.has(name)),
+  );
   const settings = ManagedSettings.makeManagedSettings(policySettings, maxRuntimeMode);
   if (settings._tag === "Invalid") {
     return yield* new ManagedPolicyFileError({ path, reason: settings.reason });

@@ -1075,9 +1075,8 @@ const withoutChecksAnswer = (
 ): ThreadPullRequestWatch => (pushedAt === undefined ? watch : { ...watch, pushedAt });
 
 /**
- * Links stored before a forge's key canonicalization widened (a TanStack Source companion
- * repository) can name one pull request twice. One link stands for all of them in the first
- * one's place: a visible one if any is, keeping a watch any of them holds.
+ * Stored links can differ in casing yet name the same merge request. Keep the first position,
+ * prefer a visible link, and preserve a watch from any duplicate.
  */
 export function foldDuplicatesInto(
   existing: ThreadPullRequestLink,
@@ -6293,7 +6292,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               link === folded.existing
                 ? {
                     ...link,
-                    // An older spelling of the key (a Source companion) takes the canonical one.
                     host: key.host,
                     repository: key.repository,
                     ...(command.url !== undefined && {

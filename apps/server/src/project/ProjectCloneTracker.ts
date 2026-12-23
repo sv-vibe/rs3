@@ -233,6 +233,7 @@ export const make = Effect.gen(function* () {
         onProgress: (update) =>
           Queue.offer(pulses, undefined).pipe(Effect.andThen(progress(projectId, update))),
         timeoutMs: null,
+        webUrl: tracked.input.repository?.url,
       },
     );
   }, Effect.scoped);

@@ -272,23 +272,23 @@ const SHARED_MODEL_CAPABILITIES: ModelCapabilities = {
 
 function makeBenchmarkProviders(
   checkedAt: IsoDateTime,
-  overrides?: { readonly cursorDegraded?: boolean },
+  overrides?: { readonly secondaryDegraded?: boolean },
 ): ReadonlyArray<ServerProvider> {
   const drivers = [
     { driver: "opencode", displayName: "OpenCode", version: "0.98.0", modelPrefix: "gpt-5" },
     { driver: "opencode_work", displayName: "Work", version: "2.1.40", modelPrefix: "claude-4" },
-    { driver: "cursor", displayName: "Cursor", version: "1.5.3", modelPrefix: "composer" },
-    { driver: "opencode", displayName: "OpenCode", version: "1.3.15", modelPrefix: "opencode" },
+    { driver: "secondary", displayName: "Secondary", version: "1.5.3", modelPrefix: "composer" },
+    { driver: "local", displayName: "Local", version: "1.3.15", modelPrefix: "opencode" },
     {
-      driver: "antigravity",
-      displayName: "Antigravity",
+      driver: "testDriver",
+      displayName: "Test Driver",
       version: "2.0.1",
       modelPrefix: "gemini-3",
     },
   ] as const;
 
   return drivers.map(({ driver, displayName, version, modelPrefix }) => {
-    const degraded = driver === "cursor" && overrides?.cursorDegraded === true;
+    const degraded = driver === "secondary" && overrides?.secondaryDegraded === true;
     return {
       instanceId: ProviderInstanceId.make(driver),
       driver: ProviderDriverKind.make(driver),
@@ -715,9 +715,9 @@ function makeVcsLocalStatus(fileCount: number, editRevision: number): VcsStatusL
   return {
     isRepo: true,
     sourceControlProvider: {
-      kind: SourceControlProviderKind.make("github"),
-      name: "GitHub",
-      baseUrl: "https://github.com",
+      kind: SourceControlProviderKind.make("gitlab"),
+      name: "GitLab",
+      baseUrl: "https://gitlab.com",
     },
     hasPrimaryRemote: true,
     isDefaultRef: false,
@@ -735,7 +735,7 @@ const VCS_REMOTE_STATUS: VcsStatusRemoteResult = {
   pr: {
     number: 48500,
     title: "perf(wire): benchmark bidirectional RX+TX transfer across real handlers",
-    url: "https://github.com/pingdotgg/t3code/pull/48500",
+    url: "https://gitlab.com/pingdotgg/t3code/-/merge_requests/48500",
     baseRef: "main",
     headRef: "feat/wire-transfer-benchmarks",
     state: "open",
@@ -1279,17 +1279,17 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       // Provider refresh: all 5 providers bump checkedAt while only 1 provider changes status.
       yield* Queue.offer(
         providerChanges,
-        makeBenchmarkProviders(REFRESHED_ISO_A, { cursorDegraded: true }),
+        makeBenchmarkProviders(REFRESHED_ISO_A, { secondaryDegraded: true }),
       );
       const providerEvents = yield* collectUntil(configQueue, (event) => {
         if (event.type === "providerStatuses") {
           return event.payload.providers.some(
-            (provider) => provider.driver === "cursor" && provider.status === "warning",
+            (provider) => provider.driver === "secondary" && provider.status === "warning",
           );
         }
         if (event.type === "providerStatusDeltas") {
           return event.payload.providers.some(
-            (provider) => provider.driver === "cursor" && provider.status === "warning",
+            (provider) => provider.driver === "secondary" && provider.status === "warning",
           );
         }
         return false;

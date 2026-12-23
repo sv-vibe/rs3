@@ -95,7 +95,7 @@ const isAgentModePick = (
   selection: ProviderOptionSelection,
   descriptors: ReadonlyArray<ProviderOptionDescriptor>,
 ) =>
-  // The adapter applies the synthetic mode id whether or not the probe advertised it.
+  selection.id === "_t3/session-mode" ||
   descriptors.some((descriptor) => descriptor.id === selection.id && descriptor.role === "mode");
 
 /**

@@ -142,7 +142,12 @@ const browserTestProject = {
     browser: {
       enabled: true,
       headless: true,
-      provider: playwright(),
+      // A private network cannot download Playwright's Chromium; name an installed Chrome or Edge.
+      provider: playwright({
+        launchOptions: process.env.T3CODE_TEST_BROWSER
+          ? { executablePath: process.env.T3CODE_TEST_BROWSER }
+          : {},
+      }),
       instances: [{ browser: "chromium" }],
       screenshotFailures: false,
       commands: {

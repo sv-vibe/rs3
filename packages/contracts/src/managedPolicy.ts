@@ -55,6 +55,7 @@ export type ManagedPolicyClient = typeof ManagedPolicyClient.Type;
 export const ManagedPolicyLimits = Schema.Struct({
   // Existing managed policy files may still restrict these removed features.
   connect: Schema.optionalKey(Schema.Unknown),
+  browserCookieImport: Schema.optionalKey(Schema.Unknown),
   linkedEnvironments: Schema.optionalKey(Schema.Unknown),
   updates: Schema.optionalKey(Schema.Unknown),
   telemetry: Schema.optionalKey(Schema.Unknown),

@@ -366,10 +366,7 @@ const synchronized = (queue: Queue.Queue<StreamItem>) =>
 it.live("reports V2 thread HTTP and WebSocket transfer budgets", () =>
   Effect.gen(function* () {
     const runs: TransferBudgetRun[] = [];
-    for (const provider of [
-      ProviderDriverKind.make("opencode"),
-      ProviderDriverKind.make("claudeAgent"),
-    ]) {
+    for (const provider of [ProviderDriverKind.make("opencode")]) {
       const counter = makeSqlStatementCounter();
       const run = yield* Effect.scoped(
         Effect.gen(function* () {

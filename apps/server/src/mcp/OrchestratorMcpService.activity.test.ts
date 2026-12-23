@@ -61,8 +61,8 @@ const cancelledRunId = RunId.make("run-mcp-cancelled");
 const taskId = NodeId.make("node-mcp-task-1");
 const now = DateTime.makeUnsafe("2026-08-04T12:00:00.000Z");
 
-const customCodexInstanceId = ProviderInstanceId.make("codex-custom-workspace");
-const parentInstanceId = ProviderInstanceId.make("codex");
+const customInstanceId = ProviderInstanceId.make("opencode-custom-workspace");
+const parentInstanceId = ProviderInstanceId.make("opencode");
 
 const makeScope = (): McpInvocationContext.McpInvocationScope => ({
   environmentId,
@@ -1204,10 +1204,10 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
           .pipe(Effect.flip);
         expect(secret.code).toBe("parent_not_active");
 
-        parentShell = { ...parentShell, providerInstanceId: customCodexInstanceId };
+        parentShell = { ...parentShell, providerInstanceId: customInstanceId };
         const switchedScope = {
           ...makeScope(),
-          thread: { ...makeScope().thread!, providerInstanceId: customCodexInstanceId },
+          thread: { ...makeScope().thread!, providerInstanceId: customInstanceId },
         };
         const switched = yield* service
           .sendToThread(switchedScope, { threadId: foreignThreadId, message: "wrong owner" })
@@ -1525,7 +1525,7 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
       // A finished run that can't be decoded, so reading it fails the wait.
       yield* sql`INSERT INTO orchestration_v2_projection_runs
         (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
-        VALUES ('run-mcp-secret-old', ${threadId}, 0, 'codex', 'completed', '1969-01-01', '{}')`;
+        VALUES ('run-mcp-secret-old', ${threadId}, 0, 'opencode', 'completed', '1969-01-01', '{}')`;
 
       const threads = yield* ThreadManagementService.ThreadManagementService;
       const cards = yield* Queue.unbounded<SecretRequestRecord>();

@@ -1711,8 +1711,6 @@ it.effect(
     }),
 );
 
-describe("preview event subscriptions", () => {});
-
 describe("finite environment subscription lifecycle", () => {
   it.effect(
     "exposes early values and settles on the terminal value without waiting for a reconnect",

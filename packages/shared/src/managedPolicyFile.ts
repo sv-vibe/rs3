@@ -294,6 +294,7 @@ export const WINDOWS_POLICY_VALUES = {
 /** Values deployed Group Policies may still write; they no longer restrict anything. */
 const RETIRED_WINDOWS_POLICY_VALUES: ReadonlySet<string> = new Set([
   "allownightly",
+  "browsercookieimport",
   "connect",
   "linkedenvironments",
   "telemetry",

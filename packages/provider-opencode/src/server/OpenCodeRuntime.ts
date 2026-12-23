@@ -1,7 +1,12 @@
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import * as NodeURL from "node:url";
 
-import type { ChatAttachment, ModelSelection, ProviderApprovalDecision } from "@t3tools/contracts";
+import {
+  DEFAULT_MODEL,
+  type ChatAttachment,
+  type ModelSelection,
+  type ProviderApprovalDecision,
+} from "@t3tools/contracts";
 import type {
   Agent,
   Command,
@@ -416,6 +421,12 @@ export function parseOpenCodeModelSlug(
     modelID: trimmed.slice(separator + 1),
   };
 }
+
+/** Why a turn cannot start with `model`, which `parseOpenCodeModelSlug` refused. */
+export const unusableModelMessage = (model: string) =>
+  model === DEFAULT_MODEL
+    ? "OpenCode has no default model. Choose a model, or set `model` in OpenCode's configuration."
+    : `OpenCode model '${model}' must use provider/model format`;
 
 export function openCodeVariant(selection: ModelSelection): string | undefined {
   const variant = getModelSelectionStringOptionValue(selection, "variant");

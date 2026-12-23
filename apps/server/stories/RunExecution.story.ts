@@ -441,12 +441,19 @@ describe("Regressions: Run Execution", () => {
     "[#23019] records a provider's input rejection at turn start as the run's failure",
     () => {
       const t1 = Thread.ref("start-rejected");
-      const rejection = "goal objective must be at most 4000 characters";
+      const rejection = "A goal objective is limited to 4000 characters (got 4001).";
       return story(
         Story.when(Thread.create(t1)),
         Story.when(Thread.send(t1, "set a long goal")),
         Story.call(Provider.startTurn, { threadId: t1 }),
-        Story.fail(Provider.startTurn, Provider.startError(new Error(rejection))),
+        Story.fail(
+          Provider.startTurn,
+          Provider.startError({
+            _tag: "CommandExecutionError",
+            command: "goal",
+            message: rejection,
+          }),
+        ),
         Story.runs(t1, ["failed"]),
         Story.projection(t1, (p) => {
           assert.isTrue(errorText(p).some((message) => message.includes(rejection)));

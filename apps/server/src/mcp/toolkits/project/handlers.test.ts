@@ -62,8 +62,8 @@ const clientLaunchHarness = (input: {
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
-    instanceId: ProviderInstanceId.make("claudeAgent"),
-    model: "claude-opus",
+    instanceId: ProviderInstanceId.make("opencode"),
+    model: "test-model",
   };
   const projectDefaultModel = input.overrideModel === undefined ? modelSelection : null;
   const workspaceRoot = input.workspaceRoot ?? "/projects/client-target";
@@ -80,6 +80,16 @@ const clientLaunchHarness = (input: {
     },
     settings: {
       fallbackModelSelection: input.fallbackModel ?? null,
+      ...(input.fallbackModel
+        ? {
+            providerInstances: {
+              [input.fallbackModel.instanceId]: {
+                driver: ProviderDriverKind.make("opencode"),
+                enabled: true,
+              },
+            },
+          }
+        : {}),
       ...(input.defaultAutoPull === undefined ? {} : { defaultAutoPull: input.defaultAutoPull }),
       ...(input.defaultRuntimeMode === undefined
         ? {}
@@ -529,10 +539,10 @@ it.effect("a worker launched by a thread starts with that thread's tool override
             activeRunId: RunId.make("run:bot"),
           }),
           projectId: ProjectId.make("project:client-target"),
-          providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+          providerInstanceId: ProviderInstanceId.make("opencode"),
           modelSelection: {
-            instanceId: ProviderInstanceId.make("claudeAgent"),
-            model: "claude-opus",
+            instanceId: ProviderInstanceId.make("opencode"),
+            model: "test-model",
           },
           toolOverrides,
         },
@@ -626,7 +636,7 @@ it.effect("a launch with a model its provider does not advertise creates no thre
 it.effect("only a full-access client may pick the agent's own mode at launch", () =>
   Effect.scoped(
     Effect.gen(function* () {
-      const agent = ProviderInstanceId.make("acp-agent");
+      const agent = ProviderInstanceId.make("test-agent");
       const launchAs = (runtimeModeCeiling: "approval-required" | "full-access") =>
         Effect.gen(function* () {
           const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
@@ -636,7 +646,7 @@ it.effect("only a full-access client may pick the agent's own mode at launch", (
             providers: [
               {
                 instanceId: agent,
-                driver: ProviderDriverKind.make("acpRegistry"),
+                driver: ProviderDriverKind.make("testDriver"),
                 enabled: true,
                 installed: true,
                 status: "ready",
@@ -888,12 +898,12 @@ it.effect("a client launches with the fallback for an exhausted default", () =>
     Effect.gen(function* () {
       const launched: ThreadLaunch.ThreadLaunchInput[] = [];
       const fallbackModel = {
-        instanceId: ProviderInstanceId.make("opencode"),
+        instanceId: ProviderInstanceId.make("opencode_work"),
         model: "gpt-6.1-sol",
       };
-      const providers: ServerProvider[] = ["claudeAgent", "opencode"].map((driver) => ({
-        instanceId: ProviderInstanceId.make(driver),
-        driver: ProviderDriverKind.make(driver),
+      const providers: ServerProvider[] = ["opencode", "opencode_work"].map((instanceId) => ({
+        instanceId: ProviderInstanceId.make(instanceId),
+        driver: ProviderDriverKind.make("opencode"),
         enabled: true,
         installed: true,
         status: "ready",
@@ -903,7 +913,7 @@ it.effect("a client launches with the fallback for an exhausted default", () =>
         models: [],
         slashCommands: [],
         skills: [],
-        ...(driver === "claudeAgent"
+        ...(instanceId === "opencode"
           ? {
               usageLimits: {
                 checkedAt: "2026-01-01T00:00:00Z",

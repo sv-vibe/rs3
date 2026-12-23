@@ -183,7 +183,7 @@ describe("ElectronProtocol", () => {
           "http://localhost:65536",
           "http://0.0.0.0:5733",
           "http://192.168.1.2:5733/api",
-          "http://dev.example.ts.net/?query",
+          "http://dev.example.lan/?query",
           "file:///tmp/frontend",
         ]) {
           assert.isString(yield* select(origin));
@@ -215,7 +215,7 @@ describe("ElectronProtocol", () => {
             NodeCrypto.sign(null, proof, privateKey).toString("base64url"),
           );
           if (watch) {
-            const valid = url.startsWith("https://dev.example.ts.net/");
+            const valid = url.startsWith("https://dev.example.lan/");
             return Promise.resolve(new Response(valid ? stream.readable : "other", { headers }));
           }
           return Promise.resolve(new Response(path === "/app.js" ? "tampered" : body, { headers }));
@@ -232,7 +232,7 @@ describe("ElectronProtocol", () => {
         assert.equal(netFetchMock.mock.calls.length, 3);
         assert.lengthOf(openRequests(), 0);
 
-        const server = "https://dev.example.ts.net";
+        const server = "https://dev.example.lan";
         yield* settings.setCustomFrontend({ server, publicKey: pin });
         yield* frontend.start;
         assert.isDefined(frontend.current());

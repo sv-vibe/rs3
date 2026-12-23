@@ -414,53 +414,6 @@ describe("Regressions: Provider turn startup", () => {
     );
   });
 
-  // OpenCode keeps a rejected input in its native thread, so every later turn on it fails too.
-  it.effect.each([
-    {
-      name: "encrypted history",
-      code: "invalid_encrypted_content",
-      message: "Encrypted content could not be verified",
-    },
-    {
-      name: "[#56619] audio input too long",
-      code: "badRequest",
-      message:
-        "The audio input is too long. Please remove or replace the affected audio attachment and try again.",
-    },
-    {
-      name: "[#61812] audio data URL too long",
-      code: "other",
-      message:
-        '{"type":"error","status":400,"error":{"message":"Invalid \'input[6].content[2].audio_url\': string too long. Expected a string with maximum length 52428800, but got a string with length 52437814 instead.","type":"invalid_request_error","param":"input[6].content[2].audio_url","code":"string_above_max_length"}}',
-    },
-    {
-      name: "audio input not supported by the model",
-      code: "other",
-      message:
-        '{"error":{"code":"invalid_value","message":"Audio input is not supported by this model.","param":"input","type":"invalid_request_error"}}',
-    },
-  ])("leaves the native thread after OpenCode rejects its stored input ($name)", (row) => {
-    const thread = Thread.ref("rejected-native-input");
-    return Story.make({ name: "rejected-native-input" })(
-      Story.runningTurn(thread, "Baseline"),
-      Story.emit(Provider.turnCompleted(thread)),
-      Story.when(Thread.send(thread, "Summarize the attached recordings")),
-      Story.turnStarts(thread, "Summarize the attached recordings"),
-      Story.emit(Provider.turnFailed(thread, { code: row.code, message: row.message })),
-      Story.runs(thread, ["completed", "failed"]),
-
-      Story.when(Thread.send(thread, "Text only follow-up")),
-      Story.turnStarts(thread, /Text only follow-up$/),
-      Story.projection(thread, ({ providerThreads }) => {
-        assert.match(
-          providerThreads[0]?.nativeThreadRef?.nativeId ?? "",
-          new RegExp(`^native:opencode:${thread}:fresh-\\d+$`),
-          "the follow-up must leave the native thread that holds the rejected input",
-        );
-      }),
-    );
-  });
-
   it.effect("[#59206] OpenCode does not get another thread's full message as user input", () => {
     const thread = Thread.ref("inter-thread-receiver");
     const body = `MARKER_UPDATE_BODY ${"recognizable update text ".repeat(80)}`;

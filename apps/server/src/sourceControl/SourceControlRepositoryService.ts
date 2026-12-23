@@ -79,6 +79,8 @@ export interface SourceControlCloneOptions {
   readonly onProgress?: (line: GitCloneProgressLine) => Effect.Effect<void>;
   /** Overrides the default clone budget; `null` disables the deadline. */
   readonly timeoutMs?: number | null;
+  /** The host's own web address, which the SSH address cannot tell: it may be HTTP or use a port. */
+  readonly webUrl?: string | undefined;
 }
 
 // Older/mobile synchronous RPCs need deadlines; tracked clones use progress and Cancel instead.
@@ -177,14 +179,16 @@ function publishPushFailureDetail(input: {
 function fallbackClone(
   input: SourceControlCloneRepositoryInput,
   prepared: SourceControlPreparedClone,
+  webUrl: string | undefined,
 ): string | null {
   const protocol = cloneUrlProtocol(prepared.cloneUrl);
   if (protocol === "ssh") {
     if (input.protocol === "ssh") return null;
     const url =
-      prepared.repository?.sshUrl === prepared.cloneUrl
+      webUrl ??
+      (prepared.repository?.sshUrl === prepared.cloneUrl
         ? prepared.repository.url
-        : cloneUrlForProtocol(prepared.cloneUrl, "https");
+        : cloneUrlForProtocol(prepared.cloneUrl, "https"));
     return url === null || url === prepared.cloneUrl ? null : url;
   }
   return null;
@@ -455,7 +459,7 @@ export const make = Effect.gen(function* () {
     options?: SourceControlCloneOptions,
   ) {
     const prepared = yield* prepareClone(input);
-    const fallback = fallbackClone(input, prepared);
+    const fallback = fallbackClone(input, prepared, options?.webUrl);
     const primary = runClone(input, prepared.destinationPath, prepared.cloneUrl, options).pipe(
       Effect.as(prepared.remoteUrl),
     );

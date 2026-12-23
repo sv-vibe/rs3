@@ -290,7 +290,7 @@ describe("rightPanelStore", () => {
     );
   });
 
-  it("keeps saved linked threads it can show and drops surfaces it cannot", () => {
+  it("drops saved surfaces it cannot show", () => {
     const linked = {
       id: "linked-thread:stale-id",
       kind: "linked-thread",
@@ -306,7 +306,6 @@ describe("rightPanelStore", () => {
           activeSurfaceId: "linked-thread:stale-id",
           surfaces: [
             linked,
-            { ...linked, id: "linked-thread:no-thread", threadId: undefined },
             { id: "hologram:1", kind: "hologram" },
             null,
             { id: "diff", kind: "diff" },
@@ -317,19 +316,8 @@ describe("rightPanelStore", () => {
     expect(selectThreadRightPanelState(migrated.byThreadKey, refA)).toEqual({
       isOpen: true,
       // The saved id no longer names a surface, so the first one left is shown.
-      activeSurfaceId: "linked-thread:env-1:env-b:there",
-      surfaces: [
-        {
-          id: "linked-thread:env-1:env-b:there",
-          kind: "linked-thread",
-          viaEnvironmentId: "env-1",
-          environmentId: "env-b",
-          threadId: "there",
-          label: "fs-17",
-          title: null,
-        },
-        { id: "diff", kind: "diff" },
-      ],
+      activeSurfaceId: "diff",
+      surfaces: [{ id: "diff", kind: "diff" }],
     });
   });
 
@@ -376,24 +364,23 @@ describe("rightPanelStore", () => {
     );
   });
 
-  // regression: a Source PR in a GitHub checkout opened as a GitHub PR "not found"
   it("takes a host-less pull request's host from its URL", () => {
-    const sourcePullRequest = {
+    const hostlessPullRequest = {
       projectId: "project-a",
-      repository: "pingdotgg/t3code",
+      repository: "group/project",
       number: 49038,
-      url: "https://source.tanstack.com/@pingdotgg/t3code/pull/49038",
+      url: "https://gitlab.example.com/group/project/-/merge_requests/49038",
     };
-    const hosted = pullRequestSurface({ ...sourcePullRequest, host: "source.tanstack.com" });
-    expect(withPullRequestUrlHost(sourcePullRequest)).toEqual({
-      ...sourcePullRequest,
-      host: "source.tanstack.com",
+    const hosted = pullRequestSurface({ ...hostlessPullRequest, host: "gitlab.example.com" });
+    expect(withPullRequestUrlHost(hostlessPullRequest)).toEqual({
+      ...hostlessPullRequest,
+      host: "gitlab.example.com",
     });
-    expect(withPullRequestUrlHost({ ...sourcePullRequest, host: "github.com" }).host).toBe(
+    expect(withPullRequestUrlHost({ ...hostlessPullRequest, host: "github.com" }).host).toBe(
       "github.com",
     );
 
-    const hostless = { ...sourcePullRequest, id: pullRequestSurfaceId(sourcePullRequest) };
+    const hostless = { ...hostlessPullRequest, id: pullRequestSurfaceId(hostlessPullRequest) };
     const migrated = migratePersistedRightPanelState({
       byThreadKey: {
         "env-1:thread-A": {

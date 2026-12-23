@@ -24,6 +24,8 @@ import type {
 import { decodeJsonResult } from "@t3tools/shared/schemaJson";
 import type { TrackerIssueSummary } from "@t3tools/source-control-core/server/IssueTracker";
 
+import { gitLabAvatarUrl } from "./gitLabAvatar.ts";
+
 /** GitLab's ceiling on `per_page`, which is what every bounded read asks for. */
 export const PAGE_SIZE = 100;
 
@@ -137,7 +139,7 @@ function toActor(raw: typeof RawUserSchema.Type | null | undefined): IssueActor 
   const login = trimmed(raw?.username);
   return login === null
     ? null
-    : { login, name: trimmed(raw?.name), avatarUrl: trimmed(raw?.avatar_url) };
+    : { login, name: trimmed(raw?.name), avatarUrl: gitLabAvatarUrl(raw?.avatar_url) };
 }
 
 function toLabels(

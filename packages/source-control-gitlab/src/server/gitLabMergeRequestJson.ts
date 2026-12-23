@@ -30,6 +30,7 @@ import type {
   ProviderCheck,
   ProviderChangeRequestWatchFingerprint,
 } from "@t3tools/source-control-core/server/PullRequestProvider";
+import { gitLabAvatarUrl } from "./gitLabAvatar.ts";
 
 /** Unknown pipeline or merge status values must not fail the whole payload. */
 const RawUserSchema = Schema.Struct({
@@ -274,7 +275,7 @@ function toActor(raw: typeof RawUserSchema.Type | null | undefined) {
   const login = trimmed(raw?.username);
   return login === null
     ? null
-    : { login, name: trimmed(raw?.name), avatarUrl: trimmed(raw?.avatar_url) };
+    : { login, name: trimmed(raw?.name), avatarUrl: gitLabAvatarUrl(raw?.avatar_url) };
 }
 
 function toState(

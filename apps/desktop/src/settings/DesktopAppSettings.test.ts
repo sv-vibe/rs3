@@ -116,7 +116,7 @@ describe("DesktopSettings", () => {
     withSettings(
       Effect.gen(function* () {
         const settings = yield* DesktopAppSettings.DesktopAppSettings;
-        const server = { server: "https://dev.example.ts.net", publicKey: "pinned" };
+        const server = { server: "https://dev.example.lan", publicKey: "pinned" };
         yield* settings.setCustomFrontend(server);
         yield* settings.setWslBackendEnabled(true);
         assert.deepEqual((yield* settings.load).customFrontend, server);

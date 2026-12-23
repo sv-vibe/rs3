@@ -33,7 +33,7 @@ import * as HostPowerMonitor from "../background/HostPowerMonitor.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
-import { TestProviderCapabilities as ClaudeProviderCapabilities } from "@t3tools/provider-testing/capabilities";
+import { TestProviderCapabilities } from "@t3tools/provider-testing/capabilities";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
@@ -55,12 +55,12 @@ const environmentId = EnvironmentId.make("environment-worktree-test");
 const threadId = ThreadId.make("thread-worktree-test");
 const projectId = ProjectId.make("project-worktree-test");
 const workspaceRoot = "/repo/project";
-const claudeInstanceId = ProviderInstanceId.make("claudeAgent");
-const claudeDriver = ProviderDriverKind.make("claudeAgent");
-const claudeAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
-  instanceId: claudeInstanceId,
-  driver: claudeDriver,
-  getCapabilities: () => Effect.succeed(ClaudeProviderCapabilities),
+const openCodeInstanceId = ProviderInstanceId.make("opencode");
+const openCodeDriver = ProviderDriverKind.make("opencode");
+const openCodeAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
+  instanceId: openCodeInstanceId,
+  driver: openCodeDriver,
+  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: () => Effect.die("No provider process needed"),
 };
@@ -71,7 +71,7 @@ const scope: McpInvocationContext.McpInvocationScope = {
   thread: {
     threadId,
     providerSessionId: "provider-session-worktree-test",
-    providerInstanceId: claudeInstanceId,
+    providerInstanceId: openCodeInstanceId,
   },
   client: undefined,
   capabilities: new Set(["worktree"]),
@@ -204,7 +204,7 @@ const makeHarness = (options: HarnessOptions = {}) => {
   );
   const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
     { name: "worktree-mcp-service" },
-    ProviderAdapterRegistry.layerFromAdapters([claudeAdapter]),
+    ProviderAdapterRegistry.layerFromAdapters([openCodeAdapter]),
     { databaseLayer: layerDatabase, runEffectWorker: false },
   );
   const layerBaseThreads = ThreadManagementService.layer.pipe(
@@ -253,7 +253,7 @@ const makeHarness = (options: HarnessOptions = {}) => {
         threadId,
         projectId,
         title: "Worktree test thread",
-        modelSelection: { instanceId: claudeInstanceId, model: "claude-test" },
+        modelSelection: { instanceId: openCodeInstanceId, model: "opencode-test" },
         runtimeMode: "full-access",
         interactionMode: "default",
         branch: thread.branch ?? null,

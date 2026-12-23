@@ -64,7 +64,6 @@ import type {
   EnvironmentShellState,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
-import { subscribeMovedThreadDrafts } from "@t3tools/client-runtime/state/threadMoveHistory";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
 import { getLocalStorageItem } from "./hooks/useLocalStorage";
 import { resolveAppModelSelection, resolveAppModelSelectionForInstance } from "./modelSelection";
@@ -4781,29 +4780,6 @@ export function subscribeComposerDraftModelReconciliation(input: {
   );
   return () => {
     unsubscribeMatches();
-    unsubscribeDrafts();
-  };
-}
-
-/** Moves unsent drafts to the thread a move continues as; see `subscribeMovedThreadDrafts`. */
-export function subscribeMovedComposerDrafts(
-  input: Omit<Parameters<typeof subscribeMovedThreadDrafts>[0], "draftKeysAtom" | "move">,
-): () => void {
-  const draftKeysOf = (drafts: ComposerDraftStoreState["draftsByThreadKey"]) =>
-    Object.entries(drafts).flatMap(([key, draft]) =>
-      composerDraftHasUserContent(draft) ? [key] : [],
-    );
-  const draftKeysAtom = Atom.make(draftKeysOf(composerDraftStore.getState().draftsByThreadKey));
-  const unsubscribeDrafts = composerDraftStore.subscribe((state) =>
-    input.registry.set(draftKeysAtom, draftKeysOf(state.draftsByThreadKey)),
-  );
-  const unsubscribeMoves = subscribeMovedThreadDrafts({
-    ...input,
-    draftKeysAtom,
-    move: (from, to) => composerDraftStore.getState().moveComposerContent(from, to),
-  });
-  return () => {
-    unsubscribeMoves();
     unsubscribeDrafts();
   };
 }
