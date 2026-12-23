@@ -483,8 +483,8 @@ export default defineConfig({
         rules: { "effecttsgo/global-json-in-effect": "off" },
       },
       {
-        // Plain JavaScript and the docs app are outside the Effect tsconfig.
-        files: ["**/*.{js,cjs,mjs,jsx}", "apps/docs/**"],
+        // Plain JavaScript is outside the Effect tsconfig.
+        files: ["**/*.{js,cjs,mjs,jsx}"],
         rules: Object.fromEntries(Object.keys(EFFECT_RULES).map((rule) => [rule, "off" as const])),
       },
       {
