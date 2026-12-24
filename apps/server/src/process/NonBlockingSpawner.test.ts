@@ -68,8 +68,8 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("NonBlockingSpa
         yield* fileSystem.writeFileString(`${root}/${file}`, `#!${target}\n`);
         yield* fileSystem.chmod(`${root}/${file}`, 0o755);
       }
-      // Linux reads 256 bytes and refuses an interpreter cut off there, so execvp runs `wrap-long`
-      // with the shell.
+      // Linux reads 256 bytes and refuses an interpreter cut off there, so `env` runs `wrap-long`
+      // with the shell. A native spawn does so only where libuv uses execvp, not posix_spawn.
       yield* fileSystem.writeFileString(`${root}/long-hop`, `#!${"/long".repeat(53)}/sh\n`);
       yield* fileSystem.writeFileString(`${root}/wrap-long`, `#!${root}/long-hop\necho outer\n`);
       yield* fileSystem.chmod(`${root}/long-hop`, 0o755);
@@ -104,33 +104,30 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("NonBlockingSpa
       const chainedMissingOutcome = yield* outcome(chainedMissing).pipe(
         Effect.provide(NodeServices.layer),
       );
-      const chainedCases =
-        "reason" in chainedMissingOutcome && chainedMissingOutcome.reason === "NotFound"
-          ? {
-              "a script chained to a missing interpreter": chainedMissing,
-              "a script chained to a non-executable interpreter": ChildProcess.make(
-                `${root}/wrap-non-exec`,
-                [],
-              ),
-              "a six-script shebang chain": ChildProcess.make(`${root}/chain-5`, []),
-              "a script chained to a truncated interpreter": ChildProcess.make(
-                `${root}/wrap-long`,
-                [],
-              ),
-              "a six-script chain to a missing interpreter": ChildProcess.make(
-                `${root}/mchain-5`,
-                [],
-              ),
-              ...(directoryDenied
-                ? {
-                    "a script chained to a directory interpreter": ChildProcess.make(
-                      `${root}/wrap-dir`,
-                      [],
-                    ),
-                  }
-                : {}),
-            }
-          : {};
+      const followsChains =
+        "reason" in chainedMissingOutcome && chainedMissingOutcome.reason === "NotFound";
+      const chainedCases = followsChains
+        ? {
+            "a script chained to a missing interpreter": chainedMissing,
+            "a script chained to a non-executable interpreter": ChildProcess.make(
+              `${root}/wrap-non-exec`,
+              [],
+            ),
+            "a six-script shebang chain": ChildProcess.make(`${root}/chain-5`, []),
+            "a six-script chain to a missing interpreter": ChildProcess.make(
+              `${root}/mchain-5`,
+              [],
+            ),
+            ...(directoryDenied
+              ? {
+                  "a script chained to a directory interpreter": ChildProcess.make(
+                    `${root}/wrap-dir`,
+                    [],
+                  ),
+                }
+              : {}),
+          }
+        : {};
 
       const commands = {
         "enters the cwd": ChildProcess.make("pwd", ["-P"], { cwd: root }),
@@ -206,6 +203,12 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("NonBlockingSpa
       for (const [name, command] of Object.entries(commands)) {
         const native = yield* outcome(command).pipe(Effect.provide(NodeServices.layer));
         expect(yield* outcome(command).pipe(Effect.provide(wrapped)), name).toEqual(native);
+      }
+      if (followsChains) {
+        expect(
+          yield* outcome(ChildProcess.make(`${root}/wrap-long`, [])).pipe(Effect.provide(wrapped)),
+          "a script chained to a truncated interpreter",
+        ).toEqual({ output: "outer\n" });
       }
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
