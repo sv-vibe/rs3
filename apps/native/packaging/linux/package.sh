@@ -7,6 +7,8 @@ version=$1 app=$2 server=$3 runtime=$4 out=$5
 here=$(dirname "$(readlink -f "$0")")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# runtime-x86_64 of type2-runtime 20251108. It starts every AppImage, so no other one is taken.
+echo "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  $runtime" | sha256sum -c - >&2
 sign() { if [ -n "${RS3_SIGN:-}" ]; then $RS3_SIGN "$1"; fi; }
 mkdir -p "$out"
 

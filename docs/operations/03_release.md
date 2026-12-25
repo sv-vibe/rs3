@@ -45,7 +45,8 @@ apps/native/packaging/windows/package.sh <version> <rs3.exe> <server .zip> <serv
 ```
 
 - The monitors are `rs3-resource-monitor` builds for each platform. `rs3-webhost` must lie beside `rs3`.
-- The AppImage runtime is the x86_64 file of [type2-runtime](https://github.com/AppImage/type2-runtime).
+- The AppImage runtime is [`runtime-x86_64` of type2-runtime 20251108](https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64). `package.sh` refuses any other file.
+- To move a pinned download (the base image, Node, pnpm, the runtime), change its version and its checksum together, taking the checksum from the publisher.
 - `RS3_SIGN` names a command that signs the file it is given. Without it the packages are unsigned.
 - The server archive must come from the same commit as the client.
 

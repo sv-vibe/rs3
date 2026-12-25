@@ -15,7 +15,7 @@ fi
 [ -d "$work/ghostty/.git" ] || git clone -q --filter=blob:none --no-checkout https://github.com/ghostty-org/ghostty.git "$work/ghostty"
 git -C "$work/ghostty" fetch -q --depth=1 origin "$revision"
 git -C "$work/ghostty" checkout -q --detach "$revision"
-command -v bindgen >/dev/null || { cargo install --locked --root "$work/tools" bindgen-cli; PATH=$work/tools/bin:$PATH; }
+command -v bindgen >/dev/null || { cargo install --locked --version 0.73.2 --root "$work/tools" bindgen-cli; PATH=$work/tools/bin:$PATH; }
 
 # Left out: what this client does not draw or call. Windows uses the GNU ABI because Zig cannot
 # cross-compile the C++ parts for MSVC; the result only needs ntdll, kernel32 and the C runtime,
