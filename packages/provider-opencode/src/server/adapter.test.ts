@@ -130,7 +130,13 @@ const policyOf = (runtimeMode: Policy["runtimeMode"], ov: Partial<Policy> = {}) 
     ...ov,
   });
 const permAction = (rules: Rules, p: string) =>
-  rules.findLast((r) => r.permission === "*" || r.permission === p)?.action;
+  rules.findLast((r) => (r.permission === "*" || r.permission === p) && r.pattern === "*")?.action;
+const editAction = (rules: Rules, file: string) =>
+  rules.findLast(
+    (r) =>
+      (r.permission === "*" || r.permission === "edit") &&
+      new RegExp(`^${r.pattern.replace(/[.]/g, "\\.").replaceAll("*", ".*")}$`, "s").test(file),
+  )?.action;
 const checkPerms = (rules: Rules, exp: Record<string, string>) => {
   for (const [p, a] of Object.entries(exp)) assert.equal(permAction(rules, p), a, p);
 };
@@ -3200,6 +3206,20 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
       question: "allow",
     });
     checkPerms(rOf("auto-accept-edits"), { edit: "allow", bash: "ask" });
+    for (const file of [
+      ".git/config",
+      "../.git/hooks/pre-push",
+      ".opencode/plugins/x.js",
+      "/repos/api/.opencode/plugins/x.js",
+      "opencode.jsonc",
+    ]) {
+      assert.equal(editAction(rOf("auto-accept-edits"), file), "ask", file);
+      assert.equal(editAction(ws, file), "deny", file);
+      assert.equal(editAction(full, file), "allow", file);
+    }
+    for (const file of ["src/a.ts", ".gitignore", ".github/ci.yml"]) {
+      assert.equal(editAction(rOf("auto-accept-edits"), file), "allow", file);
+    }
     checkPerms(full, { bash: "allow", edit: "allow" });
     checkPerms(
       rOf("full-access", { approvalPolicy: { granular: { request_permissions: true } } }),

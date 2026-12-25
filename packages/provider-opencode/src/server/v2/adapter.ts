@@ -108,7 +108,11 @@ import {
 } from "@rs3/provider-core/server/subagentProjection";
 import * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 import { turnScopedSelectionTransition } from "@rs3/provider-core/server/selectionTransition";
-import { OPENCODE_PROVIDER, openCodePermissionRequestKind } from "../adapter.ts";
+import {
+  COMMAND_CONFIG_PATTERNS,
+  OPENCODE_PROVIDER,
+  openCodePermissionRequestKind,
+} from "../adapter.ts";
 import {
   openCodeCodeModeHtmlRenders,
   openCodeCodeModeSentMessages,
@@ -450,7 +454,16 @@ const sessionRules = (
     ? [rule("*", "allow")]
     : [
         rule("shell", "ask"),
-        rule("edit", policy.runtimeMode === "auto-accept-edits" ? "allow" : "ask"),
+        ...(policy.runtimeMode === "auto-accept-edits"
+          ? [
+              rule("edit", "allow"),
+              ...COMMAND_CONFIG_PATTERNS.map((resource): Rule => ({
+                action: "edit",
+                resource,
+                effect: "ask",
+              })),
+            ]
+          : [rule("edit", "ask")]),
         rule("external_directory", "ask"),
         // The thread's other folders count as workspace; `edit` still decides whether writes ask.
         // A glob character in the path would allow sibling folders, so such a root keeps asking.
@@ -563,11 +576,16 @@ const formGone = {
   SessionNotFoundError: () => Effect.void,
 };
 
+// OpenCode's own plan and tool output folders. An agent's other path rules can come from the
+// project's opencode.json, which must not lift the thread's mode.
+const OPENCODE_FOLDER =
+  /^(?:\/|[A-Za-z]:[\\/])[^*?]*[\\/](?:\.opencode[\\/]plan|opencode[\\/]tool-output)[\\/]\*$/;
+
 const agentPaths = (rules: ReadonlyArray<Rule>) =>
   rules.filter(
     (entry) =>
       entry.effect === "allow" &&
-      entry.resource !== "*" &&
+      OPENCODE_FOLDER.test(entry.resource) &&
       (entry.action === "edit" || entry.action === "external_directory"),
   );
 

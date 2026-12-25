@@ -792,6 +792,19 @@ const OPENCODE_RESTRICTED_PERMISSIONS = [
   "doom_loop",
 ] as const;
 
+/**
+ * Files that make OpenCode or Git run a command without asking: plugins and MCP servers in
+ * OpenCode's project config, and hooks, filters and `core.fsmonitor` in Git's. Accepting edits
+ * automatically must not reach them. OpenCode names a file by its path from the project folder,
+ * or in full outside it, and `*` also matches `/`.
+ */
+export const COMMAND_CONFIG_PATTERNS: ReadonlyArray<string> = [
+  ".git",
+  ".git/*",
+  ".opencode/*",
+  "opencode.json*",
+].flatMap((pattern) => [pattern, `*/${pattern}`]);
+
 /** OpenCode has no OS sandbox; permission rules must enforce non-interactive policies too. */
 export function openCodePermissionRules(
   runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy,
@@ -867,7 +880,14 @@ function openCodeRuntimePermissionRules(
     runtimePolicy.runtimeMode === "auto-accept-edits" ||
     (!requiresApproval && sandboxType === "workspaceWrite")
   ) {
-    rules.push({ permission: "edit", pattern: "*", action: "allow" });
+    rules.push(
+      { permission: "edit", pattern: "*", action: "allow" },
+      ...COMMAND_CONFIG_PATTERNS.map((pattern) => ({
+        permission: "edit",
+        pattern,
+        action: requiresApproval ? ("ask" as const) : ("deny" as const),
+      })),
+    );
   }
 
   if (!requiresApproval && recordValue(sandboxPolicy, "networkAccess") === true) {

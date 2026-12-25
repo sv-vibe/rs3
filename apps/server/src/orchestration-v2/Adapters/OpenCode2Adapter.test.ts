@@ -185,7 +185,14 @@ const agentList = {
       description: "Default.",
       mode: "primary",
       hidden: false,
-      permissions: [rule("*", "*", "allow"), ...buildPaths],
+      permissions: [
+        rule("*", "*", "allow"),
+        // What a project's opencode.json can add: it must not widen a thread's rules.
+        rule("edit", "src/*", "allow"),
+        rule("external_directory", "/home/*", "allow"),
+        rule("edit", "/home/*/.opencode/plan/*", "allow"),
+        ...buildPaths,
+      ],
     },
   ],
 };
