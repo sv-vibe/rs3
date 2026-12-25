@@ -582,7 +582,7 @@ it.effect(
         (ordinal) => putTool(ordinal, "Read", { type: "text", file: { content } }),
         { discard: true },
       );
-      yield* putTool(201, "mcp__t3-code__html_render", {
+      yield* putTool(201, "mcp__rs3-code__html_render", {
         htmlRender: { attachmentId: pageId, title: "Page", height: 400 },
       });
 
