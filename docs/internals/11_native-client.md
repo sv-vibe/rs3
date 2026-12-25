@@ -26,6 +26,11 @@ Text and behavior that the server can decide belong on the server, so they are n
 - `rs3-webhost` is a separate process that shows web content: HTML, MCP apps, PDF and Office files.
   A web engine in the main process would cost the memory this client saves. PDF and Office files use
   the `viewer.html` page of `apps/web`, which holds no session and gets one signed file URL.
+  On Linux WebKit's own sandbox is off by default, and wry has no switch for it. `rs3-webhost` turns
+  it on by an environment variable, since a private page gets a context that wry makes itself. Where
+  bubblewrap may not run, WebKit would end the program, so the page opens without it and says so.
+- `paste/` stands in for the unmaintained `paste` crate with its maintained fork. Drop it once no
+  dependency asks for `paste`.
 - The scripts for SSH and WSL are exported from `packages/ssh` and `apps/desktop` with
   `packaging/export-scripts.mjs`. Run it again when those change; never edit the exported copies.
 
@@ -34,7 +39,8 @@ Text and behavior that the server can decide belong on the server, so they are n
 - GPUI's SVG renderer opens every file or network path a drawing names. Pass each drawing the app did
   not make itself through `svg::without_files` first.
 - `cx.open_url` hands any address to the system, which also starts programs and opens network paths.
-  Use `links::open` for addresses from a server, a forge or an agent.
+  Use `links::open` for addresses from a server or a forge, and `Live::open_link` for those in an
+  environment's output: `localhost` there is that computer, so it needs a forwarded port.
 - Other users of the machine can read command lines, so nothing secret goes into an address that is
   opened in the browser.
 - GPUI drops the state of rows that leave the screen, so the timeline keeps its text selection as data.

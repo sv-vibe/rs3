@@ -3,6 +3,7 @@
 //! A formula in a line of text takes the place of enough no-break spaces to hold it.
 use gpui_kit::*;
 use ratex_types::{DisplayItem, DisplayList, PathCommand};
+use skrifa::{FontRef, MetadataProvider as _, instance::{LocationRef, Size as FontSize}, outline::{DrawSettings, OutlinePen}};
 use std::{borrow::Cow, rc::Rc};
 
 /// A no-break space in Inter, in ems.
@@ -125,10 +126,10 @@ fn outline_operator(item: &mut DisplayItem) {
         return;
     }
     let Some(bytes) = ratex_katex_fonts::ttf_bytes(&format!("KaTeX_{font}.ttf")) else { return };
-    let Ok(face) = ttf_parser::Face::parse(&bytes, 0) else { return };
-    let Some(glyph) = char::from_u32(*char_code).and_then(|ch| face.glyph_index(ch)) else { return };
-    let mut path = Outline { unit: *scale / f64::from(face.units_per_em()), commands: vec![] };
-    if face.outline_glyph(glyph, &mut path).is_some() {
+    let Ok(face) = FontRef::new(&bytes) else { return };
+    let Some(glyph) = face.charmap().map(*char_code).and_then(|glyph| face.outline_glyphs().get(glyph)) else { return };
+    let mut path = Outline { unit: *scale / f64::from(face.metrics(FontSize::unscaled(), LocationRef::default()).units_per_em), commands: vec![] };
+    if glyph.draw(DrawSettings::unhinted(FontSize::unscaled(), LocationRef::default()), &mut path).is_ok() && !path.commands.is_empty() {
         *item = DisplayItem::Path { x: *x, y: *y, color: *color, commands: path.commands, fill: true };
     }
 }
@@ -138,7 +139,7 @@ struct Outline {
     commands: Vec<PathCommand>,
 }
 
-impl ttf_parser::OutlineBuilder for Outline {
+impl OutlinePen for Outline {
     fn move_to(&mut self, x: f32, y: f32) {
         self.commands.push(PathCommand::MoveTo { x: x as f64 * self.unit, y: -y as f64 * self.unit });
     }

@@ -1,0 +1,9 @@
+# `paste` is no longer maintained, but GPUI's components, lofty and if-watch still ask for it.
+# [patch.crates-io] in the workspace gives them its maintained fork under the old name.
+[package]
+name = "paste"
+version = "1.0.15"
+edition = "2024"
+publish = false
+[dependencies]
+pastey = "0.2.3"

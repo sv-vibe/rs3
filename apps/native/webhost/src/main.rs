@@ -133,7 +133,22 @@ fn browser_args(setup: &Setup) -> String {
     format!(r#"--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-background-networking --disable-component-update --host-resolver-rules="{rules}""#)
 }
 
+/// Whether WebKit can start its processes in a sandbox here. It ends the program when it cannot, and
+/// some systems let nobody but an administrator make the namespaces it takes.
+#[cfg(target_os = "linux")]
+fn can_sandbox() -> bool {
+    use std::process::{Command, Stdio};
+    let runs = |program: &str, args: &[&str]| Command::new(program).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|status| status.success());
+    runs("bwrap", &["--unshare-user", "--unshare-pid", "--unshare-net", "--unshare-uts", "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev", "true"]) && runs("xdg-dbus-proxy", &["--version"])
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(target_os = "linux")]
+    if can_sandbox() {
+        // Wry makes the context of a private page itself, so only this reaches it.
+        // SAFETY: no other thread runs yet.
+        unsafe { std::env::set_var("WEBKIT_FORCE_SANDBOX", "1") };
+    }
     let mut first = String::new();
     std::io::stdin().lock().read_line(&mut first)?;
     let setup: Setup = serde_json::from_str(&first)?;
@@ -216,8 +231,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "linux")]
     let view = {
         use tao::platform::unix::WindowExtUnix;
-        use wry::WebViewBuilderExtUnix;
-        builder.build_gtk(window.default_vbox().ok_or("no container")?)?
+        use webkit2gtk::{WebContextExt as _, WebViewExt as _};
+        use wry::{WebViewBuilderExtUnix, WebViewExtUnix as _};
+        let view = builder.build_gtk(window.default_vbox().ok_or("no container")?)?;
+        if !view.webview().context().is_some_and(|context| context.is_sandbox_enabled()) {
+            say(json!({ "unprotected": true }));
+        }
+        view
     };
     #[cfg(not(target_os = "linux"))]
     let view = builder.build(&window)?;
