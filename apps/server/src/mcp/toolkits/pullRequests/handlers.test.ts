@@ -1748,6 +1748,28 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           }),
       );
 
+      it.effect("a thread whose adapter shows no request pushes with hooks off", () =>
+        Effect.gen(function* () {
+          const sessions = yield* McpProviderSessions.McpProviderSessions;
+          const git = hooked(() => "digest-1");
+          const harness = yield* makeHarness({ thread: lowerThread(), git });
+          const call = (client: ReturnType<typeof asClient>) =>
+            harness.call("pull_request_create", args).pipe(
+              Effect.provideService(McpClientInput.McpClientInput, {
+                request: client.request,
+                sessions,
+              }),
+              client.provide,
+            );
+          // OpenCode answers "accept" to a form with no fields without showing it to anyone.
+          yield* call(asClient(true, { action: "accept", state: "digest-1 1" })).pipe(Effect.flip);
+          expect(git.attempts).toEqual([]);
+          const result = yield* call(asClient(true));
+          expect(result).toMatchObject({ created: true, note: expect.stringContaining("not run") });
+          expect(git.attempts).toEqual([{ approvedDigest: null }, "off"]);
+        }).pipe(Effect.provide(McpProviderSessions.layer)),
+      );
+
       describe("in a thread whose adapter shows the request to the person", () => {
         const UNCONFIRMED =
           "rs3 has no approval from the person for this repository's push hooks. Nothing was pushed and no PR was opened. Call again to ask.";

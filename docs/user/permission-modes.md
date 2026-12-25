@@ -4,12 +4,12 @@ Permission modes control when an agent must ask for your approval before running
 
 Configure the default for new threads in **Settings → Threads → New threads → Permissions** (default: **Full access**; projects can override). Administrators can cap available modes with a [managed policy](./managed-policy.md#permission-modes).
 
-| Mode                  | Behavior                                                                     |
-| --------------------- | ---------------------------------------------------------------------------- |
-| **Supervised**        | Requests approval for commands and file changes.                             |
-| **Auto-accept edits** | Approves file edits automatically; commands and other actions may still ask. |
-| **Auto**              | Behaves like **Supervised** with OpenCode, which has no automatic review.    |
-| **Full access**       | Runs commands and edits without approval prompts.                            |
+| Mode                  | Behavior                                                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Supervised**        | Requests approval for commands and file changes.                                                                                                                                           |
+| **Auto-accept edits** | Approves file edits automatically; commands and other actions may still ask. Edits to `.git`, `.opencode` and `opencode.json` ask too, because they can make Git or OpenCode run commands. |
+| **Auto**              | Behaves like **Supervised** with OpenCode, which has no automatic review.                                                                                                                  |
+| **Full access**       | Runs commands and edits without approval prompts.                                                                                                                                          |
 
 Permission modes never stop an agent from asking clarifying questions. Subagent approval requests appear in the parent conversation with the subagent's name so you can approve without switching threads.
 
@@ -19,10 +19,9 @@ Open **Settings → Tools → rs3 tools** to revoke an approval. **Reset all** c
 
 ## Git push hooks below Full access
 
-When an agent below **Full access** opens a PR using rs3's built-in pull request tool and the push would execute local Git hooks (`pre-push`, `reference-transaction`, or `hook.<name>.command`), rs3 prompts you every time—naming the branch and hook files/commands—before pushing.
+When an agent below **Full access** opens a PR using rs3's built-in pull request tool, rs3 pushes without running local Git hooks (`pre-push`, `reference-transaction`, or `hook.<name>.command`) and tells the agent. OpenCode can't show you a prompt to approve them. To run the hooks, push yourself or use **Full access**.
 
-- Declining cancels the push. There is no "always allow" option, and Plan mode prompts too.
-- An agent client that can't show this prompt pushes without running hooks, and the agent is told.
+- An outside MCP client that supports prompts asks you every time, naming the branch and hook files/commands. Declining cancels the push.
 - Direct shell commands (`git push`, `glab mr create`) follow OpenCode's normal command approval rules instead.
 
 ## How OpenCode applies them

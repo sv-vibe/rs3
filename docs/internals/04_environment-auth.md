@@ -21,6 +21,9 @@ model.
   bearer auth. Plain paired DPoP sessions renew in place so live sockets and Sharing & access rows
   stay stable. CLI and desktop sessions never self-renew so revocation cuts
   them off.
+- **A browser session is accepted only as a cookie.** Browsers send a host's cookies to every port
+  on it, so a page from another port, such as a forwarded one, can learn the token. Sent as a
+  bearer token it would skip the origin check that cookies get.
 - **WebSocket tickets and per-RPC authorization.** Bearer and DPoP clients mint short-lived tickets
   over authenticated HTTP so long-lived tokens never appear in socket URLs. DPoP RPC tickets stay
   proof-key bound at upgrade. A successful handshake grants no extra authority: every RPC declares
@@ -109,9 +112,10 @@ model.
   or one that is gone because the server restarted or the thread's session was replaced, pushes
   nothing: the tool fails saying rs3 has no approval from the person, and the next call
   asks again. A decline or cancel in the reply pushes nothing whatever the app recorded.
-  For a client rs3 shows no request for (an outside MCP client that declared elicitation,
-  or a provider whose adapter does not pass on the person's answer), the client's reply is all
-  there is and is taken as the person's answer.
+  A thread whose adapter does not show these requests, which is every OpenCode thread, pushes with
+  hooks off: OpenCode answers "accept" to a form with no fields without showing it to anyone. For
+  an outside MCP client that declared elicitation, the client's reply is all there is and is taken
+  as the person's answer.
   What those files go on to run, such as a package script or a file they source, is not part of
   the digest, so an approval is for the named files and not for everything the push executes.
 
