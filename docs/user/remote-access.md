@@ -40,7 +40,7 @@ In the desktop app, open **Settings → Environments → Add environment → SSH
 
 Manage pairing links and active client sessions in **Settings → Sharing & access** or via `rs3 auth --help`.
 
-- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `rs3 pair`, `rs3 auth pairing create`, or `rs3 auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`). Re-pair with a fresh link to change an existing client's scopes.
+- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `rs3 pair`, `rs3 auth pairing create`, or `rs3 auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`). Cloning a repository, or creating a worktree in a folder you name, needs both `source-control:write` and `orchestration:operate`. Re-pair with a fresh link to change an existing client's scopes.
 - Treat pairing URLs and codes as passwords—never paste them into logs or screenshots.
 
 ## Desktop app as a remote only

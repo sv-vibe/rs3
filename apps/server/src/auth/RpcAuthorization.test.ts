@@ -16,6 +16,7 @@ import {
   AuthSourceControlWriteScope,
   AuthTerminalReadScope,
   AuthTerminalOperateScope,
+  clientRpcRequiredScopes,
   CommandId,
   mcpClientScopes,
   MessageId,
@@ -348,6 +349,22 @@ describe("settings mutation authorization", () => {
       expect(operator.handled()).toBe(patches.length);
     }),
   );
+});
+
+it("needs the scope that adds projects to put a checkout in a folder the caller names", () => {
+  const worktree = { cwd: "/repo", refName: "main" };
+  const both = [AuthSourceControlWriteScope, AuthOrchestrationOperateScope];
+  expect(clientRpcRequiredScopes(WS_METHODS.projectCloneStart, {})).toEqual(both);
+  expect(clientRpcRequiredScopes(WS_METHODS.sourceControlCloneRepository, {})).toEqual(both);
+  expect(
+    clientRpcRequiredScopes(WS_METHODS.vcsCreateWorktree, {
+      ...worktree,
+      path: "/home/me/.config",
+    }),
+  ).toEqual(both);
+  expect(
+    clientRpcRequiredScopes(WS_METHODS.vcsCreateWorktree, { ...worktree, path: null }),
+  ).toEqual([AuthSourceControlWriteScope]);
 });
 
 it.effect("requires task permission before attaching a prepared worktree to a thread", () =>

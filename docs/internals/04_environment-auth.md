@@ -33,6 +33,10 @@ model.
   `settings:write`, whether it arrives in a settings patch or a project update. A scheduled
   task's gate script is the same kind of host command and rides on the task's
   `orchestration:operate` save; agents cannot set one because MCP `schedule_task` omits it.
+- **A checkout in a folder the caller names needs `orchestration:operate`.** Cloning, and creating a
+  worktree at a given path, put content of the caller's choosing anywhere the OS user can write,
+  including folders the system starts programs from. That is the reach of adding a project, so
+  `source-control:write` alone is not enough.
 - **Backward-compatible scope evolution.** Token exchange intersects requested scopes with the
   pairing grant, dropping retired/unknown names and failing before consuming a link if none remain.
   Stored grants are never expanded when scopes split. Auth responses preserve legacy `scopes`

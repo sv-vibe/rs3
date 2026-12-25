@@ -1,5 +1,9 @@
 import * as Schema from "effect/Schema";
-import { GitPreparePullRequestThreadInput, GitRunStackedActionInput } from "./git.ts";
+import {
+  GitPreparePullRequestThreadInput,
+  GitRunStackedActionInput,
+  VcsCreateWorktreeInput,
+} from "./git.ts";
 import {
   AuthEnvironmentMaintainScope,
   AuthOrchestrationOperateScope,
@@ -83,6 +87,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
 export type ClientGuardedRpcTag = keyof typeof CLIENT_GUARDED_RPC_SCOPES;
 
 const decodePrepareThread = Schema.decodeUnknownSync(GitPreparePullRequestThreadInput);
+const decodeCreateWorktree = Schema.decodeUnknownSync(VcsCreateWorktreeInput);
 const decodeStackedAction = Schema.decodeUnknownSync(GitRunStackedActionInput);
 
 export function clientRpcRequiredScopes(
@@ -102,6 +107,16 @@ export function clientRpcRequiredScopes(
     )
       return [AuthSourceControlWriteScope, AuthOrchestrationReadScope];
   }
+  // The caller picks a folder anywhere on the host and what lands in it, which outside a project
+  // can be a folder the system starts programs from. Adding a project there needs the same scope.
+  if (
+    method === WS_METHODS.sourceControlCloneRepository ||
+    method === WS_METHODS.projectCloneStart ||
+    (method === WS_METHODS.vcsCreateWorktree &&
+      input !== undefined &&
+      decodeCreateWorktree(input).path !== null)
+  )
+    return [AuthSourceControlWriteScope, AuthOrchestrationOperateScope];
   return Object.hasOwn(CLIENT_GUARDED_RPC_SCOPES, method)
     ? [CLIENT_GUARDED_RPC_SCOPES[method as ClientGuardedRpcTag]]
     : [];
