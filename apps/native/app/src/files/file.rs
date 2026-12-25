@@ -478,7 +478,12 @@ impl FileTab {
 
     /// A link in the file: another file beside it, or a page for the browser.
     fn follow(&mut self, link: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if link.starts_with("https://") || link.starts_with("http://") || link.starts_with("mailto:") {
+        if crate::links::web(link).is_some() {
+            let Some(workspace) = &self.workspace else { return };
+            let (live, environment) = (self.files.read(cx).live.clone(), workspace.environment().to_owned());
+            return live.update(cx, |live, cx| live.open_link(&environment, link, cx));
+        }
+        if link.starts_with("mailto:") {
             return cx.open_url(link);
         }
         let (path, fragment) = link.split_once('#').unwrap_or((link, ""));
@@ -572,6 +577,7 @@ impl FileTab {
                     None => blank(),
                 }
             })
+            .link_tooltip(|link, window, cx| crate::links::tooltip(link, window, cx))
             .on_link_click(move |link, _, window, cx| {
                 let _ = follow.update(cx, |this, cx| this.follow(link, window, cx));
             })

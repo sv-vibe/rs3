@@ -778,11 +778,19 @@ impl Surface {
             return None;
         }
         let cell = self.cell_at(at);
-        let address = self.session.shared.engine.lock().hyperlink(cell);
-        if let Some(address) = address {
+        let engine = self.session.shared.engine.lock();
+        let found = engine.hyperlink(cell).map(|address| {
+            // Its cells in this line, so that the pointer stays on one link while it moves along it.
+            let same = |x: &usize| engine.hyperlink(At { x: *x, y: cell.y }).as_deref() == Some(address.as_str());
+            let from = (0..cell.x).rev().take_while(same).last().unwrap_or(cell.x);
+            let to = (cell.x + 1..self.frame.cols).take_while(same).last().unwrap_or(cell.x);
+            (address, At { x: from, y: cell.y }, At { x: to, y: cell.y })
+        });
+        drop(engine);
+        if let Some((address, from, to)) = found {
             // A program's own address may be anything; only a web page or a file is opened.
             let is_url = links::is_url(&address);
-            let link = Hover { text: address, is_url, from: cell, to: cell };
+            let link = Hover { text: address, is_url, from, to };
             return if is_url || link.text.starts_with("file:") && self.exists(&link.text, cx) { Some(link) } else { None };
         }
         let (text, cells, is_cut_before, is_cut_after) = self.unwrapped(cell.y);
@@ -834,7 +842,8 @@ impl Surface {
 
     fn open_link(&mut self, link: &Hover, cx: &mut Context<Self>) {
         if link.is_url {
-            return cx.open_url(&link.text);
+            let environment = crate::model::split(&self.thread).0.to_owned();
+            return self.live.update(cx, |live, cx| live.open_link(&environment, &link.text, cx));
         }
         let Some(target) = self.target(&link.text, cx) else { return };
         let Some(editor) = self.live.read(cx).machine(&self.thread).editors.first().cloned() else {
@@ -999,8 +1008,23 @@ impl Render for Surface {
         if !is_alternate {
             context.add("TerminalHistory");
         }
+        // A program can give a link any text, so an empty element over it tells the address.
+        let link = self.hover.as_ref().filter(|hover| hover.is_url).map(|hover| {
+            let (width, height, origin) = (self.metrics.width, self.metrics.height, self.origin() - self.bounds.origin);
+            let (left, right) = if hover.from.y == hover.to.y { (hover.from.x, hover.to.x + 1) } else { (0, self.frame.cols) };
+            let address = hover.text.clone();
+            div()
+                .id(ElementId::Name(format!("link-{}-{}-{address}", hover.from.x, hover.from.y).into()))
+                .absolute()
+                .left(origin.x + width * left as f32)
+                .top(origin.y + height * hover.from.y as f32)
+                .w(width * (right - left) as f32)
+                .h(height * (hover.to.y - hover.from.y + 1) as f32)
+                .tooltip(move |window, cx| crate::links::tooltip(&address, window, cx))
+        });
         let node = div()
             .id("terminal")
+            .relative()
             .size_full()
             .track_focus(&self.focus)
             .key_context(context)
@@ -1016,7 +1040,8 @@ impl Render for Surface {
             .on_action(cx.listener(|this, _: &super::PageUp, _, cx| this.page(-1, cx)))
             .on_action(cx.listener(|this, _: &super::PageDown, _, cx| this.page(1, cx)))
             .on_action(cx.listener(|this, _: &super::JumpToStart, _, cx| this.page(isize::MIN, cx)))
-            .child(super::paint::Grid(cx.entity()));
+            .child(super::paint::Grid(cx.entity()))
+            .children(link);
         let node = if window.is_a11y_active() {
             let rows = self.reader_rows(window.scale_factor());
             node.a11y_synthetic_children(move |builder| rows.push(builder))

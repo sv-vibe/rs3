@@ -173,7 +173,10 @@ fn text(id: &SharedString, index: usize, row: &Row, cell: usize, window: &mut Wi
     });
     let names: Vec<_> = names.collect();
     let (ranges, urls): (Vec<_>, Vec<_>) = links.into_iter().unzip();
-    let clickable = InteractiveText::new(ElementId::from((SharedString::from(format!("{id}-{index}")), cell)), styled).on_click(ranges, move |link, _, cx| open(&urls[link], cx));
+    let told: Vec<_> = ranges.iter().cloned().zip(urls.iter().cloned()).collect();
+    let clickable = InteractiveText::new(ElementId::from((SharedString::from(format!("{id}-{index}")), cell)), styled)
+        .on_click(ranges, move |link, _, cx| open(&urls[link], cx))
+        .tooltip(move |at, window, cx| told.iter().find(|(range, _)| range.contains(&at)).map(|(_, url)| crate::links::tooltip(url, window, cx)));
     div().relative().children(names).child(clickable).into_any_element()
 }
 

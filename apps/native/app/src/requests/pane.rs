@@ -29,6 +29,8 @@ pub trait Host: 'static {
     fn focus_message(&self, window: &mut Window, cx: &mut App);
     /// Opens a subagent's thread.
     fn open_thread(&self, scope: &SharedString, thread: &SharedString, window: &mut Window, cx: &mut App);
+    /// Opens a page that the agent named.
+    fn open_link(&self, scope: &SharedString, url: &str, cx: &mut App);
     /// Opens the open thread in the web app.
     fn open_in_web(&self, scope: &SharedString, window: &mut Window, cx: &mut App);
 }

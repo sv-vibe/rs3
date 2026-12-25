@@ -273,6 +273,9 @@ impl Page {
         if let Some(url) = line["open"].as_str().or(line["refused"].as_str()) {
             self.open_link(url, window, cx);
         }
+        if line["unprotected"] == true {
+            window.push_notification(Notification::warning("This page runs without the web engine's sandbox, because this computer does not let bubblewrap or xdg-dbus-proxy run. Close it if you do not trust where it comes from."), cx);
+        }
         if !line["context"].is_null() {
             self.context = line["context"].clone();
             self.show_theme(cx);
@@ -354,7 +357,7 @@ impl Page {
                         if !clicked {
                             return Err(Refusal("Links open only from a click in the app.".into()));
                         }
-                        let _ = cx.update(|_, cx| crate::links::open(&url, cx));
+                        let _ = this.update(cx, |this, cx| this.open_page(&url, cx));
                         Ok(Value::Null)
                     }
                     Request::SendMessage { text } => {
@@ -432,6 +435,12 @@ impl Page {
         if is_open.unwrap_or(false) { Ok(answer) } else { Err(Refusal("The app document was closed.".into())) }
     }
 
+    fn open_page(&self, url: &str, cx: &mut App) {
+        let Some(files) = self.files.upgrade() else { return };
+        let (live, environment) = (files.read(cx).live.clone(), self.workspace.environment().to_owned());
+        live.update(cx, |live, cx| live.open_link(&environment, url, cx));
+    }
+
     /// Any page can try to open a link without a click, so the user is asked.
     fn open_link(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) {
         let is_web = url.starts_with("https://") || url.starts_with("http://");
@@ -448,7 +457,7 @@ impl Page {
             let _ = this.update(cx, |this, cx| {
                 this.is_asking = false;
                 if answer {
-                    cx.open_url(&url);
+                    this.open_page(&url, cx);
                 }
             });
         })

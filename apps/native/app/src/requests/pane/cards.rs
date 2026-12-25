@@ -73,19 +73,23 @@ fn named(text: &Named, cx: &App) -> StyledText {
     StyledText::new(text.text.clone()).with_highlights(text.names.iter().map(|run| (run.clone(), style)))
 }
 
-fn markdown(id: impl Into<ElementId>, text: &str) -> TextView {
+fn markdown(id: impl Into<ElementId>, text: &str, pane: WeakEntity<Pane>) -> TextView {
     TextView::markdown(id, text.to_owned())
         .selectable(true)
         // A picture's address could be a public host, and nothing is loaded that the user did not ask for.
         .image_source(|_| ImageSource::Resource(Resource::Embedded("".into())))
-        .on_link_click(|url, _, _, cx| {
-            if url.starts_with("https://") || url.starts_with("http://") {
-                cx.open_url(url);
-            }
+        .link_tooltip(|url, window, cx| crate::links::tooltip(url, window, cx))
+        .on_link_click(move |url, _, window, cx| {
+            let _ = pane.update(cx, |pane, cx| pane.open_link(url.to_string(), window, cx));
         })
 }
 
 impl Pane {
+    fn open_link(&self, url: String, window: &Window, cx: &mut App) {
+        let scope = self.scope.clone();
+        self.tell(window, cx, move |host, _, cx| host.open_link(&scope, &url, cx));
+    }
+
     fn error(&self, id: &SharedString, cx: &App) -> Option<impl IntoElement + use<>> {
         let error = self.errors.get(&self.key(id))?.clone();
         let danger = cx.theme().danger;
@@ -289,7 +293,7 @@ impl Pane {
         let inputs: Vec<_> = inputs.collect();
         let link = secret_page(request).map(|(url, host)| {
             let address = url.clone();
-            Button::new("page").link().small().label(host).icon(IconName::ArrowUpRight).tooltip(url).on_click(move |_, _, cx| cx.open_url(&address))
+            Button::new("page").link().small().label(host).icon(IconName::ArrowUpRight).tooltip(url).on_click(cx.listener(move |this, _, window, cx| this.open_link(address.to_string(), window, cx)))
         });
         let ready = self.secret_answer(request, cx).is_some();
         let (save, decline) = (request.clone(), request.clone());
@@ -418,7 +422,7 @@ impl Pane {
                 .child(mark)
                 .child(v_flex().flex_1().min_w_0().child(div().font_weight(FontWeight::MEDIUM).child(option.label.clone())).children(description.map(|text| div().text_xs().text_color(muted).child(text))))
                 .children((index < 9).then(|| div().flex_none().px_1().rounded(px(4.)).border_1().border_color(colors.border).text_xs().text_color(muted).child(format!("{prefix}{}", index + 1))));
-            let preview = option.preview.as_ref().map(|text| div().pl(px(34.)).pr_2().pb_1().text_xs().child(markdown(("preview", index), text)));
+            let preview = option.preview.as_ref().map(|text| div().pl(px(34.)).pr_2().pb_1().text_xs().child(markdown(("preview", index), text, cx.weak_entity())));
             // Outside the row: it can hold links, and a click on a single choice moves on.
             v_flex().id(SharedString::from(format!("choice-{}-{}", question.id, option_value(option)))).child(row).children(preview)
         });
@@ -430,7 +434,7 @@ impl Pane {
             _ => "Submit answers",
         };
         Some(
-            card.child(div().id(SharedString::from(format!("text-{}", question.id))).role(Role::Paragraph).aria_label(question.question.clone()).child(markdown("question", &question.question)))
+            card.child(div().id(SharedString::from(format!("text-{}", question.id))).role(Role::Paragraph).aria_label(question.question.clone()).child(markdown("question", &question.question, cx.weak_entity())))
                 .children((!question.options.is_empty()).then(|| {
                     v_flex().id("options").role(if multiple { Role::Group } else { Role::RadioGroup }).aria_label(question.question.clone()).mx(px(-6.)).children(options)
                 }))

@@ -1,7 +1,8 @@
 //! The environments this app starts or tunnels to, as [`rs3_core::host::Desk`] reports them.
 use super::*;
+use crate::links;
 use rs3_core::{
-    host::{Desk, News, Progress, Status, electron::Electron, forward::Forward, ssh::SshTarget},
+    host::{Desk, News, Progress, Status, electron::Electron, forward::{Forward, ForwardError}, ssh::SshTarget},
     net::{SignIn, State},
     store::Via,
 };
@@ -237,6 +238,34 @@ impl Live {
         let (Some(desk), Some(remote)) = (self.desk.clone(), self.remote(&format!("{environment}/"))) else { return };
         let work = async move { desk.forwards.start(&remote.id, remote.http.clone(), port).await.map_err(|error| error.to_string()) };
         self.ask(work, move |_, result, cx| then(result, cx), cx);
+    }
+
+    /// Opens a page that an environment's output names. `localhost` there is that computer, so such a
+    /// page is opened through a forwarded port, or not at all.
+    pub fn open_link(&mut self, environment: &str, address: &str, cx: &mut Context<Self>) {
+        let Some(url) = links::web(address) else { return };
+        let is_here = matches!(self.via(environment), Some(Via::Local | Via::Wsl { .. })) || self.environment_is_local(environment);
+        let Some(port) = links::local_port(&url).filter(|_| !is_here) else { return cx.open_url(url.as_str()) };
+        let refuse = move |this: &mut Self, reason: String, cx: &mut Context<Self>| this.notify(Notice::error("The page was not opened", format!("localhost:{port} is on another computer. {reason}")), cx);
+        if let Some(reason) = self.forward_refusal(environment) {
+            return refuse(self, reason, cx);
+        }
+        let (Some(desk), Some(remote)) = (self.desk.clone(), self.remote(&format!("{environment}/"))) else {
+            return refuse(self, "It can't be reached right now.".into(), cx);
+        };
+        let work = async move {
+            match desk.forwards.start(&remote.id, remote.http.clone(), port).await {
+                Ok(forward) => Ok(Some(forward.local_port)),
+                Err(ForwardError::SameMachine { .. }) => Ok(None),
+                Err(error) => Err(error.to_string()),
+            }
+        };
+        let then = move |this: &mut Self, result: Result<Option<u16>, String>, cx: &mut Context<Self>| match result {
+            Ok(None) => cx.open_url(url.as_str()),
+            Ok(Some(port)) => cx.open_url(&links::at_port(url, port)),
+            Err(reason) => refuse(this, reason, cx),
+        };
+        self.ask(work, then, cx);
     }
 
     pub fn stop_forward(&self, forward: &Forward) {

@@ -108,6 +108,10 @@ impl requests::Host for Host {
         }
     }
 
+    fn open_link(&self, scope: &SharedString, url: &str, cx: &mut App) {
+        self.live.update(cx, |live, cx| live.open_link(split(scope).0, url, cx));
+    }
+
     fn open_in_web(&self, scope: &SharedString, _: &mut Window, cx: &mut App) {
         if let Some(page) = self.live.read(cx).web_page(scope, cx) {
             cx.open_url(&page);

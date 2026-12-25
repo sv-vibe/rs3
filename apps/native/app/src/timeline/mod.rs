@@ -147,6 +147,8 @@ pub struct Timeline {
     is_opening: bool,
     /// The link under the pointer: a row and an offset in it.
     hovered: Option<Place>,
+    /// Where the hovered web link was drawn last, and where it leads.
+    leads: Option<(Bounds<Pixels>, SharedString)>,
     pointer: Option<Point<Pixels>>,
     /// The item under the pointer, whose buttons show.
     over: Option<usize>,
@@ -275,6 +277,7 @@ impl Timeline {
             autoscrolling: false,
             is_opening: false,
             hovered: None,
+            leads: None,
             revealing: None,
             ticking: None,
             ticks: false,
@@ -697,6 +700,23 @@ impl Timeline {
         links.iter().find(|(range, url)| range.contains(&offset) && !matches!(markdown::target(url), Target::Chip | Target::Unknown)).map(|(range, _)| (*index, range.start))
     }
 
+    /// Where a web link is drawn, and where it leads.
+    fn leads(&self, (row, offset): Place) -> Option<(Bounds<Pixels>, SharedString)> {
+        let (range, url) = self.rows.get(row)?.links.iter().find(|(range, _)| range.contains(&offset))?;
+        if !matches!(markdown::target(url), Target::Web) {
+            return None;
+        }
+        let drawn = self.drawn.borrow();
+        let (_, drawn) = drawn.iter().find(|(index, _)| **index == row)?;
+        let (start, layout) = drawn.cells.iter().rev().find(|(start, _)| *start <= offset)?;
+        let from = layout.position_for_index(range.start - start)?;
+        let to = layout.position_for_index((range.end - start).min(layout.len()))?;
+        let corner = to + point(px(0.), layout.line_height());
+        // A link over several lines takes their whole width.
+        let bounds = if from.y == to.y { Bounds::from_corners(from, corner) } else { Bounds::from_corners(point(layout.bounds().left(), from.y), point(layout.bounds().right(), corner.y)) };
+        Some((bounds - self.list.viewport_bounds().origin, url.clone()))
+    }
+
     fn unit(&self, place: Place, unit: Unit) -> (Place, Place) {
         let range = self.rows[place.0].unit(place.1, unit);
         ((place.0, range.start), (place.0, range.end))
@@ -776,6 +796,11 @@ impl Timeline {
     fn follow_link(&mut self, place: Place, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(url) = self.link(place) else { return };
         match markdown::target(&url) {
+            Target::Web if crate::links::web(&url).is_some() => {
+                let environment = split(&self.thread).0.to_owned();
+                self.live.update(cx, |live, cx| live.open_link(&environment, &url, cx));
+            }
+            // An address to write to.
             Target::Web => cx.open_url(&url),
             Target::Thread(thread) => {
                 let own = split(&self.thread).0;
@@ -993,8 +1018,10 @@ impl Render for Timeline {
                 this.pointer = Some(event.position);
                 this.look_under_pointer(cx);
                 let hovered = this.link_at(event.position).filter(|_| this.drag.is_none());
-                if hovered != this.hovered {
-                    this.hovered = hovered;
+                // A render drops the drawn lines first, so this is looked up here.
+                let leads = hovered.and_then(|place| this.leads(place));
+                if hovered != this.hovered || leads != this.leads {
+                    (this.hovered, this.leads) = (hovered, leads);
                     cx.notify();
                 }
             }))
@@ -1007,6 +1034,9 @@ impl Render for Timeline {
             // The list measures its rows in prepaint, after this has the current width.
             .child(canvas(move |bounds, _, _| width.set(bounds.size.width), |_, _, _, _| ()).absolute().size_full())
             .child(rows)
+            .children(self.leads.clone().filter(|_| self.hovered.is_some() && !dragging).map(|(bounds, url)| {
+                div().id(ElementId::Name(format!("link-{:?}-{url}", self.hovered).into())).absolute().left(bounds.left()).top(bounds.top()).w(bounds.size.width).h(bounds.size.height).tooltip(move |window, cx| crate::links::tooltip(&url, window, cx))
+            }))
             .child(Scrollbar::vertical(&self.list))
             // A mask over the first pixels, so rows fade out under the header as they do on the web.
             .child(div().absolute().top_0().left_0().right_2().h(px(16.)).bg(linear_gradient(180., linear_color_stop(background, 0.), linear_color_stop(background.opacity(0.), 1.))))
