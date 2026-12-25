@@ -1,0 +1,17 @@
+#!/bin/bash
+# Builds the server archives the packages ship. Run it in the image of ./Dockerfile, on a copy of the
+# repo with its node_modules, because it writes into that copy.
+# usage: build-server.sh <repo copy> <output folder> <version> <linux monitor> <windows monitor>
+set -euo pipefail
+product=$1 out=$2 version=$3 linux_monitor=$4 windows_monitor=$5
+cd "$product"
+export PATH="$product/node_modules/.bin:$PATH" npm_config_store_dir="$out/pnpm-store"
+[ -f apps/server/dist/client/index.html ] || vp run --filter rs3 build
+mkdir -p "$out/monitor-linux" "$out/monitor-win"
+cp "$linux_monitor" "$out/monitor-linux/rs3-resource-monitor"
+cp "$windows_monitor" "$out/monitor-win/rs3-resource-monitor.exe"
+# Each build empties dist-exe first.
+(cd apps/server && node scripts/cli.ts build-exe)
+node scripts/build-cli-archive.ts --platform linux --arch x64 --version "$version" --output-dir "$out" --resource-monitor-dir "$out/monitor-linux"
+(cd apps/server && node scripts/cli.ts build-exe --target win-x64)
+node scripts/build-cli-archive.ts --platform win --arch x64 --version "$version" --output-dir "$out" --resource-monitor-dir "$out/monitor-win"

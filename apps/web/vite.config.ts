@@ -515,6 +515,11 @@ export default defineConfig(({ command, mode }) => {
       manifest: true,
       sourcemap: buildSourcemap,
       rolldownOptions: {
+        input: {
+          index: `${import.meta.dirname}/index.html`,
+          // Shows one file in the web view of a native client.
+          viewer: `${import.meta.dirname}/viewer.html`,
+        },
         output: {
           // PDF.js resolves decoder modules and ICC data relative to wasmUrl.
           assetFileNames: (asset) =>

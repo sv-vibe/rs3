@@ -18,6 +18,12 @@ There is no download page. [Build the installer](../operations/00_development.md
 
 The app does not update itself. To update, install a newer build over the old one.
 
+### Native app (Windows and Linux)
+
+`rs3-native` is a second desktop app that uses much less memory. It installs beside the desktop app, and you can use both. [Build its packages](../operations/03_release.md#native-client) or get them from whoever builds them for your network: `.exe` for Windows, `.deb` or `.AppImage` for Linux.
+
+The native app has its own server and data, so your existing threads do not appear by themselves. To see them, run `rs3 pair` on the computer that has them and paste the address in **Settings → Environments → Add environment**. The other server must be running.
+
 ### The `rs3` command
 
 The desktop app bundles `rs3` and sets it up on first launch (manage anytime under **Settings → About → rs3 command**). Use **Add to PATH** if needed, then open a new terminal.

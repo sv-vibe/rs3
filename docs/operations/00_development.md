@@ -25,6 +25,7 @@ Open the pairing URL printed by the dev runner (the bare origin does not authent
 - Pass flags directly after the task name (e.g. `vp run dev --home-dir /tmp/rs3-dev`, `--browser`).
 - **State and ports:** Linked worktrees default to `<worktree>/.rs3/userdata` (outranking `RS3_HOME`) and seed on first start from a read-only snapshot of `~/.rs3/userdata/statev2.sqlite` when it is at most 500 MiB (`--no-seed` or `RS3_DEV_SEED=0` skips; `vp run migrate-dev-db` refreshes manually). Plain clones and the main checkout default to `~/.rs3/dev`. Never point a dev server at `~/.rs3/userdata`. Read actual ports from `[dev-runner]` output (`RS3_PORT_OFFSET` / `RS3_DEV_INSTANCE` override).
 - **Resource monitor:** First start builds `native/resource-monitor` via Cargo when missing; without Rust, dev starts without process telemetry.
+- **Native client:** `apps/native` needs stable Rust and system libraries. See its [README](../../apps/native/README.md).
 - **Startup profiling:** `vp run profile:startup` captures the first 20 s of Node processes under `.rs3/startup-profiles/<timestamp>`.
 
 ### Measure history reads locally

@@ -20,6 +20,8 @@ Users connect to a server from other machines, directly over their network or th
 
 **Web** is the app the server hosts, opened in a browser. **Desktop** is an Electron app that bundles the server and the same web UI, and can host remote connections. Both need to be supported by all new features where reasonable.
 
+**Native** (`apps/native`) is a second desktop app, in Rust, for Windows and Linux. It follows the web app but shares no UI code with it. A web feature may land without it; say so when you hand back. A change in `packages/contracts` may not: run `vp run native:generate`.
+
 ## A note from Theo
 
 I like ambitious ideas, simple systems, and software that feels obvious. Do not preserve complexity just because it already exists. Do not introduce machinery because it looks architecturally impressive. Understand the real constraint, then fight for the smallest model that makes the correct behavior unsurprising.
@@ -47,10 +49,10 @@ The most common defect in this repo is a change that works on the path you teste
 
 - **Entry points.** Chat view, Settings, command palette, and keybindings. Fixing one is not fixing the feature.
 - **Clients.** Web and desktop (Electron shell/IPC).
-- **Shared logic.** Non-rendering logic goes in `packages/client-runtime`, not in an app. Before fixing such logic in `apps/web`, search `client-runtime` for a copy and fix both, or replace them with the shared version.
+- **Shared logic.** Non-rendering logic goes in `packages/client-runtime`, not in an app. The native client's Rust copy is the one exception; see [11_native-client.md](docs/internals/11_native-client.md). Before fixing such logic in `apps/web`, search `client-runtime` for a copy and fix both, or replace them with the shared version.
 - **Provider boundary.** OpenCode is the only provider. Its quirks stay in `packages/provider-opencode`; the server and clients read capabilities, never the provider's name.
 - **Agents.** Capabilities a user triggers are service methods reachable by MCP tools and scheduled tasks, not inline handler code. A new field on a user command reaches the matching MCP tool's input too.
-- **Contracts.** Wire changes go in `packages/contracts` so server, web and desktop follow.
+- **Contracts.** Wire changes go in `packages/contracts` so server, web and desktop follow. `vp run native:generate` brings them to the native client.
 - **Reverse states.** Every way in needs a way out and a way to see it (snooze/unsnooze, close/reopen). A one-way door is a bug.
 - **Connection modes.** Local, direct over the network, and SSH; multi-device and multi-environment.
 - **Language.** The interface is English only. See [14_i18n.md](docs/internals/14_i18n.md).
@@ -102,6 +104,7 @@ Most code changes do not need an internal documentation change. Agents can read 
 
 - `apps/server` - WebSocket, event-sourced orchestration (`Orchestrator` → `EventSink` → `EffectWorker`), OpenCode, checkpointing. Read [02_effect-services.md](docs/internals/02_effect-services.md).
 - `apps/web` - React/Vite UI. `apps/desktop` wraps it.
+- `apps/native` - Rust/GPUI desktop client. Read [11_native-client.md](docs/internals/11_native-client.md).
 - `packages/contracts` - Effect/Schema wire contracts plus small derived helpers. No heavy runtime logic.
 - `packages/shared` - shared runtime utils, subpath exports, no barrel.
 - `packages/client-runtime` - client connection and domain state for web and desktop.
@@ -120,6 +123,7 @@ Read the matching doc before changing code in that area; code review enforces th
 | Background service & crash recovery        | [07_background-service.md](docs/internals/07_background-service.md)                                      |
 | Client connection & sync runtime           | [09_connection-runtime.md](docs/internals/09_connection-runtime.md)                                      |
 | Web UI primitives, styles & React Compiler | [10_web-ui.md](docs/internals/10_web-ui.md)                                                              |
+| Native client (Rust)                       | [11_native-client.md](docs/internals/11_native-client.md)                                                |
 | UI copy                                    | [14_i18n.md](docs/internals/14_i18n.md)                                                                  |
 | Writing & reviewing tests                  | [15_testing.md](docs/internals/15_testing.md)                                                            |
 | Wire budgets, server metrics & perf        | [16_performance-regressions.md](docs/internals/16_performance-regressions.md)                            |

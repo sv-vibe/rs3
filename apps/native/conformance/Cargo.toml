@@ -1,0 +1,34 @@
+[package]
+name = "rs3-conformance"
+version = "0.0.0"
+edition = "2024"
+[dependencies]
+rs3-wire = { path = "../wire" }
+fancy-regex = "0.14"
+url = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value", "preserve_order"] }
+regex = "1"
+jiff = { version = "1", features = ["serde"] }
+
+[[bin]]
+name = "list"
+path = "src/bin/list.rs"
+
+[[bin]]
+name = "rs3-conformance"
+path = "src/main.rs"
+
+[[bin]]
+name = "bench"
+path = "src/bin/bench.rs"
+
+[[bin]]
+name = "worklog"
+path = "src/bin/worklog.rs"
+
+[[bin]]
+name = "rs3-terminal-conformance"
+path = "src/bin/terminal.rs"
+
+[workspace]

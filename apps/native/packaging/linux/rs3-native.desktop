@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=rs3 native
+GenericName=Coding agent client
+Comment=Run and follow OpenCode threads on this computer and others
+Exec=rs3-native %u
+Icon=rs3-native
+Terminal=false
+Categories=Development;
+Keywords=opencode;agent;code;
+MimeType=x-scheme-handler/rs3-native;
+StartupWMClass=rs3-native
+StartupNotify=true

@@ -1,0 +1,17 @@
+[workspace]
+members = ["wire", "core", "ghostty", "app", "webhost"]
+resolver = "3"
+[profile.release]
+lto = "thin"
+strip = true
+
+# Keep the desktop binary's resident code small without slowing the rendering engine.
+[profile.release.package.rs3]
+opt-level = "s"
+strip = true
+
+[profile.release.package.rs3-wire]
+opt-level = "s"
+
+[profile.release.package.rs3-core]
+opt-level = "s"

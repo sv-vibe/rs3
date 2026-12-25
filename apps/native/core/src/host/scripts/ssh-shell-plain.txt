@@ -1,0 +1,1 @@
+sh -c 'case "${SHELL##*/}" in bash|zsh|ksh|fish|nu) exec "$SHELL" -l -c "exec sh -s" ;; *) exec sh -l -s ;; esac'

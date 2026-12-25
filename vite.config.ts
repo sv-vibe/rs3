@@ -247,6 +247,8 @@ export const lintIgnorePatterns = [
   "**/routeTree.gen.ts",
   "**/*.graphql.ts",
   "apps/server/schema/**",
+  // Rust. Its few scripts run repo code to produce fixtures and are not part of the app.
+  "apps/native/**",
 ];
 
 export default defineConfig({
@@ -331,6 +333,7 @@ export default defineConfig({
       "**/routeTree.gen.ts",
       "**/*.graphql.ts",
       "apps/server/schema/**",
+      "apps/native/**",
       "*.icon/**",
     ],
     sortPackageJson: {},

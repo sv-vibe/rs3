@@ -1,0 +1,94 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- Frames load from the one server's signed addresses. The page inside cannot widen this. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-%TOKEN%'; style-src 'unsafe-inline'; frame-src %FRAMES%">
+<meta name="referrer" content="no-referrer">
+<style>
+  html, body, iframe { margin: 0; width: 100%; height: 100%; border: 0; display: block; overflow: hidden }
+  html { background: %BACKGROUND%; color-scheme: %SCHEME% }
+</style>
+<iframe id="frame" sandbox="%SANDBOX%" allow="%ALLOW%" referrerpolicy="no-referrer" title="%TITLE%"></iframe>
+<script nonce="%TOKEN%">
+(() => {
+  // WebKitGTK lets every frame post to the host. Only this page knows the token.
+  const say = (message) => ipc.postMessage(JSON.stringify({ token: "%TOKEN%", ...message }));
+  const setup = JSON.parse("%SETUP%");
+  const frame = document.getElementById("frame");
+  const clicked = () => document.activeElement === frame && navigator.userActivation?.isActive === true;
+  const context = () => say({ context: {
+    width: innerWidth, height: innerHeight, locale: navigator.language, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    touch: matchMedia("(pointer: coarse)").matches, hover: matchMedia("(hover: hover)").matches,
+  } });
+  let resized = 0;
+  addEventListener("resize", () => { cancelAnimationFrame(resized); resized = requestAnimationFrame(context); });
+  context();
+
+  // Binds messages to the app's own document, which hands over a port and answers for each one.
+  // Follows mcpAppDocumentLink.ts.
+  const link = () => {
+    let port, stopped = false, loaded = false, probe = 0, timer;
+    const waiting = new Map();
+    const stop = (reason) => {
+      if (stopped) return;
+      stopped = true;
+      clearTimeout(timer);
+      port?.close();
+      waiting.clear();
+      frame.remove();
+      say({ stopped: reason });
+    };
+    addEventListener("message", (event) => {
+      if (stopped || event.source === null || event.source !== frame.contentWindow) return;
+      if (port) {
+        if (waiting.size >= 256) return;
+        waiting.set(probe, { data: event.data, clicked: clicked() });
+        port.postMessage({ alive: probe++ });
+        return;
+      }
+      const [first] = event.ports;
+      if (event.data?.rs3 !== "rs3-mcp-app-document" || event.data?.proof !== setup.proof || event.ports.length !== 1) {
+        for (const other of event.ports) other.close();
+        stop("missing");
+        return;
+      }
+      clearTimeout(timer);
+      port = first;
+      port.onmessage = ({ data }) => {
+        if (stopped) return;
+        if (data?.closed === true) return stop("navigated");
+        const held = waiting.get(data?.alive);
+        if (!held) return;
+        waiting.delete(data.alive);
+        let text;
+        try { text = JSON.stringify(held.data); } catch { return; }
+        if (typeof text === "string") say({ message: text, clicked: held.clicked });
+      };
+    });
+    frame.addEventListener("load", () => {
+      if (loaded) return stop(port ? "navigated" : "missing");
+      loaded = true;
+      if (!port) timer = setTimeout(() => stop("missing"), 5000);
+    });
+    return (message) => port?.postMessage({ message, origin: location.origin });
+  };
+
+  // A page of its own may only ask to open a link that was clicked.
+  const page = () => {
+    addEventListener("message", (event) => {
+      const { method, id, params } = event.data ?? {};
+      if (event.source !== frame.contentWindow || method !== "ui/open-link" || typeof params?.url !== "string" || !clicked()) return;
+      say({ open: params.url });
+      frame.contentWindow.postMessage({ jsonrpc: "2.0", id, result: {} }, "*");
+    });
+    return (message) => frame.contentWindow?.postMessage(message, "*");
+  };
+
+  const post = setup.kind === "app" ? link() : page();
+  window.fromHost = (text) => {
+    const line = JSON.parse(text);
+    if (line.post) post(line.post);
+    if (line.load) frame.src = line.load;
+  };
+  frame.src = setup.url;
+})();
+</script>

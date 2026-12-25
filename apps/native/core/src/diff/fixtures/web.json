@@ -1,0 +1,628 @@
+{
+ "patches": [
+  {
+   "patch": "diff --git a/a b.txt b/a b.txt\nindex 1..2 100644\n--- a/a b.txt\n+++ b/a b.txt\n@@ -1 +1 @@ fn x()\n-one\n\\ No newline at end of file\n+two\n",
+   "files": [
+    {
+     "path": "a b.txt",
+     "previous": null,
+     "change": "change",
+     "mode": "100644",
+     "previousMode": null,
+     "hunks": [
+      {
+       "at": [
+        1,
+        1,
+        1,
+        1
+       ],
+       "lines": [
+        "-one",
+        "+two"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "patch": "diff --git \"a/\\303\\251 \\\"q\\\".txt\" \"b/\\303\\251 \\\"q\\\".txt\"\nnew file mode 100755\nindex 0..2\n--- /dev/null\n+++ \"b/\\303\\251 \\\"q\\\".txt\"\n@@ -0,0 +1,2 @@\n+a\n+\n",
+   "files": [
+    {
+     "path": "é \"q\".txt",
+     "previous": null,
+     "change": "new",
+     "mode": "100755",
+     "previousMode": null,
+     "hunks": [
+      {
+       "at": [
+        0,
+        0,
+        1,
+        2
+       ],
+       "lines": [
+        "+a",
+        "+"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "patch": "diff --git a/old.rs b/new.rs\nsimilarity index 100%\nrename from old.rs\nrename to new.rs\ndiff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\ndiff --git a/i.png b/i.png\nindex 1..2 100644\nBinary files a/i.png and b/i.png differ\ndiff --git a/gone b/gone\ndeleted file mode 100644\nindex 1..0\n--- a/gone\n+++ /dev/null\n@@ -1,2 +0,0 @@\n--- a\n-++ b\n",
+   "files": [
+    {
+     "path": "new.rs",
+     "previous": "old.rs",
+     "change": "rename-pure",
+     "mode": null,
+     "previousMode": null,
+     "hunks": []
+    },
+    {
+     "path": "run.sh",
+     "previous": null,
+     "change": "change",
+     "mode": "100755",
+     "previousMode": "100644",
+     "hunks": []
+    },
+    {
+     "path": "i.png",
+     "previous": null,
+     "change": "change",
+     "mode": "100644",
+     "previousMode": null,
+     "hunks": []
+    },
+    {
+     "path": "gone",
+     "previous": null,
+     "change": "deleted",
+     "mode": "100644",
+     "previousMode": null,
+     "hunks": [
+      {
+       "at": [
+        1,
+        2,
+        0,
+        0
+       ],
+       "lines": [
+        "--- a",
+        "-++ b"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "patch": "diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -3,4 +3,4 @@\n a\n-b\n+c\n",
+   "files": [
+    {
+     "path": "x",
+     "previous": null,
+     "change": "change",
+     "mode": null,
+     "previousMode": null,
+     "hunks": [
+      {
+       "at": [
+        3,
+        2,
+        3,
+        2
+       ],
+       "lines": [
+        " a",
+        "-b",
+        "+c"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "patch": "--- one.txt\t2020-01-01\n+++ one.txt\t2020-01-02\n@@ -1,3 +1,3 @@\n a\n--- q\n+++ z\n c\n--- two.txt\n+++ two.txt\n@@ -5,0 +6,2 @@\n+x\n+y\n",
+   "files": [
+    {
+     "path": "one.txt",
+     "previous": null,
+     "change": "change",
+     "mode": null,
+     "previousMode": null,
+     "hunks": [
+      {
+       "at": [
+        1,
+        3,
+        1,
+        3
+       ],
+       "lines": [
+        " a",
+        "--- q",
+        "+++ z",
+        " c"
+       ]
+      }
+     ]
+    },
+    {
+     "path": "two.txt",
+     "previous": null,
+     "change": "change",
+     "mode": null,
+     "previousMode": null,
+     "hunks": [
+      {
+       "at": [
+        5,
+        0,
+        6,
+        2
+       ],
+       "lines": [
+        "+x",
+        "+y"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "patch": "Index: src/a.ts\n===================================================================\n--- src/a.ts\n+++ src/a.ts\n@@ -1,2 +1,2 @@\n a\n-b\n+c\nIndex: src/b.ts\n===================================================================\n--- src/b.ts\n+++ src/b.ts\n@@ -9,1 +9,1 @@\n-b\n+c\n",
+   "files": [
+    {
+     "path": "src/a.ts",
+     "previous": null,
+     "change": "change",
+     "mode": null,
+     "previousMode": null,
+     "hunks": [
+      {
+       "at": [
+        1,
+        2,
+        1,
+        2
+       ],
+       "lines": [
+        " a",
+        "-b",
+        "+c"
+       ]
+      }
+     ]
+    },
+    {
+     "path": "src/b.ts",
+     "previous": null,
+     "change": "change",
+     "mode": null,
+     "previousMode": null,
+     "hunks": [
+      {
+       "at": [
+        9,
+        1,
+        9,
+        1
+       ],
+       "lines": [
+        "-b",
+        "+c"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "patch": "not a patch",
+   "files": []
+  },
+  {
+   "patch": "",
+   "files": []
+  }
+ ],
+ "orders": [
+  {
+   "paths": [
+    "alpha.rs",
+    "a.rs",
+    "index.test.ts",
+    "MockClock.ts",
+    "utils.ts",
+    "Mockup.ts",
+    "9.md",
+    "b.pb.go",
+    "Latest.java",
+    "file_unittest.cc",
+    "index.ts",
+    "FooTest.java"
+   ],
+   "review": [
+    "9.md",
+    "a.rs",
+    "alpha.rs",
+    "index.ts",
+    "Latest.java",
+    "Mockup.ts",
+    "utils.ts",
+    "file_unittest.cc",
+    "FooTest.java",
+    "index.test.ts",
+    "MockClock.ts",
+    "b.pb.go"
+   ],
+   "panel": [
+    "9.md",
+    "a.rs",
+    "alpha.rs",
+    "b.pb.go",
+    "file_unittest.cc",
+    "FooTest.java",
+    "index.test.ts",
+    "index.ts",
+    "Latest.java",
+    "MockClock.ts",
+    "Mockup.ts",
+    "utils.ts"
+   ],
+   "tests": [
+    "index.test.ts",
+    "MockClock.ts",
+    "file_unittest.cc",
+    "FooTest.java"
+   ]
+  },
+  {
+   "paths": [
+    "Latest.java",
+    "Cargo.lock",
+    "Mockup.ts",
+    "Zeta.rs",
+    "index.ts",
+    "a.min.js",
+    "a_test.go",
+    "alpha.rs",
+    "10.md",
+    "MockClock.ts",
+    "README.md",
+    "file9/9.md",
+    "file_unittest.cc",
+    "index.test.ts",
+    "generated/Zeta.rs",
+    "FooTest.java",
+    "x.snap",
+    "b.pb.go",
+    "utils.ts",
+    "a.rs",
+    "9.md"
+   ],
+   "review": [
+    "10.md",
+    "9.md",
+    "a.rs",
+    "alpha.rs",
+    "file9/9.md",
+    "index.ts",
+    "Latest.java",
+    "Mockup.ts",
+    "README.md",
+    "utils.ts",
+    "Zeta.rs",
+    "a_test.go",
+    "file_unittest.cc",
+    "FooTest.java",
+    "index.test.ts",
+    "MockClock.ts",
+    "a.min.js",
+    "b.pb.go",
+    "Cargo.lock",
+    "generated/Zeta.rs",
+    "x.snap"
+   ],
+   "panel": [
+    "9.md",
+    "10.md",
+    "a_test.go",
+    "a.min.js",
+    "a.rs",
+    "alpha.rs",
+    "b.pb.go",
+    "Cargo.lock",
+    "file_unittest.cc",
+    "file9/9.md",
+    "FooTest.java",
+    "generated/Zeta.rs",
+    "index.test.ts",
+    "index.ts",
+    "Latest.java",
+    "MockClock.ts",
+    "Mockup.ts",
+    "README.md",
+    "utils.ts",
+    "x.snap",
+    "Zeta.rs"
+   ],
+   "tests": [
+    "a_test.go",
+    "MockClock.ts",
+    "file_unittest.cc",
+    "index.test.ts",
+    "FooTest.java",
+    "x.snap"
+   ]
+  }
+ ],
+ "tools": [
+  {
+   "item": {
+    "type": "file_change",
+    "id": "i",
+    "threadId": "t",
+    "runId": null,
+    "nodeId": null,
+    "providerThreadId": null,
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1,
+    "status": "completed",
+    "title": null,
+    "startedAt": null,
+    "completedAt": null,
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "fileName": "/w/p/src/a.ts",
+    "diffStr": "Index: /w/p/src/a.ts\n===================================================================\n--- /w/p/src/a.ts\n+++ /w/p/src/a.ts\n@@ -1,2 +1,2 @@\n a\n-b\n+c\n",
+    "operation": "update",
+    "changes": [
+     {
+      "path": "/w/p/src/a.ts",
+      "operation": "modified"
+     }
+    ]
+   },
+   "truncated": false,
+   "content": 0,
+   "files": [
+    {
+     "path": "src/a.ts",
+     "previous": null,
+     "change": "change",
+     "lines": [
+      " a",
+      "+c",
+      "-b"
+     ]
+    }
+   ]
+  },
+  {
+   "item": {
+    "type": "file_change",
+    "id": "i",
+    "threadId": "t",
+    "runId": null,
+    "nodeId": null,
+    "providerThreadId": null,
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1,
+    "status": "completed",
+    "title": null,
+    "startedAt": null,
+    "completedAt": null,
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "fileName": "/w/p/src/a.ts",
+    "diffStr": "Index: /w/p/src/a.ts\n===================================================================\n--- /w/p/src/a.ts\n+++ /w/p/src/a.ts\n@@ -0,0 +1,2 @@\n+a\n+c\n",
+    "operation": "create",
+    "changes": [
+     {
+      "path": "/w/p/src/a.ts",
+      "operation": "added"
+     }
+    ]
+   },
+   "truncated": false,
+   "content": 0,
+   "files": [
+    {
+     "path": "src/a.ts",
+     "previous": null,
+     "change": "new",
+     "lines": [
+      "+a",
+      "+c"
+     ]
+    }
+   ]
+  },
+  {
+   "item": {
+    "type": "file_change",
+    "id": "i",
+    "threadId": "t",
+    "runId": null,
+    "nodeId": null,
+    "providerThreadId": null,
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1,
+    "status": "completed",
+    "title": null,
+    "startedAt": null,
+    "completedAt": null,
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "fileName": "/w/p/src/a.ts",
+    "diffStr": "first\nsecond",
+    "operation": "create",
+    "changes": [
+     {
+      "path": "/w/p/src/a.ts",
+      "operation": "add"
+     }
+    ]
+   },
+   "truncated": false,
+   "content": 0,
+   "files": [
+    {
+     "path": "src/a.ts",
+     "previous": null,
+     "change": "new",
+     "lines": [
+      "+first",
+      "+second"
+     ]
+    }
+   ]
+  },
+  {
+   "item": {
+    "type": "file_change",
+    "id": "i",
+    "threadId": "t",
+    "runId": null,
+    "nodeId": null,
+    "providerThreadId": null,
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1,
+    "status": "completed",
+    "title": null,
+    "startedAt": null,
+    "completedAt": null,
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "fileName": "/w/p/src/a.ts",
+    "diffStr": "@@ -3,2 +3,2 @@\n a\n-b\n+c\n",
+    "changes": [
+     {
+      "path": "/w/p/src/b.ts",
+      "operation": "update"
+     }
+    ]
+   },
+   "truncated": false,
+   "content": 0,
+   "files": [
+    {
+     "path": "src/b.ts",
+     "previous": null,
+     "change": "change",
+     "lines": [
+      " a",
+      "+c",
+      "-b"
+     ]
+    }
+   ]
+  },
+  {
+   "item": {
+    "type": "file_change",
+    "id": "i",
+    "threadId": "t",
+    "runId": null,
+    "nodeId": null,
+    "providerThreadId": null,
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1,
+    "status": "completed",
+    "title": null,
+    "startedAt": null,
+    "completedAt": null,
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "fileName": "/w/p/src/a.ts",
+    "oldStr": "a\nb\nc\nd\ne\nf\ng\nh\n",
+    "newStr": "a\nB\nc\nd\ne\nf\ng\nh\ni\n"
+   },
+   "truncated": false,
+   "content": 0,
+   "files": [
+    {
+     "path": "src/a.ts",
+     "previous": null,
+     "change": "change",
+     "lines": [
+      " a",
+      " c",
+      " d",
+      " e",
+      " f",
+      " g",
+      " h",
+      "+B",
+      "+i",
+      "-b"
+     ]
+    }
+   ]
+  },
+  {
+   "item": {
+    "type": "file_change",
+    "id": "i",
+    "threadId": "t",
+    "runId": null,
+    "nodeId": null,
+    "providerThreadId": null,
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1,
+    "status": "completed",
+    "title": null,
+    "startedAt": null,
+    "completedAt": null,
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "fileName": "/w/p/src/a.ts",
+    "oldStr": "a",
+    "newStr": "a"
+   },
+   "truncated": false,
+   "content": 2,
+   "files": []
+  },
+  {
+   "item": {
+    "type": "file_change",
+    "id": "i",
+    "threadId": "t",
+    "runId": null,
+    "nodeId": null,
+    "providerThreadId": null,
+    "providerTurnId": null,
+    "nativeItemRef": null,
+    "parentItemId": null,
+    "ordinal": 1,
+    "status": "completed",
+    "title": null,
+    "startedAt": null,
+    "completedAt": null,
+    "updatedAt": "2026-01-01T00:00:00.000Z",
+    "fileName": "/w/p/src/a.ts",
+    "newStr": "x\n… output truncated for transport"
+   },
+   "truncated": true,
+   "content": 1,
+   "files": []
+  }
+ ]
+}

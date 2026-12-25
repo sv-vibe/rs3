@@ -1,0 +1,2627 @@
+{
+ "server": {
+  "favorites": null,
+  "providerModelPreferences": null,
+  "worktreeCleanup": null,
+  "storageCleanup": {
+   "worktreeKeepWhen": "uncommitted-changes",
+   "worktreeAfterDays": null,
+   "worktreeSettledAfterDays": null,
+   "worktreeOnMerge": false,
+   "worktreeOnDelete": false,
+   "worktreeUnchanged": false,
+   "logsAfterDays": null
+  },
+  "worktreesDirectory": "",
+  "fastWorktreeCheckout": false,
+  "deleteOldToolCalls": false,
+  "previousWorktreesDirectories": [],
+  "responseStreamingMode": "paragraph",
+  "enableProviderUpdateChecks": false,
+  "autoUpdateProviders": false,
+  "continueThreadsAfterServerUpdate": true,
+  "keepAwakeWhileAgentsWork": true,
+  "enablePreviewTunnel": true,
+  "defaultAutoPull": false,
+  "defaultProjectScripts": [],
+  "projectScriptOverrides": {},
+  "projectAutoPullOverrides": {},
+  "defaultModelSelection": null,
+  "fallbackModelSelection": null,
+  "defaultRuntimeMode": "full-access",
+  "projectSettingsOverrides": {},
+  "projectSettingsFolded": false,
+  "sidebarAutoSettleAfterDays": 7,
+  "idleCompaction": "onReturn",
+  "snoozeLimitedThreads": false,
+  "autoResumeLimitedThreads": false,
+  "snoozePresets": [
+   {
+    "kind": "after",
+    "minutes": 60
+   },
+   {
+    "kind": "after",
+    "minutes": 180
+   },
+   {
+    "kind": "at",
+    "day": "today",
+    "time": "18:00"
+   },
+   {
+    "kind": "at",
+    "day": "tomorrow",
+    "time": "09:00"
+   },
+   {
+    "kind": "at",
+    "day": "monday",
+    "time": "09:00"
+   }
+  ],
+  "hiddenThreadTags": [],
+  "hideTaggedThreads": false,
+  "threadGroupsEnabled": false,
+  "backgroundCompactionEnabled": false,
+  "mcpGatewayEnabled": false,
+  "eagerMcpServers": [],
+  "dismissedMcpSignIns": [],
+  "disabledAgentMcpServers": [],
+  "sidebarAutoSettleKeepPullRequests": false,
+  "sidebarAutoSettleOnMerge": true,
+  "backgroundActivity": {
+   "schemaVersion": 1,
+   "profile": "balanced",
+   "overrides": {}
+  },
+  "automaticGitFetchInterval": 30000,
+  "providerHealthRefreshInterval": 300000,
+  "backgroundActivityProfile": "balanced",
+  "defaultTheme": "",
+  "defaultThemeSetAt": "",
+  "defaultAppearance": "",
+  "defaultAppearanceSetAt": "",
+  "defaultSidebarRowLayout": {},
+  "defaultSidebarRowLayoutSetAt": "",
+  "environmentIcon": null,
+  "environmentName": "",
+  "newWorktreesStartFromOrigin": true,
+  "worktreeSubmodules": null,
+  "addProjectBaseDirectory": "",
+  "ghqCloneLayout": false,
+  "textGenerationModelSelection": {
+   "instanceId": "opencode",
+   "model": "default"
+  },
+  "threadTitleInstructions": "",
+  "branchNamingMode": "static",
+  "branchNamePrefix": "rs3",
+  "branchNameInstructions": "",
+  "removeAgentCreditsOnMerge": false,
+  "sourceControlWritingStyle": {
+   "mode": "repo_conventions",
+   "customInstructions": "",
+   "followChangeRequestTemplates": true
+  },
+  "sourceControlWriterModelSelection": null,
+  "reviewGuidesEnabled": false,
+  "reviewGuideModelSelection": null,
+  "reviewGuideInstructions": "",
+  "pullRequestMergeMethod": null,
+  "providerInstances": {},
+  "observability": {
+   "otlpTracesUrl": "",
+   "otlpMetricsUrl": "",
+   "otlpLogsUrl": ""
+  },
+  "sourceControlHosts": {},
+  "offeredSourceControlProviders": {},
+  "usageLimitSources": {},
+  "textGenerators": {},
+  "usageHistoryRetentionDays": 92,
+  "usageModelAliases": {},
+  "mcpServers": {},
+  "disabledSkills": []
+ },
+ "client": {
+  "notificationMode": "off",
+  "inAppNotificationsEnabled": false,
+  "notificationsOnlyWhenNeeded": false,
+  "diffColorScheme": "red-green",
+  "chatWidth": "comfortable",
+  "htmlPreviewWidth": "chat",
+  "usageLimitsShowUsed": false,
+  "effortDisplay": "label",
+  "loadBalancingEnabled": false,
+  "loadBalancingWeights": {},
+  "appearanceContrast": 100,
+  "panelAnimationDurationMs": 0,
+  "confirmQuit": "hold",
+  "confirmThreadArchive": false,
+  "confirmTerminalClose": true,
+  "confirmThreadDelete": true,
+  "confirmThreadUnpin": false,
+  "diffFilesCollapsed": true,
+  "diffIgnoreWhitespace": true,
+  "diffLayout": "stacked",
+  "environmentIdentificationMode": "artwork",
+  "glassOpacity": 80,
+  "fontSizeInterface": 16,
+  "fontSizePrompt": 14,
+  "fontSizeCode": 13,
+  "fontSizeTerminal": 12,
+  "fontFamilyCode": "",
+  "fontFamilyComposer": "",
+  "fontFamilySans": "",
+  "fontFamilyTerminal": "",
+  "fontSmoothing": true,
+  "onboardingCompletedAt": null,
+  "labsWarningAccepted": false,
+  "persistComposerContextStrip": false,
+  "sharedPanelWidth": false,
+  "favorites": [],
+  "providerModelPreferences": {},
+  "pullRequestMergeMethodOverrides": {},
+  "pullRequestLinksOpenInApp": true,
+  "composerRichTextEnabled": true,
+  "sendShortcut": "enter",
+  "followUpBehavior": "steer",
+  "sideThreadOpenTarget": "panel",
+  "fileLinkOpenTarget": "dialog",
+  "proactivePanelsEnabled": false,
+  "showSkillsInSlashMenu": true,
+  "boringSidebarEnabled": false,
+  "boringSidebarMultilineRows": false,
+  "threadPopoutWindowsEnabled": false,
+  "toolCallVisibility": "showAll",
+  "openThreadsAtLastUserMessage": false,
+  "screenReaderAnnouncements": "status",
+  "screenReaderWindowTitle": false,
+  "threadDetailsUsageEnabled": false,
+  "threadDetailsItems": {},
+  "threadDetailsOrder": [],
+  "sidebarRowLayout": {},
+  "sidebarRowLayoutSetAt": "",
+  "sidebarWorkingShelfEnabled": true,
+  "sidebarThreadGroupTint": false,
+  "sidebarProjectGroupingMode": "repository",
+  "sidebarProjectGroupingOverrides": {},
+  "sidebarProjectSortOrder": "updated_at",
+  "sidebarThreadSortOrder": "updated_at",
+  "timestampFormat": "locale",
+  "wordWrap": true,
+  "broadcastMode": false,
+  "mathRenderingEnabled": false
+ },
+ "project": [
+  "worktreeCleanup",
+  "defaultModelSelection",
+  "defaultRuntimeMode",
+  "defaultThreadEnvMode",
+  "newWorktreesStartFromOrigin",
+  "worktreeSubmodules",
+  "defaultAutoPull",
+  "defaultProjectScripts",
+  "textGenerationModelSelection",
+  "threadTitleInstructions",
+  "sourceControlWriterModelSelection",
+  "reviewGuideModelSelection",
+  "reviewGuideInstructions",
+  "sourceControlWritingStyle",
+  "removeAgentCreditsOnMerge",
+  "branchNamingMode",
+  "branchNamePrefix",
+  "branchNameInstructions",
+  "pullRequestMergeMethod",
+  "sidebarAutoSettleOnMerge",
+  "sidebarAutoSettleAfterDays",
+  "sidebarAutoSettleKeepPullRequests",
+  "continueThreadsAfterServerUpdate",
+  "responseStreamingMode",
+  "mcpServers",
+  "disabledSkills"
+ ],
+ "projectNullable": [
+  "defaultModelSelection",
+  "sourceControlWriterModelSelection",
+  "reviewGuideModelSelection",
+  "pullRequestMergeMethod",
+  "sidebarAutoSettleAfterDays"
+ ],
+ "projectFile": {
+  "defaultThreadEnvMode": {
+   "field": "defaultThreadEnvMode",
+   "builtIn": "local"
+  },
+  "worktreeSubmodules": {
+   "field": "worktreeSubmodules",
+   "builtIn": "recursive"
+  }
+ },
+ "backgroundActivity": {
+  "balanced": {
+   "profile": "balanced",
+   "automaticGitFetchInterval": 30000,
+   "providerHealthRefreshInterval": 300000,
+   "hostPowerMonitorActiveInterval": 30000,
+   "hostPowerMonitorIdleInterval": 300000,
+   "pauseWhenHostLocked": true,
+   "pauseWhenHostLowPower": true,
+   "pauseWhenClientLowPower": true,
+   "pauseWhenOnBattery": false
+  },
+  "performance": {
+   "profile": "performance",
+   "automaticGitFetchInterval": 15000,
+   "providerHealthRefreshInterval": 60000,
+   "hostPowerMonitorActiveInterval": 30000,
+   "hostPowerMonitorIdleInterval": 120000,
+   "pauseWhenHostLocked": true,
+   "pauseWhenHostLowPower": false,
+   "pauseWhenClientLowPower": false,
+   "pauseWhenOnBattery": false
+  },
+  "battery-saver": {
+   "profile": "battery-saver",
+   "automaticGitFetchInterval": 0,
+   "providerHealthRefreshInterval": 900000,
+   "hostPowerMonitorActiveInterval": 60000,
+   "hostPowerMonitorIdleInterval": 600000,
+   "pauseWhenHostLocked": true,
+   "pauseWhenHostLowPower": true,
+   "pauseWhenClientLowPower": true,
+   "pauseWhenOnBattery": true
+  }
+ },
+ "scopes": [
+  {
+   "scope": "orchestration:read",
+   "title": "View environment",
+   "description": "Read threads, status, checkpoints, and configuration."
+  },
+  {
+   "scope": "orchestration:operate",
+   "title": "Operate tasks",
+   "description": "Start, update, and stop tasks."
+  },
+  {
+   "scope": "settings:write",
+   "title": "Change environment settings",
+   "description": "Edit environment preferences and keybindings."
+  },
+  {
+   "scope": "providers:manage",
+   "title": "Manage providers",
+   "description": "Configure, install, sign in to, and update providers and usage sources."
+  },
+  {
+   "scope": "environment:maintain",
+   "title": "Maintain environment",
+   "description": "Update the server and control environment processes."
+  },
+  {
+   "scope": "preview:operate",
+   "title": "Control previews",
+   "description": "Open browser previews and host browser automation."
+  },
+  {
+   "scope": "diagnostics:read",
+   "title": "View diagnostics and usage",
+   "description": "Read process diagnostics, resource history, and usage totals."
+  },
+  {
+   "scope": "terminal:read",
+   "title": "View terminals",
+   "description": "Read existing terminal output and status."
+  },
+  {
+   "scope": "terminal:operate",
+   "title": "Use terminals",
+   "description": "Create terminals and send input to running shells."
+  },
+  {
+   "scope": "source-control:write",
+   "title": "Change source control",
+   "description": "Commit, push, manage branches and repositories, and change pull requests."
+  },
+  {
+   "scope": "filesystem:read",
+   "title": "Read files",
+   "description": "Browse host files, search workspaces, and inspect local changes."
+  },
+  {
+   "scope": "filesystem:write",
+   "title": "Write files",
+   "description": "Edit workspace files and save plans to disk."
+  },
+  {
+   "scope": "access:read",
+   "title": "View access",
+   "description": "Inspect pairing links and authorized clients."
+  },
+  {
+   "scope": "access:write",
+   "title": "Manage access",
+   "description": "Issue and revoke credentials for other clients."
+  }
+ ],
+ "standardScopes": [
+  "orchestration:read",
+  "orchestration:operate",
+  "settings:write",
+  "providers:manage",
+  "environment:maintain",
+  "preview:operate",
+  "diagnostics:read",
+  "terminal:read",
+  "terminal:operate",
+  "source-control:write",
+  "filesystem:read",
+  "filesystem:write",
+  "access:read",
+  "access:write"
+ ],
+ "keybindingCommands": [
+  [
+   "workspace.focusNext",
+   "Focus Next Workspace Area"
+  ],
+  [
+   "workspace.focusPrevious",
+   "Focus Previous Workspace Area"
+  ],
+  [
+   "sidebar.toggle",
+   "Sidebar: Toggle"
+  ],
+  [
+   "navigation.back",
+   "Navigation: Back"
+  ],
+  [
+   "navigation.forward",
+   "Navigation: Forward"
+  ],
+  [
+   "terminal.toggle",
+   "Terminal: Toggle"
+  ],
+  [
+   "terminal.split",
+   "Terminal: Split"
+  ],
+  [
+   "terminal.splitVertical",
+   "Terminal: Split Vertical"
+  ],
+  [
+   "terminal.new",
+   "Terminal: New"
+  ],
+  [
+   "terminal.close",
+   "Terminal: Close"
+  ],
+  [
+   "terminal.previous",
+   "Terminal: Previous"
+  ],
+  [
+   "terminal.next",
+   "Terminal: Next"
+  ],
+  [
+   "rightPanel.toggle",
+   "Right Panel: Toggle"
+  ],
+  [
+   "rightPanel.new",
+   "Right Panel: New"
+  ],
+  [
+   "threadPanel.toggle",
+   "Thread Panel: Toggle"
+  ],
+  [
+   "rightPanel.toggleMaximized",
+   "Right Panel: Toggle Maximized"
+  ],
+  [
+   "rightPanel.close",
+   "Right Panel: Close"
+  ],
+  [
+   "view.reopenClosed",
+   "Reopen Closed Tab"
+  ],
+  [
+   "pullRequest.copyNumber",
+   "Pull Request: Copy Number"
+  ],
+  [
+   "diff.toggle",
+   "Diff: Toggle"
+  ],
+  [
+   "preview.find",
+   "Preview: Find"
+  ],
+  [
+   "commandPalette.toggle",
+   "Command Palette: Toggle"
+  ],
+  [
+   "filePicker.toggle",
+   "File Picker: Toggle"
+  ],
+  [
+   "projectSearch.toggle",
+   "Project Search: Toggle"
+  ],
+  [
+   "usage.open",
+   "Usage: Toggle"
+  ],
+  [
+   "theme.select",
+   "Theme: Select"
+  ],
+  [
+   "appearance.cycle",
+   "Appearance: Cycle"
+  ],
+  [
+   "themeEditor.toggle",
+   "Theme Editor: Toggle"
+  ],
+  [
+   "composer.stash",
+   "Composer: Stash"
+  ],
+  [
+   "composer.sendAlternate",
+   "Composer: Opposite Queue or Steer Action"
+  ],
+  [
+   "composer.sendBackground",
+   "Composer: Start in Background"
+  ],
+  [
+   "composer.sendAndNewThread",
+   "Composer: Send and Start New Thread"
+  ],
+  [
+   "composer.sendAndNextThread",
+   "Composer: Send and Go to Next Thread"
+  ],
+  [
+   "composer.host",
+   "Composer: Host"
+  ],
+  [
+   "composer.cycleHost",
+   "Composer: Cycle Host"
+  ],
+  [
+   "composer.effort",
+   "Composer: Effort"
+  ],
+  [
+   "composer.increaseEffort",
+   "Composer: Increase Effort"
+  ],
+  [
+   "composer.decreaseEffort",
+   "Composer: Decrease Effort"
+  ],
+  [
+   "composer.mode",
+   "Composer: Mode"
+  ],
+  [
+   "composer.workspace",
+   "Composer: Workspace"
+  ],
+  [
+   "composer.previousWorktree",
+   "Composer: Previous Worktree"
+  ],
+  [
+   "composer.branch",
+   "Composer: Branch"
+  ],
+  [
+   "chat.new",
+   "Chat: New"
+  ],
+  [
+   "chat.newLocal",
+   "Chat: New Local"
+  ],
+  [
+   "chat.newWithoutProject",
+   "Chat: New Without Project"
+  ],
+  [
+   "chat.find",
+   "Chat: Find"
+  ],
+  [
+   "chat.citeSelection",
+   "Chat: Cite Selection"
+  ],
+  [
+   "editor.openFavorite",
+   "Editor: Open Favorite"
+  ],
+  [
+   "usage.tokens",
+   "Usage: Tokens"
+  ],
+  [
+   "usage.limits",
+   "Usage: Limits"
+  ],
+  [
+   "usage.period.day",
+   "Usage: Period: Past 24h"
+  ],
+  [
+   "usage.period.week",
+   "Usage: Period: 7 days"
+  ],
+  [
+   "usage.period.month",
+   "Usage: Period: 30 days"
+  ],
+  [
+   "usage.period.quarter",
+   "Usage: Period: 90 days"
+  ],
+  [
+   "modelPicker.toggle",
+   "Model Picker: Toggle"
+  ],
+  [
+   "modelPicker.previousProvider",
+   "Model Picker: Previous Provider"
+  ],
+  [
+   "modelPicker.nextProvider",
+   "Model Picker: Next Provider"
+  ],
+  [
+   "modelPicker.jump.1",
+   "Model Picker: Jump: 1"
+  ],
+  [
+   "modelPicker.jump.2",
+   "Model Picker: Jump: 2"
+  ],
+  [
+   "modelPicker.jump.3",
+   "Model Picker: Jump: 3"
+  ],
+  [
+   "modelPicker.jump.4",
+   "Model Picker: Jump: 4"
+  ],
+  [
+   "modelPicker.jump.5",
+   "Model Picker: Jump: 5"
+  ],
+  [
+   "modelPicker.jump.6",
+   "Model Picker: Jump: 6"
+  ],
+  [
+   "modelPicker.jump.7",
+   "Model Picker: Jump: 7"
+  ],
+  [
+   "modelPicker.jump.8",
+   "Model Picker: Jump: 8"
+  ],
+  [
+   "modelPicker.jump.9",
+   "Model Picker: Jump: 9"
+  ],
+  [
+   "thread.stop",
+   "Thread: Stop"
+  ],
+  [
+   "thread.steerQueuedMessage",
+   "Queue: Send First Queued Message"
+  ],
+  [
+   "thread.editQueuedMessage",
+   "Queue: Edit Last Queued Message"
+  ],
+  [
+   "thread.previous",
+   "Thread: Previous"
+  ],
+  [
+   "thread.next",
+   "Thread: Next"
+  ],
+  [
+   "thread.previousTurn",
+   "Thread: Previous Turn"
+  ],
+  [
+   "thread.nextTurn",
+   "Thread: Next Turn"
+  ],
+  [
+   "thread.recent.next",
+   "Recent Threads: Next"
+  ],
+  [
+   "thread.recent.previous",
+   "Recent Threads: Previous"
+  ],
+  [
+   "thread.copyReference",
+   "Copy Link: Right Panel or Thread"
+  ],
+  [
+   "thread.toggleRead",
+   "Thread: Toggle Read/Unread"
+  ],
+  [
+   "thread.settle",
+   "Thread: Settle"
+  ],
+  [
+   "thread.pin",
+   "Thread: Pin"
+  ],
+  [
+   "thread.popout",
+   "Thread: Pop Out into Window"
+  ],
+  [
+   "thread.regenerateTitle",
+   "Thread: Regenerate Title"
+  ],
+  [
+   "thread.undo",
+   "Thread: Undo"
+  ],
+  [
+   "thread.jump.1",
+   "Thread: Jump: 1"
+  ],
+  [
+   "thread.jump.2",
+   "Thread: Jump: 2"
+  ],
+  [
+   "thread.jump.3",
+   "Thread: Jump: 3"
+  ],
+  [
+   "thread.jump.4",
+   "Thread: Jump: 4"
+  ],
+  [
+   "thread.jump.5",
+   "Thread: Jump: 5"
+  ],
+  [
+   "thread.jump.6",
+   "Thread: Jump: 6"
+  ],
+  [
+   "thread.jump.7",
+   "Thread: Jump: 7"
+  ],
+  [
+   "thread.jump.8",
+   "Thread: Jump: 8"
+  ],
+  [
+   "thread.jump.9",
+   "Thread: Jump: 9"
+  ]
+ ],
+ "keybindingDefaults": [
+  {
+   "command": "sidebar.toggle",
+   "shortcut": {
+    "key": "b",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   }
+  },
+  {
+   "command": "workspace.focusNext",
+   "shortcut": {
+    "key": "f6",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": false
+   }
+  },
+  {
+   "command": "workspace.focusPrevious",
+   "shortcut": {
+    "key": "f6",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": false
+   }
+  },
+  {
+   "command": "workspace.focusNext",
+   "shortcut": {
+    "key": "f6",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   }
+  },
+  {
+   "command": "workspace.focusPrevious",
+   "shortcut": {
+    "key": "f6",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   }
+  },
+  {
+   "command": "navigation.back",
+   "shortcut": {
+    "key": "[",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "navigation.forward",
+   "shortcut": {
+    "key": "]",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "terminal.toggle",
+   "shortcut": {
+    "key": "j",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   }
+  },
+  {
+   "command": "rightPanel.toggle",
+   "shortcut": {
+    "key": "b",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": true,
+    "modKey": true
+   }
+  },
+  {
+   "command": "rightPanel.toggleMaximized",
+   "shortcut": {
+    "key": "e",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": true,
+    "modKey": true
+   }
+  },
+  {
+   "command": "threadPanel.toggle",
+   "shortcut": {
+    "key": "b",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "rightPanel.new",
+   "shortcut": {
+    "key": "t",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "rightPanelOpen"
+    },
+    "right": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "terminalFocus"
+     }
+    }
+   }
+  },
+  {
+   "command": "terminal.split",
+   "shortcut": {
+    "key": "d",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "terminalFocus"
+   }
+  },
+  {
+   "command": "terminal.splitVertical",
+   "shortcut": {
+    "key": "d",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "terminalFocus"
+   }
+  },
+  {
+   "command": "terminal.new",
+   "shortcut": {
+    "key": "n",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "terminalFocus"
+   }
+  },
+  {
+   "command": "terminal.close",
+   "shortcut": {
+    "key": "w",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "terminalFocus"
+   }
+  },
+  {
+   "command": "terminal.previous",
+   "shortcut": {
+    "key": "[",
+    "metaKey": false,
+    "ctrlKey": true,
+    "shiftKey": false,
+    "altKey": true,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    },
+    "right": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "isMac"
+     }
+    }
+   }
+  },
+  {
+   "command": "terminal.next",
+   "shortcut": {
+    "key": "]",
+    "metaKey": false,
+    "ctrlKey": true,
+    "shiftKey": false,
+    "altKey": true,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    },
+    "right": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "isMac"
+     }
+    }
+   }
+  },
+  {
+   "command": "rightPanel.close",
+   "shortcut": {
+    "key": "w",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "view.reopenClosed",
+   "shortcut": {
+    "key": "t",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   }
+  },
+  {
+   "command": "diff.toggle",
+   "shortcut": {
+    "key": "d",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "preview.find",
+   "shortcut": {
+    "key": "f",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "previewFocus"
+   }
+  },
+  {
+   "command": "commandPalette.toggle",
+   "shortcut": {
+    "key": "k",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "filePicker.toggle",
+   "shortcut": {
+    "key": "p",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "projectSearch.toggle",
+   "shortcut": {
+    "key": "f",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "usage.open",
+   "shortcut": {
+    "key": "u",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "theme.select",
+   "shortcut": {
+    "key": "a",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": true,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "appearance.cycle",
+   "shortcut": {
+    "key": "a",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": true,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "themeEditor.toggle",
+   "shortcut": {
+    "key": "t",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": true,
+    "modKey": true
+   }
+  },
+  {
+   "command": "composer.stash",
+   "shortcut": {
+    "key": "s",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "thread.stop",
+   "shortcut": {
+    "key": "escape",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "and",
+     "left": {
+      "type": "not",
+      "node": {
+       "type": "identifier",
+       "name": "terminalFocus"
+      }
+     },
+     "right": {
+      "type": "not",
+      "node": {
+       "type": "identifier",
+       "name": "previewFocus"
+      }
+     }
+    },
+    "right": {
+     "type": "or",
+     "left": {
+      "type": "not",
+      "node": {
+       "type": "identifier",
+       "name": "editableFocus"
+      }
+     },
+     "right": {
+      "type": "and",
+      "left": {
+       "type": "identifier",
+       "name": "composerFocus"
+      },
+      "right": {
+       "type": "identifier",
+       "name": "composerEmpty"
+      }
+     }
+    }
+   }
+  },
+  {
+   "command": "thread.steerQueuedMessage",
+   "shortcut": {
+    "key": "enter",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "thread.editQueuedMessage",
+   "shortcut": {
+    "key": "arrowup",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": true,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "composerFocus"
+   }
+  },
+  {
+   "command": "composer.sendAlternate",
+   "shortcut": {
+    "key": "enter",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "composerFocus"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "turnRunning"
+    }
+   }
+  },
+  {
+   "command": "composer.sendBackground",
+   "shortcut": {
+    "key": "enter",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "composerFocus"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "draftThreadRoute"
+    }
+   }
+  },
+  {
+   "command": "composer.sendBackground",
+   "shortcut": {
+    "key": "enter",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": true,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "composerFocus"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "draftThreadRoute"
+    }
+   }
+  },
+  {
+   "command": "composer.sendAndNewThread",
+   "shortcut": {
+    "key": "enter",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": true,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "composerFocus"
+    },
+    "right": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "draftThreadRoute"
+     }
+    }
+   }
+  },
+  {
+   "command": "composer.sendAndNextThread",
+   "shortcut": {
+    "key": "enter",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "and",
+     "left": {
+      "type": "identifier",
+      "name": "composerFocus"
+     },
+     "right": {
+      "type": "not",
+      "node": {
+       "type": "identifier",
+       "name": "draftThreadRoute"
+      }
+     }
+    },
+    "right": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "turnRunning"
+     }
+    }
+   }
+  },
+  {
+   "command": "thread.steerQueuedMessage",
+   "shortcut": {
+    "key": "enter",
+    "metaKey": false,
+    "ctrlKey": true,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "and",
+     "left": {
+      "type": "not",
+      "node": {
+       "type": "identifier",
+       "name": "terminalFocus"
+      }
+     },
+     "right": {
+      "type": "or",
+      "left": {
+       "type": "not",
+       "node": {
+        "type": "identifier",
+        "name": "editableFocus"
+       }
+      },
+      "right": {
+       "type": "identifier",
+       "name": "composerFocus"
+      }
+     }
+    },
+    "right": {
+     "type": "or",
+     "left": {
+      "type": "or",
+      "left": {
+       "type": "identifier",
+       "name": "isMac"
+      },
+      "right": {
+       "type": "not",
+       "node": {
+        "type": "identifier",
+        "name": "composerFocus"
+       }
+      }
+     },
+     "right": {
+      "type": "identifier",
+      "name": "composerEmpty"
+     }
+    }
+   }
+  },
+  {
+   "command": "chat.new",
+   "shortcut": {
+    "key": "n",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "chat.new",
+   "shortcut": {
+    "key": "o",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "chat.newLocal",
+   "shortcut": {
+    "key": "n",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "chat.newWithoutProject",
+   "shortcut": {
+    "key": "n",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": true,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "chat.find",
+   "shortcut": {
+    "key": "f",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "terminalFocus"
+     }
+    },
+    "right": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "previewFocus"
+     }
+    }
+   }
+  },
+  {
+   "command": "modelPicker.toggle",
+   "shortcut": {
+    "key": "m",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "composer.host",
+   "shortcut": {
+    "key": "h",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "composer.effort",
+   "shortcut": {
+    "key": "e",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "composer.decreaseEffort",
+   "shortcut": {
+    "key": ",",
+    "metaKey": false,
+    "ctrlKey": true,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "and",
+     "left": {
+      "type": "not",
+      "node": {
+       "type": "identifier",
+       "name": "terminalFocus"
+      }
+     },
+     "right": {
+      "type": "not",
+      "node": {
+       "type": "identifier",
+       "name": "previewFocus"
+      }
+     }
+    },
+    "right": {
+     "type": "or",
+     "left": {
+      "type": "not",
+      "node": {
+       "type": "identifier",
+       "name": "editableFocus"
+      }
+     },
+     "right": {
+      "type": "identifier",
+      "name": "composerFocus"
+     }
+    }
+   }
+  },
+  {
+   "command": "composer.increaseEffort",
+   "shortcut": {
+    "key": ".",
+    "metaKey": false,
+    "ctrlKey": true,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "and",
+     "left": {
+      "type": "not",
+      "node": {
+       "type": "identifier",
+       "name": "terminalFocus"
+      }
+     },
+     "right": {
+      "type": "not",
+      "node": {
+       "type": "identifier",
+       "name": "previewFocus"
+      }
+     }
+    },
+    "right": {
+     "type": "or",
+     "left": {
+      "type": "not",
+      "node": {
+       "type": "identifier",
+       "name": "editableFocus"
+      }
+     },
+     "right": {
+      "type": "identifier",
+      "name": "composerFocus"
+     }
+    }
+   }
+  },
+  {
+   "command": "composer.mode",
+   "shortcut": {
+    "key": "a",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "composer.workspace",
+   "shortcut": {
+    "key": "x",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "composer.branch",
+   "shortcut": {
+    "key": "g",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "composer.previousWorktree",
+   "shortcut": {
+    "key": "l",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "pullRequest.copyNumber",
+   "shortcut": {
+    "key": "k",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "modelPicker.previousProvider",
+   "shortcut": {
+    "key": "arrowup",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "modelPickerOpen"
+   }
+  },
+  {
+   "command": "modelPicker.nextProvider",
+   "shortcut": {
+    "key": "arrowdown",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "modelPickerOpen"
+   }
+  },
+  {
+   "command": "editor.openFavorite",
+   "shortcut": {
+    "key": "o",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   }
+  },
+  {
+   "command": "thread.previous",
+   "shortcut": {
+    "key": "[",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   }
+  },
+  {
+   "command": "thread.next",
+   "shortcut": {
+    "key": "]",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   }
+  },
+  {
+   "command": "terminal.previous",
+   "shortcut": {
+    "key": "[",
+    "metaKey": true,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isMac"
+    }
+   }
+  },
+  {
+   "command": "terminal.next",
+   "shortcut": {
+    "key": "]",
+    "metaKey": true,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isMac"
+    }
+   }
+  },
+  {
+   "command": "thread.next",
+   "shortcut": {
+    "key": "tab",
+    "metaKey": false,
+    "ctrlKey": true,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "isDesktop"
+   }
+  },
+  {
+   "command": "thread.previous",
+   "shortcut": {
+    "key": "tab",
+    "metaKey": false,
+    "ctrlKey": true,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "isDesktop"
+   }
+  },
+  {
+   "command": "thread.copyReference",
+   "shortcut": {
+    "key": "c",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "thread.settle",
+   "shortcut": {
+    "key": "s",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "thread.pin",
+   "shortcut": {
+    "key": "p",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "not",
+    "node": {
+     "type": "identifier",
+     "name": "terminalFocus"
+    }
+   }
+  },
+  {
+   "command": "thread.undo",
+   "shortcut": {
+    "key": "z",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "terminalFocus"
+     }
+    },
+    "right": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "editableFocus"
+     }
+    }
+   }
+  },
+  {
+   "command": "thread.jump.1",
+   "shortcut": {
+    "key": "1",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "modelPickerOpen"
+     }
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "thread.jump.2",
+   "shortcut": {
+    "key": "2",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "modelPickerOpen"
+     }
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "thread.jump.3",
+   "shortcut": {
+    "key": "3",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "modelPickerOpen"
+     }
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "thread.jump.4",
+   "shortcut": {
+    "key": "4",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "modelPickerOpen"
+     }
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "thread.jump.5",
+   "shortcut": {
+    "key": "5",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "modelPickerOpen"
+     }
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "thread.jump.6",
+   "shortcut": {
+    "key": "6",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "modelPickerOpen"
+     }
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "thread.jump.7",
+   "shortcut": {
+    "key": "7",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "modelPickerOpen"
+     }
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "thread.jump.8",
+   "shortcut": {
+    "key": "8",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "modelPickerOpen"
+     }
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "thread.jump.9",
+   "shortcut": {
+    "key": "9",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "modelPickerOpen"
+     }
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "modelPicker.jump.1",
+   "shortcut": {
+    "key": "1",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "modelPickerOpen"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "modelPicker.jump.2",
+   "shortcut": {
+    "key": "2",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "modelPickerOpen"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "modelPicker.jump.3",
+   "shortcut": {
+    "key": "3",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "modelPickerOpen"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "modelPicker.jump.4",
+   "shortcut": {
+    "key": "4",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "modelPickerOpen"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "modelPicker.jump.5",
+   "shortcut": {
+    "key": "5",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "modelPickerOpen"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "modelPicker.jump.6",
+   "shortcut": {
+    "key": "6",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "modelPickerOpen"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "modelPicker.jump.7",
+   "shortcut": {
+    "key": "7",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "modelPickerOpen"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "modelPicker.jump.8",
+   "shortcut": {
+    "key": "8",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "modelPickerOpen"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "modelPicker.jump.9",
+   "shortcut": {
+    "key": "9",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "modelPickerOpen"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isDesktop"
+    }
+   }
+  },
+  {
+   "command": "usage.tokens",
+   "shortcut": {
+    "key": "t",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "usagePageOpen"
+   }
+  },
+  {
+   "command": "usage.limits",
+   "shortcut": {
+    "key": "l",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": false,
+    "modKey": false
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "usagePageOpen"
+   }
+  },
+  {
+   "command": "usage.period.day",
+   "shortcut": {
+    "key": "1",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "usagePageOpen"
+   }
+  },
+  {
+   "command": "usage.period.week",
+   "shortcut": {
+    "key": "2",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "identifier",
+    "name": "usagePageOpen"
+   }
+  },
+  {
+   "command": "usage.period.month",
+   "shortcut": {
+    "key": "3",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "usagePageOpen"
+    },
+    "right": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "isMac"
+     }
+    }
+   }
+  },
+  {
+   "command": "usage.period.quarter",
+   "shortcut": {
+    "key": "4",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": true,
+    "altKey": false,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "usagePageOpen"
+    },
+    "right": {
+     "type": "not",
+     "node": {
+      "type": "identifier",
+      "name": "isMac"
+     }
+    }
+   }
+  },
+  {
+   "command": "usage.period.month",
+   "shortcut": {
+    "key": "3",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": true,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "usagePageOpen"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isMac"
+    }
+   }
+  },
+  {
+   "command": "usage.period.quarter",
+   "shortcut": {
+    "key": "4",
+    "metaKey": false,
+    "ctrlKey": false,
+    "shiftKey": false,
+    "altKey": true,
+    "modKey": true
+   },
+   "whenAst": {
+    "type": "and",
+    "left": {
+     "type": "identifier",
+     "name": "usagePageOpen"
+    },
+    "right": {
+     "type": "identifier",
+     "name": "isMac"
+    }
+   }
+  }
+ ],
+ "keybindingWhen": [
+  "terminalFocus",
+  "terminalOpen",
+  "composerEmpty",
+  "isWeb",
+  "isDesktop",
+  "true",
+  "false",
+  "composerFocus",
+  "draftThreadRoute",
+  "editableFocus",
+  "isMac",
+  "modelPickerOpen",
+  "previewFocus",
+  "rightPanelOpen",
+  "turnRunning",
+  "usagePageOpen"
+ ]
+}

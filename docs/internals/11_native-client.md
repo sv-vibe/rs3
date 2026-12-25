@@ -1,0 +1,42 @@
+# Native client
+
+`apps/native` is a second desktop client, in Rust with GPUI, for Windows and Linux. It exists because
+the Electron app costs far more memory. There is no macOS build. Build and check commands are in its
+[README](../../apps/native/README.md).
+
+## Relation to the web app
+
+The web app is the specification. The native client looks and behaves like it, and differs only where
+GPUI or the operating system forces it. It does not run the web UI or `packages/client-runtime`.
+
+The logic is a deliberate second copy in `apps/native/core`. Two things keep the copies together:
+
+- `apps/native/wire` is generated from `packages/contracts`. A contract change needs
+  `vp run native:generate` in the same change.
+- `apps/native/conformance` runs the original TypeScript and the Rust port on the same input. After a
+  change to ported logic, change the port and run the matching comparison. A port without a comparison
+  drifts silently.
+
+Text and behavior that the server can decide belong on the server, so they are not written twice.
+
+## Processes
+
+- The app starts and stops its own bundled server. It keeps its own data folder and keyring entries,
+  so it never opens the Electron app's database.
+- `rs3-webhost` is a separate process that shows web content: HTML, MCP apps, PDF and Office files.
+  A web engine in the main process would cost the memory this client saves. PDF and Office files use
+  the `viewer.html` page of `apps/web`, which holds no session and gets one signed file URL.
+- The scripts for SSH and WSL are exported from `packages/ssh` and `apps/desktop` with
+  `packaging/export-scripts.mjs`. Run it again when those change; never edit the exported copies.
+
+## Traps
+
+- GPUI drops the state of rows that leave the screen, so the timeline keeps its text selection as data.
+- On Windows a press on a drag area goes to the system unless the element above occludes it. Every
+  control in a top bar must occlude.
+- On Linux the window's shadow is part of the window. Lay out with `titlebar::room`, not
+  `viewport_size`.
+- To see whether a port is free, bind without listening (`host::claim`). Listening on every address
+  makes Windows ask the user about the firewall.
+- Escape stops the agent. Every new overlay must be added to the `yields` of that command.
+- A bundled static font must not keep its `STAT` table, or Windows files it under another family name.

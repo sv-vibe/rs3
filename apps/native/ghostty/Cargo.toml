@@ -1,0 +1,5 @@
+[package]
+name = "rs3-ghostty"
+version = "0.0.0"
+edition = "2024"
+links = "ghostty-vt"

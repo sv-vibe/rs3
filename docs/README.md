@@ -51,6 +51,7 @@ anything.
 - [07 · Background service](./internals/07_background-service.md)
 - [09 · Connection runtime](./internals/09_connection-runtime.md)
 - [10 · Web UI](./internals/10_web-ui.md)
+- [11 · Native client](./internals/11_native-client.md)
 - [14 · UI copy](./internals/14_i18n.md)
 - [15 · Testing](./internals/15_testing.md)
 - [16 · Performance regression checks](./internals/16_performance-regressions.md)

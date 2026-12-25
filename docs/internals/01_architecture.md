@@ -20,6 +20,9 @@ but its renderer follows the same boundary.
   adapter. Orchestration and clients read capabilities, never provider names. See
   [providers](./03_providers.md).
 
+The native client (`apps/native`) is the exception to the shared client runtime: it is written in Rust
+and holds its own copy of that logic. See [native client](./11_native-client.md).
+
 ## Settings ownership
 
 Client preferences live in the current client; environment defaults and project overrides live on

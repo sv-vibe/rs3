@@ -1,0 +1,23 @@
+// Windows shows the icon with this number on the window and in the taskbar.
+1 ICON "../icons/rs3-native.ico"
+
+1 VERSIONINFO
+FILEVERSION NUMBERS,0
+PRODUCTVERSION NUMBERS,0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "FileDescription", "rs3 native"
+      VALUE "ProductName", "rs3 native"
+      VALUE "FileVersion", VERSION
+      VALUE "ProductVersion", VERSION
+      VALUE "OriginalFilename", "rs3-native.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

@@ -1,0 +1,431 @@
+{
+ "scripts": {
+  "launch": "78222b0c48fac87ad5041343d2cee9a7f1aeee220c8ca6e2f7e56a1aec9f650d",
+  "pair": "f269e86ceb4b5d152e53dab5c7bdd8cc174246427f1f51dc4eaadbcfb118cd12",
+  "stop": "6458e2c680c9a183d369c8bb84b9c695efed81adcd3213aa651f046a44a49b83",
+  "wslInstall": "8e520f88cb6f7e0c9d4c35021373a720cc0f86da1aac9b997d5198547d9665cd",
+  "wslStage": "0bc60af45349832d0f288cb39e77b254d1167868383c7fc4c9f91b1e0f4fd50e",
+  "wslPrune": "07ce55c9d3fe1761fd5f5d05e4e93545caace0eb5f1e19a46f5502abd1885c11"
+ },
+ "configLines": [
+  [
+   "Host dev",
+   {
+    "directive": "host",
+    "args": [
+     "dev"
+    ]
+   }
+  ],
+  [
+   " HostName = 10.0.0.1 ",
+   {
+    "directive": "hostname",
+    "args": [
+     "10.0.0.1"
+    ]
+   }
+  ],
+  [
+   "host \"with space\" other # note",
+   {
+    "directive": "host",
+    "args": [
+     "with space",
+     "other"
+    ]
+   }
+  ],
+  [
+   "Port=22",
+   {
+    "directive": "port",
+    "args": [
+     "22"
+    ]
+   }
+  ],
+  [
+   "Host a\\ b",
+   {
+    "directive": "host",
+    "args": [
+     "a b"
+    ]
+   }
+  ],
+  [
+   "Match host x",
+   {
+    "directive": "match",
+    "args": [
+     "host",
+     "x"
+    ]
+   }
+  ],
+  [
+   "Include ~/x/*.conf 'y z'",
+   {
+    "directive": "include",
+    "args": [
+     "~/x/*.conf",
+     "y z"
+    ]
+   }
+  ],
+  [
+   "Host \"broken",
+   {
+    "directive": "host",
+    "args": null
+   }
+  ],
+  [
+   "# comment",
+   {
+    "directive": "#",
+    "args": [
+     "comment"
+    ]
+   }
+  ],
+  [
+   "",
+   null
+  ],
+  [
+   "HostName\tx#y",
+   {
+    "directive": "hostname",
+    "args": [
+     "x#y"
+    ]
+   }
+  ],
+  [
+   "Host 'a\\'b' \\\\c",
+   {
+    "directive": "host",
+    "args": [
+     "a'b",
+     "\\c"
+    ]
+   }
+  ],
+  [
+   "  =weird",
+   null
+  ],
+  [
+   "Port = = 5",
+   {
+    "directive": "port",
+    "args": [
+     "=",
+     "5"
+    ]
+   }
+  ],
+  [
+   "Host a\"b c\"d",
+   {
+    "directive": "host",
+    "args": [
+     "ab cd"
+    ]
+   }
+  ]
+ ],
+ "knownHosts": [
+  "|1|hash= ssh-ed25519 A\n# note\nhost,10.0.0.2 ssh-rsa A\n[box]:2222 ssh-rsa A\n@cert-authority *.corp ssh-rsa A\n@revoked bad ssh-rsa A\nfe80::1 ssh-rsa A\n!no,yes ssh-rsa B\n[x]:99999 k\nhost:22 k\n",
+  [
+   {
+    "hostname": "10.0.0.2",
+    "port": null
+   },
+   {
+    "hostname": "box",
+    "port": 2222
+   },
+   {
+    "hostname": "fe80::1",
+    "port": null
+   },
+   {
+    "hostname": "host",
+    "port": null
+   },
+   {
+    "hostname": "yes",
+    "port": null
+   }
+  ]
+ ],
+ "resolved": [
+  [
+   "hostname 10.0.0.1\nuser me\nport 2200\n",
+   {
+    "alias": "dev",
+    "hostname": "10.0.0.1",
+    "username": "me",
+    "port": 2200
+   }
+  ],
+  [
+   "port x\n",
+   {
+    "alias": "dev",
+    "hostname": "dev",
+    "username": null,
+    "port": null
+   }
+  ],
+  [
+   "",
+   {
+    "alias": "dev",
+    "hostname": "dev",
+    "username": null,
+    "port": null
+   }
+  ]
+ ],
+ "migrations": [
+  [
+   "",
+   {
+    "current": 1,
+    "total": 3
+   },
+   false
+  ],
+  [
+   "Running database migrations\n",
+   null,
+   true
+  ],
+  [
+   "Running database migrations\nUpgrading database (3 of 12)\n",
+   {
+    "current": 3,
+    "total": 12
+   },
+   true
+  ],
+  [
+   "Upgrading database (4 of 12, long step)\n",
+   {
+    "current": 4,
+    "total": 12,
+    "long": true
+   },
+   true
+  ],
+  [
+   "x Upgrading database progress=\"5 of 9\"\n",
+   {
+    "current": 5,
+    "total": 9
+   },
+   true
+  ],
+  [
+   "Upgrading database (5 of 4)\n",
+   {
+    "current": 1,
+    "total": 3
+   },
+   true
+  ],
+  [
+   "Running database migrations\nUpgrading database (1 of 2)\nMigrations ran successfully\n",
+   null,
+   false
+  ],
+  [
+   "Upgrading data",
+   {
+    "current": 1,
+    "total": 3
+   },
+   false
+  ],
+  [
+   "Migrations ran successfully\nRunning database migrations",
+   null,
+   true
+  ],
+  [
+   "Upgrading database (0 of 4)",
+   {
+    "current": 1,
+    "total": 3
+   },
+   true
+  ]
+ ],
+ "uncDistro": [
+  [
+   "\\\\wsl.localhost\\Ubuntu\\home\\me",
+   "Ubuntu",
+   "/home/me"
+  ],
+  [
+   "\\\\wsl$\\Debian",
+   "Debian",
+   "/"
+  ],
+  [
+   "\\\\WSL$\\Ubuntu-24.04\\a b \\c",
+   "Ubuntu-24.04",
+   "/a b /c"
+  ],
+  [
+   "C:\\x",
+   null,
+   null
+  ],
+  [
+   "\\\\wsl$\\..\\x",
+   null,
+   null
+  ],
+  [
+   "\\\\wsl.localhost\\My Distro\\",
+   "My Distro",
+   "/"
+  ],
+  [
+   "  \\\\wsl$\\U\\a\\\\b",
+   null,
+   "/a/b"
+  ],
+  [
+   "\\\\server\\share",
+   null,
+   null
+  ]
+ ],
+ "picks": [
+  [
+   null,
+   "\\\\wsl.localhost\\Ubuntu\\home",
+   "\\\\wsl.localhost\\Debian\\home"
+  ],
+  [
+   null,
+   "\\\\wsl.localhost\\Ubuntu\\home",
+   "\\\\wsl.localhost\\Debian\\home"
+  ],
+  [
+   "  ",
+   "\\\\wsl.localhost\\Ubuntu\\home",
+   "\\\\wsl.localhost\\Debian\\home"
+  ],
+  [
+   "~",
+   "\\\\wsl.localhost\\Ubuntu\\home\\me",
+   "\\\\wsl.localhost\\Debian\\home"
+  ],
+  [
+   "~/a/b",
+   "\\\\wsl.localhost\\Ubuntu\\home\\me\\a\\b",
+   "\\\\wsl.localhost\\Debian\\home\\a\\b"
+  ],
+  [
+   "/srv/x",
+   "\\\\wsl.localhost\\Ubuntu\\srv\\x",
+   "\\\\wsl.localhost\\Debian\\srv\\x"
+  ],
+  [
+   "\\\\wsl$\\U\\x",
+   "\\\\wsl$\\U\\x",
+   "\\\\wsl$\\U\\x"
+  ],
+  [
+   "rel",
+   "\\\\wsl.localhost\\Ubuntu\\home",
+   "\\\\wsl.localhost\\Debian\\home"
+  ]
+ ],
+ "distroList": [
+  "  NAME                   STATE           VERSION\r\n* Ubuntu                 Running         2\r\n  docker-desktop         Stopped         2\r\n  Old One                Stopped         1\r\n  Bad                    Stopped         9\r\n",
+  [
+   {
+    "name": "Ubuntu",
+    "isDefault": true,
+    "version": 2
+   },
+   {
+    "name": "docker-desktop",
+    "isDefault": false,
+    "version": 2
+   },
+   {
+    "name": "Old One",
+    "isDefault": false,
+    "version": 1
+   }
+  ],
+  [
+   {
+    "name": "Ubuntu",
+    "isDefault": true,
+    "version": 2
+   },
+   {
+    "name": "docker-desktop",
+    "isDefault": false,
+    "version": 2
+   },
+   {
+    "name": "Old One",
+    "isDefault": false,
+    "version": 1
+   }
+  ]
+ ],
+ "links": [
+  [
+   "rs3://new?prompt=hi%20there",
+   "/new?prompt=hi%20there"
+  ],
+  [
+   "rs3://new/?prompt=a&repo=x",
+   "/new?prompt=a&repo=x"
+  ],
+  [
+   "rs3://threads/env/thread?prompt=x",
+   "/env/thread?prompt=x"
+  ],
+  [
+   "rs3://threads/env/thread",
+   "/env/thread"
+  ],
+  [
+   "rs3://threads/env",
+   null
+  ],
+  [
+   "rs3-dev://new",
+   "/new"
+  ],
+  [
+   "rs3://pair?pairingUrl=http%3A%2F%2Fh%2Fpair%23token%3DX",
+   null
+  ],
+  [
+   "https://example.com/new",
+   null
+  ],
+  [
+   "nonsense",
+   null
+  ],
+  [
+   "rs3://threads/a%2Fb/c",
+   "/a%2Fb/c"
+  ]
+ ]
+}

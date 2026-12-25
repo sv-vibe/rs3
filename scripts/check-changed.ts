@@ -645,6 +645,10 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     ...(affected.includes("@rs3/shared") || files.includes("scripts/generate-html-render.ts")
       ? [command("HTML preview assets", ["run", "html-render:generate", "--check"])]
       : []),
+    ...(affected.includes("@rs3/contracts") ||
+    files.some((file) => file.startsWith("apps/native/wire/"))
+      ? [command("native client types", ["run", "native:generate", "--check"])]
+      : []),
     // From the repo root, the root vite.config.ts hands each file to its package's config.
     ...(vitestTests.length > 0
       ? [

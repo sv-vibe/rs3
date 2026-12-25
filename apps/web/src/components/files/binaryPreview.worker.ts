@@ -372,6 +372,11 @@ async function handle(input: Exclude<BinaryWorkerRequest, { type: "unlock" }>, p
 }
 
 const receive = previewUnlock(handle, reply, "preview-failed");
-self.addEventListener("message", (event: MessageEvent<BinaryWorkerRequest>) => {
-  void receive(event.data);
-});
+// WebKit runs this file again when a chunk it loaded imports it. Only the first run holds the open file.
+const scope: typeof self & { isListening?: boolean } = self;
+if (!scope.isListening) {
+  scope.isListening = true;
+  scope.addEventListener("message", (event: MessageEvent<BinaryWorkerRequest>) => {
+    void receive(event.data);
+  });
+}

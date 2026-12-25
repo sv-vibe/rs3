@@ -18,6 +18,8 @@ const EXTRA_OWNERS = [
   [/^native\/libghostty-vt\//, ["@rs3/web"]],
 ];
 const RUST = /^native\/resource-monitor\//;
+// No package reads the native client.
+const NATIVE_CLIENT = /^apps\/native\//;
 
 // These tests read other packages without declaring dependencies.
 const TEST_ONLY_DEPS = {
@@ -103,6 +105,7 @@ function ownersOf(file, roots) {
   if (RUNS_EVERYTHING.some((pattern) => pattern.test(file))) return null;
   // scripts/build-desktop-artifact.test.ts reads the crates' sources.
   if (RUST.test(file)) return ["@rs3/scripts", ...extra];
+  if (NATIVE_CLIENT.test(file)) return extra;
 
   let end = file.lastIndexOf("/");
   while (end > 0) {
@@ -121,7 +124,7 @@ function decide(files, packages, full) {
   let rust = false;
 
   for (const file of files ?? []) {
-    if (RUST.test(file)) rust = true;
+    if (RUST.test(file) || NATIVE_CLIENT.test(file)) rust = true;
     const owners = ownersOf(file, roots);
     if (owners === null) {
       everything = true;
