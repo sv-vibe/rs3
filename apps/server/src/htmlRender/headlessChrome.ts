@@ -1,4 +1,5 @@
 import { graphemePrefix } from "@rs3/shared/graphemes";
+import * as HostProcess from "@rs3/shared/HostProcess";
 import { HTML_RENDER_COLUMN_WIDTH } from "@rs3/shared/htmlRender";
 import type { ThemeAppearance } from "@rs3/shared/themePalettes";
 import * as Deferred from "effect/Deferred";
@@ -212,6 +213,24 @@ interface PageEvents {
   omittedConsoleMessages: number;
 }
 
+/**
+ * An installed Chrome on Linux hands a page's `mailto:` link to the desktop without asking, by
+ * running these from PATH. Stand-ins ahead of the real ones keep a preview from starting programs.
+ */
+const withoutLinkOpeners = Effect.fnUntraced(function* (directory: string) {
+  if ((yield* HostProcess.Platform) !== "linux") return undefined;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  yield* fileSystem.makeDirectory(directory, { recursive: true });
+  for (const name of ["xdg-open", "xdg-email"]) {
+    yield* fileSystem.writeFileString(path.join(directory, name), "#!/bin/sh\nexit 1\n", {
+      mode: 0o755,
+    });
+  }
+  const { PATH } = yield* HostProcess.Environment;
+  return { PATH: PATH ? `${directory}:${PATH}` : directory };
+});
+
 // CDP pipe uses fd 3 in, fd 4 out and NUL-delimited JSON.
 const launchBrowser = Effect.fnUntraced(function* (input: {
   readonly executable: string;
@@ -222,6 +241,11 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
   const proxy = yield* publicProxy.pipe(
     Effect.mapError(
       (cause) => new HtmlRenderBrowserError({ reason: "the preview proxy could not start", cause }),
+    ),
+  );
+  const env = yield* withoutLinkOpeners(`${input.profileDirectory}-bin`).pipe(
+    Effect.mapError(
+      (cause) => new HtmlRenderBrowserError({ reason: "its folder could not be prepared", cause }),
     ),
   );
   const outgoing = yield* Queue.unbounded<Uint8Array>();
@@ -264,6 +288,7 @@ const launchBrowser = Effect.fnUntraced(function* (input: {
           stdin: "ignore",
           stdout: "ignore",
           stderr: "pipe",
+          ...(env === undefined ? {} : { env, extendEnv: true }),
           forceKillAfter: "2 seconds",
           additionalFds: {
             fd3: { type: "input", stream: Stream.fromQueue(outgoing) },
