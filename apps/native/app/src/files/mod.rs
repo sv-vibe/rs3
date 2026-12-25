@@ -352,9 +352,13 @@ fn save_as(workspace: Workspace, path: String, window: &mut Window, cx: &mut App
             };
             let saved = async {
                 let asset = workspace.asset(workspace.resource(&path, true)).await?;
-                workspace.download(&asset.url, &target, Default::default()).await
+                workspace.download(&asset.url, &target, Default::default()).await?;
+                if !workspace.is_local() {
+                    crate::office::mark_foreign(&target);
+                }
+                Ok(())
             };
-            let saved = saved.await;
+            let saved: Result<(), crate::live::Problem> = saved.await;
             let _ = cx.update(|window, cx| match saved {
                 Ok(()) => window.push_notification(Notification::success(format!("Saved as {}", target.display())), cx),
                 Err(problem) => fail("Could not save file", problem.text(), window, cx),

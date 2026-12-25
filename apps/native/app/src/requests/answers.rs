@@ -178,17 +178,11 @@ pub fn secret_page(request: &SecretRequest) -> Option<(SharedString, SharedStrin
             links.all(|link| link == first).then(|| first.to_owned())?
         }
     };
-    let host = page_host(&url)?.to_owned();
-    Some((url.into(), host.into()))
-}
-
-/// The host a browser would open: a name before `@` is not it, and `\` ends it as `/` does.
-fn page_host(url: &str) -> Option<&str> {
-    let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"))?;
     if url.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return None;
     }
-    let authority = rest.split(['/', '\\', '?', '#']).next()?;
-    let host = authority.rsplit('@').next()?;
-    (!host.is_empty()).then_some(host)
+    // As a browser reads it, so letters that only look like others show as what they are.
+    let url = crate::links::web(&url)?;
+    let host = url[url::Position::BeforeHost..url::Position::AfterPort].to_owned();
+    Some((String::from(url).into(), host.into()))
 }

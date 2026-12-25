@@ -412,7 +412,9 @@ impl Live {
                 "ico" => ImageFormat::Ico,
                 _ => return None,
             };
-            Some(Arc::new(Image::from_bytes(format, fetched.body.to_vec())))
+            let bytes = fetched.body.to_vec();
+            let bytes = if format == ImageFormat::Svg { crate::svg::without_files(bytes)? } else { bytes };
+            Some(Arc::new(Image::from_bytes(format, bytes)))
         });
         cx.background_executor().spawn(async move { work.await.ok().flatten() })
     }

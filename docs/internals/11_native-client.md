@@ -31,6 +31,12 @@ Text and behavior that the server can decide belong on the server, so they are n
 
 ## Traps
 
+- GPUI's SVG renderer opens every file or network path a drawing names. Pass each drawing the app did
+  not make itself through `svg::without_files` first.
+- `cx.open_url` hands any address to the system, which also starts programs and opens network paths.
+  Use `links::open` for addresses from a server, a forge or an agent.
+- Other users of the machine can read command lines, so nothing secret goes into an address that is
+  opened in the browser.
 - GPUI drops the state of rows that leave the screen, so the timeline keeps its text selection as data.
 - On Windows a press on a drag area goes to the system unless the element above occludes it. Every
   control in a top bar must occlude.

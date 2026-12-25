@@ -3,6 +3,7 @@
 //! user's; what a page asks for is answered here, and the user is asked in this app's own window.
 use super::{Changed, Files, fail, footer, unused_name};
 use crate::{
+    attachments::kinds::safe_name,
     live::{Problem, Workspace},
     theme::Look,
 };
@@ -353,7 +354,7 @@ impl Page {
                         if !clicked {
                             return Err(Refusal("Links open only from a click in the app.".into()));
                         }
-                        let _ = cx.update(|_, cx| cx.open_url(&url));
+                        let _ = cx.update(|_, cx| crate::links::open(&url, cx));
                         Ok(Value::Null)
                     }
                     Request::SendMessage { text } => {
@@ -371,7 +372,9 @@ impl Page {
                         workspace.call::<McpAppsUpdateModelContext>(input).await.map_err(refuse)?;
                         Ok(Value::Null)
                     }
-                    Request::Download(files) => {
+                    Request::Download(mut files) => {
+                        // The question must name the file as it will be written.
+                        files.iter_mut().for_each(|file| file.name = safe_name(&file.name));
                         let names: Vec<&str> = files.iter().map(|file| file.name.as_str()).collect();
                         if !Self::approve(&this, format!("Save {} from {server}?", names.join(", ")), String::new(), "Save", cx).await? {
                             return Err(declined());
@@ -559,11 +562,11 @@ fn question(title: String, detail: String, accept: &'static str, answer: oneshot
 
 fn save(name: &str, bytes: &[u8]) -> std::io::Result<std::path::PathBuf> {
     let folder = dirs::download_dir().or_else(dirs::home_dir).unwrap_or_default();
-    // A name of dots alone would be the folder or the one above it.
-    let name = if name.trim_matches('.').trim().is_empty() { "download" } else { name };
     let target = unused_name(&folder, name);
     let mut file = std::fs::File::create_new(&target)?;
     file.write_all(bytes)?;
+    drop(file);
+    crate::office::mark_foreign(&target);
     Ok(target)
 }
 

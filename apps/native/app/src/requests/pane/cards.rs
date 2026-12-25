@@ -136,6 +136,8 @@ impl Pane {
         let body = if let Some(hooks) = &approval.hooks {
             let mono = cx.theme().mono_font_family.clone();
             let row = |name: &'static str, prefix: Option<String>, code: &str| {
+                let shown = text::shown(code);
+                let cut = shown.cut.map(|(hidden, end)| v_flex().child(div().text_color(warning(cx)).child(format!("… {hidden} characters are not shown. The text ends with:"))).child(named(&end, cx)));
                 let label = format!("{name}: {}{code}", prefix.as_ref().map_or(String::new(), |prefix| format!("{prefix} ")));
                 h_flex()
                     .id(SharedString::from(label.clone()))
@@ -144,7 +146,7 @@ impl Pane {
                     .items_start()
                     .gap_3()
                     .child(div().w(px(100.)).flex_none().text_color(muted).child(name))
-                    .child(h_flex().flex_1().min_w_0().flex_wrap().gap_x_2().children(prefix).child(div().min_w_0().font_family(mono.clone()).child(named(&text::shown(code).start, cx))))
+                    .child(h_flex().flex_1().min_w_0().flex_wrap().gap_x_2().children(prefix).child(v_flex().min_w_0().font_family(mono.clone()).child(named(&shown.start, cx)).children(cut)))
             };
             inner
                 .child("Run this repository's push hooks?")

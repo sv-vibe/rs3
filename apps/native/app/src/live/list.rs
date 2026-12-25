@@ -347,7 +347,8 @@ impl Live {
                 "image/x-icon" | "image/vnd.microsoft.icon" => Some(ImageFormat::Ico),
                 kind => ImageFormat::from_mime_type(kind),
             };
-            Ok(format.map(|format| Image::from_bytes(format, file.body.to_vec())))
+            let bytes = file.body.to_vec();
+            Ok(format.and_then(|format| Some(Image::from_bytes(format, if format == ImageFormat::Svg { crate::svg::without_files(bytes)? } else { bytes }))))
         };
         self.ask(work, |_, found, cx| then(found, cx), cx);
     }

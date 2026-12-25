@@ -231,6 +231,7 @@ pub fn decode(path: &str, bytes: Vec<u8>, svg: SvgRenderer) -> Result<Arc<Render
         }
         format
     };
+    let bytes = if format == ImageFormat::Svg { crate::svg::without_files(bytes).ok_or("The drawing could not be read.")? } else { bytes };
     Image::from_bytes(format, bytes).to_image_data(svg).map_err(|error| error.to_string())
 }
 

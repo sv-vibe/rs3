@@ -7,6 +7,8 @@ use std::{borrow::Cow, rc::Rc};
 
 /// A no-break space in Inter, in ems.
 const SPACE: f64 = 0.28;
+/// In ems. A formula asks for any width, and its spaces would take all memory.
+const LARGEST: f64 = 1000.;
 /// How much larger than the text around it a formula is, as in KaTeX.
 const SCALE: f32 = 1.21;
 
@@ -37,6 +39,9 @@ impl Formula {
             let layout = ratex_layout::layout(&tree, &ratex_layout::LayoutOptions { style, ..Default::default() });
             ratex_layout::validate_layout(&layout).ok()?;
             let mut drawing = ratex_layout::to_display_list(&layout);
+            if !(drawing.width <= LARGEST && drawing.total_height() <= LARGEST) {
+                return None;
+            }
             drawing.items.iter_mut().for_each(outline_operator);
             Some(drawing)
         });

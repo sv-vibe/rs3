@@ -236,7 +236,7 @@ pub fn open_workspace(workspace: Workspace, store: Option<Arc<Store>>, path: Str
                     let asset = workspace.asset(workspace.resource(&path, true)).await?;
                     let store = store.ok_or_else(|| crate::live::Problem::Refused { code: String::new(), text: "The disk could not be written.".into(), details: serde_json::Value::Null })?;
                     let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_owned();
-                    let target = cx.background_spawn(async move { store.drafts.opened(&name) }).await.map_err(|_| crate::live::Problem::Refused { code: String::new(), text: "The disk could not be written.".into(), details: serde_json::Value::Null })?;
+                    let target = cx.background_spawn(async move { store.drafts.opened(&crate::attachments::kinds::safe_name(&name)) }).await.map_err(|_| crate::live::Problem::Refused { code: String::new(), text: "The disk could not be written.".into(), details: serde_json::Value::Null })?;
                     workspace.download(&asset.url, &target, Default::default()).await?;
                     let copy = target.clone();
                     cx.background_spawn(async move {

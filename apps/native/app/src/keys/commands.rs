@@ -553,15 +553,19 @@ impl Shell {
         }
     }
 
-    /// Opens the web app signed in, with a code that works once. A device that may not make one
+    /// Opens the web app and shows a code that signs it in once. A device that may not make one
     /// still gets the page.
     pub fn open_browser(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(environment) = self.browser_environment(cx) else { return self.browse("/", window, cx) };
-        let link = self.live.read(cx).browser_link(&environment, cx);
+        let code = self.live.read(cx).browser_code(&environment, cx);
         cx.spawn_in(window, async move |this, cx| {
-            let link = link.await;
-            let _ = this.update_in(cx, |this, window, cx| match link {
-                Ok(link) => cx.open_url(&link),
+            let code = code.await;
+            let _ = this.update_in(cx, |this, window, cx| match code {
+                Ok((page, code)) => {
+                    let text = format!("Enter the code {code} on the page that opens. It works once, within five minutes. A browser that is signed in already does not need it.");
+                    crate::app::show(&Notice { title: "Sign in your browser".into(), text: text.into(), is_error: false, copy: Some(code.into()), open: None }, window, cx);
+                    cx.open_url(&page);
+                }
                 Err(_) => this.browse("/", window, cx),
             });
         })

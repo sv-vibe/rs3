@@ -176,7 +176,7 @@ impl GitActions {
             })
             .when_some(status.pr.clone(), |menu, pr| {
                 let sign = if term.short == "MR" { "!" } else { "#" };
-                menu.item(PopupMenuItem::new(format!("View {} {sign}{}", term.short, pr.number)).icon(IconName::ExternalLink).on_click(move |_, _, cx| cx.open_url(&pr.url)))
+                menu.item(PopupMenuItem::new(format!("View {} {sign}{}", term.short, pr.number)).icon(IconName::ExternalLink).on_click(move |_, _, cx| crate::links::open(&pr.url, cx)))
             });
         match () {
             _ if status.ref_name.is_none() => menu.label(format!("Detached HEAD: create and check out a branch to enable push and {} actions.", term.long)),
@@ -235,7 +235,7 @@ impl GitActions {
         let done = folder.done.clone()?;
         let next = done.next.map(|(label, next)| {
             Button::new("git-next").outline().xsmall().label(label).on_click(cx.listener(move |this, _, window, cx| match &next {
-                Next::Open(url) => cx.open_url(url),
+                Next::Open(url) => crate::links::open(url, cx),
                 Next::Run(action, branch) => {
                     let request = this.request(action.clone(), cx);
                     if request.branch.as_ref() == Some(branch) {

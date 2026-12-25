@@ -7250,6 +7250,7 @@ dependencies = [
  "unicode-linebreak",
  "unicode-segmentation",
  "url",
+ "usvg",
  "uuid",
  "wayland-client",
  "wayland-protocols",

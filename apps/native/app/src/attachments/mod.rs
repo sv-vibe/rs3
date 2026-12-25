@@ -3,7 +3,7 @@
 //! what to send; the conversation draws [`sent::view`].
 mod clipboard;
 mod drafts;
-mod kinds;
+pub mod kinds;
 pub(crate) mod pictures;
 mod preview;
 mod queued;

@@ -129,7 +129,7 @@ pub fn load<V: 'static>(source: &Source, thread: &str, live: &Entity<Live>, imag
 pub fn decode(bytes: &[u8], side: u32, svg: &SvgRenderer) -> Option<Arc<RenderImage>> {
     let head = String::from_utf8_lossy(&bytes[..bytes.len().min(1024)]);
     if head.contains("<svg") {
-        return svg.render_single_frame(bytes, 1.0).ok();
+        return svg.render_single_frame(&crate::svg::without_files(bytes.to_vec())?, 1.0).ok();
     }
     crate::attachments::pictures::shown(bytes, side).ok()
 }

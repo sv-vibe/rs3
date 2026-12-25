@@ -1171,7 +1171,7 @@ pub fn show(notice: &Notice, window: &mut Window, cx: &mut App) {
     let note = match (notice.copy.clone(), notice.open.clone()) {
         (Some(text), _) => note.action(move |_, _, _| {
             let text = text.to_string();
-            Button::new("copy-message").small().outline().label("Copy message").on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
+            Button::new("copy-message").small().outline().label("Copy").on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
         }),
         (None, Some(thread)) => note.action(move |_, _, cx| {
             let (note, thread) = (cx.weak_entity(), thread.clone());

@@ -223,14 +223,14 @@ impl Live {
         }
     }
 
-    /// A link that signs a browser in once, within five minutes. It holds a one-time code, never
-    /// this device's own credential.
-    pub fn browser_link(&self, environment: &str, cx: &App) -> Task<Result<String, String>> {
+    /// The page that signs a browser in, and a one-time code for it, never this device's own
+    /// credential. They stay apart: other users of this computer can read the browser's command line.
+    pub fn browser_code(&self, environment: &str, cx: &App) -> Task<Result<(String, String), String>> {
         let address = self.address(environment);
         self.request(environment, cx, async move |remote| {
             let address = address.ok_or("The environment is not connected.")?;
             let code = remote.http.pairing_code("Browser opened from the rs3 app").await.map_err(|failure| super::environment::explain(&failure))?;
-            Ok(format!("{address}/pair#token={code}"))
+            Ok((format!("{address}/pair"), code))
         })
     }
 

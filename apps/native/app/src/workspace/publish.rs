@@ -234,7 +234,7 @@ impl Publish {
             .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
             .child(div().text_xs().text_color(colors.muted_foreground).child(text))
             .child(div().font_family(cx.theme().mono_font_family.clone()).text_xs().child(published.repository.name_with_owner.clone()))
-            .child(Button::new("open-forge").outline().small().label(format!("Open on {label}")).on_click(move |_, _, cx| cx.open_url(&url)))
+            .child(Button::new("open-forge").outline().small().label(format!("Open on {label}")).on_click(move |_, _, cx| crate::links::open(&url, cx)))
             .into_any_element()
     }
 }

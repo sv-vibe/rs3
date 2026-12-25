@@ -456,7 +456,7 @@ impl Details {
                     if offers_issues {
                         this.space.update(cx, |_, cx| cx.emit(Event::Issue(surface.clone())));
                     } else {
-                        cx.open_url(&url);
+                        crate::links::open(&url, cx);
                     }
                 }));
             rows.push(div().h(px(42.)).child(button).into_any_element());
@@ -536,7 +536,7 @@ impl Details {
             })
             .child(Button::new("open-request").ghost().xsmall().icon(IconName::ExternalLink).accessibility_label("Open in the browser").tooltip("Open in the browser").on_click(move |_, _, cx| {
                 cx.stop_propagation();
-                cx.open_url(&url);
+                crate::links::open(&url, cx);
             }))
             .into_any_element()
     }

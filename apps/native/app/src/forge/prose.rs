@@ -177,9 +177,4 @@ fn text(id: &SharedString, index: usize, row: &Row, cell: usize, window: &mut Wi
     div().relative().children(names).child(clickable).into_any_element()
 }
 
-/// Opens a page in the browser. Anything else a text links to stays closed.
-pub fn open(url: &str, cx: &App) {
-    if url.starts_with("https://") || url.starts_with("http://") {
-        cx.open_url(url);
-    }
-}
+pub use crate::links::open;
