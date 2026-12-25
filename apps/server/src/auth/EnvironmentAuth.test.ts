@@ -151,6 +151,28 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
       }).pipe(Effect.provide(layerEnvironmentAuth({ mode: "web", host: "192.168.1.50" }))),
     );
 
+    it.effect("refuses a browser cookie's token sent as a bearer token", () =>
+      Effect.gen(function* () {
+        const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+        const sessions = yield* SessionStore.SessionStore;
+        const { credential } = yield* serverAuth.issuePairingCredential();
+        const { sessionToken } = yield* serverAuth.createBrowserSession(
+          credential,
+          requestMetadata,
+        );
+        yield* serverAuth.authenticateHttpRequest(
+          makeCookieRequest(sessions.cookieName, sessionToken),
+        );
+        const error = yield* serverAuth
+          .authenticateHttpRequest({
+            cookies: {},
+            headers: { authorization: `Bearer ${sessionToken}`, origin: "http://localhost:5173" },
+          } as never)
+          .pipe(Effect.flip);
+        expect(error._tag).toBe("ServerAuthInvalidCredentialError");
+      }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
     it.effect("renews a pairing-link DPoP session in place while its device keeps using it", () =>
       Effect.gen(function* () {
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;

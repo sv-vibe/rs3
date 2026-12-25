@@ -785,6 +785,18 @@ export const make = Effect.gen(function* () {
     }
     return authenticateToken(credential.token).pipe(
       Effect.flatMap((session) => {
+        // Browsers send this host's cookies to every port on it, so a page served from another
+        // port can learn one. As a header it would skip the origin check above.
+        if (
+          session.method === "browser-session-cookie" &&
+          !isBrowserCookieCredential(credential.source)
+        ) {
+          return Effect.fail(
+            new ServerAuthInvalidCredentialError({
+              diagnostic: "Browser sessions are only accepted as a cookie.",
+            }),
+          );
+        }
         if (session.proofKeyThumbprint) {
           if (!dpopToken || dpopToken !== credential.token) {
             return Effect.fail(
