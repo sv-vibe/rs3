@@ -63,6 +63,7 @@ const layerNet = (input: {
   Layer.succeed(NetService.NetService, {
     canListenOnHost: () => Effect.succeed(true),
     probeListenOnHost: () => Effect.succeed(true),
+    hasForeignLoopbackListener: () => Effect.succeed(false),
     isPortAvailableOnLoopback: () => Effect.succeed(true),
     hasListenerOnHost: (_port, host) =>
       input.dial !== undefined

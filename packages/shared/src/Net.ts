@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- this service is built from node:net alone, and hosts provide it before they have a FileSystem
+import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
 
 import * as Effect from "effect/Effect";
@@ -6,6 +8,7 @@ import * as Context from "effect/Context";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
+import * as HostProcess from "./HostProcess.ts";
 import { isWildcardHost, listensOnLoopback, normalizeHostname } from "./hostClassification.ts";
 
 const WILDCARD_PORT_ATTEMPTS = 8;
@@ -53,6 +56,15 @@ const closeServer = (server: NodeNet.Server) => {
   } catch {}
 };
 
+const TCP_LISTEN = "0A";
+// Local ends that take connections to 127.0.0.1, as /proc/net/tcp and tcp6 write them.
+const LOOPBACK_LISTENERS = new Set([
+  "0100007F",
+  "00000000",
+  "0000000000000000FFFF00000100007F",
+  "00000000000000000000000000000000",
+]);
+
 export interface NetServiceShape {
   readonly canListenOnHost: (port: number, host: string) => Effect.Effect<boolean>;
 
@@ -65,6 +77,12 @@ export interface NetServiceShape {
   readonly isPortAvailableOnLoopback: (port: number) => Effect.Effect<boolean>;
 
   readonly hasListenerOnHost: (port: number, host: string) => Effect.Effect<boolean>;
+
+  /**
+   * Whether another OS account listens where connections to 127.0.0.1 on this port go. Only Linux
+   * names the owner here; elsewhere this is false.
+   */
+  readonly hasForeignLoopbackListener: (port: number) => Effect.Effect<boolean>;
 
   readonly reserveLoopbackPort: (host?: string) => Effect.Effect<number, NetError>;
 
@@ -159,6 +177,30 @@ export const make = () => {
       });
     });
 
+  const hasForeignLoopbackListener = Effect.fn("Net.hasForeignLoopbackListener")(function* (
+    port: number,
+  ): Effect.fn.Return<boolean> {
+    const userId = yield* HostProcess.UserId;
+    if ((yield* HostProcess.Platform) !== "linux" || userId === undefined) return false;
+    const tables = yield* Effect.forEach(["/proc/net/tcp", "/proc/net/tcp6"], (table) =>
+      Effect.promise(() => NodeFSP.readFile(table, "utf8").catch(() => "")),
+    );
+    const hexPort = port.toString(16).padStart(4, "0").toUpperCase();
+    return tables
+      .flatMap((table) => table.split("\n").slice(1))
+      .some((line) => {
+        // Rows read `sl local_address rem_address st queues timer retransmits uid ...`.
+        const [, local = "", , state, , , , uid] = line.trim().split(/\s+/);
+        const [address = "", localPort] = local.split(":");
+        return (
+          state === TCP_LISTEN &&
+          localPort === hexPort &&
+          LOOPBACK_LISTENERS.has(address) &&
+          Number(uid) !== userId
+        );
+      });
+  });
+
   const isPortAvailableOnLoopback = Effect.fn("Net.isPortAvailableOnLoopback")(function* (
     port: number,
   ): Effect.fn.Return<boolean> {
@@ -232,6 +274,7 @@ export const make = () => {
     probeListenOnHost,
     isPortAvailableOnLoopback,
     hasListenerOnHost,
+    hasForeignLoopbackListener,
     reserveLoopbackPort,
     findAvailablePort: Effect.fn("Net.findAvailablePort")(function* (preferred, rawHost) {
       const host = rawHost === undefined ? undefined : unwrapBracketedIpv6Host(rawHost);

@@ -5,6 +5,7 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { vi } from "vite-plus/test";
 
+import * as HostProcess from "./HostProcess.ts";
 import * as NetService from "./Net.ts";
 
 const closeServer = (server: NodeNet.Server) =>
@@ -51,6 +52,22 @@ const ownIpv4 = Object.values(NodeOS.networkInterfaces())
 
 it.layer(NetService.layer)("NetService", (it) => {
   describe("Net helpers", () => {
+    it.effect("tells another account's listener from this one's where the system names it", () =>
+      Effect.gen(function* () {
+        const isNamed = (yield* HostProcess.Platform) === "linux";
+        const userId = (yield* HostProcess.UserId) ?? 0;
+        const net = yield* NetService.NetService;
+        for (const host of ["127.0.0.1", "0.0.0.0", "::"]) {
+          const server = yield* Effect.acquireRelease(openServer(host), closeServer);
+          const foreign = net.hasForeignLoopbackListener(getPort(server));
+          assert.isFalse(yield* foreign, host);
+          // The listener stays this user's, so the check runs as somebody else.
+          const asOther = Effect.provideService(HostProcess.UserId, userId + 1);
+          assert.equal(yield* asOther(foreign), isNamed, host);
+        }
+      }),
+    );
+
     it.effect.each(["EAFNOSUPPORT"])(
       "keeps optional IPv6 probes available on %s while failing explicit bind hosts",
       (code) =>

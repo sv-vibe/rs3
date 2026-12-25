@@ -200,7 +200,14 @@ async fn serve(net: Net, http: Http, listener: TcpListener, port: u16) {
 /// A plain port cannot ask who connects, so other users of this machine are turned away, and so is
 /// anybody the system does not name.
 async fn is_own(near: &TcpStream, client: SocketAddr) -> bool {
-    let Ok(listener) = near.local_addr() else { return false };
+    match near.local_addr() {
+        Ok(listener) => owns(client, listener).await,
+        Err(_) => false,
+    }
+}
+
+/// Whether this user holds the end `client` of a connection within this machine to `listener`.
+pub(super) async fn owns(client: SocketAddr, listener: SocketAddr) -> bool {
     #[cfg(target_os = "linux")]
     let owner = tokio::task::spawn_blocking(move || {
         let tables = ["/proc/net/tcp", "/proc/net/tcp6"].map(|table| std::fs::read_to_string(table).unwrap_or_default());
@@ -255,5 +262,7 @@ mod tests {
         let _client = TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
         let (near, client) = listener.accept().await.unwrap();
         assert!(is_own(&near, client).await);
+        // An SSH tunnel asks the other way round: who holds the listening end.
+        assert!(owns(near.local_addr().unwrap(), client).await);
     }
 }

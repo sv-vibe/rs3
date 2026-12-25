@@ -26,6 +26,7 @@ const RETRY_LIMIT: Duration = Duration::from_secs(60);
 const SHUTDOWN_LIMIT: Duration = Duration::from_secs(10);
 /// Where other machines download the server. There is no public default.
 const RELEASES_VARIABLE: &str = "RS3_RELEASE_BASE_URL";
+const OTHER_ENVIRONMENT: &str = "This SSH host now reaches a different environment. To use that one, remove this connection and add the host again.";
 const WSL_ARCHIVE: &str = "wsl-runtime.tar.gz";
 
 /// What the app has to know.
@@ -212,7 +213,7 @@ impl Desk {
         let inner = self.inner.clone();
         async move {
             let reached = inner.reach(&target).await.map_err(|error| error.to_string())?;
-            let paired = inner.pair_ssh(&target, &reached.address).await;
+            let paired = inner.pair_ssh(&target, &reached.address, None).await;
             if paired.is_err() {
                 // Another alias may use it already, but nothing is saved for this one.
                 inner.tunnels.close(&target).await;
@@ -364,8 +365,11 @@ impl Inner {
         self.tunnels.reach(target, &self.runtime().await?).await
     }
 
-    async fn pair_ssh(&self, target: &SshTarget, address: &str) -> Result<SavedEnvironment, String> {
+    async fn pair_ssh(&self, target: &SshTarget, address: &str, expected: Option<&str>) -> Result<SavedEnvironment, String> {
         let id = self.net.environment_at(address).await.map_err(|failure| failure_text(&failure))?;
+        if expected.is_some_and(|expected| expected != id) {
+            return Err(OTHER_ENVIRONMENT.into());
+        }
         if let Some(known) = self.saved(&id).filter(|known| matches!(known.via, Some(Via::Local | Via::Wsl { .. }))) {
             return Err(format!("{} already runs on this computer.", known.label));
         }
@@ -417,17 +421,12 @@ impl Inner {
             let has_one = move || credential.is_some_and(|id| store.credentials.load(&id).is_ok_and(|credential| credential.is_some()));
             pairs = !tokio::task::spawn_blocking(has_one).await.unwrap_or_default();
         }
-        let mut id = known.id;
+        let id = known.id;
         if known.routes.len() > 1 && self.net.environment_at(&reached.address).await.map_err(|failure| SshError::Failed(failure_text(&failure)))? != id {
-            return Err(SshError::Failed("This SSH host now reaches a different environment.".into()));
+            return Err(SshError::Failed(OTHER_ENVIRONMENT.into()));
         }
         if pairs {
-            let paired = self.pair_ssh(target, &reached.address).await.map_err(SshError::Failed)?.id;
-            if paired != id {
-                // The other machine has another data folder now.
-                let _ = self.store.retire(&id);
-                let _ = self.news.send(News::Left { environment: std::mem::replace(&mut id, paired) });
-            }
+            self.pair_ssh(target, &reached.address, Some(&id)).await.map_err(SshError::Failed)?;
         } else if *address == reached.address && !reached.is_new {
             return Ok(reached.gone);
         } else {

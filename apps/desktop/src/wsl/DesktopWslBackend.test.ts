@@ -77,6 +77,7 @@ const layerNet = Layer.succeed(NetService.NetService, {
   probeListenOnHost: () => Effect.succeed(true),
   isPortAvailableOnLoopback: () => Effect.succeed(true),
   hasListenerOnHost: () => Effect.succeed(false),
+  hasForeignLoopbackListener: () => Effect.succeed(false),
   reserveLoopbackPort: () => Effect.succeed(41773),
   findAvailablePort: (preferred) => Effect.succeed(preferred),
 } satisfies NetService.NetService["Service"]);

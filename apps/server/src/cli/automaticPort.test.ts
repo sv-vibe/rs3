@@ -38,6 +38,7 @@ const select = (scenario: Scenario) => {
     canListenOnHost: () => Effect.succeed(true),
     probeListenOnHost: () => Effect.succeed(true),
     hasListenerOnHost: () => Effect.succeed(false),
+    hasForeignLoopbackListener: () => Effect.succeed(false),
     isPortAvailableOnLoopback: () => Effect.succeed(true),
     reserveLoopbackPort: () => Effect.succeed(50_001),
     findAvailablePort: (preferred) => Effect.succeed(preferred === 0 ? 50_001 : preferred),

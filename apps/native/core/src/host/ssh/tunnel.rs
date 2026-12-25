@@ -9,7 +9,7 @@ use std::{
 use tokio::{io::AsyncReadExt, net::TcpStream, process::{Child, ChildStdin}, sync::watch, time::{sleep, timeout}};
 
 use super::{Reached, SshError, SshTarget, command::{self, Auth, Remote}};
-use crate::{host::process::{self, Tail}, net::Net};
+use crate::{host::{forward, process::{self, Tail}}, net::Net};
 
 const CONNECT_LIMIT: Duration = Duration::from_secs(90);
 const READY_LIMIT: Duration = Duration::from_secs(20);
@@ -102,9 +102,24 @@ impl Tunnel {
         }
     }
 
+    /// Whether what listens on the port runs as this user, as `ssh` does.
+    async fn is_ours(&self) -> bool {
+        let Ok(stream) = TcpStream::connect((Ipv4Addr::LOCALHOST, self.port)).await else { return false };
+        let (Ok(theirs), Ok(ours)) = (stream.peer_addr(), stream.local_addr()) else { return false };
+        // The system names no owner before the connection is accepted.
+        for _ in 0..5 {
+            if forward::owns(theirs, ours).await {
+                return true;
+            }
+            sleep(PROBE_EVERY / 5).await;
+        }
+        false
+    }
+
     async fn ready(&self, net: &Net, alias: &str) -> Result<(), SshError> {
-        // It listens only once it has connected.
-        let listens = async { while TcpStream::connect((Ipv4Addr::LOCALHOST, self.port)).await.is_err() { sleep(PROBE_EVERY).await } };
+        // It listens only once it has connected. Until then another user of this machine can take the
+        // port, and the pairing code would go to them.
+        let listens = async { while !self.is_ours().await { sleep(PROBE_EVERY).await } };
         timeout(CONNECT_LIMIT, listens).await.map_err(|_| SshError::Failed(format!("SSH connection to {alias} did not come up within {}s.", CONNECT_LIMIT.as_secs())))?;
         let mut last = String::new();
         let answers = async {

@@ -1689,6 +1689,12 @@ const waitForTunnelForward = Effect.fn("ssh/tunnel.waitForTunnelForward")(functi
 }) {
   const net = yield* NetService.NetService;
   yield* net.hasListenerOnHost(input.localPort, "127.0.0.1").pipe(
+    Effect.flatMap((listening) =>
+      listening
+        ? // Until ssh binds it, another OS account can take the port and get the pairing code.
+          Effect.map(net.hasForeignLoopbackListener(input.localPort), (foreign) => !foreign)
+        : Effect.succeed(false),
+    ),
     Effect.repeat({
       schedule: Schedule.spaced(Duration.millis(SSH_TUNNEL_FORWARD_PROBE_INTERVAL_MS)),
       until: (listening) => listening,
