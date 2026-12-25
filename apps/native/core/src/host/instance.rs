@@ -93,7 +93,13 @@ fn pipe(folder: &Path) -> String {
 
 #[cfg(windows)]
 fn hand_over(folder: &Path, links: &[String]) -> io::Result<()> {
-    let mut stream = File::options().read(true).write(true).open(pipe(folder))?;
+    use std::os::windows::fs::OpenOptionsExt as _;
+    // The other end may learn who we are, but not act as us.
+    let mut stream = File::options().read(true).write(true).security_qos_flags(windows_sys::Win32::Storage::FileSystem::SECURITY_IDENTIFICATION).open(pipe(folder))?;
+    // Anybody can take the name first, and a link may hold a pairing code.
+    if super::peer::owns_pipe(&stream) != Some(true) {
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "another user holds the pipe"));
+    }
     let mut text = serde_json::to_vec(links)?;
     // A pipe has no end of its own while both sides are open.
     text.push(0);

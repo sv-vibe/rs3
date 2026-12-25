@@ -5,6 +5,7 @@ use windows_sys::Win32::{
     NetworkManagement::IpHelper::{GetExtendedTcpTable, MIB_TCPROW_OWNER_PID, TCP_TABLE_OWNER_PID_CONNECTIONS},
     Networking::WinSock::AF_INET,
     Security::{EqualSid, GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser},
+    System::Pipes::GetNamedPipeServerProcessId,
     System::Threading::{GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION},
 };
 
@@ -58,6 +59,22 @@ fn user(process: HANDLE) -> Option<Vec<usize>> {
 
 pub fn same_user(client: SocketAddr, server: SocketAddr) -> Option<bool> {
     let pid = process(client, server)?;
+    runs_as_us(pid, || process(client, server) == Some(pid))
+}
+
+/// Whether the process that made a named pipe belongs to this user.
+pub fn owns_pipe(pipe: &std::fs::File) -> Option<bool> {
+    let server = || {
+        let mut pid = 0;
+        // SAFETY: the handle is open for as long as `pipe` is borrowed.
+        (unsafe { GetNamedPipeServerProcessId(pipe.as_raw_handle(), &mut pid) } != 0).then_some(pid)
+    };
+    let pid = server()?;
+    runs_as_us(pid, || server() == Some(pid))
+}
+
+/// `still` is asked once the process can no longer hand its number on.
+fn runs_as_us(pid: u32, still: impl Fn() -> bool) -> Option<bool> {
     // SAFETY: the process handle pins the PID. Both token buffers remain alive while comparing their SIDs.
     unsafe {
         let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
@@ -68,6 +85,6 @@ pub fn same_user(client: SocketAddr, server: SocketAddr) -> Option<bool> {
         let peer = user(handle.as_raw_handle())?;
         let own = user(GetCurrentProcess())?;
         let sid = |user: &[usize]| (*user.as_ptr().cast::<TOKEN_USER>()).User.Sid;
-        Some(process(client, server)? == pid && EqualSid(sid(&peer), sid(&own)) != 0)
+        Some(still() && EqualSid(sid(&peer), sid(&own)) != 0)
     }
 }
