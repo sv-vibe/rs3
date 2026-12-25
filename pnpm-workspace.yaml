@@ -53,7 +53,7 @@ catalog:
   undici: 8.12.4
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
   vite-plus: 1.9.0
-  ws: 8.22.0
+  ws: 8.23.4
   yaml: ^2.9.0
   # Markdown pipeline: the server counts find matches with the same parser the
   # web renders with, so both must resolve to one version.
@@ -122,6 +122,20 @@ overrides:
   "@types/ws@^8": "catalog:"
   "undici@^8": "catalog:"
   "ws@^8": "catalog:"
+  # Security floors for transitive dependencies whose own ranges still accept, or are stuck on,
+  # a release with a published advisory. Drop an entry once its parents ask for a fixed version.
+  "cross-spawn@^7": 7.1.2
+  "http-cache-semantics@^4": 4.3.0
+  "semver@^5": 5.7.3
+  "semver@^6": 6.3.2
+  "semver@^7": 7.8.6
+  "tar@^7": 8.1.10
+  "glob@^13": 14.0.9
+  "minimatch@^9": 11.0.18
+  "minimatch@^10": 11.0.18
+  "dbus-next>xml2js": 0.6.2
+  "hast-util-raw>parse5": 8.1.1
+  "micromark-extension-llm-math>katex": ^0.18.2
   vite: "catalog:"
   vite-plus: "catalog:"
   yaml: "catalog:"
