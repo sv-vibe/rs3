@@ -63,3 +63,4 @@ anything.
 - [01 · Dev container](./operations/01_devcontainer.md)
 - [03 · Release](./operations/03_release.md)
 - [04 · Observability](./operations/04_observability.md)
+- [05 · GitLab pipeline](./operations/05_gitlab-pipeline.md)

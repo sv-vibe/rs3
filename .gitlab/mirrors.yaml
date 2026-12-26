@@ -1,0 +1,26 @@
+# Every address the pipeline downloads from. Edit a line to use a mirror, or set a CI/CD variable of
+# the same name in the GitLab project or group, which wins over this file.
+# How to fill them for Artifactory: docs/operations/05_gitlab-pipeline.md
+variables:
+  # Docker images. Each is a full path, so every image can come from another registry.
+  IMAGE_BASE: "ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f"
+  IMAGE_BUILDER: "moby/buildkit:v0.35.2-rootless"
+  # Built and pushed by the pipeline, which adds the tag.
+  IMAGE_CI: "$CI_REGISTRY_IMAGE/ci"
+  # The oldest server the app installs rs3 on.
+  IMAGE_TEST_SERVER: "debian:12"
+
+  # Packages.
+  UBUNTU_URL: "http://archive.ubuntu.com/ubuntu"
+  NPM_URL: "https://registry.npmjs.org"
+  CARGO_INDEX_URL: "https://index.crates.io"
+
+  # Files.
+  NODE_URL: "https://nodejs.org/dist"
+  RUST_URL: "https://static.rust-lang.org/dist"
+  GITHUB_URL: "https://github.com"
+  # A .tar.zst of the Windows SDK. Empty: taken from Microsoft.
+  WINDOWS_SDK_URL: ""
+
+  # Where releases go. Empty: a version tag builds, but publishes nothing.
+  PUBLISH_URL: ""

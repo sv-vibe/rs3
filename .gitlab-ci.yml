@@ -1,0 +1,159 @@
+# Checks merge requests and the default branch, and releases the native app from version tags.
+# Addresses, images and logins: .gitlab/mirrors.yaml and docs/operations/05_gitlab-pipeline.md
+include:
+  - local: .gitlab/mirrors.yaml
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/
+
+stages: [image, check, build, package, release]
+
+default:
+  interruptible: true
+  # Written by ci-image.
+  image: $CI_IMAGE
+
+variables:
+  CI_MIRRORS_FILE: .gitlab/mirrors.yaml
+  GIT_DEPTH: 1
+
+.packages:
+  before_script:
+    - . .gitlab/setup.sh
+    - pnpm install --frozen-lockfile
+    - export PATH="$PWD/node_modules/.bin:$PATH"
+
+.on-tag:
+  rules:
+    - if: $CI_COMMIT_TAG
+
+# The only job that needs more than an ordinary container: a runner that is privileged, or has the
+# seccomp and AppArmor limits turned off.
+ci-image:
+  stage: image
+  image:
+    name: $IMAGE_BUILDER
+    entrypoint: [""]
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
+  script:
+    - sh .gitlab/build-image.sh
+  artifacts:
+    reports:
+      dotenv: image.env
+
+mirrors:
+  stage: check
+  script:
+    - . .gitlab/setup.sh
+    - ci_check_mirrors
+
+static:
+  stage: check
+  extends: .packages
+  script:
+    - vp run check
+    - vp run knip:check
+    - vp run html-render:generate --check
+    - vp run native:generate --check
+
+test:
+  stage: check
+  extends: .packages
+  parallel: 4
+  script:
+    # The tests would download Electron: its copy in the image is in root's home.
+    - node apps/desktop/scripts/ensure-electron-runtime.mjs
+    # Not root and without the job's variables, as in real use. GitLab's own option for the user
+    # differs between Docker and Kubernetes runners.
+    - chown -R ci .
+    - env -i CI=true HOME=/home/ci PATH="$PATH" runuser -u ci -- vp test run --shard "$CI_NODE_INDEX/$CI_NODE_TOTAL" --project '!*browser*'
+
+rust:
+  stage: check
+  before_script:
+    - . .gitlab/setup.sh
+  script:
+    - cargo test --locked --manifest-path native/resource-monitor/Cargo.toml
+    - cargo test --locked --manifest-path apps/native/Cargo.toml
+
+# The resource monitor for both systems, and the native app for Windows.
+programs:
+  stage: build
+  extends: .on-tag
+  needs: [ci-image]
+  before_script:
+    - . .gitlab/setup.sh
+  script:
+    - export RS3_VERSION="${CI_COMMIT_TAG#v}" GPUI_SHADERS_DIR="$PWD/apps/native/packaging/windows/shaders"
+    - sh apps/native/packaging/windows/shaders/check.sh
+    - cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml
+    - cargo xwin build --locked --release --target x86_64-pc-windows-msvc --manifest-path native/resource-monitor/Cargo.toml
+    - cargo xwin build --locked --release --target x86_64-pc-windows-msvc --manifest-path apps/native/Cargo.toml -p rs3 -p rs3-webhost
+    - mkdir programs
+    - cp native/resource-monitor/target/release/rs3-resource-monitor native/resource-monitor/target/x86_64-pc-windows-msvc/release/rs3-resource-monitor.exe programs/
+    - cp apps/native/target/x86_64-pc-windows-msvc/release/rs3.exe apps/native/target/x86_64-pc-windows-msvc/release/rs3-webhost.exe programs/
+  artifacts:
+    paths: [programs]
+    expire_in: 1 day
+
+servers:
+  stage: build
+  extends: [.packages, .on-tag]
+  needs: [ci-image, programs]
+  script:
+    - version="${CI_COMMIT_TAG#v}"
+    - node scripts/update-release-package-versions.ts "$version"
+    - bash apps/native/packaging/build-server.sh "$PWD" "$PWD/servers" "$version" "$PWD/programs/rs3-resource-monitor" "$PWD/programs/rs3-resource-monitor.exe" /opt/server-programs
+  artifacts:
+    paths: [servers/*.zip, servers/*.tar.gz]
+    expire_in: 1 day
+
+native:
+  stage: package
+  extends: .on-tag
+  needs: [ci-image, programs, servers]
+  script:
+    - version="${CI_COMMIT_TAG#v}"
+    - bash apps/native/packaging/windows/package.sh "$version" programs/rs3.exe "servers/rs3-$version-win32-x64.zip" "servers/rs3-$version-linux-x64.tar.gz" release zip
+  artifacts:
+    paths: [release]
+    expire_in: 30 days
+
+install-test:
+  stage: package
+  extends: .on-tag
+  image: $IMAGE_TEST_SERVER
+  needs: [servers]
+  script:
+    - sh .gitlab/test-install.sh servers/rs3-*-linux-x64.tar.gz
+
+# Kept with the job for whoever wants it. Users get the native app, so a failure here does not stop
+# the release.
+electron:
+  stage: package
+  extends: [.packages, .on-tag]
+  needs: [ci-image, programs, servers]
+  allow_failure: true
+  script:
+    - version="${CI_COMMIT_TAG#v}"
+    - node scripts/update-release-package-versions.ts "$version"
+    - vp run build:desktop
+    - install -D programs/rs3-resource-monitor.exe native/resource-monitor/target/x86_64-pc-windows-msvc/release/rs3-resource-monitor.exe
+    - RS3_DESKTOP_REUSE_RESOURCE_MONITOR=true node scripts/build-desktop-artifact.ts --platform win --target zip --arch x64 --build-version "$version" --skip-build --wsl-runtime "servers/rs3-$version-linux-x64.tar.gz" --output-dir electron-release
+    - mv electron-release/*.zip "rs3-electron-$version-windows-x64.zip"
+  artifacts:
+    paths: [rs3-electron-*.zip]
+    expire_in: 30 days
+
+publish:
+  stage: release
+  extends: .on-tag
+  interruptible: false
+  resource_group: publish
+  needs: [ci-image, mirrors, static, test, rust, native, install-test]
+  script:
+    - sh .gitlab/publish.sh "${CI_COMMIT_TAG#v}" release/*.zip

@@ -1,6 +1,6 @@
 # Building releases
 
-There is no release pipeline. Build installers with the `dist:desktop:*` scripts in [Development](./00_development.md#desktop-artifacts) and install them over the old version.
+The [GitLab pipeline](./05_gitlab-pipeline.md) releases the native app for Windows from version tags. Build everything else by hand: installers of the desktop app with the `dist:desktop:*` scripts in [Development](./00_development.md#desktop-artifacts), and the rest as below.
 
 ## Invariants
 
@@ -28,20 +28,22 @@ Archives go to `release-cli/`. Serve them with a `SHA256SUMS` file as described 
 The packages of `apps/native` contain the client and a server archive. Build the Linux parts in the image of its Dockerfile, because a newer glibc would shut out older distributions. `<repo copy>` is a copy of this repository with its `node_modules`; the script writes build output into it.
 
 ```sh
-docker build -t rs3-native-build apps/native/packaging
+docker build -t rs3-native-build -f apps/native/packaging/Dockerfile \
+  --build-arg IMAGE_BASE="$(sed -n 's/^  IMAGE_BASE: "\(.*\)"$/\1/p' .gitlab/mirrors.yaml)" .
 
-# In the image: server archives for Linux and Windows
-apps/native/packaging/build-server.sh <repo copy> <archives> <version> <linux monitor> <windows monitor>
+# In the image: server archives for Linux and Windows. The last argument adds OpenCode to the Linux one.
+apps/native/packaging/build-server.sh <repo copy> <archives> <version> <linux monitor> <windows monitor> /opt/server-programs
 
-# In the image, with Rust: the client. Without RS3_VERSION it is a development build.
+# In the image: the client. Without RS3_VERSION it is a development build.
 RS3_VERSION=<version> vp run build:native
 
-# On Windows, or with cargo-xwin and prebuilt shaders in GPUI_SHADERS_DIR
-$env:RS3_VERSION = "<version>"; vp run build:native
+# For Windows, also in the image
+export RS3_VERSION=<version> GPUI_SHADERS_DIR=$PWD/apps/native/packaging/windows/shaders
+cargo xwin build --locked --release --target x86_64-pc-windows-msvc --manifest-path apps/native/Cargo.toml -p rs3 -p rs3-webhost
 
 # In the image: the packages
 apps/native/packaging/linux/package.sh <version> <rs3> <server .tar.gz> <AppImage runtime> <out>
-apps/native/packaging/windows/package.sh <version> <rs3.exe> <server .zip> <server .tar.gz> <out>
+apps/native/packaging/windows/package.sh <version> <rs3.exe> <server .zip> <server .tar.gz> <out> [zip]
 ```
 
 - The monitors are `rs3-resource-monitor` builds for each platform. `rs3-webhost` must lie beside `rs3`.
