@@ -31,7 +31,7 @@ Configure worktrees in **Settings → Worktrees** (environment default or projec
 
 - **Branch naming**: Choose a static prefix (default `rs3/`), model-selected semantic prefix (`feat/`, `fix/`), or custom instructions. With a static prefix, a thread or task that already has a title gets its branch name from that title. Falls back to the temporary branch name if generation fails or collides.
 - **Submodules** (under Advanced): Defaults to recursive checkout; set to **Top level only** or **Skip** (or `"worktreeSubmodules"` in `rs3.json`) for repos with heavy nested submodules.
-- **Sparse checkout**: Set `"worktreeSparsePatternsPath"` in `rs3.json` to a repo-relative file of Git sparse-checkout patterns (non-cone syntax; requires Git 2.35+; enables `extensions.worktreeConfig`). Set Submodules to **Skip** if you don't want submodules initialized under excluded paths.
+- **Sparse checkout**: Set `"worktreeSparsePatternsPath"` in `rs3.json` to a repo-relative file of Git sparse-checkout patterns (non-cone syntax; enables `extensions.worktreeConfig`). Machines with Git older than 2.37 check out all files. Set Submodules to **Skip** if you don't want submodules initialized under excluded paths.
 - **Worktree location** (per machine): Set an absolute path (e.g. `D:\worktrees` or `~/worktrees`) to store new worktrees elsewhere. Existing worktrees stay where they are; cleanup covers both folders.
 - **Fast worktree checkout (macOS beta)**: Enable **Settings → Labs → Fast worktree checkout** (Git 2.42+) to clone new worktrees via APFS copy-on-write from a local cache. Falls back to normal checkout for cross-drive paths, sparse checkouts, or Git LFS/filter repos.
 

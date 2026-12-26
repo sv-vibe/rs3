@@ -10363,6 +10363,15 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       return null;
     }
     if (file.worktreeSparsePatternsPath === undefined) return null;
+    // rs3.json reaches every machine, whatever its Git. With Git 2.34 a sparse worktree has no
+    // checkpoints, and with 2.35 they miss edits to files outside the patterns.
+    if (!(yield* gitAtLeast(cwd, 37))) {
+      yield* Effect.logWarning(
+        "sparse worktrees need Git 2.37 or newer; checking out the full worktree",
+        { cwd, ref },
+      );
+      return null;
+    }
     // Git reads <ref>:./path from the working directory, so keep the path repository-relative.
     const patternsPath = file.worktreeSparsePatternsPath.replace(/^(?:\.\/)+/, "");
     const patterns = patternsPath.split("/").includes("..")

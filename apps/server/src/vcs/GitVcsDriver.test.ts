@@ -1294,9 +1294,16 @@ it.effect.each([
 
 it.effect.each(
   [false, true].flatMap((nested) =>
-    (["sparse", "flags", "manual-skip", "missing", "non-cone-missing"] as const).map(
-      (indexState) => ({ nested, indexState }),
-    ),
+    (
+      [
+        "sparse",
+        "flags",
+        "manual-skip",
+        "non-cone-manual-skip-old-git",
+        "missing",
+        "non-cone-missing",
+      ] as const
+    ).map((indexState) => ({ nested, indexState })),
   ),
 )(
   "sparse checkpoint preserves two captures (nested=$nested, index=$indexState)",
@@ -1311,7 +1318,17 @@ it.effect.each(
           run: (input) => {
             if (input.args.includes("read-tree") && input.args.includes("index.sparse=true"))
               freshReadTrees++;
-            return liveProcess.run(input);
+            // Git before 2.42, as in Debian 12, has no check-rules.
+            return liveProcess.run(
+              indexState.endsWith("old-git")
+                ? {
+                    ...input,
+                    args: input.args.map((arg) =>
+                      arg === "check-rules" ? "no-such-command" : arg,
+                    ),
+                  }
+                : input,
+            );
           },
         }),
       );
@@ -1333,14 +1350,14 @@ it.effect.each(
       yield* git(["add", "."]);
       yield* git(["commit", "-m", "sparse fixture"]);
       yield* git(["sparse-checkout", "set", "--cone", "--sparse-index", "scope/in", "elsewhere"]);
-      if (indexState === "non-cone-missing")
+      if (indexState.startsWith("non-cone"))
         yield* git(["sparse-checkout", "set", "--no-cone", "/scope/in/", "/elsewhere/"]);
       yield* write("scope/in/edit", "staged\n");
       yield* write("elsewhere/file", "staged outside\n");
       yield* git(["add", "."]);
       if (indexState === "flags")
         yield* git(["update-index", "--assume-unchanged", "scope/in/delete"]);
-      if (indexState === "manual-skip")
+      if (indexState.includes("manual-skip"))
         yield* git(["update-index", "--skip-worktree", "scope/in/delete"]);
       yield* git(["config", "sparse.expectFilesOutsideOfPatterns", "true"]);
       yield* write("scope/in/edit", "working\n");

@@ -1412,6 +1412,76 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     "core.ignorestat=false",
   ];
 
+  /**
+   * The paths the sparse-checkout patterns select, out of index entries written as
+   * `<mode> <oid> <stage>\t<path>`.
+   */
+  const selectSparsePaths = Effect.fn("GitVcsDriver.selectSparsePaths")(function* (
+    operation: string,
+    cwd: string,
+    entries: ReadonlyArray<string>,
+  ) {
+    const paths = entries.map((entry) => entry.slice(entry.indexOf("\t") + 1));
+    const stdin = `${paths.join("\0")}\0`;
+    // Both listings echo a subset of the paths. The limit covers stderr too, where older Git
+    // prints its usage.
+    const listing = {
+      maxOutputBytes: Buffer.byteLength(stdin) + 4_096,
+      outputMode: "error",
+    } as const;
+    const rules = yield* execute({
+      operation,
+      cwd,
+      args: [...indexConfig, "sparse-checkout", "check-rules", "-z"],
+      stdin,
+      allowNonZeroExit: true,
+      ...listing,
+    });
+    if (rules.exitCode === 0) return new Set(rules.stdout.split("\0"));
+
+    // Git before 2.42 has no check-rules. Its rm leaves paths outside the patterns alone, so from
+    // a scratch index holding just these entries it removes exactly the selected ones.
+    const gitDir = yield* execute({
+      operation,
+      cwd,
+      args: ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    });
+    const directory = yield* fileSystem.makeTempDirectoryScoped({
+      directory: gitDir.stdout.trim(),
+      prefix: "rs3-sparse-rules-",
+    });
+    const env = { GIT_INDEX_FILE: path.join(directory, "index") };
+    yield* execute({
+      operation,
+      cwd,
+      args: [...indexConfig, "update-index", "-z", "--index-info"],
+      stdin: `${entries.join("\0")}\0`,
+      env,
+    });
+    const rm = [...indexConfig, "rm", "--cached", "-r", "-f", "--quiet", "--", ":/"];
+    const removed = yield* execute({ operation, cwd, args: rm, env, allowNonZeroExit: true });
+    // Exit code 1 means the patterns select none of them.
+    if (removed.exitCode > 1) {
+      return yield* new VcsProcessExitError({
+        operation,
+        command: "git rm",
+        cwd,
+        exitCode: removed.exitCode,
+        detail: "Could not apply the sparse-checkout patterns.",
+      });
+    }
+    const excluded = yield* execute({
+      operation,
+      cwd,
+      args: [...indexConfig, "ls-files", "--full-name", "-z", "--", ":/"],
+      env,
+      ...listing,
+    });
+    const selected = new Set(paths);
+    for (const excludedPath of excluded.stdout.split("\0")) selected.delete(excludedPath);
+    return selected;
+  }, Effect.scoped);
+
   // One read for sparse checkout and the config deciding the blobs of unchanged files.
   const readCaptureConfig = (cwd: string, operation = VcsProcess.CHECKPOINT_CAPTURE_OPERATION) =>
     execute({
@@ -1837,22 +1907,10 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             });
             if (fallback) return false;
             if (skipped.length > 0) {
-              const paths = skipped.map((entry) => entry.slice(entry.indexOf("\t") + 1));
-              const stdin = paths.join("\0") + "\0";
-              // check-rules echoes a subset of its input, so the input size bounds its output.
-              const rules = yield* execute({
-                operation,
-                cwd: input.cwd,
-                args: [...indexConfig, "sparse-checkout", "check-rules", "-z"],
-                stdin,
-                env: commitEnv,
-                maxOutputBytes: Buffer.byteLength(stdin),
-                outputMode: "error",
-              });
-              const selected = new Set(rules.stdout.split("\0"));
-              skipped.forEach((entry, index) => {
-                if (selected.has(paths[index]!)) flagged.push(entry);
-              });
+              const selected = yield* selectSparsePaths(operation, input.cwd, skipped);
+              for (const entry of skipped) {
+                if (selected.has(entry.slice(entry.indexOf("\t") + 1))) flagged.push(entry);
+              }
             }
             if (flagged.length > 0) {
               // Flagged gitlinks keep the fresh-index behaviour rather than a guessed one.
@@ -2942,7 +3000,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
               operation,
               command: "git",
               cwd: input.cwd,
-              args: ["ls-files", "--full-name", "--sparse", "-v", "-z", "--", ...scope],
+              args: ["ls-files", "--full-name", "--sparse", "--stage", "-v", "-z", "--", ...scope],
               maxOutputBytes: 4_096,
               outputMode: "truncate",
               // The index can be huge; keep only the "S "/"s " records of the NUL-delimited list.
@@ -2971,19 +3029,10 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
               },
             });
             if (skipped.length === 0) return skipped;
-            const stdin = skipped.join("\0") + "\0";
-            // check-rules echoes a subset of its input, so the input size bounds its output.
-            const rules = yield* execute({
-              operation,
-              cwd: input.cwd,
-              args: ["sparse-checkout", "check-rules", "-z"],
-              stdin,
-              maxOutputBytes: Buffer.byteLength(stdin),
-              outputMode: "error",
-            });
-            return rules.stdout.split("\0").filter((entry) => entry.length > 0);
+            const selected = yield* selectSparsePaths(operation, input.cwd, skipped);
+            return [...selected].filter((entry) => entry.length > 0);
           }).pipe(
-            // A Git without ls-files --sparse or check-rules keeps the plain restore's result.
+            // A Git without ls-files --sparse keeps the plain restore's result.
             Effect.orElseSucceed((): string[] => []),
           );
           if (manual.length > 0) {
