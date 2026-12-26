@@ -53,8 +53,9 @@ pub fn quit(cx: &mut App) {
         return;
     }
     save_main(cx);
-    let documents = windows::live(cx).map(|live| live.read(cx).documents.clone());
-    let stopping = windows::live(cx).and_then(|live| live.read(cx).shut_down());
+    let live = windows::live(cx);
+    let documents = live.as_ref().map(|live| live.read(cx).documents.clone());
+    let stopping = live.as_ref().and_then(|live| live.read(cx).shut_down());
     // A window that does not answer would look broken.
     for window in cx.windows() {
         let _ = window.update(cx, |_, window, _| window.remove_window());
@@ -65,6 +66,8 @@ pub fn quit(cx: &mut App) {
         if let Some(stopping) = stopping {
             stopping.await;
         }
+        // Its runtime runs the stop, and would end with the last window.
+        drop(live);
         cx.update(|cx| cx.quit());
     })
     .detach();
