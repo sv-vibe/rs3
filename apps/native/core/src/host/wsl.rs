@@ -12,7 +12,7 @@ use std::{
 use serde_json::json;
 use tokio::process::Command;
 
-use super::{process::{self, Output, RunError}, server::{Blocked, Launch}, single_quoted};
+use super::{bundle::Archive, process::{self, Output, RunError}, server::{Blocked, Launch}, single_quoted};
 
 const LIST_LIMIT: Duration = Duration::from_secs(8);
 const PROBE_LIMIT: Duration = Duration::from_secs(10);
@@ -220,13 +220,10 @@ impl Wsl {
                 true,
             )
         })?;
-        let archive = self.archive.as_ref().ok_or_else(|| blocked("WSL support is missing from this rs3 build. Install a build that includes WSL support.".into(), true))?;
-        let hash = tokio::fs::read_to_string(archive.with_added_extension("sha256")).await.unwrap_or_default().trim().to_lowercase();
-        if hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-            return Err(blocked("WSL support is damaged in this rs3 build. Reinstall the package to replace this build.".into(), true));
-        }
+        let archive = self.archive.clone().ok_or_else(|| blocked("WSL support is missing from this rs3 build. Install a build that includes WSL support.".into(), true))?;
+        let Archive { path: archive, hash } = Archive::read(archive).await.ok_or_else(|| blocked("WSL support is damaged in this rs3 build. Reinstall the package to replace this build.".into(), true))?;
         let Probed { path, home } = self.probe(&distro).await.map_err(|reason| blocked(reason, false))?;
-        let root = self.install(&distro, archive, &hash, home.as_deref()).await.map_err(|reason| blocked(format!("WSL runtime unavailable: {reason}"), false))?;
+        let root = self.install(&distro, &archive, &hash, home.as_deref()).await.map_err(|reason| blocked(format!("WSL runtime unavailable: {reason}"), false))?;
         let host = self.address(&distro).await;
         let mut command = self.command(Some(&distro));
         // Older versions set SHELL to the program they run.

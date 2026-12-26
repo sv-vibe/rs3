@@ -247,6 +247,28 @@ function selectOpenCodeRuntimeTextGeneration(
   };
 }
 
+const DEFAULT_BINARY = decodeOpenCodeSettings({}).binaryPath;
+
+/**
+ * The command to run for the default setting. A host's own OpenCode comes first; the one a release
+ * archive brings replaces it only when rs3 cannot use its version.
+ */
+const usableBinary = Effect.fn("usableOpenCodeBinary")(function* (
+  configured: string,
+  environment: NodeJS.ProcessEnv,
+) {
+  if (configured !== DEFAULT_BINARY || !(yield* HostProcess.IsExecutable)) return configured;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const host = yield* ProviderHost.ProviderHost;
+  const bundled = path.join(path.dirname(yield* HostProcess.ExecutablePath), "bin", DEFAULT_BINARY);
+  if (!(yield* fs.exists(bundled).pipe(Effect.orElseSucceed(() => false)))) return configured;
+  const found = yield* probeOpenCodeBinary(configured, environment).pipe(Effect.option);
+  if (Option.isNone(found)) return bundled;
+  const advisory = yield* host.compatibility(DRIVER_KIND, found.value.version);
+  return advisory?.status === "broken" || advisory?.status === "unsupported" ? bundled : configured;
+});
+
 export type OpenCodeDriverEnv =
   | OpenCodeAdapter.OpenCodeAdapterDriverEnv
   | ProviderHost.ProviderHost
@@ -310,7 +332,12 @@ export const OpenCodeDriver: ProviderDriver<
     const effectiveConfig = {
       ...config,
       enabled,
-      binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
+      binaryPath: expandHomePath(
+        config.serverUrl.trim().length > 0
+          ? config.binaryPath
+          : yield* usableBinary(config.binaryPath, providerProbeEnvironment(processEnv)),
+        yield* HostProcess.HomeDirectory,
+      ),
       serverPassword: settingsSecretLiteral(config.serverPassword),
     } satisfies OpenCodeSettings;
     const probeRuntime = (probeEnv: NodeJS.ProcessEnv) =>

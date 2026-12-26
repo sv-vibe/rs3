@@ -602,6 +602,7 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   readonly version: string;
   readonly outputDir: string;
   readonly resourceMonitorDir: Option.Option<string>;
+  readonly programsDir: Option.Option<string>;
   readonly notarySubmissionFile: Option.Option<string>;
 }) {
   const fs = yield* FileSystem.FileSystem;
@@ -648,6 +649,10 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   yield* fs.copyFile(builtExecutable, path.join(contentDir, executableName));
   yield* stageWebClient(webClient, path.join(contentDir, "client"));
   yield* fs.copy(resourceMonitorDir, path.join(contentDir, "resource-monitor"));
+  if (Option.isSome(input.programsDir)) {
+    yield* requireInput(input.programsDir.value, "Pass a directory to --programs-dir.");
+    yield* fs.copy(input.programsDir.value, path.join(contentDir, "bin"));
+  }
   yield* stageRuntimeExternals({
     repoRoot,
     stageDir: contentDir,
@@ -733,6 +738,12 @@ const command = Command.make(
     resourceMonitorDir: Flag.String("resource-monitor-dir").pipe(
       Flag.withDescription(
         "Directory laid out like dist/resource-monitor (defaults to apps/server/dist/resource-monitor).",
+      ),
+      Flag.optional,
+    ),
+    programsDir: Flag.String("programs-dir").pipe(
+      Flag.withDescription(
+        "Linux and macOS: directory of programs to put on the server's PATH, behind the host's own.",
       ),
       Flag.optional,
     ),

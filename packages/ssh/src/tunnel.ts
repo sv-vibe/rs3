@@ -110,6 +110,9 @@ export interface RemoteRs3RunnerOptions {
   readonly nodeEngineRange?: string | null;
   readonly archiveVersion?: string | null;
   readonly releaseBaseUrl?: string | null;
+  // SHA-256 of the linux-x64 archive a client sends when the script answers
+  // RS3_UPLOAD_NEEDED. That host then downloads nothing. Only the native client sends one.
+  readonly uploadSha256?: string | null;
 }
 
 export interface SshEnvironmentManagerOptions {
@@ -687,6 +690,8 @@ rs3_runtime_ready() {
 if rs3_runtime_ready; then exec "$RS3_RUNTIME_DIR/rs3" "$@"; fi
 mkdir -p "$HOME/.rs3/runtime/versions"
 RS3_LOCK="$HOME/.rs3/runtime/versions/.$RS3_ARCHIVE_VERSION.install.lock"
+RS3_UPLOAD="$HOME/.rs3/runtime/versions/.$RS3_ARCHIVE_VERSION.upload.tar.gz"
+RS3_UPLOAD_SHA256=@@RS3_UPLOAD_SHA256@@
 RS3_STAGING=
 ${REMOTE_LOCK_SCRIPT}
 rs3_cleanup_install() {
@@ -704,13 +709,18 @@ if ! rs3_runtime_ready; then
     "Linux x86_64" | "Linux amd64") RS3_PLATFORM_KEY="linux-x64" ;;
     *) printf 'Remote host %s has no rs3 release archive.\\n' "$(uname -s) $(uname -m)" >&2; exit 1 ;;
   esac
-  if [ -z "$RS3_RELEASE_BASE_URL" ]; then
+  if [ "$RS3_PLATFORM_KEY" != linux-x64 ]; then RS3_UPLOAD_SHA256=; fi
+  if [ -z "$RS3_UPLOAD_SHA256" ] && [ -z "$RS3_RELEASE_BASE_URL" ]; then
     printf 'Install rs3 %s on the remote or set RS3_RELEASE_BASE_URL on the client.\\n' "$RS3_ARCHIVE_VERSION" >&2
     exit 1
   fi
   RS3_ARCHIVE="rs3-$RS3_ARCHIVE_VERSION-$RS3_PLATFORM_KEY.tar.gz"
   if ! command -v tar >/dev/null 2>&1; then
     printf 'Remote host needs tar to unpack %s. Install tar on it and try again.\\n' "$RS3_ARCHIVE" >&2
+    exit 1
+  fi
+  if [ -n "$RS3_UPLOAD_SHA256" ] && [ ! -f "$RS3_UPLOAD" ]; then
+    printf 'RS3_UPLOAD_NEEDED: this host is waiting for %s from the app.\\n' "$RS3_ARCHIVE" >&2
     exit 1
   fi
   RS3_STAGING="$(mktemp -d "$HOME/.rs3/runtime/versions/.staging-XXXXXX")"
@@ -723,9 +733,15 @@ if ! rs3_runtime_ready; then
       exit 1
     }
   }
-  rs3_fetch "$RS3_RELEASE_BASE_URL/v$RS3_ARCHIVE_VERSION/SHA256SUMS" "$RS3_STAGING/SHA256SUMS" @@RS3_ARCHIVE_CHECKSUMS_SECONDS@@
-  rs3_fetch "$RS3_RELEASE_BASE_URL/v$RS3_ARCHIVE_VERSION/$RS3_ARCHIVE" "$RS3_STAGING/$RS3_ARCHIVE" @@RS3_ARCHIVE_DOWNLOAD_SECONDS@@
-  RS3_EXPECTED="$(grep " \\*\\{0,1\\}$RS3_ARCHIVE$" "$RS3_STAGING/SHA256SUMS" | cut -d' ' -f1)"
+  if [ -n "$RS3_UPLOAD_SHA256" ]; then
+    # Taken out of the way first, so a damaged upload is sent again and not found again.
+    mv "$RS3_UPLOAD" "$RS3_STAGING/$RS3_ARCHIVE"
+    RS3_EXPECTED="$RS3_UPLOAD_SHA256"
+  else
+    rs3_fetch "$RS3_RELEASE_BASE_URL/v$RS3_ARCHIVE_VERSION/SHA256SUMS" "$RS3_STAGING/SHA256SUMS" @@RS3_ARCHIVE_CHECKSUMS_SECONDS@@
+    rs3_fetch "$RS3_RELEASE_BASE_URL/v$RS3_ARCHIVE_VERSION/$RS3_ARCHIVE" "$RS3_STAGING/$RS3_ARCHIVE" @@RS3_ARCHIVE_DOWNLOAD_SECONDS@@
+    RS3_EXPECTED="$(grep " \\*\\{0,1\\}$RS3_ARCHIVE$" "$RS3_STAGING/SHA256SUMS" | cut -d' ' -f1)"
+  fi
   if command -v sha256sum >/dev/null 2>&1; then
     RS3_ACTUAL="$(sha256sum < "$RS3_STAGING/$RS3_ARCHIVE" | cut -d' ' -f1)"
   else
@@ -750,6 +766,8 @@ if ! rs3_runtime_ready; then
   printf '%s\\n' "$RS3_ARCHIVE_VERSION" > "$RS3_STAGING/.install-complete"
   rm -rf "$RS3_RUNTIME_DIR"
   mv "$RS3_STAGING" "$RS3_RUNTIME_DIR"
+  # Cut-off uploads: sshd can take hours to notice a dead connection, and a reboot leaves the file.
+  rm -f "$HOME/.rs3/runtime/versions/.$RS3_ARCHIVE_VERSION.upload-"*
 fi
 rs3_release_lock "$RS3_LOCK"
 trap - EXIT HUP INT PIPE TERM
@@ -1302,6 +1320,10 @@ rm -f "$PID_FILE" "$PORT_FILE" "$MANAGED_FILE"
 printf '{"stopped":true}\\n'
 `;
 
+// Reads the archive from stdin. One line without single quotes, so every login shell passes it
+// on unchanged. A broken connection reads as a normal end, so only a whole file gets its name.
+const REMOTE_UPLOAD_SCRIPT = `set -eu; umask 077; cd "$HOME/.rs3/runtime/versions"; trap "rm -f .@@RS3_ARCHIVE_VERSION@@.upload-$$" EXIT; trap "exit 1" HUP INT PIPE TERM; cat >".@@RS3_ARCHIVE_VERSION@@.upload-$$"; sha256sum <".@@RS3_ARCHIVE_VERSION@@.upload-$$" | grep -q "^@@RS3_UPLOAD_SHA256@@ "; mv ".@@RS3_ARCHIVE_VERSION@@.upload-$$" .@@RS3_ARCHIVE_VERSION@@.upload.tar.gz`;
+
 const REMOTE_LOG_TAIL_SCRIPT = `set -eu
 STATE_DIR="$HOME/.rs3/ssh-launch/@@RS3_STATE_KEY@@"
 LOG_FILE="$STATE_DIR/server.log"
@@ -1324,6 +1346,15 @@ export class SshInvalidArchiveVersionError extends Schema.TaggedError<SshInvalid
 // metacharacters beyond what SemVer allows.
 const EXACT_ARCHIVE_VERSION =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u;
+
+class SshInvalidUploadHashError extends Schema.TaggedError<SshInvalidUploadHashError>()(
+  "SshInvalidUploadHashError",
+  { uploadSha256: Schema.String },
+) {
+  override get message(): string {
+    return `'${this.uploadSha256}' is not a SHA-256 in lowercase hex.`;
+  }
+}
 
 class SshMissingRunnerError extends Schema.TaggedError<SshMissingRunnerError>()(
   "SshMissingRunnerError",
@@ -1352,6 +1383,7 @@ export function buildRemoteRs3RunnerScript(input?: RemoteRs3RunnerOptions): stri
       // The download error reaches the desktop's error and trace, so it names the mirror
       // without its credentials.
       RS3_RELEASE_BASE_URL_SHOWN: shellSingleQuote(redactConfiguredUrl(releaseBaseUrl)),
+      RS3_UPLOAD_SHA256: shellSingleQuote(input?.uploadSha256?.trim() ?? ""),
       RS3_ARCHIVE_LOCK_WAIT_SECONDS: String(REMOTE_ARCHIVE_LOCK_WAIT_SECONDS),
       RS3_ARCHIVE_DOWNLOAD_SECONDS: String(REMOTE_ARCHIVE_DOWNLOAD_SECONDS),
       RS3_ARCHIVE_CHECKSUMS_SECONDS: String(REMOTE_ARCHIVE_CHECKSUMS_SECONDS),
@@ -1409,6 +1441,20 @@ function buildRemoteStopScript(stateKey: string, launcherId: string | null): str
     RS3_LAUNCHER_ID: launcherId ?? "",
     RS3_MANAGED_SERVER_RUNNING_SCRIPT: REMOTE_MANAGED_SERVER_RUNNING_SCRIPT,
   });
+}
+
+export function buildRemoteUploadCommand(archiveVersion: string, uploadSha256: string): string {
+  if (!EXACT_ARCHIVE_VERSION.test(archiveVersion)) {
+    throw new SshInvalidArchiveVersionError({ archiveVersion });
+  }
+  if (!/^[0-9a-f]{64}$/u.test(uploadSha256)) {
+    throw new SshInvalidUploadHashError({ uploadSha256 });
+  }
+  const script = applyScriptPlaceholders(REMOTE_UPLOAD_SCRIPT, {
+    RS3_ARCHIVE_VERSION: archiveVersion,
+    RS3_UPLOAD_SHA256: uploadSha256,
+  });
+  return `sh -c ${shellSingleQuote(script)}`;
 }
 
 function buildRemoteLogTailScript(stateKey: string): string {

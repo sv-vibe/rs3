@@ -25,8 +25,10 @@ use crate::net::Net;
 use command::{Auth, Remote, state_key};
 use tunnel::Tunnel;
 
-/// The remote machine may download a server and then wait for another launch to migrate a database.
+/// The remote machine may install a server and then wait for another launch to migrate a database.
 const LAUNCH_LIMIT: Duration = Duration::from_secs(900 + 240);
+/// About 220 MB, also over a slow line.
+const UPLOAD_LIMIT: Duration = Duration::from_secs(3600);
 const PAIR_LIMIT: Duration = Duration::from_secs(900);
 const STOP_LIMIT: Duration = Duration::from_secs(60);
 const LOG_LIMIT: Duration = Duration::from_secs(10);
@@ -135,7 +137,15 @@ impl Tunnels {
         let key = state_key(&target);
         let shell = scripts::login_shell(Some((&key, &self.launcher)));
         let launched: Launched = {
-            let output = signed_in!(self, known, &target, |auth| run_script(&target, auth, &shell, script.clone(), LAUNCH_LIMIT))?;
+            let launch = async |auth: &Auth| match run_script(&target, auth, &shell, script.clone(), LAUNCH_LIMIT).await {
+                Err(error) if scripts::wants_upload(&error) => {
+                    let archive = runtime.archive.as_ref().ok_or(error)?;
+                    command::send(&target, auth, &scripts::upload(runtime)?, &archive.path, UPLOAD_LIMIT).await?;
+                    run_script(&target, auth, &shell, script.clone(), LAUNCH_LIMIT).await
+                }
+                done => done,
+            };
+            let output = signed_in!(self, known, &target, |auth| launch(auth))?;
             last_json(&output).ok_or_else(|| SshError::Failed("SSH launch returned unparseable output.".into()))?
         };
         let far = format!("{}:{}", if launched.remote_host.as_deref() == Some("::1") { "[::1]" } else { "127.0.0.1" }, launched.remote_port);

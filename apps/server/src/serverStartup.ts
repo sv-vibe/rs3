@@ -7,7 +7,7 @@ import * as Layer from "effect/Layer";
 import packageJson from "../package.json" with { type: "json" };
 import { pointServicePathAtRuntime, resolveLauncherPath } from "./cloud/pinnedRuntime.ts";
 import * as ServerConfig from "./config.ts";
-import { fixPath } from "./os-jank.ts";
+import { addBundledPrograms, fixPath } from "./os-jank.ts";
 import * as ProcessLauncher from "./process/ProcessLauncher.ts";
 import * as SpawnWorker from "./process/SpawnWorker.ts";
 import * as ProcessRunner from "./processRunner.ts";
@@ -31,6 +31,7 @@ const layerServer = Layer.unwrap(
       [
         fixPath({ shellEnvironmentPrepared: config.shellEnvironmentPrepared }).pipe(
           Effect.provideService(PosixProbeTimeoutStart, Deferred.await(modulesLoaded)),
+          Effect.andThen(addBundledPrograms()),
         ),
         Effect.promise(() => import("./server.ts")).pipe(
           Effect.tap(() => Deferred.succeed(modulesLoaded, undefined)),

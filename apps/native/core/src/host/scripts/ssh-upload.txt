@@ -1,0 +1,1 @@
+sh -c 'set -eu; umask 077; cd "$HOME/.rs3/runtime/versions"; trap "rm -f .0.0.0-rs3version.upload-$$" EXIT; trap "exit 1" HUP INT PIPE TERM; cat >".0.0.0-rs3version.upload-$$"; sha256sum <".0.0.0-rs3version.upload-$$" | grep -q "^0000rs3uploadsha256 "; mv ".0.0.0-rs3version.upload-$$" .0.0.0-rs3version.upload.tar.gz'

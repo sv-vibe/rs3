@@ -84,6 +84,8 @@ const makeRunningProcess = (onKill: () => void) => {
   });
 };
 
+const windowsHost = HostProcess.Platform.defaultValue() === "win32";
+
 const testHttpClient = HttpClient.make((request) =>
   Effect.succeed(HttpClientResponse.fromWeb(request, new Response("", { status: 200 }))),
 );
@@ -165,6 +167,81 @@ describe("ssh tunnel scripts", () => {
       NodeFS.rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it.skipIf(windowsHost)(
+    "installs an uploaded archive without downloading, and asks again after a cut-off one",
+    () => {
+      const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "rs3-ssh-upload-"));
+      try {
+        const [home, bin, stem] = ["home", "bin", "rs3-stem"].map((name) => {
+          const folder = NodePath.join(root, name);
+          NodeFS.mkdirSync(folder);
+          return folder;
+        }) as [string, string, string];
+        // The archive exists for this one platform, whatever the test runs on.
+        NodeFS.writeFileSync(
+          NodePath.join(bin, "uname"),
+          `#!/bin/sh\ncase "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac\n`,
+          { mode: 0o755 },
+        );
+        for (const name of ["curl", "wget"]) {
+          NodeFS.writeFileSync(
+            NodePath.join(bin, name),
+            `#!/bin/sh\ntouch "${root}/downloaded"\nexit 22\n`,
+            { mode: 0o755 },
+          );
+        }
+        NodeFS.writeFileSync(NodePath.join(stem, "rs3"), `#!/bin/sh\necho "uploaded rs3 $*"\n`, {
+          mode: 0o755,
+        });
+        const archive = NodePath.join(root, "archive.tar.gz");
+        NodeChildProcess.execFileSync("tar", ["-czf", archive, "-C", root, "rs3-stem"]);
+        const bytes = NodeFS.readFileSync(archive);
+        const [hash] = NodeChildProcess.execFileSync(
+          "sh",
+          ["-c", 'sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"', "sh", archive],
+          { encoding: "utf8" },
+        ).split(" ");
+        const runner = NodePath.join(root, "run-rs3.sh");
+        NodeFS.writeFileSync(
+          runner,
+          SshTunnel.buildRemoteRs3RunnerScript({
+            ...ARCHIVE,
+            releaseBaseUrl: "https://mirror.example/rs3",
+            uploadSha256: hash ?? null,
+          }),
+        );
+        const sh = (args: ReadonlyArray<string>, input?: Buffer) =>
+          NodeChildProcess.spawnSync("sh", args, {
+            encoding: "utf8",
+            env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` },
+            ...(input === undefined ? {} : { input }),
+          });
+        const command = SshTunnel.buildRemoteUploadCommand(ARCHIVE.archiveVersion, hash ?? "");
+        const upload = (input: Buffer) => sh(["-c", command], input).status;
+
+        assert.include(sh([runner, "serve"]).stderr, "RS3_UPLOAD_NEEDED");
+        assert.notEqual(upload(bytes.subarray(0, bytes.length - 20)), 0);
+        assert.include(sh([runner, "serve"]).stderr, "RS3_UPLOAD_NEEDED");
+        const versions = NodePath.join(home, ".rs3/runtime/versions");
+        NodeFS.writeFileSync(
+          NodePath.join(versions, `.${ARCHIVE.archiveVersion}.upload-1`),
+          "abandoned",
+        );
+        assert.equal(upload(bytes), 0);
+        assert.equal(sh([runner, "serve"]).stdout, "uploaded rs3 serve\n");
+
+        assert.isFalse(NodeFS.existsSync(NodePath.join(root, "downloaded")));
+        const left = NodeFS.readdirSync(versions);
+        assert.deepEqual(
+          left.filter((name) => /upload|staging/u.test(name)),
+          [],
+        );
+      } finally {
+        NodeFS.rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 
   it.each([
     { installed: ARCHIVE.archiveVersion, status: 0, reuses: true },
@@ -1367,7 +1444,6 @@ server.listen(Number(flag("--port") ?? 0), host, () => {
 // a temporary HOME. Each archive version gets a pre-installed fake runtime
 // whose server writes the default runtime file the way `rs3 serve` does.
 describe("archive launch script", () => {
-  const windowsHost = HostProcess.Platform.defaultValue() === "win32";
   const FAKE_Rs3 = `const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");

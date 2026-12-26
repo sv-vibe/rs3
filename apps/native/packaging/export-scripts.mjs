@@ -25,9 +25,11 @@ const wsl = await load("apps/desktop/src/wsl/DesktopWslEnvironment.ts");
 
 const write = (name, text) => fs.writeFileSync(path.join(out, name), text);
 // Values that survive the original's checks and quoting, each replaced as a whole at run time.
-const runner = { archiveVersion: "0.0.0-rs3version", releaseBaseUrl: "http://rs3.release.base" };
+const runner = { archiveVersion: "0.0.0-rs3version", releaseBaseUrl: "http://rs3.release.base", uploadSha256: "0000rs3uploadsha256" };
 write("ssh-launch.sh", ssh.buildRemoteLaunchScript(runner));
 write("ssh-pair.sh", ssh.buildRemotePairingScript("0000rs3statekey0", runner));
+const anyHash = "0".repeat(64);
+write("ssh-upload.txt", ssh.buildRemoteUploadCommand(runner.archiveVersion, anyHash).replace(anyHash, runner.uploadSha256));
 write("ssh-stop.sh", ssh.buildRemoteStopScript("0000rs3statekey0", "0000rs3launcherid"));
 write("ssh-log.sh", ssh.buildRemoteLogTailScript("0000rs3statekey0"));
 write("ssh-shell.txt", ssh.remoteLoginShellArgs("0000rs3arguments").join(" "));
@@ -40,7 +42,7 @@ write("wsl-probe.sh", wsl.buildWslRuntimeProbeScript());
 
 // The original's answers, for the tests of the Rust versions.
 const digest = (text) => createHash("sha256").update(text).digest("hex");
-const real = { archiveVersion: "1.2.3-beta.1", releaseBaseUrl: "https://user:pass@mirror.lan/it's/rs3//" };
+const real = { archiveVersion: "1.2.3-beta.1", releaseBaseUrl: "https://user:pass@mirror.lan/it's/rs3//", uploadSha256: "ab".repeat(32) };
 const command = await load("packages/ssh/src/command.ts");
 const paths = await load("apps/desktop/src/wsl/wslPathParsing.ts");
 const config = await load("packages/ssh/src/config.ts");
@@ -66,6 +68,7 @@ write("expected.json", `${JSON.stringify(
     scripts: {
       launch: digest(ssh.buildRemoteLaunchScript(real)),
       pair: digest(ssh.buildRemotePairingScript("00ff00ff00ff00ff", real)),
+      upload: digest(ssh.buildRemoteUploadCommand(real.archiveVersion, real.uploadSha256)),
       stop: digest(ssh.buildRemoteStopScript("00ff00ff00ff00ff", null)),
       wslInstall: digest(wsl.buildWslRuntimeInstallScript("/mnt/c/a 'b'/x.tar.gz", "sha256-ab/c", "abc", null)),
       wslStage: digest(wsl.buildWslRuntimeInstallScript(null, "sha256-abc", "abc", "/srv/it's")),

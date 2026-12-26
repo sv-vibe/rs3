@@ -227,6 +227,23 @@ export const fixPath = Effect.fn("fixPath")(function* (options?: {
   );
 });
 
+/**
+ * Puts the programs a release archive brings, such as an agent, behind the host's own on PATH, so
+ * terminals find them too. Reading PATH anew later keeps the entry.
+ */
+export const addBundledPrograms = Effect.fn("addBundledPrograms")(function* () {
+  if (!(yield* HostProcess.IsExecutable)) return;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  // Windows spells the variable in several ways, and its archive brings no programs.
+  if (platform === "win32") return;
+  const programs = path.join(path.dirname(yield* HostProcess.ExecutablePath), "bin");
+  if (!(yield* fs.exists(programs).pipe(Effect.orElseSucceed(() => false)))) return;
+  const env = yield* HostProcess.Environment;
+  env.PATH = mergePathEntries(env.PATH, programs, platform);
+});
+
 const readLoginShellOutput = Effect.fn("readLoginShellOutput")(
   function* (shell: string, names: ReadonlyArray<string>) {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;

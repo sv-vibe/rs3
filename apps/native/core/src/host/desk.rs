@@ -11,6 +11,7 @@ use tokio::{sync::{Notify, mpsc, watch}, task::JoinHandle, time::{sleep, timeout
 
 use super::{
     Bundle, Server, Status, Trouble,
+    bundle::Archive,
     exposure,
     forward::Forwards,
     random_hex,
@@ -24,10 +25,9 @@ const RETRY_BASE: Duration = Duration::from_secs(5);
 const RETRY_LIMIT: Duration = Duration::from_secs(60);
 /// The user is waiting for the window to close.
 const SHUTDOWN_LIMIT: Duration = Duration::from_secs(10);
-/// Where other machines download the server. There is no public default.
+/// Where other machines download the server that this app cannot send them. There is no public default.
 const RELEASES_VARIABLE: &str = "RS3_RELEASE_BASE_URL";
 const OTHER_ENVIRONMENT: &str = "This SSH host now reaches a different environment. To use that one, remove this connection and add the host again.";
-const WSL_ARCHIVE: &str = "wsl-runtime.tar.gz";
 
 /// What the app has to know.
 #[derive(Debug)]
@@ -153,7 +153,7 @@ impl Desk {
                 continue;
             }
             let (place, log) = match &via {
-                Via::Wsl { distro } => (Place::Wsl(Wsl::new(distro.clone(), self.wsl_archive())), "server-wsl.log"),
+                Via::Wsl { distro } => (Place::Wsl(Wsl::new(distro.clone(), self.inner.bundle.linux_archive())), "server-wsl.log"),
                 _ => (Place::Here { bundle: self.inner.bundle.clone(), network_access: settings.network_access }, "server.log"),
             };
             let server = Arc::new(Server::new(&self.inner.net, place, self.inner.bundle.notes.join(log)));
@@ -162,11 +162,6 @@ impl Desk {
             let task = self.inner.net.runtime().spawn(self.inner.clone().keep_server(via.clone(), server.clone(), poke.clone()));
             kept.push(Kept { via, server: Some(server), poke, task });
         }
-    }
-
-    fn wsl_archive(&self) -> Option<PathBuf> {
-        let folder = self.inner.bundle.server.as_ref()?.parent()?.parent()?;
-        Some(folder.join(WSL_ARCHIVE)).filter(|archive| archive.is_file())
     }
 
     pub fn keep_ssh(&self, target: SshTarget) {
@@ -358,7 +353,11 @@ impl Inner {
 
     async fn runtime(&self) -> Result<Runtime, SshError> {
         let version = self.bundle.version().await.map_err(SshError::Failed)?;
-        Ok(Runtime { version, releases: std::env::var(RELEASES_VARIABLE).unwrap_or_default() })
+        let archive = match self.bundle.linux_archive() {
+            Some(path) => Some(Archive::read(path).await.ok_or_else(|| SshError::Failed("The server for other computers is damaged in this rs3 build. Unpack or install it again.".into()))?),
+            None => None,
+        };
+        Ok(Runtime { version, releases: std::env::var(RELEASES_VARIABLE).unwrap_or_default(), archive })
     }
 
     async fn reach(&self, target: &SshTarget) -> Result<super::ssh::Reached, SshError> {

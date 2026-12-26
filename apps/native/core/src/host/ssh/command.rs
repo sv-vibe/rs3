@@ -1,5 +1,5 @@
 //! Runs the system's own `ssh`, so its configuration, agent and keys all work.
-use std::{env, time::Duration};
+use std::{env, path::Path, time::Duration};
 
 use tokio::process::Command;
 
@@ -114,9 +114,24 @@ pub(super) async fn run(target: &SshTarget, auth: &Auth, remote: Remote<'_>) -> 
     let mut command = ssh(target, auth);
     command.args(&remote.options).arg("--").arg(&destination).args(&remote.command);
     let limit = remote.limit;
-    match process::run(command, remote.script.map(String::into_bytes), limit).await {
+    let output = process::run(command, remote.script.map(String::into_bytes), limit).await;
+    answered(target, &destination, limit, output)
+}
+
+/// Sends a file to a command on the remote machine.
+pub(super) async fn send(target: &SshTarget, auth: &Auth, shell: &str, file: &Path, limit: Duration) -> Result<String, SshError> {
+    let destination = destination(target)?;
+    let mut command = ssh(target, auth);
+    command.arg("--").arg(&destination).arg(shell);
+    let input = tokio::fs::File::open(file).await.map_err(|error| SshError::Failed(format!("Could not read the server for other computers at {}: {error}", file.display())))?;
+    let output = process::run_with(command, Some(input), limit).await;
+    answered(target, &destination, limit, output)
+}
+
+fn answered(target: &SshTarget, destination: &str, limit: Duration, output: Result<Output, RunError>) -> Result<String, SshError> {
+    match output {
         Ok(Output { code: Some(0), stdout, .. }) => Ok(String::from_utf8_lossy(&stdout).into_owned()),
-        Ok(output) => Err(explain(target, &destination, &output)),
+        Ok(output) => Err(explain(target, destination, &output)),
         Err(RunError::Late(output)) => Err(SshError::Failed(late(limit, &output))),
         Err(RunError::Start(error)) => Err(SshError::Failed(format!("ssh could not be started: {error}"))),
     }

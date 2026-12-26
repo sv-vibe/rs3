@@ -616,6 +616,8 @@ rs3_runtime_ready() {
 if rs3_runtime_ready; then exec "$RS3_RUNTIME_DIR/rs3" "$@"; fi
 mkdir -p "$HOME/.rs3/runtime/versions"
 RS3_LOCK="$HOME/.rs3/runtime/versions/.$RS3_ARCHIVE_VERSION.install.lock"
+RS3_UPLOAD="$HOME/.rs3/runtime/versions/.$RS3_ARCHIVE_VERSION.upload.tar.gz"
+RS3_UPLOAD_SHA256='0000rs3uploadsha256'
 RS3_STAGING=
 rs3_claim_guard() {
   if command -v flock >/dev/null 2>&1; then
@@ -808,13 +810,18 @@ if ! rs3_runtime_ready; then
     "Linux x86_64" | "Linux amd64") RS3_PLATFORM_KEY="linux-x64" ;;
     *) printf 'Remote host %s has no rs3 release archive.\n' "$(uname -s) $(uname -m)" >&2; exit 1 ;;
   esac
-  if [ -z "$RS3_RELEASE_BASE_URL" ]; then
+  if [ "$RS3_PLATFORM_KEY" != linux-x64 ]; then RS3_UPLOAD_SHA256=; fi
+  if [ -z "$RS3_UPLOAD_SHA256" ] && [ -z "$RS3_RELEASE_BASE_URL" ]; then
     printf 'Install rs3 %s on the remote or set RS3_RELEASE_BASE_URL on the client.\n' "$RS3_ARCHIVE_VERSION" >&2
     exit 1
   fi
   RS3_ARCHIVE="rs3-$RS3_ARCHIVE_VERSION-$RS3_PLATFORM_KEY.tar.gz"
   if ! command -v tar >/dev/null 2>&1; then
     printf 'Remote host needs tar to unpack %s. Install tar on it and try again.\n' "$RS3_ARCHIVE" >&2
+    exit 1
+  fi
+  if [ -n "$RS3_UPLOAD_SHA256" ] && [ ! -f "$RS3_UPLOAD" ]; then
+    printf 'RS3_UPLOAD_NEEDED: this host is waiting for %s from the app.\n' "$RS3_ARCHIVE" >&2
     exit 1
   fi
   RS3_STAGING="$(mktemp -d "$HOME/.rs3/runtime/versions/.staging-XXXXXX")"
@@ -827,9 +834,15 @@ if ! rs3_runtime_ready; then
       exit 1
     }
   }
-  rs3_fetch "$RS3_RELEASE_BASE_URL/v$RS3_ARCHIVE_VERSION/SHA256SUMS" "$RS3_STAGING/SHA256SUMS" 30
-  rs3_fetch "$RS3_RELEASE_BASE_URL/v$RS3_ARCHIVE_VERSION/$RS3_ARCHIVE" "$RS3_STAGING/$RS3_ARCHIVE" 240
-  RS3_EXPECTED="$(grep " \*\{0,1\}$RS3_ARCHIVE$" "$RS3_STAGING/SHA256SUMS" | cut -d' ' -f1)"
+  if [ -n "$RS3_UPLOAD_SHA256" ]; then
+    # Taken out of the way first, so a damaged upload is sent again and not found again.
+    mv "$RS3_UPLOAD" "$RS3_STAGING/$RS3_ARCHIVE"
+    RS3_EXPECTED="$RS3_UPLOAD_SHA256"
+  else
+    rs3_fetch "$RS3_RELEASE_BASE_URL/v$RS3_ARCHIVE_VERSION/SHA256SUMS" "$RS3_STAGING/SHA256SUMS" 30
+    rs3_fetch "$RS3_RELEASE_BASE_URL/v$RS3_ARCHIVE_VERSION/$RS3_ARCHIVE" "$RS3_STAGING/$RS3_ARCHIVE" 240
+    RS3_EXPECTED="$(grep " \*\{0,1\}$RS3_ARCHIVE$" "$RS3_STAGING/SHA256SUMS" | cut -d' ' -f1)"
+  fi
   if command -v sha256sum >/dev/null 2>&1; then
     RS3_ACTUAL="$(sha256sum < "$RS3_STAGING/$RS3_ARCHIVE" | cut -d' ' -f1)"
   else
@@ -854,6 +867,8 @@ if ! rs3_runtime_ready; then
   printf '%s\n' "$RS3_ARCHIVE_VERSION" > "$RS3_STAGING/.install-complete"
   rm -rf "$RS3_RUNTIME_DIR"
   mv "$RS3_STAGING" "$RS3_RUNTIME_DIR"
+  # Cut-off uploads: sshd can take hours to notice a dead connection, and a reboot leaves the file.
+  rm -f "$HOME/.rs3/runtime/versions/.$RS3_ARCHIVE_VERSION.upload-"*
 fi
 rs3_release_lock "$RS3_LOCK"
 trap - EXIT HUP INT PIPE TERM

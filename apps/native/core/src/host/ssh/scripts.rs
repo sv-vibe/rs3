@@ -3,16 +3,22 @@
 use url::Url;
 
 use super::SshError;
-use crate::host::single_quoted;
+use crate::host::{bundle::Archive, single_quoted};
 
 const LAUNCH: &str = include_str!("../scripts/ssh-launch.sh");
 const PAIR: &str = include_str!("../scripts/ssh-pair.sh");
+const UPLOAD: &str = include_str!("../scripts/ssh-upload.txt");
 const STOP: &str = include_str!("../scripts/ssh-stop.sh");
 const LOG: &str = include_str!("../scripts/ssh-log.sh");
 const SHELL: &str = include_str!("../scripts/ssh-shell.txt");
 const SHELL_PLAIN: &str = include_str!("../scripts/ssh-shell-plain.txt");
 
 const VERSION: &str = "'0.0.0-rs3version'";
+const BARE_VERSION: &str = "0.0.0-rs3version";
+const UPLOAD_HASH: &str = "'0000rs3uploadsha256'";
+const BARE_HASH: &str = "0000rs3uploadsha256";
+/// The install script says this when it wants the server's archive from this app.
+const UPLOAD_NEEDED: &str = "RS3_UPLOAD_NEEDED:";
 const RELEASES: &str = "'http://rs3.release.base'";
 const KEY: &str = "0000rs3statekey0";
 const LAUNCHER: &str = "0000rs3launcherid";
@@ -23,6 +29,8 @@ const ARGUMENTS: &str = "0000rs3arguments";
 pub struct Runtime {
     pub version: String,
     pub releases: String,
+    /// Sent to a machine it can run on, which then downloads nothing.
+    pub archive: Option<Archive>,
 }
 
 impl Runtime {
@@ -40,7 +48,8 @@ impl Runtime {
         let releases = self.releases.trim().trim_end_matches('/');
         let shown = format!("RS3_RELEASE_BASE_URL_SHOWN={RELEASES}");
         let shown_filled = format!("RS3_RELEASE_BASE_URL_SHOWN={}", single_quoted(&without_secrets(releases)));
-        Ok(script.replace(&shown, &shown_filled).replace(RELEASES, &single_quoted(releases)).replace(VERSION, &single_quoted(&self.version)))
+        let hash = self.archive.as_ref().map_or("", |archive| archive.hash.as_str());
+        Ok(script.replace(UPLOAD_HASH, &single_quoted(hash)).replace(&shown, &shown_filled).replace(RELEASES, &single_quoted(releases)).replace(VERSION, &single_quoted(&self.version)))
     }
 }
 
@@ -96,6 +105,18 @@ pub fn pair(key: &str, runtime: &Runtime) -> Result<String, SshError> {
     install(runtime, &PAIR.replace(KEY, key))
 }
 
+/// Whether an install stopped because the server's archive has to be sent first.
+pub fn wants_upload(error: &SshError) -> bool {
+    matches!(error, SshError::Failed(text) if text.contains(UPLOAD_NEEDED))
+}
+
+/// A whole remote command that reads the archive.
+pub fn upload(runtime: &Runtime) -> Result<String, SshError> {
+    runtime.check()?;
+    let hash = runtime.archive.as_ref().map_or("", |archive| archive.hash.as_str());
+    Ok(UPLOAD.replace(BARE_HASH, hash).replace(BARE_VERSION, &runtime.version))
+}
+
 pub fn stop(key: &str, launcher: &str) -> String {
     checked(STOP.replace(KEY, key).replace(LAUNCHER, valid_launcher(launcher)))
 }
@@ -119,20 +140,21 @@ fn valid_launcher(launcher: &str) -> &str {
 
 #[test]
 fn filled_scripts_equal_the_originals() {
-    let runtime = Runtime { version: "1.2.3-beta.1".into(), releases: "https://user:pass@mirror.lan/it's/rs3//".into() };
+    let runtime = Runtime { version: "1.2.3-beta.1".into(), releases: "https://user:pass@mirror.lan/it's/rs3//".into(), archive: Some(Archive { path: "x".into(), hash: "ab".repeat(32) }) };
     let digest = |text: &str| crate::host::sha256(text.as_bytes());
     let expected = crate::host::expected("scripts");
     assert_eq!(digest(&runtime.fill(LAUNCH).unwrap()), expected["launch"]);
     assert_eq!(digest(&runtime.fill(&PAIR.replace(KEY, "00ff00ff00ff00ff")).unwrap()), expected["pair"]);
+    assert_eq!(digest(&upload(&runtime).unwrap()), expected["upload"]);
     assert_eq!(digest(&STOP.replace(KEY, "00ff00ff00ff00ff").replace(LAUNCHER, "")), expected["stop"]);
     for version in ["1.2", "1.2.3/..", "01.2.3", "1.2.3-", "latest"] {
-        assert!(launch(&Runtime { version: version.into(), releases: String::new() }).is_err(), "{version}");
+        assert!(launch(&Runtime { version: version.into(), releases: String::new(), archive: None }).is_err(), "{version}");
     }
 }
 
 #[test]
 fn the_remote_installer_only_uses_authenticated_transport() {
-    let runtime = |url: &str| Runtime { version: "1.2.3".into(), releases: url.into() };
+    let runtime = |url: &str| Runtime { version: "1.2.3".into(), releases: url.into(), archive: None };
     for base in ["http://mirror.lan", "https://user:pass@mirror.lan", "https://mirror.lan/?key=value"] {
         assert!(launch(&runtime(base)).is_err());
     }

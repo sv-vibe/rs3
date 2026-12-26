@@ -24,6 +24,7 @@ rs3 learns which machines stay online. A machine that is online less than 22 hou
 
 In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). The Linux or Apple Silicon macOS host downloads the rs3 runtime to `~/.rs3/runtime`, starts or reuses a server, and manages port forwarding automatically.
 
+- The [native app](./install.md#native-app-windows-and-linux) for Windows brings the server and OpenCode for Linux x64 hosts and sends them over the SSH connection. Such a host downloads nothing; it needs `tar`, `gzip` and Git, and Debian 12 or newer. The next two points do not apply to it, except that you still sign in to OpenCode on the host: open a terminal in rs3 and run `opencode auth login`.
 - Set `RS3_RELEASE_BASE_URL` to [your release mirror](./install.md#command-line) in the environment of the desktop app, or install the same `rs3` version on the host first.
 - OpenCode must be on a non-interactive login shell's `PATH` (check with `ssh user@example.com 'sh -lc "command -v opencode"'`).
 - For 2FA/Duo hosts on macOS/Linux, enable SSH `ControlMaster` in `~/.ssh/config` and open a terminal SSH session first.

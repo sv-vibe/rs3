@@ -169,7 +169,7 @@ impl AddEnvironment {
                     .child(v_flex().w(px(110.)).gap_1().child(label("Port")).child(Input::new(&self.port).aria_label("Port").disabled(self.is_adding))),
             )
             .children(self.error.clone().map(|error| div().id("ssh-error").role(Role::Alert).aria_label(error.clone()).max_h(px(200.)).overflow_y_scroll().text_sm().text_color(colors.danger).child(error)))
-            .when(self.is_adding, |form| form.child(div().id("ssh-note").role(Role::Status).aria_label("Connecting").text_xs().text_color(colors.muted_foreground).child("Starting rs3 on that computer. The first time, it downloads the server there.")))
+            .when(self.is_adding, |form| form.child(div().id("ssh-note").role(Role::Status).aria_label("Connecting").text_xs().text_color(colors.muted_foreground).child("Starting rs3 on that computer. The first time, this also installs it there, which can take a few minutes.")))
             .child(Button::new("add-ssh").primary().label(if self.is_adding { "Adding…" } else { "Add environment" }).disabled(self.is_adding).on_click(cx.listener(|this, _, _, cx| this.submit(cx))))
     }
 }

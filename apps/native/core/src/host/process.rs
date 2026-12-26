@@ -1,7 +1,7 @@
 //! Child processes. All of them end with the app, except what they start elsewhere.
 use std::{ffi::OsStr, process::Stdio, time::Duration};
 
-use tokio::{io::{AsyncReadExt, AsyncWriteExt}, process::{Child, Command}};
+use tokio::{io::{AsyncRead, AsyncReadExt, AsyncWriteExt}, process::{Child, Command}};
 
 /// A console program, which on Windows would open a window of its own.
 pub fn command(program: impl AsRef<OsStr>) -> Command {
@@ -29,16 +29,21 @@ pub enum RunError {
 }
 
 /// Runs a command to its end and collects what it says. Dropping the future kills it.
-pub async fn run(mut command: Command, input: Option<Vec<u8>>, limit: Duration) -> Result<Output, RunError> {
+pub async fn run(command: Command, input: Option<Vec<u8>>, limit: Duration) -> Result<Output, RunError> {
+    run_with(command, input.map(std::io::Cursor::new), limit).await
+}
+
+/// Like [`run`], for input that is too large to hold in memory.
+pub async fn run_with(mut command: Command, input: Option<impl AsyncRead + Unpin>, limit: Duration) -> Result<Output, RunError> {
     command.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|error| RunError::Start(error.to_string()))?;
     let (mut stdin, mut stdout, mut stderr) = (child.stdin.take(), child.stdout.take().expect("piped"), child.stderr.take().expect("piped"));
     let mut output = Output::default();
     let work = async {
         let feed = async {
-            if let (Some(mut stdin), Some(input)) = (stdin.take(), input) {
+            if let (Some(mut stdin), Some(mut input)) = (stdin.take(), input) {
                 // It may end without reading everything.
-                let _ = stdin.write_all(&input).await;
+                let _ = tokio::io::copy(&mut input, &mut stdin).await;
                 let _ = stdin.shutdown().await;
             }
         };
