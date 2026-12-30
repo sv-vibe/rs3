@@ -1,6 +1,6 @@
 # GitLab pipeline
 
-`.gitlab-ci.yml` checks merge requests and the default branch. A version tag such as `v0.1.17.1` also builds both Windows apps and publishes the [native app](../user/install.md#native-app-windows-and-linux) as one zip.
+`.gitlab-ci.yml` checks merge requests and the default branch, and any branch you start it for by hand or through the API. A version tag such as `v0.1.17.1` also builds both Windows apps and publishes the [native app](../user/install.md#native-app-windows-and-linux) as one zip.
 
 ## Use your own mirrors
 
