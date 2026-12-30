@@ -32,6 +32,9 @@ describe("semver helpers", () => {
     expect(compareSemverVersions("0.1.17.1", "0.1.17")).toBeGreaterThan(0);
     expect(compareSemverVersions("0.1.17.10", "0.1.17.9")).toBeGreaterThan(0);
     expect(compareSemverVersions("0.1.18", "0.1.17.2")).toBeGreaterThan(0);
+    // Compatibility rules name T3 Code releases, and hold for the rs3 releases built on them.
+    expect(satisfiesSemverRange("0.1.17.1", ">=0.1.17 <0.1.18")).toBe(true);
+    expect(satisfiesSemverRange("0.1.17.1", ">=0.1.18")).toBe(false);
   });
 
   it("supports comparison comparators", () => {
