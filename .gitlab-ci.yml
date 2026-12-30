@@ -65,7 +65,7 @@ test:
   extends: .packages
   parallel: 4
   script:
-    # The tests would download Electron: its copy in the image is in root's home.
+    # The tests install Electron only from their user's cache, and the image's copy is in root's home.
     - node apps/desktop/scripts/ensure-electron-runtime.mjs
     # Not root and without the job's variables, as in real use. GitLab's own option for the user
     # differs between Docker and Kubernetes runners.

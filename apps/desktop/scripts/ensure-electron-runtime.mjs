@@ -8,8 +8,6 @@ import * as NodeChildProcess from "node:child_process";
 const require = NodeModule.createRequire(import.meta.url);
 // oxlint-disable-next-line rs3/no-global-process-runtime -- Standalone repair script has no Effect runtime.
 const hostPlatform = NodeOS.platform();
-// oxlint-disable-next-line rs3/no-global-process-runtime -- Standalone repair script has no Effect runtime.
-const hostArch = NodeOS.arch();
 
 function getPlatformPath() {
   switch (hostPlatform) {
@@ -101,71 +99,30 @@ function invalidRuntimePaths(electronDir, platformPath) {
   ].filter((runtimePath) => NodeFS.existsSync(runtimePath) && !isMachO(runtimePath));
 }
 
-function runChecked(command, args) {
-  const result = NodeChildProcess.spawnSync(command, args, {
-    encoding: "utf8",
-    stdio: "inherit",
-  });
-
-  if (result.status === 0) {
-    return;
-  }
-
-  throw new Error(
-    `${command} ${args.join(" ")} failed with exit code ${result.status ?? "unknown"}`,
-  );
-}
-
 // electron's own installer goes through @electron/get, which reuses its
 // download cache (~/.cache/electron, ~/Library/Caches/electron) and verifies
 // the bundled checksums. pnpm 11 never runs it because electron has no
 // install script, so a new worktree would otherwise download 130 MB again.
-function installFromElectronCache(electronDir) {
+function installElectron(electronDir, allowDownload) {
+  // Without --allow-net, Node's permission model leaves the installer only the cache.
+  const offline = [
+    "--permission",
+    "--allow-fs-read=*",
+    "--allow-fs-write=*",
+    "--allow-addons",
+    "--disable-warning=PERM0001",
+  ];
   const result = NodeChildProcess.spawnSync(
     process.execPath,
-    [NodePath.join(electronDir, "install.js")],
+    [...(allowDownload ? [] : offline), NodePath.join(electronDir, "install.js")],
     { stdio: ["ignore", "inherit", "inherit"] },
   );
-  if (result.status === 0) {
-    return true;
-  }
-  process.stderr.write(
-    `electron install.js failed with exit code ${result.status ?? "unknown"}, downloading with curl instead\n`,
+  if (result.status === 0) return;
+  throw new Error(
+    allowDownload
+      ? "Electron could not be installed. Behind a mirror, set ELECTRON_MIRROR, or put the archive in Electron's download cache."
+      : "Electron is not in its download cache. Run `vp run --filter @rs3/desktop ensure:electron` once to download it.",
   );
-  return false;
-}
-
-function downloadElectronRuntime(electronDir, version) {
-  const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "rs3-electron-"));
-  const zipPath = NodePath.join(tempDir, `electron-v${version}-${hostPlatform}-${hostArch}.zip`);
-
-  try {
-    runChecked("curl", [
-      "-fsSL",
-      "--retry",
-      "3",
-      "--retry-all-errors",
-      "--connect-timeout",
-      "30",
-      "--max-time",
-      "300",
-      `https://github.com/electron/electron/releases/download/v${version}/electron-v${version}-${hostPlatform}-${hostArch}.zip`,
-      "-o",
-      zipPath,
-    ]);
-    if (hostPlatform === "darwin") {
-      runChecked("ditto", ["-x", "-k", zipPath, NodePath.join(electronDir, "dist")]);
-    } else {
-      runChecked("python3", [
-        "-c",
-        "import os, sys, zipfile; os.makedirs(sys.argv[2], exist_ok=True); zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])",
-        zipPath,
-        NodePath.join(electronDir, "dist"),
-      ]);
-    }
-  } finally {
-    NodeFS.rmSync(tempDir, { recursive: true, force: true });
-  }
 }
 
 function resetRuntime(electronDir) {
@@ -173,9 +130,9 @@ function resetRuntime(electronDir) {
   NodeFS.rmSync(NodePath.join(electronDir, "path.txt"), { force: true });
 }
 
-export function ensureElectronRuntime() {
+/** Installs from Electron's download cache; only `allowDownload` may use the network. */
+export function ensureElectronRuntime({ allowDownload = false } = {}) {
   const electronPackageJsonPath = require.resolve("electron/package.json");
-  const electronPackageJson = JSON.parse(NodeFS.readFileSync(electronPackageJsonPath, "utf8"));
   const electronDir = NodePath.dirname(electronPackageJsonPath);
   const platformPath = getPlatformPath();
   const electronPath = NodePath.join(electronDir, "dist", platformPath);
@@ -185,10 +142,7 @@ export function ensureElectronRuntime() {
 
   if (needsInstall()) {
     resetRuntime(electronDir);
-    if (!installFromElectronCache(electronDir) || needsInstall()) {
-      resetRuntime(electronDir);
-      downloadElectronRuntime(electronDir, electronPackageJson.version);
-    }
+    installElectron(electronDir, allowDownload);
   }
 
   const missingAfterInstall = missingRuntimePaths(electronDir, platformPath);
@@ -215,6 +169,6 @@ export function setup() {
 
 // `file://${argv[1]}` never matches on Windows (drive letters need `file:///C:/`).
 if (process.argv[1] && NodeURL.pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const electronPath = ensureElectronRuntime();
+  const electronPath = ensureElectronRuntime({ allowDownload: true });
   process.stdout.write(`${electronPath}\n`);
 }
