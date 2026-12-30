@@ -488,7 +488,14 @@ export const make = Effect.fn("RepositoryIdentityResolver.make")(function* (
         ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM"],
         (name) =>
           processRunner
-            .run({ command: "git", args: ["var", name], env, timeoutBehavior: "timedOutResult" })
+            .run({
+              command: "git",
+              args: ["var", name],
+              // Git also reads the repository it runs in, and fails when that one is broken.
+              cwd: path.resolve("/"),
+              env,
+              timeoutBehavior: "timedOutResult",
+            })
             .pipe(
               // Exits 1 when the source is disabled, such as with GIT_CONFIG_NOSYSTEM.
               Effect.map((result) =>
