@@ -60,4 +60,4 @@ Windows packages the bundled server and its unpacked native modules in `resource
 ## Signing
 
 - **macOS:** `CSC_LINK` (base64 `.p12`), `CSC_KEY_PASSWORD`, `APPLE_API_KEY` (raw `.p8`), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` and `APPLE_TEAM_ID`.
-- **Windows:** the `AZURE_TRUSTED_SIGNING_*` variables with `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET`.
+- **Windows:** the `AZURE_TRUSTED_SIGNING_*` variables with `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET`. `AZURE_TRUSTED_SIGNING_TIMESTAMP_RFC3161` has no default: signing stops without it. Microsoft's server is `http://timestamp.acs.microsoft.com`.

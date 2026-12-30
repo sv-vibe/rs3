@@ -84,6 +84,7 @@ const runSign = Effect.fn("test.runSign")(function* (replies: ReadonlyArray<Repl
             AZURE_TRUSTED_SIGNING_ENDPOINT: "https://eus.codesigning.azure.net/",
             AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: "acct",
             AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: "profile",
+            AZURE_TRUSTED_SIGNING_TIMESTAMP_RFC3161: "http://timestamp.example",
           },
         }),
       ),

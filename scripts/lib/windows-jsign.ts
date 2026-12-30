@@ -54,11 +54,12 @@ const runJsign = Effect.fn("runJsign")(function* (jsign: string, args: ReadonlyA
 });
 
 export const signWithJsign = Effect.fn("signWithJsign")(function* (file: string) {
-  const { jsign, endpoint, account, profile } = yield* Config.all({
+  const { jsign, endpoint, account, profile, timestamp } = yield* Config.all({
     jsign: Config.String("RS3_JSIGN").pipe(Config.withDefault("jsign")),
     endpoint: Config.String("AZURE_TRUSTED_SIGNING_ENDPOINT"),
     account: Config.String("AZURE_TRUSTED_SIGNING_ACCOUNT_NAME"),
     profile: Config.String("AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME"),
+    timestamp: Config.String("AZURE_TRUSTED_SIGNING_TIMESTAMP_RFC3161"),
   });
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -72,7 +73,7 @@ export const signWithJsign = Effect.fn("signWithJsign")(function* (file: string)
     "--alg",
     "SHA-256",
     "--tsaurl",
-    "http://timestamp.acs.microsoft.com",
+    timestamp,
     "--tsmode",
     "RFC3161",
     // jsign appends a nested signature by default; signtool replaces.

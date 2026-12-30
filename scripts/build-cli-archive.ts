@@ -525,6 +525,7 @@ const WindowsSigningConfig = Config.all({
   certificateProfileName: Config.String("AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME").pipe(
     Config.option,
   ),
+  timestampRfc3161: Config.String("AZURE_TRUSTED_SIGNING_TIMESTAMP_RFC3161").pipe(Config.option),
 });
 
 /** Node's Windows --build-sea leaves a stale Authenticode offset pointing into rebuilt resources instead of certificates. */
@@ -571,6 +572,13 @@ const signWindowsExecutable = Effect.fn("signWindowsExecutable")(function* (
     yield* Effect.log("[cli-archive] Windows signing disabled (missing Azure Trusted Signing).");
     return;
   }
+  const timestampRfc3161 = Option.getOrUndefined(signing.timestampRfc3161);
+  if (!timestampRfc3161) {
+    return yield* new CliArchiveInputMissingError({
+      inputPath: "AZURE_TRUSTED_SIGNING_TIMESTAMP_RFC3161",
+      hint: "Signing needs the address of an RFC 3161 timestamp server.",
+    });
+  }
   yield* stripStaleAuthenticodeEntry(executablePath);
   if ((yield* HostProcess.Platform) !== "win32") {
     yield* signWithJsign(executablePath);
@@ -585,7 +593,7 @@ const signWindowsExecutable = Effect.fn("signWindowsExecutable")(function* (
     `-CodeSigningAccountName ${quote(accountName)}`,
     `-CertificateProfileName ${quote(profile)}`,
     "-FileDigest 'SHA256'",
-    "-TimestampRfc3161 'http://timestamp.acs.microsoft.com'",
+    `-TimestampRfc3161 ${quote(timestampRfc3161)}`,
     "-TimestampDigest 'SHA256'",
     `-Files ${quote(executablePath)}`,
   ].join(" ");
