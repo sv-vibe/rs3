@@ -447,9 +447,10 @@ export const readOpenCodeUsage = Effect.fn("readOpenCodeUsage")(function* (
       });
     // Size and times of the main file change at every WAL checkpoint, so only the snapshot keys on
     // them; rows key on the file's identity and match their message id, as VACUUM renumbers rowids.
+    // Birth time is no part of it: where the system has none, Node gives the change time instead.
     const identity = Option.match(main!, {
       onNone: () => "none",
-      onSome: (stat) => `${stat.dev}:${stat.ino}:${stat.birthtimeNs}`,
+      onSome: (stat) => `${stat.dev}:${stat.ino}`,
     });
     const fullStamp = `${identity}/${stamp(main!)}/${stamp(wal!)}`;
     const cachedSnapshot = dbSnapshotCache.get(file.path);
