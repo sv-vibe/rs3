@@ -6,7 +6,11 @@ set -euo pipefail
 product=$1 out=$2 version=$3 linux_monitor=$4 windows_monitor=$5 programs=${6:-}
 cd "$product"
 export PATH="$product/node_modules/.bin:$PATH" npm_config_store_dir="$out/pnpm-store"
-[ -f apps/server/dist/client/index.html ] || vp run --filter rs3 build
+# What `vp run --filter rs3 build` does, without its task runner, which hung on a CI runner with Linux 3.10.
+[ -f apps/server/dist/client/index.html ] || {
+  (cd apps/web && vp build && node ../../scripts/apply-web-brand-assets.ts)
+  (cd apps/server && node scripts/cli.ts build)
+}
 mkdir -p "$out/monitor-linux" "$out/monitor-win"
 cp "$linux_monitor" "$out/monitor-linux/rs3-resource-monitor"
 cp "$windows_monitor" "$out/monitor-win/rs3-resource-monitor.exe"
