@@ -43,6 +43,8 @@ Text and behavior that the server can decide belong on the server, so they are n
   environment's output: `localhost` there is that computer, so it needs a forwarded port.
 - Other users of the machine can read command lines, so nothing secret goes into an address that is
   opened in the browser.
+- GPUI's `truncate` stops wrapping but keeps line breaks, unlike CSS `nowrap`. Put text that may have
+  several lines, such as a command, on one line before it goes into a row of fixed height.
 - GPUI drops the state of rows that leave the screen, so the timeline keeps its text selection as data.
 - On Windows a press on a drag area goes to the system unless the element above occludes it. Every
   control in a top bar must occlude.

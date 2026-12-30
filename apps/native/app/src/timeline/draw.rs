@@ -119,6 +119,12 @@ fn work_line<E: Styled>(line: E, nested: bool) -> E {
     line.flex().items_center().gap(px(6.)).px(px(1.)).h(if nested { NESTED_LINE } else { WORK_LINE }).max_w_full().text_sm()
 }
 
+/// `truncate` stops wrapping but keeps line breaks, and a line of work has a fixed height: a command of
+/// several lines would be drawn over its neighbours.
+fn on_one_line(text: &SharedString) -> SharedString {
+    if text.contains(['\n', '\r']) { rs3_core::state::worklog::one_line(text).into() } else { text.clone() }
+}
+
 const WARNING: u32 = 0xfe9a00;
 
 /// The icons of steps are quieter than their words.
@@ -506,7 +512,7 @@ impl Timeline {
             (_, Of::Group { fold, label, icon: name, failed, open, at }) => {
                 let state = if *failed { ", tool call failed" } else { "" };
                 let line = self.fold_line(("group", index), format!("{label}{state}"), fold, *open, cx);
-                line.w_full().child(slot(icon(name).text_color(faded(if *failed { colors.danger } else { muted }, cx)))).child(div().flex_1().min_w_0().truncate().child(label.clone())).children(self.passing_moment(index, owner, *at)).into_any_element()
+                line.w_full().child(slot(icon(name).text_color(faded(if *failed { colors.danger } else { muted }, cx)))).child(div().flex_1().min_w_0().truncate().child(on_one_line(label))).children(self.passing_moment(index, owner, *at)).into_any_element()
             }
             (_, Of::Turn { fold, label, open, running, loading, failed }) => {
                 let agents = agents(*running);
@@ -532,7 +538,7 @@ impl Timeline {
                 rule().child(h_flex().child(line.children(agents.map(|agents| div().text_xs().child(agents))))).into_any_element()
             }
             (_, Of::Thinking { label, icon: name, fold }) => {
-                let text = div().min_w_0().truncate().text_color(look(cx).prose).child(label.clone());
+                let text = div().min_w_0().truncate().text_color(look(cx).prose).child(on_one_line(label));
                 match fold {
                     Some((fold, open)) => self.fold_line(("thinking", index), format!("{label}, running"), fold, *open, cx).child(slot(icon(name))).child(text).child(chevron(*open)).into_any_element(),
                     None => work_line(div(), false).text_color(muted).id(("thinking", index)).role(Role::Status).aria_label(label.clone()).child(slot(icon(name))).child(text).into_any_element(),
@@ -571,7 +577,7 @@ impl Timeline {
                     .border_color(colors.border)
                     .text_sm()
                     .child(icon("message-circle").text_color(muted))
-                    .child(div().min_w_0().truncate().child(title.clone()))
+                    .child(div().min_w_0().truncate().child(on_one_line(title)))
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Open(target.clone()))))
                     .into_any_element()
             }
@@ -635,7 +641,7 @@ impl Timeline {
         let label = div().min_w_0().truncate().when_some(alarming, |label, color| label.text_color(color).font_weight(FontWeight::MEDIUM)).when(step.state == State::Running, |label| label.text_color(look(cx).prose)).child(if step.question {
             summary_label(row, 0, cx).into_any_element()
         } else {
-            step.label.clone().into_any_element()
+            on_one_line(&step.label).into_any_element()
         });
         let name = format!("{}{}{}{state}", row.text, if step.detail.is_empty() { "" } else { ", " }, step.detail);
         let words = [row.text.to_string(), step.detail.to_string(), if step.at > 0 { time::full(step.at) } else { String::new() }].into_iter().filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n");
@@ -649,7 +655,7 @@ impl Timeline {
             .flex_1()
             .child(slot(icon(step.icon).text_color(faded(tint, cx))))
             .child(label)
-            .when(!step.detail.is_empty(), |line| line.child(div().min_w_0().truncate().text_color(if step.question && !is_open { colors.foreground } else { muted.opacity(0.8) }).child(step.detail.clone())))
+            .when(!step.detail.is_empty(), |line| line.child(div().min_w_0().truncate().text_color(if step.question && !is_open { colors.foreground } else { muted.opacity(0.8) }).child(on_one_line(&step.detail))))
             .when_some(self.passing_moment(index, owner, step.at), |line, at| line.child(at))
             .when(step.opens, |line| line.child(h_flex().when(self.over != Some(owner) || step.at == 0, |end| end.ml_auto()).flex_none().size(px(16.)).justify_center().opacity(if is_open || self.over == Some(owner) { 0.7 } else { 0. }).child(chevron(is_open).size(px(12.)))))
             .tooltip(hint(words));
@@ -688,9 +694,9 @@ impl Timeline {
             .w_full()
             .text_color(muted)
             .child(slot(icon("bot")))
-            .child(div().flex_none().max_w(relative(0.5)).truncate().text_color(look(cx).prose).child(agent.title.clone()))
+            .child(div().flex_none().max_w(relative(0.5)).truncate().text_color(look(cx).prose).child(on_one_line(&agent.title)))
             .when(!place.is_empty(), |line| line.child(div().flex_none().text_xs().child(place)))
-            .child(div().flex_1().min_w_0().truncate().text_xs().child(agent.detail.clone()))
+            .child(div().flex_1().min_w_0().truncate().text_xs().child(on_one_line(&agent.detail)))
             .child(div().flex_none().text_xs().text_color(color).child(match took {
                 Some(took) => format!("{state} · {took}"),
                 None => state.to_owned(),
