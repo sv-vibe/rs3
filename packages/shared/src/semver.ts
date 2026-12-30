@@ -2,6 +2,8 @@ interface ParsedSemver {
   readonly major: number;
   readonly minor: number;
   readonly patch: number;
+  /** The fourth number of rs3's own releases, which count up from the T3 Code release they contain. */
+  readonly revision: number;
   readonly prerelease: ReadonlyArray<string>;
 }
 
@@ -33,18 +35,19 @@ export function parseSemver(value: string): ParsedSemver | null {
   const [main = "", ...prereleaseParts] = normalized.split("-");
   const prerelease = prereleaseParts.join("-");
   const segments = main.split(".");
-  if (segments.length !== 3) {
+  if (segments.length !== 3 && segments.length !== 4) {
     return null;
   }
 
-  const [majorSegment, minorSegment, patchSegment] = segments;
+  const [majorSegment, minorSegment, patchSegment, revisionSegment = "0"] = segments;
   if (majorSegment === undefined || minorSegment === undefined || patchSegment === undefined) {
     return null;
   }
   if (
     !SEMVER_NUMBER_SEGMENT.test(majorSegment) ||
     !SEMVER_NUMBER_SEGMENT.test(minorSegment) ||
-    !SEMVER_NUMBER_SEGMENT.test(patchSegment)
+    !SEMVER_NUMBER_SEGMENT.test(patchSegment) ||
+    !SEMVER_NUMBER_SEGMENT.test(revisionSegment)
   ) {
     return null;
   }
@@ -52,7 +55,8 @@ export function parseSemver(value: string): ParsedSemver | null {
   const major = Number.parseInt(majorSegment, 10);
   const minor = Number.parseInt(minorSegment, 10);
   const patch = Number.parseInt(patchSegment, 10);
-  if (![major, minor, patch].every(Number.isInteger)) {
+  const revision = Number.parseInt(revisionSegment, 10);
+  if (![major, minor, patch, revision].every(Number.isInteger)) {
     return null;
   }
 
@@ -60,6 +64,7 @@ export function parseSemver(value: string): ParsedSemver | null {
     major,
     minor,
     patch,
+    revision,
     prerelease: parsePrereleaseSegments(prerelease),
   };
 }
@@ -111,6 +116,9 @@ export function compareSemverVersions(left: string, right: string): number {
   }
   if (parsedLeft.patch !== parsedRight.patch) {
     return parsedLeft.patch - parsedRight.patch;
+  }
+  if (parsedLeft.revision !== parsedRight.revision) {
+    return parsedLeft.revision - parsedRight.revision;
   }
 
   if (parsedLeft.prerelease.length === 0 && parsedRight.prerelease.length === 0) {

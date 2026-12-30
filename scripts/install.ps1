@@ -132,7 +132,7 @@ $channel = if ($env:RS3_CHANNEL) { $env:RS3_CHANNEL } else { "stable" }
 $version = $env:RS3_VERSION
 if (-not $version) {
   $tagPattern = switch ($channel) {
-    "stable" { '^v\d+\.\d+\.\d+$' }
+    "stable" { '^v\d+\.\d+\.\d+(\.\d+)?$' }
     "nightly" { '^v\d+\.\d+\.\d+-nightly\.\d+\.\d+$' }
     "preview" { '^v\d+\.\d+\.\d+-preview\.\d+\.\d+$' }
     default { Fail "RS3_CHANNEL must be stable, nightly, or preview" }

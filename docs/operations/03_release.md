@@ -4,9 +4,10 @@ The [GitLab pipeline](./05_gitlab-pipeline.md) releases the native app for Windo
 
 ## Invariants
 
+- **Versions:** rs3 releases have four numbers, such as `0.1.17.1`: the T3 Code release they contain, then rs3's own count. Raise the last number for each release, and start again at 1 after merging a newer T3 Code release. Three numbers always mean T3 Code itself. npm tools that insist on semver reject four numbers.
 - **Node pin:** `engines.node` in the root `package.json` must stay exact, because Node SEA builds reject mismatches. There is no macOS x64 CLI archive: SEA is unsupported there, so x64 desktop uses Electron.
 - **Smoke fixture:** `scripts/fixtures/desktop-launch` is an old SQLite snapshot on purpose. It verifies forward migrations on packaged builds, so never regenerate it on schema changes.
-- **Managed policy fixtures:** on each release, copy `apps/server/src/policy/fixtures/current.json` to `vX.Y.Z.json`. Never edit or delete keys in the frozen copies.
+- **Managed policy fixtures:** on each release, copy `apps/server/src/policy/fixtures/current.json` to `v<version>.json`. Never edit or delete keys in the frozen copies.
 
 ## CLI archives
 

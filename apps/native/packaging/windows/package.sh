@@ -30,5 +30,8 @@ if [ "$kind" = zip ]; then
   (cd "$work" && zip -q -r -X "$out/rs3-native-$version-windows-x64.zip" "rs3-native-$version")
   exit
 fi
-makensis -V2 -WX "-DVERSION=$version" "-DNUMBERS=${version%%-*}" "-DFILES=$files" "-DSIZE=$(du -sk "$files" | cut -f1)" "-DICONS=$here/../icons" \
+# Windows wants four numbers.
+numbers=${version%%-*}
+[[ $numbers == *.*.*.* ]] || numbers=$numbers.0
+makensis -V2 -WX "-DVERSION=$version" "-DNUMBERS=$numbers" "-DFILES=$files" "-DSIZE=$(du -sk "$files" | cut -f1)" "-DICONS=$here/../icons" \
   "-DOUT=$out/rs3-native-$version-x64-setup.exe" ${sign[@]+"${sign[@]}"} "$here/installer.nsi"

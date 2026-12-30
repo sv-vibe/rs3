@@ -38,7 +38,7 @@ impl Runtime {
     fn check(&self) -> Result<(), SshError> {
         let is_number = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()) && (part == "0" || !part.starts_with('0'));
         let (core, extra) = self.version.split_once('-').map_or((self.version.as_str(), None), |(core, extra)| (core, Some(extra)));
-        let is_exact = core.split('.').count() == 3 && core.split('.').all(is_number)
+        let is_exact = matches!(core.split('.').count(), 3 | 4) && core.split('.').all(is_number)
             && extra.is_none_or(|extra| extra.split('.').all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')));
         if is_exact { Ok(()) } else { Err(SshError::Failed(format!("'{}' is not an exact rs3 version and cannot name a runtime directory.", self.version))) }
     }

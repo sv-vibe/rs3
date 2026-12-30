@@ -1,6 +1,6 @@
 # GitLab pipeline
 
-`.gitlab-ci.yml` checks merge requests and the default branch. A version tag such as `v1.2.3` also builds both Windows apps and publishes the [native app](../user/install.md#native-app-windows-and-linux) as one zip.
+`.gitlab-ci.yml` checks merge requests and the default branch. A version tag such as `v0.1.17.1` also builds both Windows apps and publishes the [native app](../user/install.md#native-app-windows-and-linux) as one zip.
 
 ## Use your own mirrors
 
@@ -56,7 +56,7 @@ tar --zstd -cf windows-sdk.tar.zst -C sdk xwin
 
 ## Release
 
-Push a tag `v<version>` to a commit on the default branch. After all checks have passed, `publish` uploads to `$PUBLISH_URL/v<version>/`, with `SHA256SUMS` last. It never replaces a complete release; publish a new version instead.
+Push a tag `v<version>`, with a [version of four numbers](./03_release.md#invariants), to a commit on the default branch. After all checks have passed, `publish` uploads to `$PUBLISH_URL/v<version>/`, with `SHA256SUMS` last. It never replaces a complete release; publish a new version instead.
 
 The Electron app is built too, but not published. Its zip stays with the `electron` job for 30 days, and a failure there does not stop the release.
 

@@ -127,6 +127,6 @@ fn is_started_over_ssh(home: &Path, owner: &Owner) -> bool {
 
 #[test]
 fn a_newer_server_keeps_the_folder() {
-    assert!(is_newer("0.2.0", "0.1.17") && is_newer("0.1.17", "0.1.17-beta.2") && is_newer("0.1.17-beta.10", "0.1.17-beta.9") && is_newer("odd", "0.1.0"));
+    assert!(is_newer("0.2.0", "0.1.17") && is_newer("0.1.17.1", "0.1.17") && is_newer("0.1.18", "0.1.17.2") && is_newer("0.1.17", "0.1.17-beta.2") && is_newer("0.1.17-beta.10", "0.1.17-beta.9") && is_newer("odd", "0.1.0"));
     assert!(!is_newer("0.1.17", "0.1.17") && !is_newer("0.1.9", "0.1.10"));
 }

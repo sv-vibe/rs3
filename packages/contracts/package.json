@@ -1,6 +1,6 @@
 {
   "name": "@rs3/contracts",
-  "version": "0.1.17",
+  "version": "0.1.17.1",
   "private": true,
   "files": [
     "dist"

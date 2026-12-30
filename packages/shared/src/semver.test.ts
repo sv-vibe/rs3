@@ -28,6 +28,12 @@ describe("semver helpers", () => {
     expect(compareSemverVersions("2.1.111-beta.1", "2.1.111")).toBeLessThan(0);
   });
 
+  it("orders rs3's own releases between the T3 Code releases they build on", () => {
+    expect(compareSemverVersions("0.1.17.1", "0.1.17")).toBeGreaterThan(0);
+    expect(compareSemverVersions("0.1.17.10", "0.1.17.9")).toBeGreaterThan(0);
+    expect(compareSemverVersions("0.1.18", "0.1.17.2")).toBeGreaterThan(0);
+  });
+
   it("supports comparison comparators", () => {
     expect(satisfiesSemverRange("24.9.0", ">=24.0 <24.10")).toBe(true);
     expect(satisfiesSemverRange("24.10.0", ">=24.0 <24.10")).toBe(false);
