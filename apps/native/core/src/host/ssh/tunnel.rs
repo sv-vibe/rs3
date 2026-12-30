@@ -20,6 +20,8 @@ const GRACE: Duration = Duration::from_secs(2);
 /// Dropping it kills the process.
 pub struct Tunnel {
     child: Child,
+    #[cfg(windows)]
+    _job: Option<process::Job>,
     /// Keeps the session through a shared connection open.
     _stdin: Option<ChildStdin>,
     port: u16,
@@ -72,6 +74,8 @@ impl Tunnel {
             ssh.args(["-n", "-N", "-L", &forward, "--", &destination]).stdin(Stdio::null());
         }
         let mut child = ssh.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(|error| SshError::Failed(format!("ssh could not be started: {error}")))?;
+        #[cfg(windows)]
+        let job = process::Job::holding(&child);
         let tail = Arc::new(Mutex::new(Tail::new(16 * 1024)));
         let (alive, gone) = watch::channel(());
         let (mut stderr, said) = (child.stderr.take().expect("piped"), tail.clone());
@@ -83,7 +87,16 @@ impl Tunnel {
             }
         });
         let shared = shared.map(|path| (target.clone(), command::shared_connection(&path).into_iter().chain(["-O".into(), "cancel".into(), "-L".into(), forward]).collect()));
-        let mut tunnel = Self { _stdin: child.stdin.take(), child, port, gone, seen, shared };
+        let mut tunnel = Self {
+            _stdin: child.stdin.take(),
+            child,
+            #[cfg(windows)]
+            _job: job,
+            port,
+            gone,
+            seen,
+            shared,
+        };
         let mut ended = tunnel.gone.clone();
         let result = tokio::select! {
             ready = tunnel.ready(net, &target.alias) => ready,
