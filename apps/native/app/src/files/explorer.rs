@@ -211,8 +211,9 @@ impl Explorer {
         let Some(mut updates) = self.workspace.as_ref().and_then(|workspace| workspace.follow::<SubscribeVcsStatus>(json!({ "cwd": workspace.folder }))) else { return };
         let workspace = self.workspace.clone();
         self.status = Some(cx.spawn(async move |this, cx| {
-            // A folder without a repository answers with an error; the tree works without it.
-            while let Some(Ok(event)) = updates.next().await {
+            while let Some(event) = updates.next().await {
+                // Git may only be busy, such as with a locked index. What was known stays until it answers.
+                let Ok(event) = event else { continue };
                 let local = match event {
                     VcsStatusStreamEvent::Snapshot(snapshot) => snapshot.local,
                     VcsStatusStreamEvent::LocalUpdated(update) => update.local,
