@@ -162,6 +162,7 @@ async fn serve(mut socket: TcpStream, descriptors: Arc<AtomicUsize>, sockets: Ar
             let reply = match value["tag"].as_str() {
                 Some("subscribeServerConfig") => json!({"_tag":"Chunk","requestId":value["id"],"values":[{"config":{"environment":{"environmentId":"mine"}}}]}),
                 Some("serverProbe") => json!({"_tag":"Exit","requestId":value["id"],"exit":{"_tag":"Success","value":null}}),
+                Some(Refused::TAG) => json!({"_tag":"Exit","requestId":value["id"],"exit":{"_tag":"Failure","cause":[{"_tag":"Fail","error":"locked"}]}}),
                 _ => continue,
             };
             if socket.send(Message::text(reply.to_string())).await.is_err() {
@@ -210,4 +211,30 @@ async fn activity_changes_do_not_open_a_second_connection() {
     sleep(Duration::from_secs(1)).await;
     assert_eq!((descriptors.load(Ordering::SeqCst), sockets.load(Ordering::SeqCst)), (1, 1));
     assert!(matches!(*environment.state().borrow(), State::Ready { .. }));
+}
+
+struct Refused;
+impl Rpc for Refused {
+    const TAG: &'static str = "refused";
+    const STREAM: bool = true;
+    type Input = Value;
+    type Output = Value;
+    type Error = Value;
+}
+
+/// The UI thread polls subscriptions, and a panic there ends the app.
+#[test]
+fn a_refused_subscription_retries_outside_the_runtime() {
+    let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(1).enable_all().build().unwrap();
+    let environment = runtime.block_on(async {
+        let (address, ..) = working().await;
+        let store = Arc::new(MemoryStore::default());
+        store.save("cred", &Credential { token: "secret".into(), paired_at: address.clone(), key: None, expires_at_ms: 0 }).unwrap();
+        Net::new(Handle::current()).connect("mine", vec![Route::new(&address, "cred").unwrap()], None, store)
+    });
+    let mut updates = environment.subscribe::<Refused>(|| json!({}));
+    for _ in 0..2 {
+        let update = futures::executor::block_on(updates.next());
+        assert!(matches!(update, Some(Err(CallError::Failed(error))) if error == "locked"));
+    }
 }

@@ -250,8 +250,8 @@ where
     async fn subscribe(&mut self) -> Option<Result<Request<R>, CallError<R::Error>>> {
         if self.failures > 0 {
             let delay = Duration::from_secs(1 << (self.failures - 1).min(5)).min(RESUBSCRIBE_LIMIT);
-            // The caller's executor has no timers of this runtime.
-            let _ = self.runtime.spawn(sleep(delay)).await;
+            // The caller's executor has no timers of this runtime, and even creating one there panics.
+            let _ = self.runtime.spawn(async move { sleep(delay).await }).await;
         }
         let attempted = self.attempted.clone();
         let fresh = |session: &Option<Arc<Session>>| {
