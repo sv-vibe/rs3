@@ -1,3 +1,5 @@
+import * as NodeOS from "node:os";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as HostProcess from "@rs3/shared/HostProcess";
@@ -13,6 +15,10 @@ import * as LaunchedChild from "./launchedChild.ts";
 import * as NonBlockingSpawner from "./NonBlockingSpawner.ts";
 
 const hostPath = process.env.PATH;
+
+// Before Linux 5.1 a longer interpreter path was cut off at 128 bytes and run as it was.
+const [kernelMajor = 0, kernelMinor = 0] = NodeOS.release().split(".").map(Number.parseFloat);
+const refusesLongInterpreters = kernelMajor > 5 || (kernelMajor === 5 && kernelMinor >= 1);
 
 const wrapped = NonBlockingSpawner.layer.pipe(Layer.provideMerge(NodeServices.layer));
 
@@ -204,7 +210,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("NonBlockingSpa
         const native = yield* outcome(command).pipe(Effect.provide(NodeServices.layer));
         expect(yield* outcome(command).pipe(Effect.provide(wrapped)), name).toEqual(native);
       }
-      if (followsChains) {
+      if (followsChains && refusesLongInterpreters) {
         expect(
           yield* outcome(ChildProcess.make(`${root}/wrap-long`, [])).pipe(Effect.provide(wrapped)),
           "a script chained to a truncated interpreter",

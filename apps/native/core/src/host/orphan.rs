@@ -106,6 +106,13 @@ mod tests {
 
     #[tokio::test]
     async fn only_the_server_of_a_gone_app_is_ended() {
+        // Before Linux 5.3 there is no pidfd_open, and the server is left alone.
+        let own = unsafe { libc::syscall(libc::SYS_pidfd_open, std::process::id(), 0) };
+        if own < 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ENOSYS) {
+            return;
+        }
+        // SAFETY: pidfd_open returned a new descriptor that nothing else owns.
+        drop(unsafe { <std::os::fd::OwnedFd as std::os::fd::FromRawFd>::from_raw_fd(own as i32) });
         let folder = std::env::temp_dir().join(format!("rs3-orphan-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         let mut server = tokio::process::Command::new("sleep").arg("60").spawn().unwrap();
