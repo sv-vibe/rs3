@@ -29,7 +29,7 @@ pub fn render(this: &mut Settings, cx: &mut Context<Settings>) -> Vec<AnyElement
     for remote in &this.hub.read(cx).remotes {
         let Some(organization) = remote.policy()["organization"].as_str() else { continue };
         let help = remote.policy()["supportUrl"].as_str().filter(|url| url.starts_with("https://") || url.starts_with("http://")).map(str::to_owned);
-        rows.push(Line::new(format!("organization-{}", remote.id), format!("Organization of {}", remote.label), format!("This environment is managed by {organization}. Some settings and features follow its policy.")).when_some(help, |line, url| line.control(Button::new("help").outline().sm().label("Get help").on_click(move |_, _, cx| cx.open_url(&url)))).into_any_element());
+        rows.push(Line::new(format!("organization-{}", remote.id), format!("Organization of {}", remote.label), format!("This environment is managed by {organization}. Some settings and features follow its policy.")).when_some(help, |line, url| line.control(Button::new("help").outline().sm().label("Get help").on_click(move |_, _, cx| crate::links::open(&url, cx)))).into_any_element());
     }
     let version = crate::VERSION;
     let number = div().font_family(cx.theme().mono_font_family.clone()).text_xs().text_color(cx.theme().colors.muted_foreground).child(version);
@@ -92,7 +92,7 @@ pub fn licenses(this: &mut Settings, window: &mut Window, cx: &mut Context<Setti
         });
         let home = (!entry.home.is_empty()).then(|| {
             let home = entry.home.clone();
-            Button::new("home").ghost().xsmall().child(Icon::new(IconName::ExternalLink).size(px(12.)).text_color(colors.muted_foreground)).tooltip(home.clone()).accessibility_label(format!("Open the page of {title}")).on_click(move |_, _, cx| cx.open_url(&home))
+            Button::new("home").ghost().xsmall().child(Icon::new(IconName::ExternalLink).size(px(12.)).text_color(colors.muted_foreground)).tooltip(home.clone()).accessibility_label(format!("Open the page of {title}")).on_click(move |_, _, cx| crate::links::open(&home, cx))
         });
         let words = h_flex()
             .w_full()

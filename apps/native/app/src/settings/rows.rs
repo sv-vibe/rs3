@@ -316,6 +316,10 @@ impl Settings {
     }
 
     pub(super) fn set(&mut self, setting: &Setting, value: Value, cx: &mut Context<Self>) {
+        // The web app's contract does not know this one, and a plan drops what the contract does not know.
+        if setting.key == "reducedMotion" {
+            return self.hub.update(cx, |hub, cx| hub.save_client([(setting.key.to_owned(), value)].into_iter().collect(), cx));
+        }
         self.save(setting.write(value, self.now.scope.is_project()), cx);
     }
 
@@ -373,7 +377,7 @@ fn setting_row(this: &mut Settings, setting: &'static Setting, window: &mut Wind
         line = line.beside(Button::new("reset").ghost().xsmall().text_color(cx.theme().colors.muted_foreground).icon(IconName::Undo2).tooltip(what).accessibility_label(format!("{what}: {}", setting.title)).on_click(cx.listener(move |this, _, _, cx| this.reset(setting, cx))));
     }
     match setting.control {
-        Control::Custom(_) if setting.key == "snoozePresets" => line.below(control(this, setting, &shown, window, cx)),
+        Control::Custom(_) if matches!(setting.key, "snoozePresets" | "trustedSites") => line.below(control(this, setting, &shown, window, cx)),
         Control::LongText { placeholder } => line.below(text_control(this, setting, &shown, placeholder, true, window, cx)),
         _ => line.control(control(this, setting, &shown, window, cx)),
     }

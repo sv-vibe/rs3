@@ -501,7 +501,7 @@ fn start_sign_in(this: &Settings, place: Place, name: String, input: Value, wind
                 Ok(_) => return this.tell(Notice::failed(format!("Couldn't sign in to {name}"), "The server gave no sign-in page."), cx),
                 Err(why) => return this.tell(Notice::failed(format!("Couldn't sign in to {name}"), why), cx),
             };
-            cx.open_url(&address);
+            crate::links::open(&address, cx);
             let view = cx.entity();
             let asks = vec![Ask::new("Address", "", Kind::Line).placeholder("http://localhost:…").hint("After you approve, the browser may show a page that does not load. Copy its whole address here.")];
             ask(format!("Sign in to {name}"), "Approve in the browser. If this environment is on another machine, paste the address the browser ends on.", "Finish", asks, move |given, _, cx| {

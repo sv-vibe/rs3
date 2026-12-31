@@ -1,5 +1,15 @@
 //! Links that a server, a forge or an agent gave.
-use gpui_kit::{AnyView, App, SharedString, Window, component::tooltip::Tooltip};
+use crate::{live::Live, preferences};
+use gpui_kit::{
+    component::{
+        ActiveTheme as _, WindowExt as _,
+        button::{Button, ButtonVariants as _},
+        dialog::{DialogAction, DialogClose, DialogFooter},
+        tooltip::Tooltip,
+        v_flex,
+    },
+    *,
+};
 
 /// A longer address fills the screen. Its host is at the start.
 const SHOWN: usize = 300;
@@ -10,10 +20,92 @@ pub fn web(url: &str) -> Option<url::Url> {
     url::Url::parse(url).ok().filter(|url| matches!(url.scheme(), "http" | "https") && url.has_host())
 }
 
-pub fn open(address: &str, cx: &App) {
-    if let Some(url) = web(address) {
-        cx.open_url(url.as_str());
+/// Knows the user's own servers, and keeps the sites they trust.
+struct Keeper(WeakEntity<Live>);
+impl Global for Keeper {}
+
+pub fn keep(live: &Entity<Live>, cx: &mut App) {
+    cx.set_global(Keeper(live.downgrade()));
+}
+
+fn keeper(cx: &App) -> Option<Entity<Live>> {
+    cx.try_global::<Keeper>()?.0.upgrade()
+}
+
+/// Opens a page in the browser. For a site the user does not trust yet, they are asked first.
+pub fn open(address: &str, cx: &mut App) {
+    let Some(url) = web(address) else { return };
+    // The caller may hold what tells whose servers are the user's own.
+    cx.defer(move |cx| {
+        if is_trusted(&url, cx) {
+            return cx.open_url(url.as_str());
+        }
+        // An MCP app's click comes from its own process, so no window here is active then.
+        let Some(window) = cx.active_window().or_else(|| cx.windows().first().copied()) else { return };
+        let _ = window.update(cx, |_, window, cx| {
+            if !window.is_window_active() {
+                crate::desktop::raise(window, cx);
+            }
+            ask(url, window, cx);
+        });
+    });
+}
+
+fn is_trusted(url: &url::Url, cx: &App) -> bool {
+    let is_listed = url.host_str().is_some_and(|host| preferences::get(cx).trusted_sites.iter().any(|site| site == host));
+    is_listed || local_port(url).is_some() || keeper(cx).is_some_and(|live| live.read(cx).is_own_server(url))
+}
+
+/// The site of an address, or of a name typed without `https://`.
+pub fn site(text: &str) -> Option<String> {
+    let text = text.trim();
+    let url = if text.contains("://") { web(text) } else { web(&format!("https://{text}")) }?;
+    let is_name = url.username().is_empty() && url.password().is_none();
+    url.host_str().filter(|host| is_name && !host.contains('*')).map(str::to_owned)
+}
+
+pub fn trust(site: &str, is_trusted: bool, cx: &mut App) {
+    if let Some(live) = keeper(cx) {
+        preferences::change(&live, cx, |preferences| {
+            preferences.trusted_sites.retain(|known| known != site);
+            if is_trusted {
+                preferences.trusted_sites.push(site.to_owned());
+            }
+        });
     }
+}
+
+fn ask(url: url::Url, window: &mut Window, cx: &mut App) {
+    let site: SharedString = url.host_str().unwrap_or_default().to_owned().into();
+    let address = told(url.as_str());
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let colors = cx.theme().colors;
+        let (once, always, trusted) = (url.clone(), url.clone(), site.clone());
+        let trusts = Button::new("trust").outline().label("Always trust this site").on_click(move |_, window, cx| {
+            window.close_dialog(cx);
+            trust(&trusted, true, cx);
+            cx.open_url(always.as_str());
+        });
+        dialog
+            .title("Open this site in your browser?")
+            .w(px(480.))
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(div().id("site").text_sm().font_weight(FontWeight::MEDIUM).child(site.clone()))
+                    .child(div().id("address").max_h(px(160.)).overflow_y_scroll().p_2().rounded_md().bg(colors.muted).font_family(cx.theme().mono_font_family.clone()).text_xs().child(address.clone())),
+            )
+            .footer(
+                DialogFooter::new()
+                    .child(DialogClose::new().child(Button::new("cancel").outline().label("Cancel")))
+                    .child(trusts)
+                    .child(DialogAction::new().child(Button::new("open").primary().label("Open"))),
+            )
+            .on_ok(move |_, _, cx| {
+                cx.open_url(once.as_str());
+                true
+            })
+    });
 }
 
 /// The port of a page that a computer serves to itself. From another computer's output it is not
@@ -50,6 +142,8 @@ pub fn tooltip(address: &str, window: &mut Window, cx: &mut App) -> AnyView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // The glob above also brings in a macro named `test`.
+    use core::prelude::v1::test;
 
     #[test]
     fn only_web_pages_are_opened() {
@@ -69,6 +163,16 @@ mod tests {
         assert_eq!(at_port(web("http://0.0.0.0:3000/a?b#c").unwrap(), 41000), "http://localhost:41000/a?b#c");
         for url in ["http://localhost.example.com:3000", "http://10.0.0.1:3000", "http://notlocalhost:3000"] {
             assert_eq!(port(url), None, "{url}");
+        }
+    }
+
+    #[test]
+    fn a_site_is_the_host_that_is_really_reached() {
+        assert_eq!(site(" GitHub.com ").as_deref(), Some("github.com"));
+        assert_eq!(site("https://git.example.com:8443/a?b").as_deref(), Some("git.example.com"));
+        assert_eq!(site("gіtlab.com").as_deref(), Some("xn--gtlab-n2e.com"));
+        for other in ["", "github.com@evil.com", "https://github.com:x@evil.com", "*.com", "file:///a", "a b"] {
+            assert_eq!(site(other), None, "{other}");
         }
     }
 

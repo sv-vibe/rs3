@@ -21,6 +21,8 @@ pub struct Preferences {
     pub notification_mode: NotificationMode,
     pub in_app_notifications_enabled: bool,
     pub notifications_only_when_needed: bool,
+    /// Hosts whose pages open in the browser without a question.
+    pub trusted_sites: Vec<String>,
     /// Where the window was, not counting while it was maximized.
     pub window: Option<WindowBounds>,
     pub window_maximized: bool,
@@ -48,6 +50,7 @@ impl Default for Preferences {
             notification_mode: NotificationMode::default(),
             in_app_notifications_enabled: false,
             notifications_only_when_needed: false,
+            trusted_sites: vec![],
             window: None,
             window_maximized: false,
         }

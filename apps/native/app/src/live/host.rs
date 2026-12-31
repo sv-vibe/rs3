@@ -240,12 +240,16 @@ impl Live {
         self.ask(work, move |_, result, cx| then(result, cx), cx);
     }
 
+    pub fn is_own_server(&self, url: &url::Url) -> bool {
+        self.joined.iter().any(|joined| matches!(&*joined.remote.environment.state().borrow(), rs3_core::net::State::Ready { address } if links::web(address).is_some_and(|own| own.origin() == url.origin())))
+    }
+
     /// Opens a page that an environment's output names. `localhost` there is that computer, so such a
     /// page is opened through a forwarded port, or not at all.
     pub fn open_link(&mut self, environment: &str, address: &str, cx: &mut Context<Self>) {
         let Some(url) = links::web(address) else { return };
         let is_here = matches!(self.via(environment), Some(Via::Local | Via::Wsl { .. })) || self.environment_is_local(environment);
-        let Some(port) = links::local_port(&url).filter(|_| !is_here) else { return cx.open_url(url.as_str()) };
+        let Some(port) = links::local_port(&url).filter(|_| !is_here) else { return links::open(url.as_str(), cx) };
         let refuse = move |this: &mut Self, reason: String, cx: &mut Context<Self>| this.notify(Notice::error("The page was not opened", format!("localhost:{port} is on another computer. {reason}")), cx);
         if let Some(reason) = self.forward_refusal(environment) {
             return refuse(self, reason, cx);
