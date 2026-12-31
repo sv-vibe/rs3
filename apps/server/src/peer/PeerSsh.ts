@@ -191,6 +191,14 @@ const SIGN_IN_REFUSED = /permission denied \(|too many authentication failures/i
 const lastLine = (output: string) =>
   (SshCommand.getLastNonEmptyOutputLine(output) ?? "").replace(/^ssh: /u, "").slice(0, 300);
 
+/** What rs3 there said when it did not start: a server's error is followed by its stack. */
+const rs3Failure = (output: string) => {
+  const line = output.split("\n").find((text) => /\b(?:FATAL|ERROR)\b|\bError: /u.test(text));
+  return line === undefined
+    ? lastLine(output)
+    : line.replace(/^.*?\b(?:FATAL|ERROR)\b(?: \([^)]*\))?: /u, "").slice(0, 300);
+};
+
 /** Why ssh to `address` failed, in words a user can act on. Never holds what a command printed as its result. */
 const failureAt =
   (address: PeerSshAddress) =>
@@ -231,7 +239,7 @@ const failureAt =
         message: `${address} does not answer over SSH${detail === "" ? "." : `: ${detail}`}`,
       });
     }
-    const detail = lastLine(stderr);
+    const detail = rs3Failure(stderr);
     return new PeerLinkError({
       reason: "rs3_unavailable",
       message: `rs3 at ${address} did not start or answer${detail === "" ? "." : `: ${detail}`}`,
@@ -311,6 +319,8 @@ const make = Effect.gen(function* () {
     | ChildProcessSpawner.ChildProcessSpawner
   >();
   const layerScope = yield* Scope.Scope;
+  // The context of this layer also holds its scope, which would keep every tunnel open until the server stops.
+  const services = Context.omit(Scope.Scope)(context);
 
   const directory = path.join(stateDir, "node-ssh");
   const identity = path.join(directory, "id_ed25519");
@@ -323,7 +333,7 @@ const make = Effect.gen(function* () {
   const ssh = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(
       Effect.provideService(References.MinimumLogLevel, "Error"),
-      Effect.provide(context),
+      Effect.provide(services),
     );
 
   const ensureIdentity = Effect.gen(function* () {
