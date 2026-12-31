@@ -1,4 +1,5 @@
 //! The main window, and threads in windows of their own.
+use super::raise;
 use crate::{app::Shell, live::Live};
 use gpui_kit::*;
 use std::collections::HashMap;
@@ -116,7 +117,7 @@ pub fn with_thread(thread: &str, cx: &mut App, work: impl FnOnce(&mut Shell, &mu
 /// Brings a thread's own window to the front. False if it has none.
 pub fn show(thread: &str, cx: &mut App) -> bool {
     let Some((window, _)) = cx.try_global::<Windows>().and_then(|windows| windows.popped.get(thread)).cloned() else { return false };
-    window.update(cx, |_, window, _| window.activate_window()).is_ok()
+    window.update(cx, |_, window, cx| raise(window, cx)).is_ok()
 }
 
 /// Closes a thread's own window and shows it in the main one again.

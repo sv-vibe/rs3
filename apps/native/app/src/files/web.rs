@@ -421,7 +421,7 @@ impl Page {
                 return Err(Refusal("rs3 could not ask for approval here.".into()));
             }
             this.is_asking = true;
-            window.activate_window();
+            crate::desktop::raise(window, cx);
             question(title, detail, accept, sender, window, cx);
             Ok(())
         });
@@ -449,7 +449,7 @@ impl Page {
         }
         self.is_asking = true;
         let (sender, answer) = oneshot::channel();
-        window.activate_window();
+        crate::desktop::raise(window, cx);
         question("Open this link in your browser?".into(), url.into(), "Open", sender, window, cx);
         let url = url.to_owned();
         cx.spawn(async move |this, cx| {

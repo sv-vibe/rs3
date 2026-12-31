@@ -37,6 +37,5 @@ pub type Clicks = UnboundedSender<Click>;
 
 #[cfg(not(target_os = "linux"))]
 pub fn raise(window: &mut gpui_kit::Window, _: Option<&str>, cx: &mut gpui_kit::App) {
-    cx.activate(true);
-    window.activate_window();
+    crate::desktop::raise(window, cx);
 }

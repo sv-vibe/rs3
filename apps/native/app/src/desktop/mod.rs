@@ -46,6 +46,37 @@ pub fn init(instance: Option<Instance>, cx: &mut App) {
     .detach();
 }
 
+/// Brings the window to the front.
+#[cfg(not(windows))]
+pub fn raise(window: &mut Window, _: &mut App) {
+    window.activate_window();
+}
+
+/// Brings the window to the front. `activate_window` fakes a press of Alt for that, which also shows
+/// the menu bar, so it is only for when Windows refuses.
+#[cfg(windows)]
+pub fn raise(window: &mut Window, cx: &mut App) {
+    use ::windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::{IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow}};
+    use raw_window_handle::RawWindowHandle;
+    let Ok(RawWindowHandle::Win32(raw)) = raw_window_handle::HasWindowHandle::window_handle(window).map(|handle| handle.as_raw()) else { return };
+    let (handle, raw) = (window.window_handle(), raw.hwnd.get());
+    // Windows calls into the window at once, which needs the app to itself.
+    cx.spawn(async move |cx| {
+        let hwnd = HWND(raw as _);
+        // SAFETY: a window that is gone by now makes these calls fail.
+        let is_raised = unsafe {
+            if IsIconic(hwnd).as_bool() {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+            }
+            SetForegroundWindow(hwnd).as_bool()
+        };
+        if !is_raised {
+            let _ = handle.update(cx, |_, window, _| window.activate_window());
+        }
+    })
+    .detach();
+}
+
 /// Stops what the app started, then ends it.
 pub fn quit(cx: &mut App) {
     thread_local!(static QUITS: Cell<bool> = const { Cell::new(false) });

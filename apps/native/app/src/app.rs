@@ -467,7 +467,7 @@ impl Shell {
             live::Event::EditSaved { thread, .. } | live::Event::EditLeft(thread) | live::Event::Restore { thread, .. } if (self.is_popped && *thread != self.thread) || (!self.is_popped && self.live.read(cx).is_popped(thread)) => {}
             live::Event::Ask(question) => {
                 if let Some(question) = question.take() {
-                    window.activate_window();
+                    desktop::raise(window, cx);
                     desktop::ask(question, window, cx);
                 }
             }
@@ -532,7 +532,7 @@ impl Shell {
             let quote = quote.clone();
             return desktop::with_main(cx, move |main, window, cx| {
                 main.show_quote(&quote, window, cx);
-                window.activate_window();
+                desktop::raise(window, cx);
             });
         }
         if let Some(side) = crate::side::shown(cx).filter(|side| !self.is_popped && side.read(cx).thread == thread) {
@@ -569,7 +569,7 @@ impl Shell {
         if self.is_popped {
             return desktop::with_main(cx, move |main, window, cx| {
                 main.show_page(page, window, cx);
-                window.activate_window();
+                desktop::raise(window, cx);
             });
         }
         if crate::titlebar::room(window).width < NARROW {
@@ -608,7 +608,7 @@ impl Shell {
                 desktop::with_main(cx, move |main, window, cx| {
                     main.typed = typed;
                     main.open(thread, window, cx);
-                    window.activate_window();
+                    desktop::raise(window, cx);
                 });
             }
             return;
@@ -702,7 +702,7 @@ impl Shell {
         if self.is_popped {
             return desktop::with_main(cx, move |main, window, cx| {
                 main.toggle_usage(window, cx);
-                window.activate_window();
+                desktop::raise(window, cx);
             });
         }
         let usage = cx.new(|cx| forge::Usage::new(self.live.clone(), self.model.clone(), window, cx));

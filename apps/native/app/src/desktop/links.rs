@@ -1,5 +1,5 @@
 //! Links the system opens with the app, and apps started a second time.
-use super::windows;
+use super::{raise, windows};
 use crate::app::Shell;
 use gpui_kit::{component::WindowExt as _, *};
 use rs3_core::{
@@ -53,7 +53,7 @@ pub fn init(instance: Option<Instance>, cx: &mut App) {
 /// Shows the main window and does what the links ask for.
 pub fn open(links: Links, cx: &mut App) {
     windows::with_main(cx, move |shell, window, cx| {
-        window.activate_window();
+        raise(window, cx);
         for link in links.0.iter().filter_map(|link| links::parse(link)) {
             follow(shell, link, window, cx);
         }
@@ -102,7 +102,7 @@ fn follow(shell: &mut Shell, link: Link, window: &mut Window, cx: &mut Context<S
                     }
                     if shell.live.read(cx).is_popped(&key) {
                         return windows::with_thread(&key, cx, move |shell, window, cx| {
-                            window.activate_window();
+                            raise(window, cx);
                             write(shell, prompt, window, cx);
                         });
                     }

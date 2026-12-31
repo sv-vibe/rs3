@@ -48,6 +48,8 @@ Text and behavior that the server can decide belong on the server, so they are n
 - GPUI drops the state of rows that leave the screen, so the timeline keeps its text selection as data.
 - On Windows a press on a drag area goes to the system unless the element above occludes it. Every
   control in a top bar must occlude.
+- Bring a window to the front with `desktop::raise`. GPUI's `activate_window` fakes a press of Alt on
+  Windows, which shows the menu bar.
 - On Linux the window's shadow is part of the window. Lay out with `titlebar::room`, not
   `viewport_size`.
 - To see whether a port is free, bind without listening (`host::claim`). Listening on every address

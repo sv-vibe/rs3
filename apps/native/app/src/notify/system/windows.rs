@@ -1,5 +1,5 @@
-//! Windows toasts. gpui's own are gone from the user's reach once they move to the Notification
-//! Center, where Windows drops clicks for an app like this one, so results stay on screen instead.
+//! Windows toasts. Only through an activator does Windows let an app come to the front for a click, and
+//! tell it of clicks in the Notification Center. gpui's own toasts have none.
 use super::{APP_ID, Banner, Click, Clicks};
 use gpui_kit::{App, SharedString, Window};
 use raw_window_handle::RawWindowHandle;
@@ -10,11 +10,40 @@ use windows::{
     UI::Notifications::{ToastNotification, ToastNotificationManager, ToastNotifier},
     Win32::{
         Foundation::HWND,
-        System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx},
-        UI::{Shell::{ITaskbarList3, TaskbarList}, WindowsAndMessaging::{CreateIcon, DestroyIcon, HICON}},
+        System::Com::{CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoRegisterClassObject, IClassFactory, IClassFactory_Impl, REGCLS_MULTIPLEUSE},
+        UI::{Notifications::{INotificationActivationCallback, INotificationActivationCallback_Impl, NOTIFICATION_USER_INPUT_DATA}, Shell::{ITaskbarList3, TaskbarList}, WindowsAndMessaging::{CreateIcon, DestroyIcon, HICON}},
     },
-    core::{HSTRING, IInspectable},
+    core::{BOOL, GUID, HSTRING, IInspectable, IUnknown, Interface as _, PCWSTR, Ref, implement},
 };
+
+/// Our own number for the activator, the same in every version.
+const ACTIVATOR: GUID = GUID::from_u128(0xf24d9c5e_8ec2_49cb_8640_9cca0e6926d0);
+
+#[implement(INotificationActivationCallback)]
+struct Activator(Clicks);
+
+impl INotificationActivationCallback_Impl for Activator_Impl {
+    fn Activate(&self, _: &PCWSTR, thread: &PCWSTR, _: *const NOTIFICATION_USER_INPUT_DATA, _: u32) -> windows::core::Result<()> {
+        // SAFETY: Windows passes text that ends with a zero.
+        let thread = unsafe { thread.to_string() }?;
+        let _ = self.0.unbounded_send(Click { thread: thread.into(), token: None });
+        Ok(())
+    }
+}
+
+#[implement(IClassFactory)]
+struct Factory(INotificationActivationCallback);
+
+impl IClassFactory_Impl for Factory_Impl {
+    fn CreateInstance(&self, _: Ref<IUnknown>, kind: *const GUID, object: *mut *mut std::ffi::c_void) -> windows::core::Result<()> {
+        // SAFETY: COM passes where to put the object.
+        unsafe { self.0.query(kind, object) }.ok()
+    }
+
+    fn LockServer(&self, _: BOOL) -> windows::core::Result<()> {
+        Ok(())
+    }
+}
 
 enum Command {
     Show(Banner),
@@ -74,6 +103,7 @@ fn run(commands: mpsc::Receiver<Command>, clicks: Clicks) {
     // SAFETY: this thread is ours alone.
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     let mut notifier: Option<ToastNotifier> = None;
+    let mut is_activated = false;
     let mut shown: HashMap<SharedString, ToastNotification> = HashMap::new();
     let mut has_complained = false;
     for command in commands {
@@ -85,10 +115,15 @@ fn run(commands: mpsc::Receiver<Command>, clicks: Clicks) {
             Command::Show(banner) => (|| {
                 if notifier.is_none() {
                     // Without this entry an app that was not installed shows nothing.
-                    windows_registry::CURRENT_USER.create(format!(r"Software\Classes\AppUserModelId\{APP_ID}"))?.set_string("DisplayName", "rs3")?;
+                    let entry = windows_registry::CURRENT_USER.create(format!(r"Software\Classes\AppUserModelId\{APP_ID}"))?;
+                    entry.set_string("DisplayName", "rs3")?;
+                    let factory: IClassFactory = Factory(Activator(clicks.clone()).into()).into();
+                    // SAFETY: COM keeps the factory, and this thread keeps COM running.
+                    let registered = unsafe { CoRegisterClassObject(&ACTIVATOR, &factory, CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE) };
+                    is_activated = registered.is_ok() && entry.set_string("CustomActivator", format!("{{{ACTIVATOR:?}}}")).is_ok();
                     notifier = Some(ToastNotificationManager::CreateToastNotifierWithId(&APP_ID.into())?);
                 }
-                let toast = toast(&banner, clicks.clone())?;
+                let toast = toast(&banner, (!is_activated).then(|| clicks.clone()))?;
                 if let (Some(old), Some(notifier)) = (shown.remove(&banner.thread), &notifier) {
                     let _ = notifier.Hide(&old);
                 }
@@ -107,28 +142,32 @@ fn run(commands: mpsc::Receiver<Command>, clicks: Clicks) {
     }
 }
 
-fn toast(banner: &Banner, clicks: Clicks) -> windows::core::Result<ToastNotification> {
+/// `clicks` is for when there is no activator.
+fn toast(banner: &Banner, clicks: Option<Clicks>) -> windows::core::Result<ToastNotification> {
     let escape = |text: &str| {
         let text: String = text.chars().filter(|c| !c.is_control()).collect();
-        text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+        text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
     };
+    let thread = escape(&banner.thread);
     // Windows keeps a reminder on screen only if it has a button.
     let (scenario, actions) = if banner.finished {
-        (r#" scenario="reminder""#, r#"<actions><action content="Open thread" arguments="open"/><action content="" activationType="system" arguments="dismiss"/></actions>"#)
+        (r#" scenario="reminder""#, format!(r#"<actions><action content="Open thread" arguments="{thread}"/><action content="" activationType="system" arguments="dismiss"/></actions>"#))
     } else {
-        ("", "")
+        ("", String::new())
     };
     let document = XmlDocument::new()?;
     document.LoadXml(&HSTRING::from(format!(
-        r#"<toast{scenario}><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual>{actions}<audio silent="true"/></toast>"#,
+        r#"<toast{scenario} launch="{thread}"><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual>{actions}<audio silent="true"/></toast>"#,
         escape(&banner.title),
         escape(&banner.body),
     )))?;
     let toast = ToastNotification::CreateToastNotification(&document)?;
-    let thread = banner.thread.clone();
-    toast.Activated(&TypedEventHandler::<ToastNotification, IInspectable>::new(move |_, _| {
-        let _ = clicks.unbounded_send(Click { thread: thread.clone(), token: None });
-        Ok(())
-    }))?;
+    if let Some(clicks) = clicks {
+        let thread = banner.thread.clone();
+        toast.Activated(&TypedEventHandler::<ToastNotification, IInspectable>::new(move |_, _| {
+            let _ = clicks.unbounded_send(Click { thread: thread.clone(), token: None });
+            Ok(())
+        }))?;
+    }
     Ok(toast)
 }
