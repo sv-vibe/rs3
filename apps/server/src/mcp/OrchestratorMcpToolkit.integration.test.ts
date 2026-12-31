@@ -28,6 +28,7 @@ import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 import { McpSchema, McpServer } from "effect/ai";
 
+import { layerNoNodeGroup } from "../peer/nodeGroup.testkit.ts";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -185,7 +186,7 @@ describe("orchestrator MCP toolkit", () => {
       );
       const layerProviderRegistry = ProviderRegistryMock.layer([opencodeProviderSnapshot]);
       const layerTest = Layer.mergeAll(
-        McpHttpServer.layerOrchestratorToolkit,
+        McpHttpServer.layerOrchestratorToolkit.pipe(Layer.provide(layerNoNodeGroup)),
         McpHttpServer.layerThreadToolkit,
       ).pipe(
         Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),

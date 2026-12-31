@@ -172,3 +172,28 @@ export const advertisedJsonSchema = (tool: Tool.Any) => {
     typeof Tool.getJsonSchema
   >;
 };
+
+type AdvertisedSchema = ReturnType<typeof advertisedJsonSchema>;
+
+const omitProperty = (schema: JsonObject, name: string): JsonObject => {
+  if (!Predicate.isObject(schema.properties) || !(name in schema.properties)) return schema;
+  const { [name]: _omitted, ...properties } = schema.properties;
+  return { ...schema, properties };
+};
+
+/**
+ * The advertised schema without the arguments that name another node: `environmentId`, and
+ * `target.environmentId` of `delegate_task`. The same object when it has neither. A tool that is
+ * hidden outside a group anyway may lose its own; it is registered in full once the group is joined.
+ */
+export const withoutNodeArguments = (schema: AdvertisedSchema): AdvertisedSchema => {
+  const own = omitProperty(schema as JsonObject, "environmentId");
+  const target = Predicate.isObject(own.properties) ? own.properties.target : undefined;
+  if (!Predicate.isObject(target)) return own as AdvertisedSchema;
+  const local = omitProperty(target as JsonObject, "environmentId");
+  if (local === target) return own as AdvertisedSchema;
+  return {
+    ...own,
+    properties: { ...(own.properties as JsonObject), target: local },
+  } as AdvertisedSchema;
+};

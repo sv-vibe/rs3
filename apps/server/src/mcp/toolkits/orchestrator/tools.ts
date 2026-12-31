@@ -9,6 +9,7 @@ import {
   OrchestratorMcpDeleteScheduledTaskResult,
   OrchestratorMcpRequestSecretInput,
   OrchestratorMcpRequestSecretResult,
+  OrchestratorMcpEnvironmentLinksResult,
   OrchestratorMcpFailure,
   OrchestratorMcpListScheduledTasksInput,
   OrchestratorMcpListScheduledTasksResult,
@@ -19,6 +20,8 @@ import {
   OrchestratorMcpTaskStatusInput,
   OrchestrationV2ForceStopThreadResult,
   OrchestratorMcpThreadForceStopInput,
+  OrchestratorMcpThreadHandoffInput,
+  OrchestratorMcpThreadHandoffResult,
   OrchestratorMcpThreadInterruptInput,
   OrchestratorMcpThreadInterruptResult,
   OrchestratorMcpThreadListInput,
@@ -37,6 +40,9 @@ import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Schema from "effect/Schema";
 
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ThreadHandoff from "../../../peer/handoff/ThreadHandoff.ts";
+import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
+import * as RemoteDelegation from "../../../peer/RemoteDelegation.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as OrchestratorMcpService from "../../OrchestratorMcpService.ts";
 import * as ThreadMetadataMcpService from "../../ThreadMetadataMcpService.ts";
@@ -251,7 +257,7 @@ const ThreadSendTool = Tool.make("rs3_thread_send", {
   success: OrchestratorMcpThreadSendResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
-  dependencies,
+  dependencies: [...dependencies, RemoteDelegation.RemoteDelegation],
 })
   .annotate(Tool.Title, "Send to a rs3 thread")
   .annotate(Tool.Destructive, true)
@@ -296,6 +302,34 @@ const ThreadForceStopTool = Tool.make("rs3_thread_force_stop", {
   .annotate(Tool.Destructive, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromThreads);
 
+const EnvironmentLinksTool = Tool.make("rs3_environment_links", {
+  description:
+    "List the user's machines (nodes) with CPU, memory and GPU load, now and averaged. Pass a node's `environmentId` to a tool to act there; `delegate_task` takes `target.environmentId`.",
+  success: OrchestratorMcpEnvironmentLinksResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [McpInvocationContext.McpInvocationContext, PeerForwarding.PeerForwarding],
+})
+  .annotate(Tool.Title, "List linked nodes")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutNodeGroup);
+
+const ThreadHandoffTool = Tool.make("rs3_thread_handoff", {
+  description:
+    "Ask the user, in a card, to move THIS thread to another node with its conversation and edits. Use this instead of asking in chat, then end your turn. It moves only if the user accepts.",
+  parameters: OrchestratorMcpThreadHandoffInput,
+  success: OrchestratorMcpThreadHandoffResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [...dependencies, ThreadHandoff.ThreadHandoff],
+})
+  .annotate(Tool.Title, "Ask to move this thread to another node")
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutNodeGroup);
+
 export const OrchestratorToolkit = Toolkit.make(
   OrchestratorCapabilitiesTool,
   DelegateTaskTool,
@@ -314,4 +348,6 @@ export const OrchestratorToolkit = Toolkit.make(
   ThreadWaitTool,
   ThreadInterruptTool,
   ThreadForceStopTool,
+  EnvironmentLinksTool,
+  ThreadHandoffTool,
 );

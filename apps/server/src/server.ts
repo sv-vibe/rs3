@@ -98,6 +98,16 @@ import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import * as ManagedLimits from "./policy/managedLimits.ts";
+import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
+import * as LinkRoutes from "./peer/linkRoutes.ts";
+import * as NodeGroup from "./peer/NodeGroup.ts";
+import * as NodeLoads from "./peer/NodeLoads.ts";
+import * as PeerForwarding from "./peer/PeerForwarding.ts";
+import * as PeerLinks from "./peer/PeerLinks.ts";
+import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
+import * as PeerSsh from "./peer/PeerSsh.ts";
+import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
+import * as SharedProjects from "./peer/SharedProjects.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as NativeAppIconResolver from "./assets/NativeAppIconResolver.ts";
@@ -708,6 +718,26 @@ const layerCommandReadiness = HttpRouter.middleware(
   { global: true },
 );
 
+const layerNodeGroupServices = Layer.mergeAll(RemoteDelegation.layer, ThreadHandoff.layer).pipe(
+  Layer.provideMerge(PeerForwarding.layer),
+  Layer.provideMerge(Layer.mergeAll(SharedProjects.layer, NodeLoads.layer, PeerMcpClient.layer)),
+  Layer.provideMerge(NodeGroup.layer),
+  Layer.provideMerge(PeerLinks.layer),
+  Layer.provideMerge(PeerSsh.layer),
+  Layer.provide(ProjectionStoreV2.layer),
+);
+
+const layerNodeGroupWorkers = Layer.effectDiscard(
+  Effect.gen(function* () {
+    yield* (yield* SharedProjects.SharedProjects).start();
+    yield* (yield* NodeLoads.NodeLoads).start();
+    yield* (yield* RemoteDelegation.RemoteDelegation).start();
+    yield* (yield* ThreadHandoff.ThreadHandoff).runMoves();
+    // Last, so the others hear of every node that comes online.
+    yield* (yield* NodeGroup.NodeGroup).start();
+  }),
+);
+
 const layerMakeRoutes = Layer.mergeAll(
   Layer.mergeAll(
     HttpApiBuilder.layer(EnvironmentHttpApi).pipe(
@@ -746,6 +776,8 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(McpOAuth.layerMcpClientAuthenticator),
     Layer.provide(ProjectionStoreV2.layer),
   ),
+  LinkRoutes.layer,
+  layerNodeGroupWorkers,
   // Shares the WebSocket's ProviderMaintenanceRunner, so its updates queue behind manual ones.
   ProviderAutoUpdate.layer,
 ).pipe(
@@ -757,6 +789,8 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(layerThreadIssueService),
   Layer.provide(layerIssueService),
   Layer.provide(PreviewBrowser.layer),
+  // One group and one set of links for clients (WebSocket), agents (/mcp) and nodes (/api/links/).
+  Layer.provide(layerNodeGroupServices),
   Layer.provide(layerServerSettings),
   Layer.provide(ProviderMaintenanceRunner.layer),
   Layer.provide(layerCommandReadiness),

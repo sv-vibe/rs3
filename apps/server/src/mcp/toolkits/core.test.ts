@@ -28,6 +28,7 @@ import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { McpSchema, McpServer } from "effect/ai";
 
+import { layerNoNodeGroup } from "../../peer/nodeGroup.testkit.ts";
 import * as McpToolkitSupport from "../../../testkit/McpToolkitSupport.ts";
 import { makeRun, runEvent, threadCreatedEvent } from "../../../testkit/PersistenceFixtures.ts";
 import * as AssetSigner from "../../assets/AssetSigner.ts";
@@ -199,6 +200,7 @@ const layerThreadServer = (options: CoreSupportOptions = {}) =>
 
 const layerOrchestratorServer = (options: CoreSupportOptions = {}) =>
   McpHttpServer.layerOrchestratorToolkit.pipe(
+    Layer.provide(layerNoNodeGroup),
     Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
     Layer.provide(layerCoreSupport(options)),
   );

@@ -202,6 +202,10 @@ import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.
 import { userFacingDispatchErrorMessage } from "./orchestration-v2/UserFacingErrors.ts";
 import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
+import * as NodeGroup from "./peer/NodeGroup.ts";
+import * as NodeLoads from "./peer/NodeLoads.ts";
+import * as SharedProjects from "./peer/SharedProjects.ts";
+import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import * as ProviderAuthService from "./provider/ProviderAuthService.ts";
 
@@ -3260,6 +3264,10 @@ const layerWsRpc = (
         const processDiagnostics = yield* ProcessDiagnostics.ProcessDiagnostics;
         const hostResources = yield* HostResources.HostResources;
         const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
+        const nodeGroup = yield* NodeGroup.NodeGroup;
+        const nodeLoads = yield* NodeLoads.NodeLoads;
+        const sharedProjects = yield* SharedProjects.SharedProjects;
+        const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
 
         // Webhook URLs start agents; expose them only to operate-scoped sessions while keeping tasks readable.
         const withVisibleWebhookUrls = (result: ScheduledTaskListResult): ScheduledTaskListResult =>
@@ -3304,7 +3312,12 @@ const layerWsRpc = (
         const mutateProject = Effect.fn("ws.projects.mutate")(function* (
           mutation: ProjectMutation,
         ) {
-          return yield* mutateProjectWithClone(projectService, projectCloneTracker, mutation);
+          return yield* mutateProjectWithClone(
+            projectService,
+            projectCloneTracker,
+            sharedProjects,
+            mutation,
+          );
         });
 
         const handlers = RemainingWsRpcGroup.of({
@@ -3795,6 +3808,21 @@ const layerWsRpc = (
             }),
           [WS_METHODS.serverGetProcessDiagnostics]: (_input) => processDiagnostics.read,
           [WS_METHODS.serverGetHostResources]: (_input) => hostResources.read,
+          [WS_METHODS.nodeGroupSubscribe]: () => nodeGroup.state,
+          [WS_METHODS.nodeGroupCreate]: nodeGroup.create,
+          [WS_METHODS.nodeGroupCheckNode]: nodeGroup.checkNode,
+          [WS_METHODS.nodeGroupAddNode]: nodeGroup.addNode,
+          [WS_METHODS.nodeGroupKey]: () => nodeGroup.key,
+          [WS_METHODS.nodeGroupAuthorize]: nodeGroup.authorize,
+          [WS_METHODS.nodeGroupSetAddress]: nodeGroup.setAddress,
+          [WS_METHODS.nodeGroupRemoveNode]: ({ environmentId }) =>
+            nodeGroup.removeNode(environmentId),
+          [WS_METHODS.nodeGroupLeave]: () => nodeGroup.leave,
+          [WS_METHODS.nodeLoadsRead]: nodeLoads.read,
+          [WS_METHODS.threadHandoffOptions]: ({ threadId }) => threadHandoff.options(threadId),
+          [WS_METHODS.threadHandoffStart]: threadHandoff.start,
+          [WS_METHODS.threadHandoffCancel]: threadHandoff.cancel,
+          [WS_METHODS.threadHandoffTakeBack]: threadHandoff.takeBack,
           [WS_METHODS.serverGetProcessResourceHistory]: (input) =>
             processResourceMonitor.readHistory(input),
           [WS_METHODS.serverGetUsageSummary]: (input) => usage.readSummary(input),
@@ -4526,6 +4554,10 @@ export const layer = Layer.unwrap(
     const issues = yield* IssueService.IssueService;
     const threadIssues = yield* ThreadIssueService.ThreadIssueService;
     const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
+    const nodeGroup = yield* NodeGroup.NodeGroup;
+    const nodeLoads = yield* NodeLoads.NodeLoads;
+    const sharedProjects = yield* SharedProjects.SharedProjects;
+    const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -4551,6 +4583,10 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),
               Layer.provide(Layer.succeed(IssueService.IssueService, issues)),
               Layer.provide(Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues)),
+              Layer.provide(Layer.succeed(NodeGroup.NodeGroup, nodeGroup)),
+              Layer.provide(Layer.succeed(NodeLoads.NodeLoads, nodeLoads)),
+              Layer.provide(Layer.succeed(SharedProjects.SharedProjects, sharedProjects)),
+              Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
               Layer.provide(OtlpEndpointCheck.layer),
               Layer.provide(
                 Layer.succeed(

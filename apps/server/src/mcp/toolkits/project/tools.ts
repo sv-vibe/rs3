@@ -33,6 +33,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
+import * as SharedProjects from "../../../peer/SharedProjects.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as SourceControlRepositoryService from "../../../sourceControl/SourceControlRepositoryService.ts";
@@ -105,6 +106,7 @@ const ProjectDeleteTool = Tool.make("rs3_project_delete", {
   dependencies: [
     ...shared.dependencies,
     ProjectCloneTracker.ProjectCloneTracker,
+    SharedProjects.SharedProjects,
     ManagedProjectFolders.ManagedProjectFolders,
   ],
 }).annotate(Tool.Destructive, true);

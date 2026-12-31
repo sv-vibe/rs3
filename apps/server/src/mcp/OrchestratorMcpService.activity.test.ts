@@ -35,6 +35,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
+import { layerNoNodeGroup } from "../peer/nodeGroup.testkit.ts";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
@@ -92,6 +93,7 @@ const layerService = (
   threads: Partial<ThreadManagementService.ThreadManagementService["Service"]>,
 ) =>
   OrchestratorMcpService.layer.pipe(
+    Layer.provide(layerNoNodeGroup),
     Layer.provide(
       Layer.effect(
         ThreadManagementService.ThreadManagementService,

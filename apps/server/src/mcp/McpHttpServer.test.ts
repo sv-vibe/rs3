@@ -21,12 +21,16 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 import { TestClock } from "effect/testing";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 import { HttpBody, HttpClient, HttpClientRequest, HttpRouter, HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 
+import * as NodeGroup from "../peer/NodeGroup.ts";
+import * as PeerForwarding from "../peer/PeerForwarding.ts";
+import { layerNoNodeGroup } from "../peer/nodeGroup.testkit.ts";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as AssetSigner from "../assets/AssetSigner.ts";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
@@ -74,7 +78,10 @@ const layerSessionRegistry = McpSessionRegistry.layer.pipe(
 );
 
 const makeLayerMcpSupport = (prefix: string) =>
-  Layer.mergeAll(OrchestratorMcpService.layer, DocumentText.layer).pipe(
+  Layer.mergeAll(
+    OrchestratorMcpService.layer.pipe(Layer.provide(layerNoNodeGroup)),
+    DocumentText.layer,
+  ).pipe(
     Layer.provideMerge(
       McpToolkitSupport.makeMcpTestBaseLayer({
         prefix,
@@ -195,15 +202,20 @@ const recordSpans = () => {
   return { tracer, spans, order };
 };
 
-const callTool = (name: string, args: Record<string, unknown>) =>
+const callTool = (
+  name: string,
+  args: Record<string, unknown>,
+  scope: Partial<McpInvocationContext.McpInvocationScope> = {},
+) =>
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
-    return yield* server
-      .callTool({ name, arguments: args })
-      .pipe(
-        Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
-        Effect.provideService(McpSchema.McpServerClient, client),
-      );
+    return yield* server.callTool({ name, arguments: args }).pipe(
+      Effect.provideService(McpInvocationContext.McpInvocationContext, {
+        ...invocation,
+        ...scope,
+      }),
+      Effect.provideService(McpSchema.McpServerClient, client),
+    );
   });
 
 const layerRecordingTools = (calls: Array<unknown>) => {
@@ -259,6 +271,56 @@ it.effect("decodes null optional arguments the way it decodes omitted ones", () 
     expect(calls[3]).toEqual(calls[2]);
     expect(calls[4]).toStrictEqual({ projectId: "project-1", projectIcon: null });
   }).pipe(Effect.provide(layerRecordingTools(calls)));
+});
+
+it.effect.each([
+  { name: "joined", joined: [false, true], reaches: "environment-other" },
+  { name: "left again", joined: [false, true, false], reaches: null },
+])("offers other nodes to agents only in a group: $name", ({ joined, reaches }) => {
+  const calls: Array<unknown> = [];
+  const forwarded: Array<unknown> = [];
+  const applied = Deferred.makeUnsafe<void>();
+  const layerNodes = Layer.mergeAll(
+    Layer.effect(
+      NodeGroup.NodeGroup,
+      Effect.map(NodeGroup.NodeGroup, (group) => ({
+        ...group,
+        joinedChanges: Stream.fromIterable(joined).pipe(
+          Stream.ensuring(Deferred.succeed(applied, undefined)),
+        ),
+      })),
+    ),
+    Layer.effect(
+      PeerForwarding.PeerForwarding,
+      Effect.map(PeerForwarding.PeerForwarding, (real) => ({
+        ...real,
+        call: (_scope, tool, target, params) =>
+          Effect.suspend(() => {
+            forwarded.push([tool.name, target, params]);
+            return Effect.fail(PeerForwarding.noNodeGroup);
+          }),
+      })),
+    ),
+  ).pipe(Layer.provide(layerNoNodeGroup));
+  return Effect.gen(function* () {
+    yield* Deferred.await(applied);
+    const server = yield* McpServer.McpServer;
+    const properties = (name: string) =>
+      server.tools.find(({ tool }) => tool.name === name)?.tool.inputSchema.properties ?? {};
+    const inGroup = reaches !== null;
+    expect("environmentId" in properties("rs3_thread_read")).toBe(inGroup);
+    expect(JSON.stringify(properties("delegate_task").target).includes("environmentId")).toBe(
+      inGroup,
+    );
+
+    const read = { threadId: "thread-there", environmentId: "environment-other" };
+    yield* callTool("rs3_thread_read", read, { nodeGroup: inGroup });
+    expect(forwarded).toEqual(
+      inGroup ? [["rs3_thread_read", reaches, { threadId: "thread-there" }]] : [],
+    );
+    // Never run here by mistake, in a group or not.
+    expect(calls).toEqual([]);
+  }).pipe(Effect.provide(layerRecordingTools(calls).pipe(Layer.provide(layerNodes))));
 });
 
 it.effect("decodes a JSON-stringified delegate target as the same object", () => {

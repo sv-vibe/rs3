@@ -37,7 +37,7 @@ import * as ThreadManagementService from "../orchestration-v2/ThreadManagementSe
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PullRequestWatchService from "../pullRequest/PullRequestWatchService.ts";
-import { advertisedJsonSchema } from "./advertisedJsonSchema.ts";
+import { advertisedJsonSchema, withoutNodeArguments } from "./advertisedJsonSchema.ts";
 import * as McpClientInput from "./McpClientInput.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
@@ -57,6 +57,7 @@ import {
   MCP_TOOL_EXPOSURE_HEADER,
   parseMcpToolExposureMode,
 } from "@rs3/provider-core/server/mcpSession";
+import * as NodeGroup from "../peer/NodeGroup.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
@@ -246,6 +247,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   const pullRequests = yield* Effect.serviceOption(PullRequestService.PullRequestService);
   const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
   const sessions = yield* Effect.serviceOption(SessionStore.SessionStore);
+  const nodeGroup = yield* Effect.serviceOption(NodeGroup.NodeGroup);
   // Auth runs once per request, so a response that streams on ends when the outside client's
   // session is revoked or expires. `events/stream` ends itself first with
   // `notifications/events/terminated`, which cutting the body here would lose.
@@ -363,6 +365,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     if (asked === undefined) return invalidModeLimit;
     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
     const { threadGroups } = yield* settingsFlags;
+    const joined = Option.isSome(nodeGroup) && (yield* nodeGroup.value.joined);
     const origin = Option.getOrUndefined(Option.map(requestUrl(request), (url) => url.origin));
     const forge =
       limited.thread === undefined ? undefined : yield* lookupForge(limited.thread.threadId);
@@ -370,6 +373,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     return {
       ...limited,
       threadGroups,
+      nodeGroup: joined,
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -781,7 +785,11 @@ const withClientInput = Effect.fn("McpHttpServer.withClientInput")(function* <A,
   return yield* registration.pipe(Effect.provideService(McpServer.McpServer, askingServer));
 });
 
-/** `McpServer.registerToolkit` advertises the full codec schema; agents get the compact one. */
+/**
+ * `McpServer.registerToolkit` advertises the full codec schema; agents get the compact one. The
+ * arguments that name another node show only while this server is in a group, so nobody else's
+ * agents pay for them: joining or leaving registers those tools again.
+ */
 const withAdvertisedSchemas = Effect.fn("McpHttpServer.withAdvertisedSchemas")(function* <
   Tools extends Record<string, Tool.Any>,
   A,
@@ -789,25 +797,41 @@ const withAdvertisedSchemas = Effect.fn("McpHttpServer.withAdvertisedSchemas")(f
   R,
 >(toolkit: Toolkit.Toolkit<Tools>, registration: Effect.Effect<A, E, R>) {
   const server = yield* McpServer.McpServer;
+  const nodeGroup = yield* Effect.serviceOption(NodeGroup.NodeGroup);
   const tools: Record<string, Tool.Any> = toolkit.tools;
+  const inGroup: Array<Effect.Effect<void>> = [];
+  const outsideGroup: Array<Effect.Effect<void>> = [];
   const advertisingServer = McpServer.McpServer.of({
     ...server,
     addTool: Effect.fn("McpServer.addTool", { attributes: routineSpan })(function (options) {
       const tool = tools[options.tool.name];
-      return server.addTool(
-        tool === undefined
-          ? options
-          : {
-              ...options,
-              tool: new McpSchema.Tool({
-                ...options.tool,
-                inputSchema: advertisedJsonSchema(tool),
-              }),
-            },
-      );
+      if (tool === undefined) return server.addTool(options);
+      const add = (inputSchema: ReturnType<typeof advertisedJsonSchema>) =>
+        server.addTool({
+          ...options,
+          tool: new McpSchema.Tool({ ...options.tool, inputSchema }),
+        });
+      const full = advertisedJsonSchema(tool);
+      const local = withoutNodeArguments(full);
+      if (local === full) return add(full);
+      inGroup.push(add(full));
+      outsideGroup.push(add(local));
+      return add(local);
     }),
   });
-  return yield* registration.pipe(Effect.provideService(McpServer.McpServer, advertisingServer));
+  const registered = yield* registration.pipe(
+    Effect.provideService(McpServer.McpServer, advertisingServer),
+  );
+  if (Option.isSome(nodeGroup) && inGroup.length > 0) {
+    yield* nodeGroup.value.joinedChanges.pipe(
+      Stream.changes,
+      // They are registered as outside a group already.
+      Stream.dropWhile((joined) => !joined),
+      Stream.runForEach((joined) => Effect.all(joined ? inGroup : outsideGroup, { discard: true })),
+      Effect.forkScoped,
+    );
+  }
+  return registered;
 });
 
 /** Hands each call the services its registration was built with; the request's own still win. */

@@ -18,6 +18,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
+import { layerNoNodeGroup } from "../../../peer/nodeGroup.testkit.ts";
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
@@ -263,6 +264,7 @@ const clientLaunchHarness = (input: {
       ]),
     }),
     DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer)),
+    layerNoNodeGroup,
   );
 
   return Effect.gen(function* () {

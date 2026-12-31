@@ -1,6 +1,7 @@
 import { type ProjectMutation } from "@rs3/contracts";
 import * as Effect from "effect/Effect";
 
+import type { SharedProjects } from "../peer/SharedProjects.ts";
 import type { ProjectCloneTracker } from "./ProjectCloneTracker.ts";
 import type { ProjectService } from "./ProjectService.ts";
 
@@ -71,16 +72,23 @@ export const projectMutationOperation = Effect.fn("projectMutationOperation")(fu
   }
 });
 
-// A disconnect after deletion commits must not leave the in-memory clone record behind.
+// A disconnect after deletion commits must not leave the in-memory clone record behind, nor the
+// copies on other nodes.
 export const mutateProjectWithClone = Effect.fn("mutateProjectWithClone")(function* (
   projects: ProjectMutations,
   clones: Pick<ProjectCloneTracker["Service"], "discard">,
+  shared: Pick<SharedProjects["Service"], "removeOnAllNodes">,
   mutation: ProjectMutation,
 ) {
   if (mutation.type !== "project.delete")
     return yield* projectMutationOperation(projects, mutation);
   return yield* projectMutationOperation(projects, mutation).pipe(
     Effect.tap(() => clones.discard(mutation.projectId)),
+    Effect.tap(({ sharedId }) =>
+      mutation.onAllNodes === true && sharedId != null
+        ? shared.removeOnAllNodes(sharedId)
+        : Effect.void,
+    ),
     Effect.uninterruptible,
   );
 });

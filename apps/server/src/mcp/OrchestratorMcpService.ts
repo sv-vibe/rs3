@@ -133,6 +133,8 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
+import * as PeerForwarding from "../peer/PeerForwarding.ts";
+import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -1537,6 +1539,7 @@ const make = Effect.gen(function* () {
   const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -2401,7 +2404,10 @@ const make = Effect.gen(function* () {
     return yield* restore(readTask(scope, taskId, Option.isNone(waited), true));
   });
 
-  // Recorded results from older servers remain readable from the parent task.
+  /**
+   * A task that runs on another node, answered from its row here: the follower records its result
+   * once its thread there ends. Without a group nothing follows it, so an open one was cut short.
+   */
   const readRemoteTask = Effect.fn("OrchestratorMcpService.readRemoteTask")(function* (
     scope: McpThreadInvocationScope,
     task: OrchestrationV2Subagent,
@@ -2410,7 +2416,11 @@ const make = Effect.gen(function* () {
   ): Effect.fn.Return<OrchestratorMcpDelegateTaskResult, OrchestratorMcpFailure> {
     const status: OrchestratorMcpDelegateTaskResult["status"] =
       task.result === null
-        ? "interrupted"
+        ? scope.nodeGroup !== true
+          ? "interrupted"
+          : (yield* remoteDelegation.runStatus(scope, task)) === "starting"
+            ? "starting"
+            : "running"
         : task.status === "completed" ||
             task.status === "failed" ||
             task.status === "cancelled" ||
@@ -3246,6 +3256,20 @@ const make = Effect.gen(function* () {
     }),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
       const title = firstLineTitle(input.title);
+      const environmentId = PeerForwarding.remoteTarget(callerScope, input.target?.environmentId);
+      if (environmentId !== undefined) {
+        if (callerScope.nodeGroup !== true) return yield* PeerForwarding.noNodeGroup;
+        yield* requireCapability(callerScope);
+        const scope = yield* requireThreadScope(callerScope, "delegate_task");
+        const { taskId } = yield* remoteDelegation.delegate(scope, {
+          ...input,
+          ...(title === undefined ? {} : { title }),
+          target: { ...input.target, environmentId },
+        });
+        return yield* input.mode === "wait"
+          ? awaitTask(scope, taskId, taskId, input.timeoutMs)
+          : readTask(scope, taskId, false, true);
+      }
       const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
       if (
         input.target?.projectId !== undefined &&
@@ -3456,7 +3480,15 @@ const make = Effect.gen(function* () {
       const scope = yield* requireThreadScope(callerScope, "task_cancel");
       const current = yield* readTask(scope, input.taskId);
       const childThreadId = current.childThreadId;
-      if (childThreadId === null) return yield* taskNotFound(scope, input.taskId);
+      if (childThreadId === null) {
+        const task = (yield* loadTasks(scope.thread.threadId, [input.taskId])).find(
+          ({ id, origin, remoteChild }) =>
+            id === input.taskId && origin === "app_owned" && remoteChild !== undefined,
+        );
+        return yield* task === undefined
+          ? taskNotFound(scope, input.taskId)
+          : remoteDelegation.cancel(scope, task, input);
+      }
       const key = yield* requestKey(input.clientRequestId);
       const parentProjection = yield* loadThreadRecords(scope.thread.threadId, []);
       // Cancelling stops the child and every task under it, each a write to a
@@ -3525,8 +3557,9 @@ const make = Effect.gen(function* () {
             parentThreadId: scope.thread.threadId,
             taskId: input.taskId,
             command,
-            stopDescendants: () =>
+            stopDescendants: (remoteDispatch) =>
               threadManagement.stopDelegatedTasks({
+                remoteDispatch,
                 threadId: childThreadId,
                 commandId,
                 reason,
@@ -4451,4 +4484,5 @@ export const layer: Layer.Layer<
   | ProjectService.ProjectService
   | SecretRequests.SecretRequests
   | ServerSettings.ServerSettingsService
+  | RemoteDelegation.RemoteDelegation
 > = Layer.effect(OrchestratorMcpService, make);

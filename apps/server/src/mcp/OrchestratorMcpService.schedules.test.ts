@@ -1,9 +1,11 @@
 import { expect, it } from "@effect/vitest";
 import { EnvironmentId, ProjectId, ProviderInstanceId } from "@rs3/contracts";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import { descriptorOf } from "../environment/ServerEnvironment.testkit.ts";
+import { layerNoNodeGroup } from "../peer/nodeGroup.testkit.ts";
 import * as Schedules from "../scheduledTasks/ScheduledTaskService.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import * as Mcp from "./OrchestratorMcpService.ts";
@@ -52,7 +54,7 @@ it.effect("an MCP edit cannot recreate a concurrently deleted schedule", () =>
       Effect.flatMap((mcp) =>
         mcp.updateScheduledTask(client, { scheduledTaskId: id, enabled: false }),
       ),
-      Effect.provide(Mcp.layer),
+      Effect.provide(Mcp.layer.pipe(Layer.provide(layerNoNodeGroup))),
       Effect.provideService(Schedules.ScheduledTaskService, editing),
       Effect.result,
     );

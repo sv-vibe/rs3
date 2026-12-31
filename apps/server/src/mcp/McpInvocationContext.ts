@@ -4,12 +4,14 @@ import {
   McpCapabilityUnavailableError,
   OrchestratorMcpFailure,
   type ProviderInstanceId,
+  type OrchestrationV2LinkedSender,
   type ProviderInteractionMode,
   type OrchestrationV2ThreadReference,
   type RuntimeMode,
   type ThreadId,
 } from "@rs3/contracts";
 import * as Context from "effect/Context";
+import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import type { McpToolExposureMode } from "@rs3/provider-core/server/mcpSession";
@@ -38,6 +40,12 @@ export interface McpClientCaller {
   readonly access: AuthMcpClientAccess;
   /** Narrower modes requested through `rs3-Mode-Limit`. */
   readonly narrowedTo?: ClientModes | undefined;
+  /** The node of this server's group that calls over its link, for one of its agents. */
+  readonly linkedEnvironmentId?: EnvironmentId | undefined;
+  /** When a link's session ends unless it is used again, answered as `rs3-Link-Expires-At`. */
+  readonly linkExpiresAt?: DateTime.Utc | undefined;
+  /** The thread there this request is made for (`rs3-Sender-Thread`). */
+  readonly senderThread?: OrchestrationV2LinkedSender | undefined;
   /** An outside client's thread links go through this hosted app, as Copy thread's do. */
   readonly hostedAppUrl?: string | undefined;
 }
@@ -48,6 +56,21 @@ export interface McpClientCaller {
  * `clientModeCeiling`), so a client gains nothing by sending a broad one.
  */
 export const MODE_LIMIT_HEADER = "rs3-mode-limit";
+
+/**
+ * `rs3-Link-Expires-At: <ISO time>` answers a link's request with when its session now ends.
+ * Using a link renews it, so the linking side keeps this.
+ */
+export const LINK_EXPIRES_AT_HEADER = "rs3-link-expires-at";
+
+/**
+ * `rs3-Sender-Thread: <environmentId>/<threadId>/<title>`, each URI-encoded: the thread a linked
+ * environment calls for. Read only from a link.
+ */
+export const SENDER_THREAD_HEADER = "rs3-sender-thread";
+
+/** How far a linked environment has read the thread's questions. Read only from a link. */
+export const QUESTION_CURSOR_HEADER = "rs3-question-cursor";
 
 export interface ClientModes {
   readonly runtimeMode: RuntimeMode;
@@ -126,6 +149,8 @@ export interface McpInvocationScope {
   readonly client: McpClientCaller | undefined;
   /** The broadest runtime mode an administrator lets a thread run in here. Unset is full access. */
   readonly runtimeModeCeiling?: RuntimeMode | undefined;
+  /** True while this server is in a node group; `/mcp` reads it per request. Unset is not. */
+  readonly nodeGroup?: boolean;
   /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
   readonly threadGroups?: boolean;
   /**
@@ -211,6 +236,13 @@ export const hiddenWhileThreadGroupsOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.threadGroups === true;
+};
+
+/** `McpSchema.EnabledWhen` for tools that need another node, for a thread on a server in a group. */
+export const hiddenWithoutNodeGroup = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.nodeGroup === true && scope.thread !== undefined;
 };
 
 /** `McpSchema.EnabledWhen` for tools that act on the thread's forge, hidden where it has none. */

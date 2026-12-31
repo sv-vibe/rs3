@@ -2,6 +2,9 @@ import { OrchestratorMcpFailure } from "@rs3/contracts";
 import { OrchestratorToolkit } from "./tools.ts";
 import * as Effect from "effect/Effect";
 
+import * as ThreadHandoff from "../../../peer/handoff/ThreadHandoff.ts";
+import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
+import * as RemoteDelegation from "../../../peer/RemoteDelegation.ts";
 import { readCaller } from "../../threadAccess.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -161,13 +164,22 @@ const handlers = {
         return yield* service.update(scope, input);
       }),
   ),
-  rs3_thread_send: McpToolAccess.writesThreads(
-    (input) => [input.threadId],
-    (input) =>
+  rs3_thread_send: McpToolAccess.afterForwarding(
+    McpToolAccess.writesThreads(
+      (input) => [input.threadId],
+      (input) =>
+        Effect.gen(function* () {
+          const scope = yield* McpInvocationContext.McpInvocationContext;
+          const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          return yield* service.sendToThread(scope, input);
+        }),
+    ),
+    // There the thread's parent is here, so only this side can make a follow-up a task.
+    (input, environmentId, sent) =>
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
-        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-        return yield* service.sendToThread(scope, input);
+        const remote = yield* RemoteDelegation.RemoteDelegation;
+        return yield* remote.followUp(scope, environmentId, input, sent);
       }),
   ),
   rs3_thread_wait: McpToolAccess.reads((input) =>
@@ -194,6 +206,41 @@ const handlers = {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         return yield* service.forceStopThread(scope, input);
       }),
+  ),
+  rs3_environment_links: McpToolAccess.reads(() =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const forwarding = yield* PeerForwarding.PeerForwarding;
+      return yield* forwarding.links(scope);
+    }),
+  ),
+  rs3_thread_handoff: McpToolAccess.actsAsCaller((input) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const handoff = yield* ThreadHandoff.ThreadHandoff;
+      const proposed = yield* handoff.propose(scope, input).pipe(
+        Effect.mapError(
+          (error) =>
+            new OrchestratorMcpFailure({
+              code:
+                error.reason === "not_found"
+                  ? "thread_not_found"
+                  : error.reason === "refused"
+                    ? "invalid_request"
+                    : "orchestration_error",
+              message: error.message,
+            }),
+        ),
+      );
+      return {
+        state: "proposed" as const,
+        environmentId: proposed.environmentId ?? null,
+        label: proposed.label ?? null,
+        message: `The user was asked to confirm the move${
+          proposed.label === undefined ? "" : ` to ${proposed.label}`
+        } in a card. End your turn: the thread moves if they accept and stays here if they decline. Do not ask again.`,
+      };
+    }),
   ),
 } satisfies McpToolAccess.Handlers<typeof OrchestratorToolkit.tools>;
 

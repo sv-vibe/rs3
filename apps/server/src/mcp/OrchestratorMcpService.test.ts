@@ -61,6 +61,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import { layerNoNodeGroup } from "../peer/nodeGroup.testkit.ts";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -408,7 +409,7 @@ const layerOrchestratorMcp = (
   overrides: McpServiceOverrides = {},
 ): Layer.Layer<OrchestratorMcpService.OrchestratorMcpService, never, McpSupportBase> => {
   let layer: Layer.Layer<OrchestratorMcpService.OrchestratorMcpService, never, McpSupportBase> =
-    OrchestratorMcpService.layer;
+    OrchestratorMcpService.layer.pipe(Layer.provide(layerNoNodeGroup));
   if (overrides.settings !== undefined) {
     layer = layer.pipe(
       Layer.provide(ServerSettings.layerTest(overrides.settings).pipe(Layer.orDie)),
@@ -558,6 +559,7 @@ const layerIsolatedMcpEnvironment = (options: {
           Effect.map(ThreadManagementService.ThreadManagementService, options.wrapThreads),
         );
   return OrchestratorMcpService.layer.pipe(
+    Layer.provide(layerNoNodeGroup),
     Layer.provide(layerProviders),
     Layer.provide(layerAdapters),
     Layer.provide(layerThreads),
@@ -1283,7 +1285,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                   ),
                 stopDelegatedTasks: () => Effect.void,
                 cancelDelegatedTask: ({ command, stopDescendants }) =>
-                  stopDescendants().pipe(
+                  stopDescendants(() => Effect.succeed(emptyDispatchResult)).pipe(
                     Effect.andThen(Ref.update(dispatched, (commands) => [...commands, command])),
                   ),
               }),
@@ -1356,7 +1358,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                   ),
                 stopDelegatedTasks: () => Effect.void,
                 cancelDelegatedTask: ({ command, stopDescendants }) =>
-                  stopDescendants().pipe(
+                  stopDescendants(() => Effect.succeed(emptyDispatchResult)).pipe(
                     Effect.andThen(Ref.update(dispatched, (commands) => [...commands, command])),
                   ),
               }),
@@ -1511,7 +1513,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                     Effect.as(emptyDispatchResult),
                   ),
                 cancelDelegatedTask: ({ command, stopDescendants }) =>
-                  stopDescendants().pipe(
+                  stopDescendants(() => Effect.succeed(emptyDispatchResult)).pipe(
                     Effect.andThen(Ref.update(dispatched, (commands) => [...commands, command])),
                   ),
                 stopDelegatedTasks: () =>
@@ -5167,6 +5169,7 @@ describe("OrchestratorMcpService thread stop", () => {
           onInterrupt: () => Effect.suspend(() => onInterrupt),
         });
         const layerTest = OrchestratorMcpService.layer.pipe(
+          Layer.provide(layerNoNodeGroup),
           Layer.provideMerge(
             McpToolkitSupport.makeMcpTestBaseLayer({
               prefix: "rs3-task-cancel-and-list-",

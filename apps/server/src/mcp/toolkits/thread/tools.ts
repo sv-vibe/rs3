@@ -12,6 +12,7 @@ import {
   RuntimeRequestId,
   ProviderUserInputAnswers,
   IsoDateTime,
+  OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
   OrchestratorMcpModelSelection,
   OrchestrationV2DispatchCommandResult,
@@ -150,6 +151,7 @@ const PendingRequestTool = Tool.make("rs3_pending_request", {
   description:
     "Pending user questions in a thread. Omit `threadId` for this thread. list: their ids; approvals are not listed. read: one by `requestId`. respond: answer one with `answers`; this cannot approve a permission request.",
   parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
     action: Schema.Literals(["list", "read", "respond"]),
     threadId: Schema.optional(ThreadId),
     requestId: Schema.optional(RuntimeRequestId),

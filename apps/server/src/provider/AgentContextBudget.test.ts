@@ -12,6 +12,7 @@ import * as Stream from "effect/Stream";
 import { McpSchema, McpServer } from "effect/ai";
 import { HttpClient, HttpClientResponse } from "effect/http";
 
+import { layerNoNodeGroup } from "../peer/nodeGroup.testkit.ts";
 import * as AssetSigner from "../assets/AssetSigner.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
@@ -233,6 +234,7 @@ const layerVcsStatusAndTasks = Layer.mergeAll(
 const layerRuntime = RuntimeLayer.layerProduction.pipe(Layer.provideMerge(layerVcsStatusAndTasks));
 
 const layerAdvertisedTools = McpHttpServer.layerTools.pipe(
+  Layer.provide(layerNoNodeGroup),
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
   Layer.provide(PullRequestSyncReactor.layer),
   Layer.provide(ThreadIssueService.layer.pipe(Layer.provideMerge(layerRuntime))),
@@ -254,7 +256,10 @@ it.layer(layerAdvertisedTools)("AgentContextBudget", (it) => {
               // No agent in a thread is offered these, so they cost no agent any context.
               .filter(({ annotations }) => {
                 const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
-                return enabledWhen !== McpInvocationContext.hiddenFromThreads;
+                return (
+                  enabledWhen !== McpInvocationContext.hiddenFromThreads &&
+                  enabledWhen !== McpInvocationContext.hiddenWithoutNodeGroup
+                );
               })
               .map(({ tool }) => ({
                 name: tool.name,

@@ -25,6 +25,7 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
+import { layerNoNodeGroup } from "../peer/nodeGroup.testkit.ts";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import { TestProviderCapabilities as ClaudeProviderCapabilities } from "@rs3/provider-testing/capabilities";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
@@ -99,6 +100,7 @@ const cancelBackgroundOnlyTask = (
       // Each build is a server on the same database; the second runs startup recovery.
       const makeLayerTest = (restarted: boolean) =>
         OrchestratorMcpService.layer.pipe(
+          Layer.provide(layerNoNodeGroup),
           Layer.provideMerge(
             McpToolkitSupport.makeMcpTestBaseLayer({
               prefix: "rs3-task-cancel-native-",

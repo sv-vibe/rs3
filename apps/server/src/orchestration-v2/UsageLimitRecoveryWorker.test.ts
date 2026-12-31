@@ -23,6 +23,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import { layerNoNodeGroup } from "../peer/nodeGroup.testkit.ts";
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as OrchestratorMcpService from "../mcp/OrchestratorMcpService.ts";
 import type { McpInvocationScope } from "../mcp/McpInvocationContext.ts";
@@ -242,7 +243,7 @@ describe("limitRecoveryCommand arming", () => {
           ),
         });
         const layerTest = Layer.merge(
-          OrchestratorMcpService.layer,
+          OrchestratorMcpService.layer.pipe(Layer.provide(layerNoNodeGroup)),
           UsageLimitRecoveryWorker.layer.pipe(
             Layer.provide(
               Layer.succeed(Scheduler.Scheduler, {
