@@ -27,6 +27,7 @@ const row = (overrides: Partial<ProjectRow> = {}): ProjectRow => ({
   trackedFolders: [],
   pinnedAt: null,
   archivedAt: null,
+  sharedId: null,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   deletedAt: null,

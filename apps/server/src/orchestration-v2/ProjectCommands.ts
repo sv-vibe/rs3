@@ -9,6 +9,7 @@ import {
   ProjectId,
   type ProjectScript,
   type ProjectTrackedFolder,
+  type SharedProjectId,
   SCRIPT_RUN_COMMAND_PATTERN,
   type ThreadEnvMode,
 } from "@rs3/contracts";
@@ -29,6 +30,7 @@ export interface ProjectCreateCommand {
   readonly defaultModelSelection?: ModelSelection | null;
   readonly scripts?: ReadonlyArray<ProjectScript>;
   readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
+  readonly sharedId?: SharedProjectId;
 }
 
 export interface ProjectMetaUpdateCommand {
@@ -46,6 +48,7 @@ export interface ProjectMetaUpdateCommand {
   readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
   readonly pinned?: boolean;
   readonly archived?: boolean;
+  readonly sharedId?: SharedProjectId;
 }
 
 export interface ProjectDeleteCommand {
@@ -188,6 +191,7 @@ export function planProjectCommand(input: {
           ...(command.trackedFolders === undefined || command.trackedFolders.length === 0
             ? {}
             : { trackedFolders: command.trackedFolders }),
+          ...(command.sharedId === undefined ? {} : { sharedId: command.sharedId }),
           createdAt: occurredAt,
           updatedAt: occurredAt,
         },
@@ -242,6 +246,7 @@ export function planProjectCommand(input: {
           ...(command.archived === undefined
             ? {}
             : { archivedAt: command.archived ? (project.archivedAt ?? occurredAt) : null }),
+          ...(command.sharedId === undefined ? {} : { sharedId: command.sharedId }),
           updatedAt: occurredAt,
         },
       });

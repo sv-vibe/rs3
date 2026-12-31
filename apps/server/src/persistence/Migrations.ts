@@ -512,6 +512,8 @@ const migrationEntries = [
   ],
   [178, "ScheduledTaskCreatedFrom", () => import("./Migrations/178_ScheduledTaskCreatedFrom.ts")],
   [179, "ContextHandoffWindowIndex", () => import("./Migrations/179_ContextHandoffWindowIndex.ts")],
+  [180, "NodeGroups", () => import("./Migrations/180_NodeGroups.ts")],
+  [181, "SharedProjects", () => import("./Migrations/181_SharedProjects.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);

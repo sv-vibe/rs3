@@ -9,6 +9,7 @@ import {
   type ProjectTrackedFolder,
   type ProjectUpdatePayload,
   type ProjectSnapshot,
+  type SharedProjectId,
   type ThreadId,
 } from "@rs3/contracts";
 import * as HostProcess from "@rs3/shared/HostProcess";
@@ -59,6 +60,8 @@ import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 export interface ProjectCreateInput extends ProjectCreatePayload {
   readonly commandId: CommandId;
   readonly projectId: ProjectId;
+  /** Set by `SharedProjects` only; no client command carries it. */
+  readonly sharedId?: SharedProjectId;
 }
 
 export interface ProjectUpdateInput extends ProjectUpdatePayload {
@@ -68,6 +71,8 @@ export interface ProjectUpdateInput extends ProjectUpdatePayload {
   /** Added to, and removed by path from, the list the project has when the update commits. */
   readonly trackFolders?: ReadonlyArray<ProjectTrackedFolder> | undefined;
   readonly untrackFolders?: ReadonlyArray<string> | undefined;
+  /** Set by `SharedProjects` only; no client command carries it. */
+  readonly sharedId?: SharedProjectId;
 }
 
 export interface ProjectBootstrapInput extends ProjectCreateInput {}
@@ -246,6 +251,7 @@ export const make = Effect.gen(function* () {
     trackedFolders: row.trackedFolders,
     pinnedAt: row.pinnedAt,
     archivedAt: row.archivedAt,
+    ...(row.sharedId === null ? {} : { sharedId: row.sharedId }),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt,
@@ -670,6 +676,7 @@ export const make = Effect.gen(function* () {
             : { defaultModelSelection: input.defaultModelSelection }),
           ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
           trackedFolders,
+          ...(input.sharedId === undefined ? {} : { sharedId: input.sharedId }),
         },
         undefined,
         saveProjectSettings(input.projectId, {
@@ -720,6 +727,7 @@ export const make = Effect.gen(function* () {
         ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
         ...(input.pinned === undefined ? {} : { pinned: input.pinned }),
         ...(input.archived === undefined ? {} : { archived: input.archived }),
+        ...(input.sharedId === undefined ? {} : { sharedId: input.sharedId }),
       } as const;
       // Checked against the row under the lock: an update that ran meanwhile may have moved the
       // project's folder or changed what it tracks.
