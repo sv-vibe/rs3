@@ -231,6 +231,28 @@ fn an_untrusted_site_opens_only_once_the_user_agrees(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn reduce_motion_is_saved_and_reset_without_an_environment(cx: &mut TestAppContext) {
+    use rs3_core::store::ReducedMotion;
+    let mut ui = Ui::new(&[("a", vec![assistant("Hello")])], cx);
+    let shell = ui.shell.clone();
+    ui.window(|window, cx| shell.update(cx, |shell, cx| shell.show_settings(crate::settings::Page::Appearance, window, cx)));
+    ui.wait(500);
+    ui.wheel(-5000.);
+    let press = |ui: &mut Ui, label: &str| {
+        let at = ui.window(|window, _| window.find_by_label(label).bounds().center());
+        ui.click(at, 1, false);
+        ui.wait(500);
+    };
+    let chosen = |ui: &mut Ui| ui.window(|_, cx| crate::preferences::get(cx).reduced_motion);
+    press(&mut ui, "Reduce motion: System");
+    press(&mut ui, "On");
+    assert_eq!(chosen(&mut ui), ReducedMotion::Reduce);
+    press(&mut ui, "Reset to default: Reduce motion");
+    assert_eq!(chosen(&mut ui), ReducedMotion::System);
+    ui.window(|window, _| window.find_by_label("Reduce motion: System").bounds());
+}
+
+#[gpui_kit::test]
 fn clicks_select_words_paragraphs_and_extend(cx: &mut TestAppContext) {
     let text = "First paragraph here.\n\nSecond has `inline code` in it.\n\n```js\nlet a = 1;\nlet b = 2;\n```\n\n| left | right |\n| - | - |\n| one two | three |";
     let mut ui = Ui::new(&[("a", vec![assistant(text)])], cx);

@@ -316,6 +316,10 @@ impl Settings {
     }
 
     pub(super) fn set(&mut self, setting: &Setting, value: Value, cx: &mut Context<Self>) {
+        // The web app's contract does not know this one, and a plan drops what the contract does not know.
+        if setting.key == "reducedMotion" {
+            return self.hub.update(cx, |hub, cx| hub.save_client([(setting.key.to_owned(), value)].into_iter().collect(), cx));
+        }
         self.save(setting.write(value, self.now.scope.is_project()), cx);
     }
 
