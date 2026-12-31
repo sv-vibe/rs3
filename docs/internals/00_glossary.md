@@ -5,17 +5,21 @@ Shared vocabulary across rs3. Architecture and lifecycle constraints belong in t
 
 ## Workspace and conversation
 
-| Term           | Meaning                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------- |
-| Environment    | One running server and the machine, credentials, workspace access, and state it owns.               |
-| Client         | A web or desktop UI connected to an environment. The desktop app can also host a server.            |
-| Project        | An environment-local workspace record rooted at a directory.                                        |
-| Shared project | One folder that several nodes of a group see. Each has its own project for it, with one `sharedId`. |
-| Workspace root | The project's base filesystem directory on the environment.                                         |
-| Worktree       | A separate Git checkout a thread can use instead of the project's main checkout.                    |
-| Thread         | The durable conversation and work history for a project. Survives provider process exits.           |
-| Turn           | One user-to-agent cycle (a run). Provider work can end before checkpoint and diff work settles.     |
-| rs3 home       | The base data directory. Runtime state normally lives under its `userdata` directory.               |
+| Term           | Meaning                                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Environment    | One running server and the machine, credentials, workspace access, and state it owns.                                |
+| Node group     | Linux machines that let each other's agents work there. Each machine in it is a node, and its server an environment. |
+| Link           | The SSH tunnel from one node to another's server, with the session on top.                                           |
+| Helper         | A delegated task on another node. It is an ordinary thread there and a row in its parent here.                       |
+| Move           | A thread that continues on another node. The old copy closes and can take it back.                                   |
+| Client         | A web or desktop UI connected to an environment. The desktop app can also host a server.                             |
+| Project        | An environment-local workspace record rooted at a directory.                                                         |
+| Shared project | One folder that several nodes of a group see. Each has its own project for it, with one `sharedId`.                  |
+| Workspace root | The project's base filesystem directory on the environment.                                                          |
+| Worktree       | A separate Git checkout a thread can use instead of the project's main checkout.                                     |
+| Thread         | The durable conversation and work history for a project. Survives provider process exits.                            |
+| Turn           | One user-to-agent cycle (a run). Provider work can end before checkpoint and diff work settles.                      |
+| rs3 home       | The base data directory. Runtime state normally lives under its `userdata` directory.                                |
 
 ## Orchestration
 

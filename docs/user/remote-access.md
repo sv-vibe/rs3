@@ -54,6 +54,7 @@ The nodes then link to each other by themselves. A pair that cannot connect is l
 - Nodes talk only over SSH. The port of rs3 does not need to be open, but each SSH server must allow port forwarding.
 - rs3 needs to be installed on every node. It is started over SSH when it is not running, but a [background service](./background-service.md) is better: the node is then also back after a restart.
 - Each node has its own SSH key for this. rs3 adds one line per node to `~/.ssh/authorized_keys`, marked `rs3-group:`, and deletes only those lines when a node leaves.
+- If the nodes share a home folder, give each its own rs3 folder and OpenCode data folder on a local disk: set `RS3_HOME` and `XDG_DATA_HOME`. A database that two machines write to over NFS can break.
 - A node that is offline hears of changes when it is back. You can remove it meanwhile; the others refuse it from then on.
 - An administrator can turn groups off with a [managed policy](./managed-policy.md#other-capabilities).
 
@@ -67,7 +68,7 @@ Each node keeps its own [worktrees](./thread-sidebar.md) of a shared project, on
 
 ### Move a thread to another node
 
-An agent can ask to continue on another node, for example because a GPU is free there. It asks with a card in the thread: accept it, choose another node, or decline. The card shows how busy each node is right now. To move a thread yourself, choose **Continue on another node** in its menu or the command palette.
+An agent can ask to continue on another node, for example because a GPU is free there. It asks with a card in the thread: accept it, choose another node, or decline. The card shows how busy each node is right now, and the thread list marks the thread as waiting for you. To move a thread yourself, choose **Continue on another node** in its menu or the command palette.
 
 The whole thread moves: its messages, attachments, settings and the agent's own session, so the agent still sees the results of its earlier commands. It goes on by itself on the other node. Files come along as they are, including uncommitted changes. When both nodes see the same folder, the thread stays in it. Otherwise the other node makes its own worktree on the same branch.
 
@@ -80,7 +81,7 @@ What stays behind:
 
 If you accept while the agent still works, the thread moves once its turn ends. A new message from you cancels that. An unfinished merge or rebase, or another thread in the same worktree, also stops a move, and the thread says why.
 
-The old copy closes and links to the new one. It shows whether the thread is running, waits for you, is finished, or cannot be reached. **Take back** brings the thread home with everything that happened there. If your app is connected to the other node too, it opens the thread there by itself and takes an unsent message along. To bring the thread back from there, move it to its first node again.
+The old copy closes and links to the new one. It shows whether the thread is running, waits for you, is finished, or cannot be reached. The thread list marks it when it waits for you. **Take back** brings the thread home with everything that happened there. If your app is connected to the other node too, it opens the thread there by itself and takes an unsent message along, and the list shows only that copy. To bring the thread back from there, move it to its first node again. Once you archive or delete the thread there, the old copy is listed again, and you can go on with it or delete it too.
 
 If the connection breaks during a move, rs3 waits for the other node to say whether the thread arrived, so that it never runs in both places. If that node does not come back, you can go on with the old copy as it was. Should the node return later, its copy goes on too.
 

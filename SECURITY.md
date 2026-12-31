@@ -95,10 +95,14 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
   within the agent's mode is the provider's concern; one that lets it act above
   that mode is in scope (see 3).
 - Nodes of a group trust each other fully. Whoever controls one can run commands
-  as the rs3 user on all of them, by SSH or through an agent. It is a finding
-  when a machine outside the group gets that, when a call exceeds the calling
-  agent's modes, or when a node's credential goes to a server that did not
-  prove itself first.
+  as the rs3 user on all of them, by SSH or through an agent. An agent starts
+  helpers on another node without a question there. A thread moves only after its
+  user agreed on the node it leaves, and then continues with its files, messages
+  and agent session on the other one, which asks nobody. It is a finding when a
+  machine outside the group gets any of that, when a call or a helper exceeds the
+  calling agent's modes, when a thread runs above the managed policy of the node
+  it arrived on, when an agent moves its thread without that answer, or when a
+  node's credential goes to a server that did not prove itself first.
 - `RS3_DEV_AUTH_TOKEN` and dev startup URLs are administrative by design and
   ignored outside development servers.
 - A webhook URL is a credential for one task. Unless the task requires a
@@ -132,7 +136,7 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
 - Session issuance, pairing, token exchange: [`auth/http.ts`](apps/server/src/auth/http.ts), [`auth/EnvironmentAuth.ts`](apps/server/src/auth/EnvironmentAuth.ts), [`auth/dpop.ts`](apps/server/src/auth/dpop.ts)
 - Per-RPC scopes: [`auth/RpcAuthorization.ts`](apps/server/src/auth/RpcAuthorization.ts). It also enforces the scopes [`clientRpcPermissions.ts`](packages/contracts/src/clientRpcPermissions.ts) declares for client UI.
 - MCP: [`auth/McpOAuth.ts`](apps/server/src/auth/McpOAuth.ts), [`mcp/McpToolAccess.ts`](apps/server/src/mcp/McpToolAccess.ts), [`mcp/threadAccess.ts`](apps/server/src/mcp/threadAccess.ts)
-- Node groups: [`peer/PeerSsh.ts`](apps/server/src/peer/PeerSsh.ts), [`peer/PeerLinks.ts`](apps/server/src/peer/PeerLinks.ts), [`peer/linkRoutes.ts`](apps/server/src/peer/linkRoutes.ts), [`auth/nodeLinkProof.ts`](apps/server/src/auth/nodeLinkProof.ts)
+- Node groups: [`peer/PeerSsh.ts`](apps/server/src/peer/PeerSsh.ts), [`peer/PeerLinks.ts`](apps/server/src/peer/PeerLinks.ts), [`peer/linkRoutes.ts`](apps/server/src/peer/linkRoutes.ts), [`peer/PeerForwarding.ts`](apps/server/src/peer/PeerForwarding.ts), [`peer/handoff/MoveReceiver.ts`](apps/server/src/peer/handoff/MoveReceiver.ts), [`auth/nodeLinkProof.ts`](apps/server/src/auth/nodeLinkProof.ts)
 - Files and assets: [`workspace/WorkspaceFileSystem.ts`](apps/server/src/workspace/WorkspaceFileSystem.ts), [`assets/AssetAccess.ts`](apps/server/src/assets/AssetAccess.ts)
 - Managed policy: [`apps/server/src/policy`](apps/server/src/policy)
 

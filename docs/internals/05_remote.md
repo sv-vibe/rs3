@@ -85,6 +85,8 @@ one.
   where it is. Afterwards only the other node's answer counts, and the old copy waits for it as long as
   it takes, also after a restart of either node. An error from there therefore has to mean that
   nothing of the thread stayed there. Only the user can end that wait, and accepts two copies by it.
+- **A card or an approval that waits must show in the thread list.** It outlives the turn that led to it,
+  and the client may not see the helper's node at all, so the parent's own server says that it waits.
 - **OpenCode's session travels as OpenCode wrote it.** The pinned schema would drop what a newer
   version added, and OpenCode itself drops fields it does not know. So an older OpenCode refuses the
   session, and the agent goes on from text.
