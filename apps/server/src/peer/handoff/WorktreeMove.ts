@@ -883,7 +883,7 @@ const make = Effect.gen(function* () {
     }
     // Nobody used it yet: this node only owns the branch once the folder is complete.
     if (earlier !== null) yield* removeRestored(root, earlier);
-    const state = yield* readState(gitCommonDir, stateCommit);
+    const state = yield* readState(root, stateCommit);
     const created = yield* workflow.createWorktree(
       { cwd: root, refName: state.head, path: null },
       {
@@ -1012,7 +1012,7 @@ const make = Effect.gen(function* () {
     const read = yield* readBranchOwner(git, gitCommonDir, key);
     const { owner } = read;
     if (owner?.node.id === node.id && owner.arrived?.handoffId === handoffId) {
-      const state = yield* readState(gitCommonDir, stateCommit);
+      const state = yield* readState(root, stateCommit);
       let used = fresh;
       if (used === null) {
         // `comeBack` went on in the old folder, which stays, as if the thread had just left it.
