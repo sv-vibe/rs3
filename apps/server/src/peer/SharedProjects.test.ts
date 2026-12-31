@@ -193,10 +193,16 @@ it.layer(NodeServices.layer)("SharedProjects", (it) => {
       assert.deepEqual(yield* b.list, []);
       assert.strictEqual((yield* a.list).length, 1);
 
+      // The same folder under an id that B has not seen.
+      yield* a.remove(project.id);
+      const anew = yield* a.add(folder, "anew");
+      assert.isTrue(Option.isNone(yield* a.shared.projectOnPeer(ids[1]!, anew.id)));
+      assert.deepEqual(yield* b.list, []);
+
       yield* b.add(folder, "again");
       const [again] = yield* b.until((rows) => isShared(rows) && rows[0]!.projectId === "again-b");
       assert.deepEqual(
-        yield* a.shared.projectOnPeer(ids[1]!, project.id),
+        yield* a.shared.projectOnPeer(ids[1]!, anew.id),
         Option.some(again!.projectId),
       );
     }),

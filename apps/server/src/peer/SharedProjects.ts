@@ -388,7 +388,8 @@ const make = Effect.gen(function* () {
     folder: string,
     { sharedId, title }: SharedProjectOffer,
   ): Effect.fn.Return<SharedProjectOfferResult, LinkRefusedError | LinkFailedError> {
-    const rows = yield* listProjects();
+    const all = yield* listProjects({ includeDeleted: true });
+    const rows = all.filter((row) => row.deletedAt === null);
     const root =
       rows.find((row) => row.workspaceRoot === folder)?.workspaceRoot ??
       (yield* folders.sameAs(
@@ -402,6 +403,14 @@ const make = Effect.gen(function* () {
       // The nodes that share it with this one by the old id do not hear of the new one otherwise.
       if (own?.before != null && own.before !== own.settled) yield* retell(projectId);
       return { outcome: "matched", projectId, sharedId: own?.settled ?? sharedId };
+    }
+    // A node that left the group and came back offers the project under a new id, so the folder too
+    // says whether the copy was removed here. One removed on all nodes may be made anew.
+    const last = all
+      .filter((row) => row.workspaceRoot === folder)
+      .toSorted((left, right) => (left.deletedAt! < right.deletedAt! ? 1 : -1))[0];
+    if (last != null && last.sharedId !== null && !(yield* removedIds).has(last.sharedId)) {
+      return { outcome: "removed" };
     }
     const projectId = ProjectId.make(yield* newId);
     yield* projects
