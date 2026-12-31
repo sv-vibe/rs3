@@ -13,7 +13,7 @@ mod requests;
 pub mod tab;
 mod usage;
 pub use usage::{Usage, limit};
-mod widgets;
+pub mod widgets;
 
 use crate::{live::Live, model::Model, settings::look, theme::TOPBAR_HEIGHT};
 pub use api::{IssueTarget, Target};

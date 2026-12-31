@@ -17,6 +17,7 @@ mod panel;
 mod keys;
 mod links;
 mod live;
+mod machines;
 mod markdown;
 mod model;
 mod notify;

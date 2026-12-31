@@ -6,7 +6,7 @@ mod grid;
 mod media;
 mod plain;
 mod search;
-mod tree;
+pub mod tree;
 mod web;
 
 use crate::{

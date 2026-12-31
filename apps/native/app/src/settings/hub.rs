@@ -7,7 +7,7 @@ use crate::{
 use futures::{StreamExt as _, channel::mpsc::{UnboundedSender, unbounded}};
 use gpui_kit::{App, AppContext as _, Context, Entity, EventEmitter, SharedString, Subscription};
 use rs3_core::{
-    net::{Environment, Http},
+    net::{CallError, Environment, Http},
     settings::{Object, config, contract, patch, same, scope::Scope, scoped::{self, Change, Newest}},
 };
 use rs3_wire::Rpc;
@@ -369,11 +369,25 @@ impl Hub {
     where
         R: Rpc<Input = Value, Output = Value, Error = Value> + 'static,
     {
+        let work = self.try_call::<R>(id, input, cx);
+        cx.background_spawn(async move {
+            work.await.map_err(|error| match error {
+                CallError::NotConnected => "The environment is not connected.".into(),
+                error => describe(&error),
+            })
+        })
+    }
+
+    /// The same, for a caller that acts on why it failed.
+    pub fn try_call<R>(&self, id: &str, input: Value, cx: &App) -> gpui_kit::Task<Result<Value, CallError<Value>>>
+    where
+        R: Rpc<Input = Value, Output = Value, Error = Value> + 'static,
+    {
         let Some((connection, _)) = self.remote(id).and_then(|remote| remote.reach.clone()) else {
-            return gpui_kit::Task::ready(Err("The environment is not connected.".into()));
+            return gpui_kit::Task::ready(Err(CallError::NotConnected));
         };
-        let work = self.live.read(cx).runtime().spawn(async move { connection.call::<R>(&input).await.map_err(|error| describe(&error)) });
-        cx.background_spawn(async move { work.await.unwrap_or_else(|error| Err(error.to_string())) })
+        let work = self.live.read(cx).runtime().spawn(async move { connection.call::<R>(&input).await });
+        cx.background_spawn(async move { work.await.unwrap_or_else(|error| Err(CallError::Defect(error.to_string()))) })
     }
 
     /// Calls one of a server's HTTP endpoints: posts `body` if there is one.

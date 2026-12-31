@@ -50,7 +50,8 @@ fn order(a: &Entry, b: &Entry) -> Ordering {
     b.is_folder.cmp(&a.is_folder).then_with(|| natural(name(&a.path), name(&b.path))).then_with(|| a.path.cmp(&b.path))
 }
 
-fn natural(a: &str, b: &str) -> Ordering {
+/// Names with numbers in order.
+pub fn natural(a: &str, b: &str) -> Ordering {
     let (mut a, mut b) = (a.chars().peekable(), b.chars().peekable());
     let number = |chars: &mut std::iter::Peekable<std::str::Chars>| {
         let mut digits = String::new();

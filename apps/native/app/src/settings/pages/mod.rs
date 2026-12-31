@@ -6,8 +6,10 @@ pub mod archive;
 pub mod card;
 pub mod connections;
 pub mod diagnostics;
+mod join;
 pub mod keybindings;
 mod labs;
+pub mod nodes;
 pub mod previews;
 pub mod projects;
 pub mod providers;
@@ -32,6 +34,7 @@ pub struct State {
     pub connections: connections::State,
     pub diagnostics: diagnostics::State,
     pub keybindings: keybindings::State,
+    pub nodes: nodes::State,
     pub providers: providers::State,
     pub source_control: source_control::State,
     pub storage: storage::State,
@@ -73,6 +76,7 @@ pub fn refresh(this: &mut Settings, window: &mut Window, cx: &mut Context<Settin
         Page::Access => access::refresh(this, cx),
         Page::Archive => archive::refresh(this, cx),
         Page::Diagnostics => diagnostics::refresh(this, cx),
+        Page::Environments => nodes::refresh(this, cx),
         Page::Maintenance | Page::Worktrees => storage::refresh(this, cx),
         Page::SourceControl => source_control::refresh(this, cx),
         Page::ScheduledTasks => tasks::refresh(this, cx),
@@ -89,7 +93,7 @@ pub fn before(this: &mut Settings, window: &mut Window, cx: &mut Context<Setting
         Page::Access => access::render(this, cx),
         Page::Archive => archive::render(this, window, cx),
         Page::Diagnostics => diagnostics::render(this, window, cx),
-        Page::Environments => connections::render(this, cx),
+        Page::Environments => connections::render(this, window, cx),
         Page::Keybindings => keybindings::render(this, window, cx),
         Page::Labs => labs::notice(this, cx).into_iter().collect(),
         Page::Licenses => about::licenses(this, window, cx),
