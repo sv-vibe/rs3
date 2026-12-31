@@ -38,7 +38,7 @@ pub fn dot(link: &Link, cx: &App) -> Div {
     })
 }
 
-pub fn render(this: &mut Settings, cx: &mut Context<Settings>) -> Vec<AnyElement> {
+pub fn render(this: &mut Settings, window: &mut Window, cx: &mut Context<Settings>) -> Vec<AnyElement> {
     let saved = this.hub.read(cx).live.read(cx).saved();
     let ids: Vec<String> = this.hub.read(cx).remotes.iter().map(|remote| remote.id.clone()).collect();
     let add = Button::new("add-environment").outline().xs().icon(IconName::Plus).label("Add environment").on_click(cx.listener(|_, _, _, cx| cx.emit(Event::AddEnvironment)));
@@ -47,6 +47,7 @@ pub fn render(this: &mut Settings, cx: &mut Context<Settings>) -> Vec<AnyElement
         rows.push(note("No environments yet. Add one by its pairing link: run “rs3 pair” on that computer to get one.", cx));
     }
     let mut sections = vec![section("Environments", Some(add.into_any_element()), rows, cx)];
+    sections.extend(super::nodes::render(this, window, cx));
     let live = this.hub.read(cx).live.clone();
     if let Some(warning) = live.read(cx).keyring_warning() {
         let unlock = (live.read(cx).keeping == rs3_core::store::Keeping::Locked).then(|| {

@@ -7,6 +7,7 @@ pub mod background;
 pub mod config;
 pub mod contract;
 pub mod keys;
+pub mod nodes;
 pub mod patch;
 pub mod project;
 pub mod qr;

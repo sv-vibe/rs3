@@ -75,7 +75,7 @@ pub const NAVIGATION: [(&str, &[PageInfo]); 5] = [
         PageInfo { page: Page::Worktrees, title: "Worktrees", icon: IconName::FolderTree, reach: Reach::Any, path: "worktrees", terms: "" },
     ]),
     ("Connections", &[
-        PageInfo { page: Page::Environments, title: "Environments", icon: IconName::Server, reach: Reach::Device, path: "connections", terms: "add pair backend host code routes saved remove" },
+        PageInfo { page: Page::Environments, title: "Environments", icon: IconName::Server, reach: Reach::Device, path: "connections", terms: "add pair backend host code routes saved remove linked environments node group nodes cluster gpu link machines ssh shared nfs join leave" },
         PageInfo { page: Page::Access, title: "Sharing & access", icon: IconName::ShieldCheck, reach: Reach::Device, path: "access", terms: "permissions scope pairing links qr code authorized clients sessions revoke" },
     ]),
     ("More", &[
