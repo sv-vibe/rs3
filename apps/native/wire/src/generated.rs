@@ -4728,21 +4728,10 @@ pub struct OrchestrationV2ThreadHandoffDeparting {
     #[serde(rename = "handoffId")]
     pub handoff_id: String,
     pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
     #[serde(rename = "projectId", default, skip_serializing_if = "Option::is_none")]
     pub project_id: Option<String>,
-    #[serde(rename = "sentBundle", default, skip_serializing_if = "Option::is_none")]
-    pub sent_bundle: Option<SentBundle>,
-    #[serde(rename = "sentScratch", default, skip_serializing_if = "Option::is_none")]
-    pub sent_scratch: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct SentBundle {
-    #[serde(rename = "attachmentId")]
-    pub attachment_id: String,
-    pub branch: Option<String>,
-    pub snapshot: String,
-    pub tip: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

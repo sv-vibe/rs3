@@ -162,14 +162,6 @@ export const OrchestrationV2WorkflowOrigin = Schema.Struct({
 });
 export type OrchestrationV2WorkflowOrigin = typeof OrchestrationV2WorkflowOrigin.Type;
 
-/** The git work a move sent with its import, so a retry confirms that import as sent. */
-const OrchestrationV2ThreadHandoffBundle = Schema.Struct({
-  attachmentId: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
-  branch: Schema.NullOr(GitRefName),
-  tip: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
-  snapshot: TrimmedNonEmptyString.check(Schema.isMaxLength(64)),
-});
-
 /** How a moved thread is doing where it went, as the old copy last heard. */
 export const OrchestrationV2ThreadHandoffProgress = Schema.Literals([
   "running",
@@ -180,8 +172,8 @@ export const OrchestrationV2ThreadHandoffProgress = Schema.Literals([
 export type OrchestrationV2ThreadHandoffProgress = typeof OrchestrationV2ThreadHandoffProgress.Type;
 
 /**
- * A thread moving to a linked environment. `pending` waits for the thread's turn to end;
- * `departing` takes no new runs; `departed` continues there as `threadId` and only reads here.
+ * A thread moving to another node. `pending` waits for the thread's turn to end; `departing` takes
+ * no new runs; `departed` continues there as `threadId` and only reads here.
  */
 export const OrchestrationV2ThreadHandoff = Schema.Union([
   Schema.Struct({
@@ -201,9 +193,10 @@ export const OrchestrationV2ThreadHandoff = Schema.Union([
     label: Schema.String,
     projectId: Schema.optional(ProjectId),
     continuationPrompt: Schema.optional(Schema.String),
+    /** The thread was sent and may have arrived, so this copy waits until it knows. */
     confirmingImport: Schema.optionalKey(Schema.Literal(true)),
-    sentBundle: Schema.optionalKey(OrchestrationV2ThreadHandoffBundle),
-    sentScratch: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
+    /** Why the move does not go on for now, such as a node that stopped answering. */
+    problem: Schema.optionalKey(Schema.String),
   }),
   Schema.Struct({
     state: Schema.Literal("departed"),

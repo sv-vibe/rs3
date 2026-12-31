@@ -105,8 +105,33 @@ export const makeCapturingTestAdapter = (
             const providerTurnId = ProviderTurnId.make(
               `provider-turn:${turnInput.threadId}:${turnInput.runOrdinal}`,
             );
+            const messageId = MessageId.make(
+              `message:${turnInput.threadId}:${turnInput.runOrdinal}:assistant`,
+            );
+            const text =
+              typeof options.response === "string"
+                ? options.response
+                : options.response(turnInput.message.text);
             yield* PubSub.publishAll(events, [
               providerTurnUpdate(turnInput, "completed", eventTime, eventTime),
+              {
+                type: "message.updated",
+                driver,
+                message: {
+                  createdBy: "agent",
+                  creationSource: "provider",
+                  id: messageId,
+                  threadId: turnInput.threadId,
+                  runId: turnInput.runId,
+                  nodeId: turnInput.rootNodeId,
+                  role: "assistant",
+                  text,
+                  attachments: [],
+                  streaming: false,
+                  createdAt: eventTime,
+                  updatedAt: eventTime,
+                },
+              },
               {
                 type: "turn_item.updated",
                 driver,
@@ -128,13 +153,8 @@ export const makeCapturingTestAdapter = (
                   completedAt: eventTime,
                   updatedAt: eventTime,
                   type: "assistant_message",
-                  messageId: MessageId.make(
-                    `message:${turnInput.threadId}:${turnInput.runOrdinal}:assistant`,
-                  ),
-                  text:
-                    typeof options.response === "string"
-                      ? options.response
-                      : options.response(turnInput.message.text),
+                  messageId,
+                  text,
                   streaming: false,
                 },
               },

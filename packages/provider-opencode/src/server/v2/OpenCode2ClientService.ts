@@ -93,6 +93,15 @@ export const NativeImageJob = Schema.Struct({
 /** events resolves on subscription acceptance; subscribe before work because the stream is volatile. */
 export interface OpenCode2Api {
   readonly client: OpenCodeClient;
+  /** For JSON that must pass as it is: `client` drops every field its pinned schema does not know. */
+  readonly raw: (
+    method: "GET" | "POST" | "DELETE",
+    path: string,
+    body?: string,
+  ) => Effect.Effect<
+    { readonly status: number; readonly text: string },
+    HttpClientError.HttpClientError
+  >;
   readonly usageLimits: (
     directory: string | undefined,
   ) => Effect.Effect<ServerProviderUsageLimits | undefined>;

@@ -8454,6 +8454,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
   });
 
+  /** Nobody could tell the user where a thread went that was removed here while it left. */
+  const refuseWhileLeaving = Effect.fnUntraced(function* (command: {
+    readonly commandId: CommandId;
+    readonly threadId: ThreadId;
+  }) {
+    const handoff = (yield* findThread(command.threadId))?.handoff;
+    if (handoff?.state === "departing") yield* refuseMovedThread(command, handoff);
+  });
+
   /** The run a restart continuation reports for: one that started the lost work its source awaited. */
   const lostWorkOwner = Effect.fnUntraced(function* (
     source: OrchestrationV2Run,
@@ -12060,9 +12069,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     function* (
       command: Extract<OrchestrationV2InternalCommand, { readonly type: "thread.handoff.update" }>,
       events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+      effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
     ) {
       const projection = yield* projectionStore
-        .getThreadRecords(command.threadId, ["runs"])
+        .getThreadRecords(command.threadId, ["runs", "providerSessions"])
         .pipe(
           Effect.mapError(
             (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
@@ -12173,7 +12183,26 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           });
         }
       }
+      if (next === "departing" && current !== "departing") {
+        // The session goes on elsewhere, and can come back changed under a session still open here.
+        for (const session of projection.providerSessions) {
+          if (session.status === "stopped" || session.status === "error") continue;
+          yield* dispatchProviderSessionDetach(
+            {
+              type: "provider-session.detach",
+              commandId: command.commandId,
+              threadId: command.threadId,
+              providerSessionId: session.id,
+              reason: "The thread moves to another node.",
+            },
+            events,
+            effects,
+          );
+        }
+      }
       const { handoff: _previous, ...rest } = thread;
+      // News from the other node is no activity of the copy here.
+      const isNews = next === "departed" && current === "departed";
       yield* emit(
         events,
         command,
@@ -12185,7 +12214,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         payload: {
           ...rest,
           ...(command.handoff === null ? {} : { handoff: command.handoff }),
-          updatedAt: now,
+          updatedAt: isNews ? thread.updatedAt : now,
         },
       });
     },
@@ -18474,6 +18503,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       }
       case "thread.delete": {
+        yield* refuseWhileLeaving(command);
         const now = yield* DateTime.now;
         const planDeletion = Effect.fn("Orchestrator.planDeletion")(function* (
           deletion: typeof command,
@@ -18555,6 +18585,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       case "thread.archive":
       case "thread.unarchive": {
+        yield* refuseWhileLeaving(command);
         const parentArchivedAt = (yield* findThread(command.threadId))?.archivedAt ?? null;
         yield* dispatchThreadMutation(command, events, effects);
         // Unarchive restores the side chats this parent's archive took, not ones archived before it.
@@ -18665,6 +18696,25 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "message.dispatch": {
         const thread = yield* refuseNativeSubagentMessage(command);
         yield* refuseMovedThread(command, thread.handoff);
+        // Whoever writes now wants the thread here. Only news about its own work leaves the move be.
+        if (
+          thread.handoff?.state === "pending" &&
+          command.notification === undefined &&
+          command.delegatedCompletion === undefined &&
+          command.scheduledTaskId === undefined
+        ) {
+          yield* dispatchThreadHandoffUpdate(
+            {
+              type: "thread.handoff.update",
+              commandId: command.commandId,
+              threadId: command.threadId,
+              expected: "pending",
+              handoff: null,
+            },
+            events,
+            effects,
+          );
+        }
         cancelUnsettledEffects = yield* dispatchMessage(command, events, effects);
         yield* recordSubagentFollowup(command, events).pipe(mapDispatchError(command));
         break;
@@ -18912,7 +18962,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchDelegatedTaskRequest(command, events, effects);
         break;
       case "thread.handoff.update":
-        yield* dispatchThreadHandoffUpdate(command, events);
+        yield* dispatchThreadHandoffUpdate(command, events, effects);
         break;
       case "delegated_task.remote.request":
         yield* dispatchRemoteDelegatedTaskRequest(command, events);

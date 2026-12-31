@@ -246,6 +246,15 @@ export const make: Effect.Effect<OpenCode2Client["Service"], never, HttpClient.H
           Effect.provideService(HttpClient.HttpClient, fillCompactionRecents(authenticated)),
           Effect.map((client) => ({
             client,
+            raw: Effect.fn("OpenCode2Client.raw")(function* (method, path, body) {
+              const request = HttpClientRequest.make(method)(`${baseUrl}${path}`);
+              const response = yield* authenticated.execute(
+                body === undefined
+                  ? request
+                  : HttpClientRequest.bodyText(request, body, "application/json"),
+              );
+              return { status: response.status, text: yield* response.text };
+            }),
             usageLimits: (directory) =>
               readServerUsageLimits(directory).pipe(
                 Effect.provideService(

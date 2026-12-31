@@ -130,24 +130,36 @@ function departedNotice(handoff: DepartedHandoff): ThreadHandoffNotice {
         : "It returns when its turn there ends.",
     };
   }
-  const title = `This thread continues on ${label}`;
+  // The title says how the thread is doing: a narrow notice hides the description.
+  const description = "The thread moved there.";
   switch (progress) {
     case "running":
-      return { tone: "info", title, description: "The agent is working there." };
+      return { tone: "info", title: `Running on ${label}`, description };
     case "waiting_for_user":
-      return { tone: "warning", title, description: "The agent is waiting for you there." };
+      return { tone: "warning", title: `Waiting for you on ${label}`, description };
     case "finished":
-      return { tone: "info", title, description: "The agent has finished there." };
+      return { tone: "info", title: `Finished on ${label}`, description };
     case "unreachable":
       return {
         tone: "warning",
-        title,
-        description: `${label} does not answer, so how the thread is doing is not known.`,
+        title: `${label} does not answer`,
+        description: "The thread moved there, so how it is doing is not known.",
       };
     default:
-      return { tone: "info", title, description: "This copy takes no messages." };
+      return { tone: "info", title: `Continues on ${label}`, description };
   }
 }
+
+/**
+ * Whether only giving up on the other node brings the thread back here: it does not answer, or it
+ * never said whether the thread arrived.
+ */
+export const threadHandoffNeedsAbandon = (
+  handoff: Extract<ThreadHandoff, { state: "departing" | "departed" }>,
+): boolean =>
+  handoff.state === "departing"
+    ? handoff.confirmingImport === true
+    : handoff.progress === "unreachable";
 
 /** What the thread's own page says about its move. */
 export function threadHandoffNotice(handoff: ThreadHandoff): ThreadHandoffNotice {
@@ -156,17 +168,18 @@ export function threadHandoffNotice(handoff: ThreadHandoff): ThreadHandoffNotice
     case "pending":
       return {
         tone: "info",
-        title: `Moving to ${label} when this turn ends`,
+        title: `Moves to ${label} after this turn`,
         description: "Sending a message keeps it here instead.",
       };
     case "departing":
       return {
-        tone: "info",
+        tone: handoff.problem === undefined ? "info" : "warning",
         title: `Moving to ${label}…`,
         description:
-          handoff.confirmingImport === true
+          handoff.problem ??
+          (handoff.confirmingImport === true
             ? `Waiting for ${label} to confirm that the thread arrived.`
-            : null,
+            : null),
       };
     case "departed":
       return departedNotice(handoff);
