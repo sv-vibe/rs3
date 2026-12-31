@@ -17,6 +17,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { isOnNetworkMount, LeaveQueue } from "../networkMounts.ts";
 import * as CheckpointService from "./CheckpointService.ts";
 import * as EventSink from "./EventSink.ts";
 import * as IdAllocator from "@rs3/provider-core/server/IdAllocator";
@@ -111,6 +112,9 @@ export const layer: Layer.Layer<
         });
       }
 
+      const leaveQueue = yield* LeaveQueue;
+      if (isOnNetworkMount(scope.cwd)) yield* leaveQueue;
+
       const capturedAt = yield* DateTime.now;
       const baselineOrdinalWithinScope = Math.max(0, run.ordinal - 1);
       const isPreserved = (ordinalWithinScope: number) =>
@@ -131,6 +135,7 @@ export const layer: Layer.Layer<
         sideChat || context.thread === undefined
           ? []
           : yield* checkpoints.repositoryScopes({ rootScope: scope, ...context.thread });
+      if (repositoryScopes.some(({ cwd }) => isOnNetworkMount(cwd))) yield* leaveQueue;
       const nested =
         repositoryScopes.length === 0
           ? undefined

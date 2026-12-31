@@ -21,6 +21,7 @@ import {
   orchestrationEffectClaimsTotal,
   orchestrationEffectQueueWait,
 } from "../observability/Metrics.ts";
+import { LeaveQueue } from "../networkMounts.ts";
 import * as RunFinalizationService from "./RunFinalizationService.ts";
 import * as ResourceCleanupService from "./ResourceCleanupService.ts";
 import { DelegateLaunches, type LaunchSlot } from "./DelegateLaunches.ts";
@@ -1120,11 +1121,11 @@ const DEFAULT_EFFECT_LANE_OPTIONS: Record<EffectOutbox.EffectLane, Orchestration
     turns: { concurrency: 20, hardCap: 64, slotWait: Duration.seconds(10) },
     // Equal caps keep at most three generations running even after their slots time out.
     titles: { concurrency: 3, hardCap: 3, slotWait: Duration.seconds(30) },
-    // A checkpoint on a network mount that hangs lasts until Git's timeout, and a thread's next turn
-    // waits for its checkpoint. So a slow one soon stops counting; Git processes have their own limit.
-    housekeeping: { concurrency: 4, hardCap: 64, slotWait: Duration.seconds(2) },
+    housekeeping: { concurrency: 4, hardCap: 8, slotWait: Duration.seconds(30) },
   };
 const DEFAULT_EFFECT_WORKER_LIVENESS_POLL_INTERVAL_MS = 30_000;
+/** Longer than a checkpoint on a share that works, so those still run a few at a time. */
+const NETWORK_MOUNT_SLOT_WAIT = Duration.seconds(2);
 
 export const runDaemonWithOptions = (options: OrchestrationEffectDaemonOptions = {}) =>
   Effect.scoped(
@@ -1162,6 +1163,22 @@ export const runDaemonWithOptions = (options: OrchestrationEffectDaemonOptions =
                 const free = config.hardCap - inFlight;
                 inFlight++;
                 const slot = yield* Deferred.make<"worked" | "idle" | "failed">();
+                let holdsPermit = true;
+                const releasePermit = Effect.suspend(() => {
+                  if (!holdsPermit) return Effect.void;
+                  holdsPermit = false;
+                  inFlight--;
+                  return hardSemaphore.release(1);
+                }).pipe(Effect.uninterruptible);
+                // On a mount that hangs, a checkpoint lasts until Git's timeout, and a few of them
+                // would hold every permit. A thread has one at a time and Git on network mounts has
+                // a limit of its own, so these need no other.
+                const leaveQueue = Effect.sleep(NETWORK_MOUNT_SLOT_WAIT).pipe(
+                  Effect.andThen(releasePermit),
+                  Effect.andThen(Deferred.succeed(slot, "worked")),
+                  Effect.forkChild,
+                  Effect.asVoid,
+                );
                 yield* restore(
                   worker
                     .runOnce({
@@ -1179,6 +1196,7 @@ export const runDaemonWithOptions = (options: OrchestrationEffectDaemonOptions =
                           : undefined,
                     })
                     .pipe(
+                      Effect.provideService(LeaveQueue, leaveQueue),
                       Effect.map((worked) => (worked ? ("worked" as const) : ("idle" as const))),
                       Effect.catchCause((cause) =>
                         Effect.logWarning("Orchestration effect worker failed", cause).pipe(
@@ -1187,16 +1205,13 @@ export const runDaemonWithOptions = (options: OrchestrationEffectDaemonOptions =
                       ),
                     ),
                 ).pipe(
-                  Effect.onExit((exit) => {
-                    inFlight--;
-                    return hardSemaphore
-                      .release(1)
-                      .pipe(
-                        Effect.andThen(
-                          Deferred.succeed(slot, Exit.isSuccess(exit) ? exit.value : "idle"),
-                        ),
-                      );
-                  }),
+                  Effect.onExit((exit) =>
+                    releasePermit.pipe(
+                      Effect.andThen(
+                        Deferred.succeed(slot, Exit.isSuccess(exit) ? exit.value : "idle"),
+                      ),
+                    ),
+                  ),
                   Effect.forkIn(scope),
                 );
                 // After this wait the slot claims other work while the execution keeps its running

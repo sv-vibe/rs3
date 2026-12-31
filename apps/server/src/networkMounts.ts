@@ -3,6 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -90,6 +91,14 @@ export const isOnNetworkMount = (path: string): boolean => {
   }
   return lookup(path);
 };
+
+/**
+ * Run by queued work as soon as it depends on a network mount, which can hang for as long as it
+ * likes. The queue then stops counting that work, so that work in local folders gets its place.
+ */
+export const LeaveQueue = Context.Reference<Effect.Effect<void>>("rs3/networkMounts/LeaveQueue", {
+  defaultValue: () => Effect.void,
+});
 
 // A call on a hung mount holds one of libuv's 4 workers until the mount answers, even when its
 // caller has given up. Local files, sockets and WebSocket compression need the other two.

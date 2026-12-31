@@ -25,6 +25,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
 import * as TestClock from "effect/testing/TestClock";
 
+import { LeaveQueue } from "../networkMounts.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EffectWorker from "./EffectWorker.ts";
@@ -830,6 +831,68 @@ it.layer(layerTest)("EffectOutboxV2 and EffectWorkerV2", (it) => {
           ),
         );
       }),
+  );
+
+  it.effect("checkpoints on a network mount that hangs give their places to the others", () =>
+    Effect.gen(function* () {
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const key = "outbox-hung-captures";
+      const hung = Array.from({ length: 8 }, (_, index) => ThreadId.make(`thread:${key}:${index}`));
+      const local = ThreadId.make(`thread:${key}:local`);
+      const localStarted = yield* Deferred.make<void>();
+      const started = yield* Queue.unbounded<ThreadId>();
+      const enqueue = (threads: ReadonlyArray<ThreadId>) =>
+        outbox
+          .enqueue(
+            threads.map((threadId) => ({
+              id: `effect:${threadId}`,
+              commandId: CommandId.make(`command:${threadId}`),
+              threadId,
+              request: {
+                type: "checkpoint.capture" as const,
+                runId: RunId.make(`run:${threadId}`),
+                scopeId: CheckpointScopeId.make(`scope:${threadId}`),
+              },
+            })),
+          )
+          .pipe(Effect.andThen(outbox.notifyAvailable(["housekeeping"], threads.length)));
+      const layerWorker = makeWorkerLayer("hung-captures-worker", outbox, (effect) =>
+        effect.threadId === local
+          ? Effect.asVoid(Deferred.succeed(localStarted, undefined))
+          : LeaveQueue.pipe(
+              Effect.flatten,
+              Effect.andThen(Queue.offer(started, effect.threadId)),
+              Effect.andThen(Effect.never),
+            ),
+      );
+
+      yield* Effect.gen(function* () {
+        yield* EffectWorker.runDaemon.pipe(Effect.forkScoped);
+        yield* enqueue(hung);
+        yield* enqueue([local]);
+        // Four at a time, up to the lane's cap of eight, and then the local one.
+        yield* Queue.takeN(started, 4);
+        yield* TestClock.adjust("2 seconds");
+        yield* Queue.takeN(started, 4);
+        yield* TestClock.adjust("2 seconds");
+        yield* Deferred.await(localStarted);
+      }).pipe(
+        Effect.provide(layerWorker),
+        Effect.scoped,
+        Effect.ensuring(
+          Effect.forEach(
+            hung,
+            (threadId) =>
+              outbox.cancelUnsettled({
+                threadId,
+                effectTypes: ["checkpoint.capture"],
+                reason: "fixture complete",
+              }),
+            { discard: true },
+          ).pipe(Effect.orDie),
+        ),
+      );
+    }),
   );
 
   it.effect("runs control effects immediately when every turn slot and hard permit is wedged", () =>
