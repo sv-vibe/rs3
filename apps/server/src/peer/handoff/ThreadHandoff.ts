@@ -816,7 +816,10 @@ const make = Effect.gen(function* () {
   /** Lets a pending move go once its turn ended, and goes on with one a restart cut short. */
   const settle = Effect.fnUntraced(
     function* (threadId: ThreadId) {
-      const thread = yield* threadOf(threadId);
+      // A deleted thread also ends its turns.
+      const found = yield* Effect.option(threadOf(threadId));
+      if (Option.isNone(found)) return;
+      const thread = found.value;
       const { handoff } = thread;
       if (handoff?.state === "pending") {
         if (yield* isBusy(threadId)) return;
@@ -837,6 +840,7 @@ const make = Effect.gen(function* () {
   const askProgress = Effect.fnUntraced(function* (
     environmentId: EnvironmentId,
     which: ReadonlyArray<readonly [ThreadId, Handoff<"departed">]>,
+    failing: boolean,
   ) {
     const ask = (handoffId: string) =>
       links
@@ -850,7 +854,7 @@ const make = Effect.gen(function* () {
           Effect.catchTags({ PeerLinkError: () => Effect.succeed({ status: undefined }) }),
           Effect.orElseSucceed(() => null),
         );
-    let silent = false;
+    let silent = failing;
     for (const [threadId, known] of which) {
       // One question without an answer is enough for all threads there.
       const answer = silent ? { status: undefined } : yield* ask(known.handoffId);
@@ -888,18 +892,25 @@ const make = Effect.gen(function* () {
     readonly finishedToo: boolean;
     readonly only?: EnvironmentId;
   }) {
+    const failing = new Set(
+      (yield* links.states).flatMap((link) => (link.failure === null ? [] : [link.environmentId])),
+    );
     const byNode = Map.groupBy(
       [...moved].filter(
         ([, { progress, returning, environmentId }]) =>
           (options.only === undefined || options.only === environmentId) &&
-          (options.finishedToo || progress !== "finished" || returning === true),
+          (options.finishedToo ||
+            progress !== "finished" ||
+            returning === true ||
+            failing.has(environmentId)),
       ),
       ([, { environmentId }]) => environmentId,
     );
-    yield* Effect.forEach(byNode, ([environmentId, which]) => askProgress(environmentId, which), {
-      concurrency: "unbounded",
-      discard: true,
-    });
+    yield* Effect.forEach(
+      byNode,
+      ([environmentId, which]) => askProgress(environmentId, which, failing.has(environmentId)),
+      { concurrency: "unbounded", discard: true },
+    );
   });
 
   const runMoves: ThreadHandoff["Service"]["runMoves"] = Effect.fn("ThreadHandoff.runMoves")(
