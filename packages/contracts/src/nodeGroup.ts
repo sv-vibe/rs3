@@ -26,8 +26,17 @@ export const NodeGroupMember = Schema.Struct({
   environmentId: EnvironmentId,
   label: Schema.String,
   ssh: NodeGroupMemberSsh,
+  /** The revision that made it a member. It is out if it was removed at this one or later. */
+  joined: NonNegativeInt,
 });
 export type NodeGroupMember = typeof NodeGroupMember.Type;
+
+/** A node that left or was removed, and the revision that took it out. */
+export const NodeGroupRemovedNode = Schema.Struct({
+  environmentId: EnvironmentId,
+  revision: NonNegativeInt,
+});
+export type NodeGroupRemovedNode = typeof NodeGroupRemovedNode.Type;
 
 /** Another address for one pair: how `from` reaches `to`. */
 export const NodeGroupPairAddress = Schema.Struct({
@@ -40,7 +49,8 @@ export type NodeGroupPairAddress = typeof NodeGroupPairAddress.Type;
 /**
  * A group of nodes, held in full by every member. A change raises `revision` and goes to all
  * members. Of two groups with one `id` the higher `revision` counts; at the same one, the
- * greater `changedBy`, so every member settles on the same group.
+ * greater `changedBy`. Who is in and who is out is merged from both, so a node that was away
+ * undoes nobody's change to that.
  */
 export const NodeGroup = Schema.Struct({
   id: NodeGroupId,
@@ -48,8 +58,8 @@ export const NodeGroup = Schema.Struct({
   revision: NonNegativeInt,
   changedBy: EnvironmentId,
   members: Schema.Array(NodeGroupMember),
-  /** Nodes that left or were removed, so one that was offline learns it. */
-  removed: Schema.Array(EnvironmentId),
+  /** So that one that was offline learns it, and no older group brings it back. */
+  removed: Schema.Array(NodeGroupRemovedNode),
   pairAddresses: Schema.optionalKey(Schema.Array(NodeGroupPairAddress)),
 });
 export type NodeGroup = typeof NodeGroup.Type;

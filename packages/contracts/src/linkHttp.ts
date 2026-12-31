@@ -94,6 +94,8 @@ class LinkGroupHttpApi extends HttpApiGroup.make("group")
     // Answers the group that counts after comparing the two, which can be the receiver's own.
     HttpApiEndpoint.put("update", "/api/links/group", {
       headers,
+      // Set when a user adds the node. Without it, a node takes no group that it left or was removed from.
+      query: Schema.Struct({ adding: Schema.optionalKey(Schema.Literal("yes")) }),
       payload: NodeGroup,
       success: LinkGroupReport,
       error,

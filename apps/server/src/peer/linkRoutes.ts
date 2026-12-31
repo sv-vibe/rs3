@@ -72,8 +72,10 @@ const layerGroup = HttpApiBuilder.group(
     const group = yield* NodeGroup.NodeGroup;
     return handlers
       .handle("read", () => group.report)
-      .handle("update", ({ payload }) =>
-        Effect.flatMap(LinkCaller, (caller) => group.receive(caller, payload)),
+      .handle("update", ({ payload, query }) =>
+        Effect.flatMap(LinkCaller, (caller) =>
+          group.receive(caller, payload, { adding: query.adding === "yes" }),
+        ),
       );
   }),
 );

@@ -1,5 +1,5 @@
 import {
-  type EnvironmentId,
+  EnvironmentId,
   type LinkCaller,
   LinkFailedError,
   type LinkGroupReport,
@@ -16,21 +16,24 @@ import {
   type NodeGroupMemberState,
   type NodeGroupNodeCheck,
   type NodeGroupPairState,
+  type NodeGroupRemovedNode,
   type NodeGroupSelf,
   type NodeGroupSetAddressInput,
   type NodeGroupState,
-  type ParsedPeerSshAddress,
   parsePeerSshAddress,
   type PeerLinkError,
   type PeerLinkFailureReason,
   type PeerLinkState,
   PeerSshAddress,
+  SshPublicKey,
 } from "@rs3/contracts";
 import * as HostProcess from "@rs3/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FiberHandle from "effect/FiberHandle";
 import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
@@ -95,10 +98,15 @@ export class NodeGroup extends Context.Service<
 
     /** Answers `GET /api/links/group`. */
     readonly report: Effect.Effect<LinkGroupReport, LinkFailedError>;
-    /** Answers `PUT /api/links/group`: takes the group if it is newer than the one held. */
+    /**
+     * Answers `PUT /api/links/group`: merges the group into the one held. In no group it takes one
+     * that names it and the caller, but one it was in before only with `adding`, which says that a
+     * user adds it there again.
+     */
     readonly receive: (
       caller: LinkCaller["Service"],
       group: NodeGroupDocument,
+      options: { readonly adding: boolean },
     ) => Effect.Effect<LinkGroupReport, LinkRefusedError | LinkFailedError>;
     /** Keeps members, links and group in step for as long as the scope lives. */
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
@@ -115,7 +123,7 @@ const EXCHANGE_INTERVAL = "30 seconds";
 /** Lines in `authorized_keys` can be lost to an editor or a tool that rewrites the file. */
 const EXCHANGES_PER_SSH_CHECK = 10;
 /** After this a key that an app brought here is no use any more, unless its group was joined. */
-const AUTHORIZED_KEY_LIFETIME = "15 minutes";
+const PENDING_KEY_LIFETIME = Duration.minutes(15);
 
 const isNewer = (group: NodeGroupDocument, than: NodeGroupDocument) =>
   group.revision > than.revision ||
@@ -123,21 +131,69 @@ const isNewer = (group: NodeGroupDocument, than: NodeGroupDocument) =>
 const isSame = (left: NodeGroupDocument | null | undefined, right: NodeGroupDocument) =>
   left?.id === right.id && left.revision === right.revision && left.changedBy === right.changedBy;
 
-const formatAddress = ({ username, host, port }: ParsedPeerSshAddress): PeerSshAddress =>
-  `${username === null ? "" : `${username}@`}${host.includes(":") ? `[${host}]` : host}${port === null ? "" : `:${port}`}`;
-
 /** Where `from` reaches a member: an address of this pair alone, or the member's own. */
 const addressFor = (group: NodeGroupDocument, from: EnvironmentId, to: NodeGroupMember) =>
   group.pairAddresses?.find((pair) => pair.from === from && pair.to === to.environmentId)
     ?.address ?? to.ssh.address;
 
-const without = (group: NodeGroupDocument, environmentId: EnvironmentId) => ({
-  members: group.members.filter((member) => member.environmentId !== environmentId),
-  removed: [...group.removed.filter((id) => id !== environmentId), environmentId],
-  pairAddresses: (group.pairAddresses ?? []).filter(
-    (pair) => pair.from !== environmentId && pair.to !== environmentId,
-  ),
-});
+const isOut = (group: NodeGroupDocument, environmentId: EnvironmentId) =>
+  group.removed.some((node) => node.environmentId === environmentId);
+
+const withMembers = (
+  members: ReadonlyArray<NodeGroupMember>,
+  removed: ReadonlyArray<NodeGroupRemovedNode>,
+  pairAddresses: NodeGroupDocument["pairAddresses"] = [],
+) => {
+  const ids = new Set(members.map((member) => member.environmentId));
+  return {
+    members,
+    removed,
+    pairAddresses: pairAddresses.filter(({ from, to }) => ids.has(from) && ids.has(to)),
+  };
+};
+
+const without = (group: NodeGroupDocument, environmentId: EnvironmentId) =>
+  withMembers(
+    group.members.filter((member) => member.environmentId !== environmentId),
+    [
+      ...group.removed.filter((node) => node.environmentId !== environmentId),
+      { environmentId, revision: group.revision + 1 },
+    ],
+    group.pairAddresses,
+  );
+
+/**
+ * What two copies of a group come to: the newer one, with every member that only the other has, and
+ * without those the other took out. Answers `left` or `right` itself when that one says it all.
+ */
+const merge = (left: NodeGroupDocument, right: NodeGroupDocument): NodeGroupDocument => {
+  const [newer, older] = isNewer(right, left) ? [right, left] : [left, right];
+  const members = new Map(newer.members.map((member) => [member.environmentId, member]));
+  const removed = new Map(newer.removed.map((node) => [node.environmentId, node]));
+  let added = false;
+  for (const node of older.removed) {
+    const joined = members.get(node.environmentId)?.joined ?? -1;
+    const known = removed.get(node.environmentId)?.revision ?? -1;
+    if (node.revision < joined || node.revision <= known) continue;
+    removed.set(node.environmentId, node);
+    members.delete(node.environmentId);
+    added = true;
+  }
+  for (const member of older.members) {
+    const known = members.get(member.environmentId)?.joined ?? -1;
+    const out = removed.get(member.environmentId)?.revision ?? -1;
+    if (member.joined <= known || member.joined <= out) continue;
+    members.set(member.environmentId, member);
+    removed.delete(member.environmentId);
+    added = true;
+  }
+  return added
+    ? {
+        ...newer,
+        ...withMembers([...members.values()], [...removed.values()], newer.pairAddresses),
+      }
+    : newer;
+};
 
 const REASONS: Partial<Record<PeerLinkFailureReason, NodeGroupError["reason"]>> = {
   ssh_unreachable: "unreachable",
@@ -166,7 +222,6 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
   const hostname = yield* HostProcess.Hostname;
-  const layerScope = yield* Scope.Scope;
   const ownId = yield* environment.getEnvironmentId;
   const unavailable =
     links.disabled ??
@@ -195,6 +250,9 @@ const make = Effect.gen(function* () {
   const moved = yield* PubSub.unbounded<void>();
   const peerOnline = yield* PubSub.unbounded<EnvironmentId>();
   const background = yield* FiberMap.make<string>();
+  const expiring = yield* FiberHandle.make<void>();
+  /** What this node last found out about itself. Its own entry in the group follows it. */
+  let facts: NodeGroupSelf | undefined;
   // One change by a user at a time. `changing` is held only while a new revision is taken, never
   // while another machine is asked, since that one may be taking a revision from here.
   const working = yield* Semaphore.make(1);
@@ -218,13 +276,32 @@ const make = Effect.gen(function* () {
 
   const self: Effect.Effect<NodeGroupSelf, PeerLinkError> = Effect.gen(function* () {
     const { label } = yield* environment.getDescriptor;
-    return {
+    facts = {
       label,
       username: ssh.username,
       publicKey: yield* ssh.publicKey,
       hostKeys: yield* ssh.hostKeys.pipe(Effect.orElseSucceed(() => [])),
     };
+    return facts;
   });
+  /** `group` with this node's entry as it is now: a new name, or keys that were made again. */
+  const withSelf = (group: NodeGroupDocument): NodeGroupDocument => {
+    const mine = group.members.find((member) => member.environmentId === ownId);
+    if (mine === undefined || facts === undefined) return group;
+    const { label, publicKey } = facts;
+    const hostKeys = facts.hostKeys.every((hostKey) => mine.ssh.hostKeys.includes(hostKey))
+      ? mine.ssh.hostKeys
+      : facts.hostKeys;
+    if (
+      mine.label === label &&
+      mine.ssh.publicKey === publicKey &&
+      mine.ssh.hostKeys === hostKeys
+    ) {
+      return group;
+    }
+    const now = { ...mine, label, ssh: { ...mine.ssh, publicKey, hostKeys } };
+    return { ...group, members: group.members.map((member) => (member === mine ? now : member)) };
+  };
 
   const snapshot = Effect.gen(function* () {
     const group = yield* SubscriptionRef.get(held);
@@ -288,7 +365,7 @@ const make = Effect.gen(function* () {
   /** Links to every member, and to nodes that are out but have not been told yet. */
   const keepLinks = Effect.fnUntraced(function* (group: NodeGroupDocument) {
     const departing = (yield* links.stored.pipe(Effect.orElseSucceed(() => []))).filter((link) =>
-      group.removed.includes(link.environmentId),
+      isOut(group, link.environmentId),
     );
     yield* links.keep([
       ...group.members
@@ -304,15 +381,19 @@ const make = Effect.gen(function* () {
   });
 
   const syncSsh = Effect.fnUntraced(function* (group: NodeGroupDocument) {
-    const departing = (yield* links.stored).filter((link) =>
-      group.removed.includes(link.environmentId),
-    );
+    const departing = (yield* links.stored).filter((link) => isOut(group, link.environmentId));
     yield* ssh.syncMembers(
       group.id,
       group.members,
       departing.map((link) => link.environmentId),
     );
   });
+
+  /** The same again for the group held now. Never inside `changing`, which this needs. */
+  const syncSshAgain = Effect.gen(function* () {
+    const group = yield* SubscriptionRef.get(held);
+    if (group !== null) yield* syncSsh(group);
+  }).pipe(changing.withPermits(1));
 
   /** Takes a revision: saves it, brings SSH and links in step, and passes it on. Needs `changing`. */
   const commit = Effect.fn("NodeGroup.commit")(function* (
@@ -334,10 +415,13 @@ const make = Effect.gen(function* () {
     yield* links.admit(next);
     yield* SubscriptionRef.set(held, next);
     yield* PubSub.publish(moved, undefined);
-    const out = next.removed.filter((id) => before?.removed.includes(id) !== true);
-    yield* Effect.forEach(out, (id) => links.revokeCaller(id).pipe(Effect.ignore), {
-      discard: true,
-    });
+    const known = new Map(before?.removed.map((node) => [node.environmentId, node.revision]));
+    const out = next.removed.filter((node) => known.get(node.environmentId) !== node.revision);
+    yield* Effect.forEach(
+      out,
+      (node) => links.revokeCaller(node.environmentId).pipe(Effect.ignore),
+      { discard: true },
+    );
     // Tried again by the regular check. Until then the pairs that fail show it.
     yield* syncSsh(next).pipe(Effect.ignore);
     yield* keepLinks(next);
@@ -346,11 +430,17 @@ const make = Effect.gen(function* () {
 
   /** Takes everything of the group off this node. Needs `changing`. */
   const drop = Effect.fn("NodeGroup.drop")(function* (group: NodeGroupDocument) {
-    yield* sql`DELETE FROM node_group`.pipe(
+    const left_at = DateTime.formatIso(yield* DateTime.now);
+    yield* sql`
+      INSERT INTO node_groups_left (group_id, left_at) VALUES (${group.id}, ${left_at})
+      ON CONFLICT (group_id) DO UPDATE SET left_at = excluded.left_at
+    `.pipe(
+      Effect.andThen(sql`DELETE FROM node_group`),
+      sql.withTransaction,
       Effect.catch(failed("This node could not forget the group.")),
     );
     // Before others can be let in as if this were a node in no group yet.
-    const others = new Set([...group.members.map((node) => node.environmentId), ...group.removed]);
+    const others = new Set([...group.members, ...group.removed].map((node) => node.environmentId));
     others.delete(ownId);
     yield* Effect.forEach(others, (id) => links.revokeCaller(id).pipe(Effect.ignore), {
       discard: true,
@@ -387,20 +477,42 @@ const make = Effect.gen(function* () {
   const runInBackground = (key: string, effect: Effect.Effect<void>) =>
     FiberMap.run(background, key, withoutParentSpan(effect)).pipe(Effect.asVoid);
 
-  /** Takes a group from another member if it counts more than the one held. */
+  /**
+   * Merges a group from another member, or the held one again, and brings this node's entry up to
+   * date. In no group it does nothing: this node may have left while it waited its turn here.
+   */
   const adopt = Effect.fn("NodeGroup.adopt")(function* (group: NodeGroupDocument) {
     const current = yield* SubscriptionRef.get(held);
-    if (current !== null && (current.id !== group.id || !isNewer(group, current))) return;
-    if (group.members.some((member) => member.environmentId === ownId)) return yield* commit(group);
-    if (current !== null) {
+    if (current?.id !== group.id) return;
+    const merged = withSelf(merge(current, group));
+    if (!merged.members.some((member) => member.environmentId === ownId)) {
       yield* Effect.logInfo("This node was removed from its group", { group: group.name });
-      yield* drop(current);
+      return yield* drop(current);
     }
+    if (merged === current) return;
+    yield* commit(
+      merged === group
+        ? group
+        : {
+            ...merged,
+            revision: Math.max(current.revision, group.revision) + 1,
+            changedBy: ownId,
+          },
+    );
   }, changing.withPermits(1));
 
-  const deliver = (environmentId: EnvironmentId, group: NodeGroupDocument) =>
+  /** Takes the first group of a node that is in none. */
+  const join = Effect.fn("NodeGroup.join")(function* (group: NodeGroupDocument) {
+    if ((yield* SubscriptionRef.get(held)) === null) yield* commit(group);
+  }, changing.withPermits(1));
+
+  const deliver = (
+    environmentId: EnvironmentId,
+    group: NodeGroupDocument,
+    query: { readonly adding?: "yes" } = {},
+  ) =>
     links.call(environmentId, (client) =>
-      client.group.update({ headers: {}, payload: group }).pipe(
+      client.group.update({ headers: {}, query, payload: group }).pipe(
         Effect.timeoutOrElse({
           duration: PEER_TIMEOUT,
           orElse: () => Effect.fail(new LinkFailedError({ message: "The node did not answer." })),
@@ -413,14 +525,18 @@ const make = Effect.gen(function* () {
     function* (environmentId: EnvironmentId) {
       const group = yield* SubscriptionRef.get(held);
       if (group === null) return;
-      const report = yield* deliver(environmentId, group);
-      if (group.removed.includes(environmentId)) {
+      if (isOut(group, environmentId)) {
+        // A refusal says that it knows: it is in no group any more, or in another one.
+        yield* deliver(environmentId, group).pipe(
+          Effect.catchTags({ LinkRefusedError: () => Effect.void }),
+        );
         yield* links.unlink(environmentId);
-        return yield* syncSsh(group);
+        return yield* syncSshAgain;
       }
+      const report = yield* deliver(environmentId, group);
       reports.set(environmentId, report);
       yield* PubSub.publish(moved, undefined);
-      if (report.group !== null) yield* adopt(report.group);
+      yield* adopt(report.group ?? group);
       if (!online.has(environmentId)) {
         online.add(environmentId);
         yield* PubSub.publish(peerOnline, environmentId);
@@ -449,20 +565,23 @@ const make = Effect.gen(function* () {
       reports.delete(environmentId);
       // It took this node's key and session back, as a node that left does.
       const letGo = failure?.reason === "ssh_auth" || failure?.reason === "rejected";
-      if (group.removed.includes(environmentId) && letGo) {
+      if (isOut(group, environmentId) && letGo) {
         yield* links.unlink(environmentId).pipe(Effect.ignore);
       }
     }
   });
+  // A node that leaves takes all lines of the group out of `authorized_keys`, also the ones of
+  // members it shares a home directory with.
+  const exchangeAgain = Effect.andThen(Effect.ignore(syncSshAgain), exchangeAll);
   // Now, and twice more for what the change sets in motion between the others.
   const exchangeSoon: Effect.Effect<void> = Effect.suspend(() =>
     runInBackground(
       "soon",
       exchangeAll.pipe(
         Effect.andThen(Effect.sleep("3 seconds")),
-        Effect.andThen(exchangeAll),
+        Effect.andThen(exchangeAgain),
         Effect.andThen(Effect.sleep("10 seconds")),
-        Effect.andThen(exchangeAll),
+        Effect.andThen(exchangeAgain),
       ),
     ),
   );
@@ -482,7 +601,7 @@ const make = Effect.gen(function* () {
 
   // Untraced: it only puts an address together.
   const ownAddress = Effect.fnUntraced(function* (host: string) {
-    const address = formatAddress({ username: ssh.username, host, port: null });
+    const address = PeerSsh.formatAddress({ username: ssh.username, host, port: null });
     if (!isAddress(address)) {
       return yield* new NodeGroupError({
         reason: "failed",
@@ -519,6 +638,7 @@ const make = Effect.gen(function* () {
             environmentId: ownId,
             label: me.label,
             ssh: { address, publicKey: me.publicKey, hostKeys: me.hostKeys },
+            joined: 1,
           },
         ],
         removed: [],
@@ -548,6 +668,50 @@ const make = Effect.gen(function* () {
     };
   });
 
+  const readPendingKeys = sql<{
+    group_id: string;
+    environment_id: string;
+    public_key: string;
+    expires_at: string;
+  }>`SELECT * FROM node_group_pending_keys ORDER BY expires_at`;
+  /** Takes out the keys an app brought here that were not used in time, now or as they fall due. */
+  const expireKeys: Effect.Effect<void> = Effect.gen(function* () {
+    while (true) {
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      let next: number | undefined;
+      for (const row of yield* readPendingKeys) {
+        const due = unavailable === null ? Date.parse(row.expires_at) : now;
+        if (due > now) {
+          next ??= due - now;
+          continue;
+        }
+        const key: NodeGroupKey = {
+          groupId: NodeGroupId.make(row.group_id),
+          environmentId: EnvironmentId.make(row.environment_id),
+          publicKey: SshPublicKey.make(row.public_key),
+        };
+        // In that group, `syncMembers` says whose key stays.
+        const joined = (yield* SubscriptionRef.get(held))?.id === key.groupId;
+        const gone = joined || (yield* ssh.deauthorize(key).pipe(Effect.isSuccess));
+        if (!gone) {
+          next = Duration.toMillis("1 minute");
+          continue;
+        }
+        yield* sql`
+          DELETE FROM node_group_pending_keys
+          WHERE group_id = ${key.groupId} AND environment_id = ${key.environmentId}
+            AND public_key = ${key.publicKey}
+        `;
+      }
+      if (next === undefined) return;
+      yield* Effect.sleep(next);
+    }
+  }).pipe(
+    Effect.catch((cause) =>
+      Effect.logError("Unused keys of other nodes could not be taken out", { cause }),
+    ),
+  );
+
   const authorize: NodeGroup["Service"]["authorize"] = Effect.fn("NodeGroup.authorize")(
     function* (brought) {
       yield* requireAvailable;
@@ -560,15 +724,17 @@ const make = Effect.gen(function* () {
       }
       const me = yield* self.pipe(Effect.mapError(fromLinkError));
       const hostKeys = yield* ssh.hostKeys.pipe(Effect.mapError(fromLinkError));
-      yield* ssh.authorize(brought).pipe(Effect.mapError(fromLinkError));
-      yield* Effect.sleep(AUTHORIZED_KEY_LIFETIME).pipe(
-        Effect.andThen(SubscriptionRef.get(held)),
-        Effect.flatMap((now) =>
-          now?.id === brought.groupId ? Effect.void : Effect.ignore(ssh.deauthorize(brought)),
-        ),
-        withoutParentSpan,
-        Effect.forkIn(layerScope),
+      const expires_at = DateTime.formatIso(
+        DateTime.addDuration(yield* DateTime.now, PENDING_KEY_LIFETIME),
       );
+      // Before the line itself, so that no restart leaves one behind that nobody knows of.
+      yield* sql`
+        INSERT INTO node_group_pending_keys (group_id, environment_id, public_key, expires_at)
+        VALUES (${brought.groupId}, ${brought.environmentId}, ${brought.publicKey}, ${expires_at})
+        ON CONFLICT DO UPDATE SET expires_at = excluded.expires_at
+      `.pipe(Effect.catch(failed("This node could not save the key.")));
+      yield* ssh.authorize(brought).pipe(Effect.mapError(fromLinkError));
+      yield* FiberHandle.run(expiring, withoutParentSpan(expireKeys));
       return { environmentId: ownId, label: me.label, username: me.username, hostKeys };
     },
   );
@@ -591,10 +757,13 @@ const make = Effect.gen(function* () {
             })
             .pipe(Effect.mapError(fromLinkError));
     const { environmentId, username } = enrolled;
-    const typed = { ...parsePeerSshAddress(address)!, username };
+    const typed = parsePeerSshAddress(address)!;
     // As it was typed here, where an alias of this user's ssh config works. The others get what
     // it stands for.
-    const here = { environmentId, address: formatAddress(typed) };
+    const here = {
+      environmentId,
+      address: yield* PeerSsh.addressAs(address, username).pipe(Effect.mapError(fromLinkError)),
+    };
     let linked = false;
     return yield* Effect.gen(function* () {
       if (environmentId === ownId) {
@@ -622,7 +791,7 @@ const make = Effect.gen(function* () {
         });
       }
       const found = yield* ssh.resolveAddress(address);
-      const forOthers = formatAddress({ ...found, username });
+      const forOthers = PeerSsh.formatAddress({ ...found, username });
       const alias = found.host.toLowerCase() !== typed.host.toLowerCase();
       const mine = group.members.find((member) => member.environmentId === ownId);
       const guessed = yield* ownAddress(hostname);
@@ -631,7 +800,7 @@ const make = Effect.gen(function* () {
           ? yield* ssh.ownHostSeenFrom(here, hostname).pipe(Effect.orElseSucceed(() => undefined))
           : undefined;
       const shownAs = seenAs === undefined ? guessed : yield* ownAddress(seenAs);
-      const member: NodeGroupMember = {
+      const member: Omit<NodeGroupMember, "joined"> = {
         environmentId,
         label: node.label,
         ssh: {
@@ -651,9 +820,9 @@ const make = Effect.gen(function* () {
                     ? { ...other, ssh: { ...other.ssh, address: shownAs } }
                     : other,
                 ),
-              member,
+              { ...member, joined: current.revision + 1 },
             ],
-            removed: current.removed.filter((id) => id !== environmentId),
+            removed: current.removed.filter((node) => node.environmentId !== environmentId),
             pairAddresses: [
               ...(current.pairAddresses ?? []).filter((pair) => pair.to !== environmentId),
               ...(alias ? [{ from: ownId, to: environmentId, address: here.address }] : []),
@@ -661,22 +830,25 @@ const make = Effect.gen(function* () {
           };
           // It has to know the group before anybody counts it in. It is not asked under a lock of
           // its own, so this cannot wait on itself.
-          const answer = yield* deliver(environmentId, {
-            ...current,
-            ...next,
-            revision: current.revision + 1,
-            changedBy: ownId,
-          }).pipe(Effect.mapError(fromLinkError));
-          if (answer.group?.revision !== current.revision + 1) {
+          const answer = yield* deliver(
+            environmentId,
+            { ...current, ...next, revision: current.revision + 1, changedBy: ownId },
+            { adding: "yes" },
+          ).pipe(Effect.mapError(fromLinkError));
+          const taken = answer.group?.members.some((held) => held.environmentId === environmentId);
+          if (answer.group?.id !== current.id || taken !== true) {
             return yield* new NodeGroupError({
               reason: "failed",
-              message: `${node.label} holds a newer version of this group. Try again in a moment.`,
+              message: `${node.label} did not take the group. Try again in a moment.`,
             });
           }
           reports.set(environmentId, answer);
           return next;
         }),
       );
+      // It can hold this group from before, with changes that did not get here.
+      const theirs = reports.get(environmentId)?.group;
+      if (theirs != null) yield* Effect.ignore(adopt(theirs));
       return yield* snapshot;
     }).pipe(
       Effect.mapError((error) => (error._tag === "NodeGroupError" ? error : fromLinkError(error))),
@@ -684,8 +856,7 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           if (enrolled.added) yield* Effect.ignore(ssh.withdraw(here, own));
           if (linked) yield* Effect.ignore(links.unlink(environmentId));
-          const current = yield* SubscriptionRef.get(held);
-          if (current !== null) yield* Effect.ignore(syncSsh(current));
+          yield* Effect.ignore(syncSshAgain);
         }),
       ),
     );
@@ -777,59 +948,47 @@ const make = Effect.gen(function* () {
     return { node, group: yield* SubscriptionRef.get(held), links: states };
   });
 
-  const receive: NodeGroup["Service"]["receive"] = Effect.fn("NodeGroup.receive")(
-    function* (caller, group) {
-      if (unavailable !== null) return yield* new LinkRefusedError({ message: unavailable });
-      const current = yield* SubscriptionRef.get(held);
-      if (current !== null && current.id !== group.id) {
+  const receive: NodeGroup["Service"]["receive"] = Effect.fn("NodeGroup.receive")(function* (
+    caller,
+    group,
+    { adding },
+  ) {
+    if (unavailable !== null) return yield* new LinkRefusedError({ message: unavailable });
+    const current = yield* SubscriptionRef.get(held);
+    if (current !== null && current.id !== group.id) {
+      return yield* new LinkRefusedError({
+        message: `This node is in another group, ${current.name}.`,
+      });
+    }
+    const names = (id: EnvironmentId) =>
+      group.members.some((member) => member.environmentId === id);
+    if (current === null && !(names(ownId) && names(caller.environmentId))) {
+      return yield* new LinkRefusedError({ message: "This node is in no group." });
+    }
+    if (current === null && !adding) {
+      const left = yield* sql`SELECT 1 FROM node_groups_left WHERE group_id = ${group.id}`.pipe(
+        Effect.tapError((cause) =>
+          Effect.logError("The groups this node left could not be read", { cause }),
+        ),
+        Effect.mapError(
+          () => new LinkFailedError({ message: "This node could not read its groups." }),
+        ),
+      );
+      if (left.length > 0) {
         return yield* new LinkRefusedError({
-          message: `This node is in another group, ${current.name}.`,
+          message: `This node is not in the group ${group.name} any more.`,
         });
       }
-      const names = (id: EnvironmentId) =>
-        group.members.some((member) => member.environmentId === id);
-      if (current === null && !(names(ownId) && names(caller.environmentId))) {
-        return yield* new LinkRefusedError({ message: "This node is in no group." });
-      }
-      yield* adopt(group).pipe(
-        Effect.mapError((error) => new LinkFailedError({ message: error.message })),
-      );
-      return yield* report;
-    },
-  );
-
-  /** Follows a new name, or keys that were made again, in this node's own entry. */
-  const refreshSelf = Effect.gen(function* () {
-    const group = yield* SubscriptionRef.get(held);
-    const mine = group?.members.find((member) => member.environmentId === ownId);
-    if (mine === undefined) return;
-    const me = yield* self;
-    const hostKeys = me.hostKeys.every((hostKey) => mine.ssh.hostKeys.includes(hostKey))
-      ? mine.ssh.hostKeys
-      : me.hostKeys;
-    if (
-      mine.label === me.label &&
-      mine.ssh.publicKey === me.publicKey &&
-      mine.ssh.hostKeys === hostKeys
-    )
-      return;
-    yield* change((current) =>
-      Effect.succeed({
-        members: current.members.map((member) =>
-          member.environmentId === ownId
-            ? {
-                ...member,
-                label: me.label,
-                ssh: { ...member.ssh, publicKey: me.publicKey, hostKeys },
-              }
-            : member,
-        ),
-      }),
+    }
+    yield* (current === null ? join(group) : adopt(group)).pipe(
+      Effect.mapError((error) => new LinkFailedError({ message: error.message })),
     );
+    return yield* report;
   });
 
   const work = Effect.gen(function* () {
     const group = yield* SubscriptionRef.get(held);
+    yield* FiberHandle.run(expiring, withoutParentSpan(expireKeys));
     if (unavailable !== null) {
       // The lines let the others sign in over SSH, so they go with the links they are for.
       if (group !== null) yield* ssh.syncMembers(group.id, []);
@@ -839,15 +998,14 @@ const make = Effect.gen(function* () {
     if (group !== null) {
       yield* Effect.ignore(syncSsh(group));
       yield* keepLinks(group);
-      yield* refreshSelf.pipe(Effect.ignore);
+      yield* self.pipe(Effect.ignore);
+      // With others in the group, the exchange with one of them does this: they may hold a newer one.
+      if (group.members.length === 1) yield* Effect.ignore(adopt(group));
     }
     for (let round = 1; ; round += 1) {
       yield* Effect.sleep(EXCHANGE_INTERVAL);
       yield* exchangeAll;
-      const current = yield* SubscriptionRef.get(held);
-      if (current !== null && round % EXCHANGES_PER_SSH_CHECK === 0) {
-        yield* Effect.ignore(syncSsh(current));
-      }
+      if (round % EXCHANGES_PER_SSH_CHECK === 0) yield* Effect.ignore(syncSshAgain);
     }
   }).pipe(
     Effect.catch((error) =>

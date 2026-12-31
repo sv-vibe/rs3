@@ -47,8 +47,10 @@ one.
 - **Links run over SSH only.** A [link](../../apps/server/src/peer/PeerLinks.ts) is a tunnel to the
   peer's loopback port, and the peer's session on top. Nodes need no open port, certificate or
   discovery, and whoever may sign in over SSH as that user already owns the peer's rs3.
-- **Every node has its own SSH key,** used by rs3 alone and with its own `known_hosts`, so the user's
-  SSH setup neither helps nor breaks a link. In `authorized_keys` rs3 adds and removes only the lines
+- **Every node has its own SSH key,** used by rs3 alone and with its own `known_hosts`. A link reads
+  the user's SSH config only for the way to the machine: host, port, user and proxies. It never
+  signs in to the node with a key from there, because then taking a node's line out of
+  `authorized_keys` would not keep it out. In `authorized_keys` rs3 adds and removes only the lines
   that end in its own `rs3-group:` comment. Each node writes the lines of all members, itself
   included, because members can share one home directory.
 - **The tunnel's far end proves itself before any credential goes there.** The environment ID is
@@ -59,11 +61,17 @@ one.
   in again by itself. To keep a node out, remove it from the group; ending its session in Sharing &
   access only interrupts it.
 - **The higher revision of the group wins,** and at equal revisions the one changed by the greater
-  environment ID, so all members settle on the same document without a leader. The loser of two
-  changes made at the same time is dropped and has to be made again.
+  environment ID, so all members settle on the same document without a leader. Membership is merged
+  instead: a node that was away must not bring a removed node back or lose one that was added. That is
+  why each member carries the revision it joined with, and each removed node the one it went with. Of
+  two addresses or names set at the same time, one is lost and has to be set again.
+- **A node's own entry follows the node.** Its name and keys are compared with every group it hears of,
+  never written before it has heard from another member, which may hold a newer group.
 - **A removed node is told once it can be reached.** Until then the others keep their link to it, not
   its key or its access. One that leaves tells whoever is connected. If nobody is, the others list it
   as failing until someone removes it.
+- **A node remembers the groups it left** and takes one of them only when a user adds it again. Members
+  that share a home directory share `authorized_keys`, so a missing line alone cannot keep it out.
 - **Refused SSH sign-ins are retried slowly.** Many servers ban an address after a few, and that would
   lock out the user's own `ssh` from there too.
 - **Mode ceilings always narrow.** A forwarded call carries the calling agent's modes in
