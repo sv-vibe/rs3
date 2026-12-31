@@ -379,7 +379,8 @@ const make = Effect.gen(function* () {
       const place = { projectId: input.projectId, sourceLabel: caller.label };
       let worktreePath: string | null = null;
       if (workspace.type === "same-worktree") {
-        yield* worktrees.adopt({ ...place, workspace }).pipe(asRefusal);
+        // Needs no undo here: the old node takes it back when it hears that the thread is not here.
+        yield* worktrees.adopt({ ...place, handoffId: input.handoffId, workspace }).pipe(asRefusal);
         worktreePath = workspace.path;
       } else if (workspace.type === "restored-worktree") {
         const { handoffId } = input;

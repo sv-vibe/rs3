@@ -4233,13 +4233,18 @@ const OrchestrationV2InternalCommand = Schema.Union([
    * Sets where a thread is in a move to a linked environment, or clears it
    * (`handoff: null`). Moving to `pending` or `departing` requires none in
    * progress, and `departing` requires no live or queued run, so a turn and
-   * a move never overlap. `expected` is the state this transition is from.
+   * a move never overlap. `expected` is the move and state this transition is from.
    */
   Schema.Struct({
     type: Schema.Literal("thread.handoff.update"),
     commandId: CommandId,
     threadId: ThreadId,
-    expected: Schema.NullOr(Schema.Literals(["pending", "departing", "departed", "failed"])),
+    expected: Schema.NullOr(
+      Schema.Struct({
+        state: Schema.Literals(["pending", "departing", "departed", "failed"]),
+        handoffId: TrimmedNonEmptyString,
+      }),
+    ),
     handoff: Schema.NullOr(OrchestrationV2ThreadHandoff),
     acceptRequestId: Schema.optional(TurnItemId),
   }),

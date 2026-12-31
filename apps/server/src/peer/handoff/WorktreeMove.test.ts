@@ -266,10 +266,16 @@ it.live("goes on after a crash at any step, with one owner and nothing lost", ()
     const crash = <A, E>(effect: Effect.Effect<A, E>) =>
       Effect.exit(effect).pipe(Effect.map(Exit.isSuccess));
 
-    // The old node: a move either goes on or can be undone.
+    // The old node: a move goes on, can be undone, or makes way for the next one.
     for (let calls = 0, done = false; !done; calls++) {
-      const handoffId = handoff(`save-${calls}`);
-      done = yield* crash((yield* a.stepping(diesAt(calls))).save({ threadId, handoffId }));
+      const first = handoff(`save-${calls}`);
+      done = yield* crash((yield* a.stepping(diesAt(calls))).save({ threadId, handoffId: first }));
+      const next = handoff(`next-${calls}`);
+      yield* a.move.save({ threadId, handoffId: next });
+      assert.strictEqual(yield* a.move.rollback({ threadId, handoffId: next }), "rolled_back");
+      assert.deepStrictEqual(yield* look(old), before, `replaced after ${calls} commands`);
+      const handoffId = handoff(`again-${calls}`);
+      yield* crash((yield* a.stepping(diesAt(calls))).save({ threadId, handoffId }));
       if (calls % 2 === 1) {
         const sent = yield* a.move.save({ threadId, handoffId });
         assert.strictEqual(yield* git(repository, "rev-parse", sent.stateRef), sent.stateCommit);
@@ -368,9 +374,34 @@ it.live("lets the old folder go on by itself, or both nodes use one folder in tu
     assert.deepStrictEqual(yield* look(old), { ...before, branch: "feature-alpha" });
     assert.deepStrictEqual(yield* look(there), before);
 
-    // Both see this folder: whoever has the thread is the one that can remove it.
+    // Both see this folder: whoever has the thread is the one that can move and remove it.
     const same = { type: "same-worktree", path: old, branch: "feature-alpha" } as const;
-    yield* b.move.adopt({ projectId, workspace: same, sourceLabel: "alpha" });
+    const adopt = (name: string) =>
+      b.move.adopt({
+        handoffId: handoff(name),
+        projectId,
+        workspace: same,
+        sourceLabel: "alpha",
+      });
+    const movesOn = Effect.fnUntraced(function* (name: string) {
+      const input = { threadId, handoffId: handoff(name) };
+      yield* a.move.save(input);
+      assert.strictEqual(yield* a.move.rollback(input), "rolled_back");
+    });
+    yield* adopt("failed");
+    assert.strictEqual(
+      yield* a.move.rollback({ threadId, handoffId: handoff("failed") }),
+      "rolled_back",
+    );
+    yield* movesOn("after-failed");
+    yield* adopt("given-up");
+    // Beta sends it on, and is gone before anybody took it.
+    b.worktree = old;
+    yield* b.move.save({ threadId, handoffId: handoff("sent-on") });
+    yield* a.move.abandon({ threadId, handoffId: handoff("given-up") });
+    assert.deepStrictEqual(yield* look(old), { ...before, branch: "feature-alpha" });
+    yield* movesOn("after-given-up");
+    yield* adopt("arrives");
     const remove = { cwd: repository, path: old, force: true };
     yield* Effect.flip(a.git.removeWorktree(remove));
     assert.isTrue(yield* fs.exists(path.join(old, ".git")));

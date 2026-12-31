@@ -1,6 +1,8 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
+  CheckpointId,
+  CheckpointScopeId,
   CommandId,
   EnvironmentId,
   type ExecutionEnvironmentDescriptor,
@@ -24,6 +26,7 @@ import {
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import { constant } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -57,7 +60,7 @@ const modelSelection = { instanceId: ProviderInstanceId.make("opencode"), model:
 const projectId = ProjectId.make("project:shared");
 const notInTest = constant(Effect.die("Not part of what these tests cover."));
 
-type ImportFault = "none" | "answer-lost" | "refused";
+type ImportFault = "none" | "answer-lost" | "refused" | "offline";
 
 type MoveFile = { readonly handoffId: ThreadMoveId; readonly name: ThreadMoveFileName };
 
@@ -66,7 +69,10 @@ interface Node extends Effect.Success<ReturnType<typeof makeNode>> {}
 const makeNode = Effect.fnUntraced(function* (
   name: string,
   peer: { readonly name: string; readonly node: Deferred.Deferred<Node> },
-  options: { readonly sessionRefused?: boolean } = {},
+  options: {
+    readonly sessionRefused?: boolean;
+    readonly whileAbandoning?: Effect.Effect<void>;
+  } = {},
 ) {
   const environmentId = EnvironmentId.make(`environment:${name}`);
   const peerId = EnvironmentId.make(`environment:${peer.name}`);
@@ -97,12 +103,13 @@ const makeNode = Effect.fnUntraced(function* (
             const kind = yield* Ref.get(fault);
             if (kind === "refused")
               return yield* new LinkRefusedError({ message: `${peer.name} has no such project.` });
+            const offline = new PeerLinkError({
+              reason: "unreachable",
+              message: `${peer.name} does not answer.`,
+            });
+            if (kind === "offline") return yield* offline;
             const answer = yield* there.moves.receiveImport(caller, request.payload);
-            if (kind === "answer-lost")
-              return yield* new PeerLinkError({
-                reason: "unreachable",
-                message: `${peer.name} does not answer.`,
-              });
+            if (kind === "answer-lost") return yield* offline;
             return answer;
           }),
         status: (request: { params: MoveFile }) =>
@@ -115,6 +122,7 @@ const makeNode = Effect.fnUntraced(function* (
   const call: PeerLinks.PeerLinks["Service"]["call"] = (_id, use) =>
     Effect.flatMap(Deferred.await(peer.node), (there) => use(clientOf(there))) as never;
   const online = yield* Deferred.make<void>();
+  const retried = yield* Deferred.make<void>();
   const layer = ThreadHandoff.layer.pipe(
     Layer.provideMerge(ThreadImportService.layer),
     Layer.provideMerge(
@@ -143,7 +151,9 @@ const makeNode = Effect.fnUntraced(function* (
           Effect.map(NodeGroup.NodeGroup, (group) => ({
             ...group,
             peers: Effect.succeed([{ environmentId: peerId, label: peer.name } as NodeGroupMember]),
-            peerOnline: Stream.fromEffect(Effect.as(Deferred.await(online), peerId)),
+            peerOnline: Stream.fromEffect(Effect.as(Deferred.await(online), peerId)).pipe(
+              Stream.concat(Stream.fromEffectDrain(Deferred.succeed(retried, undefined))),
+            ),
           })),
         ).pipe(Layer.provide(layerNoNodeGroup)),
         Layer.effect(
@@ -180,7 +190,7 @@ const makeNode = Effect.fnUntraced(function* (
           restore: notInTest,
           comeBack: notInTest,
           adopt: notInTest,
-          abandon: () => Effect.succeed({ branch: null }),
+          abandon: () => Effect.as(options.whileAbandoning ?? Effect.void, { branch: null }),
           release: notInTest,
         }),
         ServerConfig.layerTest(process.cwd(), { prefix: `thread-handoff-${name}-` }),
@@ -205,8 +215,8 @@ const makeNode = Effect.fnUntraced(function* (
     threads,
     projections,
     moves: Context.get(context, ThreadHandoff.ThreadHandoff),
-    /** The other node is reachable again. */
-    peerIsBack: Deferred.succeed(online, undefined),
+    /** The other node is reachable again. Waiting moves have started by then. */
+    peerIsBack: Effect.andThen(Deferred.succeed(online, undefined), Deferred.await(retried)),
     say: (threadId: ThreadId, text: string) =>
       threads.dispatch({
         type: "message.dispatch",
@@ -230,9 +240,9 @@ const makeNode = Effect.fnUntraced(function* (
   };
   return node;
 });
-const makeNodes = Effect.fnUntraced(function* (options?: { readonly sessionRefused?: boolean }) {
+const makeNodes = Effect.fnUntraced(function* (options?: Parameters<typeof makeNode>[2]) {
   const [first, second] = [yield* Deferred.make<Node>(), yield* Deferred.make<Node>()];
-  const one = yield* makeNode("one", { name: "two", node: second });
+  const one = yield* makeNode("one", { name: "two", node: second }, options);
   const two = yield* makeNode("two", { name: "one", node: first }, options);
   yield* Deferred.succeed(first, one);
   yield* Deferred.succeed(second, two);
@@ -275,6 +285,15 @@ it.live("a thread moves with its session, works there, and comes back into its o
     expect([...two.sessions.values()]).toEqual(["|one"]);
     // The old copy never goes on by itself, nor when it is asked to.
     expect((yield* Effect.flip(one.say(threadId, "on the old copy"))).message).toContain("two");
+    const rewind = one.threads.dispatch({
+      type: "checkpoint.rollback",
+      commandId: CommandId.make("rewind"),
+      threadId,
+      checkpointId: CheckpointId.make("any"),
+      scopeId: CheckpointScopeId.make("any"),
+      restoreFiles: false,
+    });
+    expect((yield* Effect.flip(rewind)).message).toContain("moved to two");
 
     yield* two.say(there, "second question");
     yield* two.until(there, isIdle(2));
@@ -315,6 +334,40 @@ it.live("a move whose answer is lost neither starts a second copy nor goes on he
     // Its session was refused there, so the first turn gets the conversation as text.
     expect(JSON.stringify(copy.turnItems)).toContain("OpenCode on two is older");
     expect((yield* Ref.get(two.turns))[0]?.text).toContain("one: first question");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.live("a thread its user goes on with here is not sent any more", () =>
+  Effect.gen(function* () {
+    const takingBack = yield* Deferred.make<void>();
+    const peerCame = yield* Deferred.make<void>();
+    const { one, two, threadId } = yield* makeNodes({
+      whileAbandoning: Deferred.succeed(takingBack, undefined).pipe(
+        Effect.andThen(Deferred.await(peerCame)),
+      ),
+    });
+    yield* one.moves.runMoves();
+    yield* Ref.set(one.fault, "offline");
+    yield* one.moves.start({ threadId, environmentId: two.environmentId });
+    yield* one.until(
+      threadId,
+      ({ thread }) => thread.handoff?.state === "departing" && thread.handoff.problem !== undefined,
+    );
+    yield* Ref.set(one.fault, "none");
+    const goesOn = yield* Effect.forkChild(
+      // The first try can still be ending.
+      one.moves.takeBack({ threadId, abandon: true }).pipe(Effect.eventually),
+    );
+    yield* Deferred.await(takingBack);
+    yield* one.peerIsBack;
+    // The retry that starts now finds the thread reserved, as a second click does.
+    const again = yield* Effect.flip(one.moves.takeBack({ threadId, abandon: true }));
+    expect(again.message).toContain("is being asked right now");
+    yield* Deferred.succeed(peerCame, undefined);
+    expect(yield* Fiber.join(goesOn)).toEqual({ handoff: null });
+    yield* one.say(threadId, "goes on here");
+    yield* one.until(threadId, isIdle(2));
+    expect((yield* two.threads.getShellSnapshot()).threads).toHaveLength(0);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

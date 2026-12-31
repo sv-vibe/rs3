@@ -6,6 +6,7 @@ import {
   ModelSelection,
   NodeId,
   NonNegativeInt,
+  type OrchestrationV2AppThread,
   OrchestrationV2ProviderThread,
   ProviderSessionId,
   RunAttemptId,
@@ -361,6 +362,16 @@ export interface EffectOutboxV2Shape {
 export class EffectOutboxV2 extends Context.Service<EffectOutboxV2, EffectOutboxV2Shape>()(
   "rs3/orchestration-v2/EffectOutbox/EffectOutboxV2",
 ) {}
+
+/** The rewind of a thread that is still to run or running. Its request id survives completion. */
+export const pendingRollback = Effect.fn("EffectOutbox.pendingRollback")(function* (
+  outbox: Pick<EffectOutboxV2Shape, "listByCommandId">,
+  { rollbackRequestId }: Pick<OrchestrationV2AppThread, "rollbackRequestId">,
+) {
+  if (rollbackRequestId === undefined) return;
+  const effects = yield* outbox.listByCommandId(rollbackRequestId);
+  return effects.find((effect) => effect.status === "pending" || effect.status === "running");
+});
 
 type EffectRow = {
   readonly effect_id: string;

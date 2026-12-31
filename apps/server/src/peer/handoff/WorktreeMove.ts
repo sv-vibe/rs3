@@ -76,8 +76,10 @@ export class WorktreeMove extends Context.Service<
     }) => Effect.Effect<RestoredWorktree, WorktreeMoveError>;
 
     /**
-     * On the old node: ends a move that did not arrive and gives the worktree its branch back.
-     * `moved` means the other node has it already, and this node must not go on.
+     * On the old node: ends a move that did not arrive and gives the worktree its branch back, also
+     * one the other node adopted. `moved` means the other node has it already, and this node must
+     * not go on. After `failed` it must not go on either before the same call worked; `refused`
+     * says that there is no worktree to give back.
      */
     readonly rollback: (input: {
       readonly threadId: ThreadId;
@@ -117,9 +119,10 @@ export class WorktreeMove extends Context.Service<
 
     /**
      * On the new node instead of `restore`, for a worktree both nodes see: this node owns the
-     * worktree from now on. The old node calls neither `save` nor `finish`.
+     * worktree from now on. The old node does not call `save`.
      */
     readonly adopt: (input: {
+      readonly handoffId: ThreadMoveId;
       readonly projectId: ProjectId;
       readonly workspace: SameWorktree;
       readonly sourceLabel: string;
@@ -127,7 +130,8 @@ export class WorktreeMove extends Context.Service<
 
     /**
      * On the old node, for a user who gives the other node up: the old folder goes on with what it
-     * holds. The other node may still use the branch, so this one continues on a new one.
+     * holds. The other node may still use the branch, so this one continues on a new one, except in
+     * a folder both nodes see.
      */
     readonly abandon: (input: {
       readonly threadId: ThreadId;
@@ -333,6 +337,10 @@ const make = Effect.gen(function* () {
       gitCommonDir: yield* fileSystem.realPath(path.dirname(path.dirname(adminDir))),
     } satisfies Worktree;
   });
+
+  // Not `requireSharing`: a node that left its group still owes the others an end to its moves.
+  const requireSelf =
+    self === null ? refused("This server is in no group of nodes.") : Effect.succeed(self);
 
   const requireSharing = Effect.fnUntraced(function* (gitCommonDir: string) {
     const node = yield* nodeSharing(gitCommonDir);
@@ -551,6 +559,8 @@ const make = Effect.gen(function* () {
     next: Omit<BranchOwner, "at"> | null,
   ) => changeBranchOwner(git, gitCommonDir, read, next);
 
+  const adoptedMark = (handoffId: string) => `adopted-${handoffId}`;
+
   /** Ends a move on the old node after this node won it: the branch back, the record gone. */
   const takeBack = Effect.fnUntraced(function* (worktree: Worktree, handoffId: string) {
     const moved = yield* SharedWorktrees.readMovedWorktree(worktree.adminDir);
@@ -561,22 +571,46 @@ const make = Effect.gen(function* () {
       });
       return;
     }
-    if (moved.branch !== null && (yield* headBranch(worktree)) === null)
-      yield* attach(worktree, moved.branch);
+    if (moved.branch !== null && (yield* headBranch(worktree)) === null) {
+      yield* attach(worktree, moved.branch).pipe(
+        // The folder goes on without a branch then; the next try would find the same.
+        Effect.catchIf(isWorktreeMoveError, ({ message }) => Effect.logWarning(message)),
+      );
+    }
     yield* SharedWorktrees.writeMovedWorktree(worktree.adminDir, null);
     yield* run(worktree.path, ["update-ref", "-d", moved.stateRef]);
     yield* invalidate(worktree);
   });
 
-  const rollback = Effect.fnUntraced(function* (worktree: Worktree, handoffId: string) {
-    const node = yield* requireSharing(worktree.gitCommonDir);
+  /** Locks a worktree both nodes see for this one. A lock the user set protects it on either node. */
+  const lockHere = Effect.fnUntraced(function* (
+    worktree: Worktree,
+    node: SharedWorktrees.WorktreeNode,
+    mark: string,
+  ) {
+    const lock = yield* SharedWorktrees.readWorktreeLock(worktree.adminDir);
+    if (lock === null || (lock.nodeId !== null && lock.nodeId !== node.id)) {
+      yield* SharedWorktrees.writeWorktreeLock(
+        worktree.adminDir,
+        SharedWorktrees.nodeLockReason(node, mark),
+      );
+    }
+  });
+
+  /** `givesUp` ends a move another node began in this folder too, which only its user can decide. */
+  const rollback = Effect.fnUntraced(function* (
+    worktree: Worktree,
+    handoffId: string,
+    givesUp = false,
+  ) {
+    const node = yield* requireSelf;
     const moved = yield* SharedWorktrees.readMovedWorktree(worktree.adminDir);
     // Without the record the branch was never let go.
     const branch = moved?.handoffId === handoffId ? moved.branch : yield* headBranch(worktree);
     const key = moveKey({ handoffId, branch });
     const read = yield* readBranchOwner(git, worktree.gitCommonDir, key);
     const { owner } = read;
-    if (owner?.moving?.handoffId === handoffId && owner.node.id === node.id) {
+    if (owner?.moving?.handoffId === handoffId && (givesUp || owner.node.id === node.id)) {
       if (
         !(yield* changeOwner(
           worktree.gitCommonDir,
@@ -591,6 +625,13 @@ const make = Effect.gen(function* () {
       !(owner?.node.id === node.id || (branch === null && read.objectId === null))
     ) {
       return "moved" as const;
+    } else if (moved === null) {
+      if (owner?.adopted === handoffId && owner.node.id !== node.id) {
+        if (!(yield* changeOwner(worktree.gitCommonDir, read, { branch: key, node })))
+          return yield* claimError(branch);
+      }
+      const lock = yield* SharedWorktrees.readWorktreeLock(worktree.adminDir);
+      if (lock?.mark === adoptedMark(handoffId)) yield* lockHere(worktree, node, "back");
     }
     yield* takeBack(worktree, handoffId);
     return "rolled_back" as const;
@@ -680,6 +721,16 @@ const make = Effect.gen(function* () {
     }
     const reason = yield* blockedReason(threadId, worktree);
     if (reason !== null) return yield* refused(reason);
+    // A thread has one move at a time, so another one of this folder ended without its rollback.
+    const branch = saved?.branch ?? (yield* headBranch(worktree));
+    const { owner } = yield* readBranchOwner(
+      git,
+      worktree.gitCommonDir,
+      moveKey(saved ?? { handoffId, branch }),
+    );
+    const left = saved?.handoffId ?? (owner?.node.id === node.id ? owner.moving?.handoffId : null);
+    if (left != null && left !== handoffId && (yield* rollback(worktree, left)) === "moved")
+      return yield* claimError(branch);
     yield* SharedWorktrees.lockExistingWorktree(worktree.path, node);
     return yield* Effect.gen(function* () {
       for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt++) {
@@ -1000,7 +1051,7 @@ const make = Effect.gen(function* () {
   const adopt = Effect.fnUntraced(function* (
     input: Parameters<WorktreeMove["Service"]["adopt"]>[0],
   ) {
-    const { workspace, sourceLabel } = input;
+    const { handoffId, workspace, sourceLabel } = input;
     const { node } = yield* projectRoot(input.projectId);
     const worktree = yield* worktreeAt(workspace.path);
     if (worktree === null) return yield* refused(`${workspace.path} is not a Git worktree here.`);
@@ -1013,31 +1064,30 @@ const make = Effect.gen(function* () {
     if (branch !== null) {
       const read = yield* readBranchOwner(git, worktree.gitCommonDir, branch);
       if (read.owner?.moving !== undefined) return yield* claimError(branch);
-      if (
-        read.owner?.node.id !== node.id &&
-        !(yield* changeOwner(worktree.gitCommonDir, read, { branch, node }))
-      )
+      const next = { branch, node, adopted: handoffId };
+      if (!(yield* changeOwner(worktree.gitCommonDir, read, next)))
         return yield* claimError(branch);
     }
-    const lock = yield* SharedWorktrees.readWorktreeLock(worktree.adminDir);
-    // A lock the user set keeps protecting it on either node.
-    if (lock === null || (lock.nodeId !== null && lock.nodeId !== node.id)) {
-      yield* SharedWorktrees.writeWorktreeLock(
-        worktree.adminDir,
-        SharedWorktrees.nodeLockReason(node, "adopted"),
-      );
-    }
+    yield* lockHere(worktree, node, adoptedMark(handoffId));
   });
 
   const abandon = Effect.fnUntraced(function* (threadId: ThreadId, handoffId: ThreadMoveId) {
     const worktree = yield* threadWorktree(threadId);
     if (worktree === null) return { branch: null };
+    const node = yield* requireSelf;
     const moved = yield* SharedWorktrees.readMovedWorktree(worktree.adminDir);
-    if (moved === null) return { branch: yield* headBranch(worktree) };
-    if ((yield* rollback(worktree, handoffId)) === "rolled_back")
-      return { branch: yield* headBranch(worktree) };
-    const node = yield* requireSharing(worktree.gitCommonDir);
+    // In a folder both nodes see, the other one can have sent the thread on with a move of its own.
+    const outcome = yield* rollback(worktree, moved?.handoffId ?? handoffId, true);
+    yield* lockHere(worktree, node, "back");
     let branch = yield* headBranch(worktree);
+    if (moved === null || outcome === "rolled_back") {
+      if (branch !== null) {
+        const read = yield* readBranchOwner(git, worktree.gitCommonDir, branch);
+        if (!(yield* changeOwner(worktree.gitCommonDir, read, { branch, node })))
+          return yield* claimError(branch);
+      }
+      return { branch };
+    }
     if (branch === null && moved.branch !== null) {
       const base = `${moved.branch}-${node.name}`;
       const taken = new Set(yield* git.listLocalBranchNames(worktree.path));

@@ -2939,14 +2939,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     next.id !== thread.activeProviderThreadId ||
     next.providerInstanceId !== thread.modelSelection.instanceId;
 
-  // The request id survives completion. Check the effect under the command lock, including retries.
-  const pendingRollback = Effect.fn("Orchestrator.pendingRollback")(function* (
-    thread: OrchestrationV2AppThread,
-  ) {
-    if (thread.rollbackRequestId === undefined) return;
-    const effects = yield* effectOutbox.listByCommandId(thread.rollbackRequestId);
-    return effects.find((effect) => effect.status === "pending" || effect.status === "running");
-  });
+  // Checked under the command lock, including retries.
+  const pendingRollback = (thread: OrchestrationV2AppThread) =>
+    EffectOutbox.pendingRollback(effectOutbox, thread);
 
   // Queue positions only order messages within their lane. Keep Send now ahead of older
   // notifications until the rewind waiter has reacquired the thread lock.
@@ -12087,11 +12082,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         });
       if (thread.deletedAt !== null) return yield* reject(`Thread ${thread.id} is deleted.`);
       const current = thread.handoff?.state ?? null;
-      if (current !== command.expected) {
+      const { expected } = command;
+      if (
+        current !== (expected?.state ?? null) ||
+        thread.handoff?.handoffId !== expected?.handoffId
+      ) {
         return yield* reject(
           current === null
             ? "This thread is not being moved."
-            : `This thread's move is ${current}, not ${command.expected ?? "absent"}.`,
+            : current === expected?.state
+              ? "This thread is in another move by now."
+              : `This thread's move is ${current}, not ${expected?.state ?? "absent"}.`,
         );
       }
       const next = command.handoff?.state ?? null;
@@ -12100,6 +12101,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         projection.runs.some((run) => isActiveRun(run) || run.status === "queued")
       ) {
         return yield* reject("A thread moves only while no turn runs or waits on it.");
+      }
+      if (
+        next === "departing" &&
+        current !== "departing" &&
+        (yield* pendingRollback(thread).pipe(mapDispatchError(command)))
+      ) {
+        return yield* reject("The thread is being rewound. Move it when that is done.");
       }
       const now = yield* DateTime.now;
       if (command.acceptRequestId !== undefined) {
@@ -16820,6 +16828,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           cause: `Thread ${command.threadId} is archived.`,
         });
       }
+      yield* refuseMovedThread(command, projection.thread.handoff);
       const providerThread = projection.providerThreads.find(
         (candidate) => candidate.id === projection.thread.activeProviderThreadId,
       );
@@ -18711,7 +18720,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               type: "thread.handoff.update",
               commandId: command.commandId,
               threadId: command.threadId,
-              expected: "pending",
+              expected: { state: "pending", handoffId: thread.handoff.handoffId },
               handoff: null,
             },
             events,
@@ -19438,7 +19447,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (
       (command.type === "message.dispatch" && command.steerFollowUpOfRunId !== undefined) ||
       (command.type === "thread.handoff.update" &&
-        command.expected === "pending" &&
+        command.expected?.state === "pending" &&
         (command.handoff === null || command.handoff.state === "failed"))
     ) {
       yield* mapDispatchError(command)(

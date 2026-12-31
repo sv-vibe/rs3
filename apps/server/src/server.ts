@@ -5,6 +5,7 @@ import * as AssetSigner from "./assets/AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 import * as DatabaseStorage from "./persistence/DatabaseStorage.ts";
 import * as StorageCleanup from "./storageCleanup.ts";
+import * as EffectOutbox from "./orchestration-v2/EffectOutbox.ts";
 import * as PullRequestSyncReactor from "./orchestration-v2/PullRequestSyncReactor.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
@@ -731,7 +732,9 @@ const layerCommandReadiness = HttpRouter.middleware(
 // The stores memoize by reference: these are the runtime's own thread locks and event stream.
 const layerThreadHandoff = ThreadHandoff.layer.pipe(
   Layer.provide(ThreadImportService.layer),
-  Layer.provide(Layer.mergeAll(RuntimeLayer.layerEventSink, ThreadCommandExecutor.layer)),
+  Layer.provide(
+    Layer.mergeAll(RuntimeLayer.layerEventSink, ThreadCommandExecutor.layer, EffectOutbox.layer),
+  ),
 );
 
 const layerNodeGroupServices = Layer.mergeAll(RemoteDelegation.layer, layerThreadHandoff).pipe(

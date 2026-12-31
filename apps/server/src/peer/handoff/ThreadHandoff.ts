@@ -43,6 +43,7 @@ import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
+import * as EffectOutbox from "../../orchestration-v2/EffectOutbox.ts";
 import { writtenMessageId } from "../../orchestration-v2/importedHistory.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
@@ -184,6 +185,7 @@ const make = Effect.gen(function* () {
   const shared = yield* SharedProjects.SharedProjects;
   const worktrees = yield* WorktreeMove.WorktreeMove;
   const receiver = yield* MoveReceiver.MoveReceiver;
+  const outbox = yield* EffectOutbox.EffectOutboxV2;
   const fileSystem = yield* FileSystem.FileSystem;
   const files = yield* makeMoveFiles;
   const random = yield* SecureRandom.SecureRandom;
@@ -198,6 +200,8 @@ const make = Effect.gen(function* () {
   const departing = new Set<ThreadId>();
   /** Moves without an answer, tried again until there is one. */
   const waiting = new Set<ThreadId>();
+  /** Moves that failed, with the reason, while the thread's worktree is still to be given back. */
+  const unreleased = new Map<ThreadMoveId, string>();
   /** The old copies here, with what they last heard. */
   const moved = new Map<ThreadId, Handoff<"departed">>();
 
@@ -226,7 +230,8 @@ const make = Effect.gen(function* () {
         type: "thread.handoff.update",
         commandId: CommandId.make(`command:handoff:${threadId}:${yield* newId}`),
         threadId,
-        expected: expected?.state ?? null,
+        expected:
+          expected === null ? null : { state: expected.state, handoffId: expected.handoffId },
         handoff,
         ...(acceptRequestId === undefined ? {} : { acceptRequestId }),
       })
@@ -285,6 +290,10 @@ const make = Effect.gen(function* () {
     }
     if (!duringTurn) {
       if (runs.length > 0) return "The thread is running a turn. Stop it, then move it.";
+      const rewind = yield* EffectOutbox.pendingRollback(outbox, thread).pipe(
+        Effect.mapError(failed("This node could not read the thread's work.")),
+      );
+      if (rewind !== undefined) return "The thread is being rewound. Move it when that is done.";
       // A watched pull request is watched from there on.
       const watches = new Set((thread.pullRequests ?? []).map(pullRequestWatchTaskId));
       const work = (shell.pendingBackgroundTasks ?? []).filter(
@@ -544,7 +553,6 @@ const make = Effect.gen(function* () {
     thread: OrchestrationV2AppThread,
     handoff: Handoff<"departing">,
     handoffId: ThreadMoveId,
-    saved: { workspace?: ThreadMoveWorkspace },
   ) {
     const { environmentId, label } = handoff;
     const projectId =
@@ -576,7 +584,6 @@ const make = Effect.gen(function* () {
     );
     // Last, so that nothing else can fail after the worktree lost its branch.
     const workspace = yield* workspaceFor(thread, workspaceRoot, handoffId, environmentId);
-    saved.workspace = workspace;
     const payload: ThreadMoveImport = {
       handoffId,
       source: { environmentId: ownId, threadId: thread.id },
@@ -637,7 +644,6 @@ const make = Effect.gen(function* () {
     const threadId = thread.id;
     const handoffId = ThreadMoveId.make(handoff.handoffId);
     const { environmentId, label } = handoff;
-    const saved: { workspace?: ThreadMoveWorkspace } = {};
     let current = handoff;
     const wait = Effect.fnUntraced(function* (problem: string) {
       if (current.problem === problem) return;
@@ -645,8 +651,7 @@ const make = Effect.gen(function* () {
     });
 
     const arrived = Effect.fnUntraced(function* (there: ThreadId) {
-      // It also ends a save of an earlier try; without one it does nothing.
-      if (thread.worktreePath !== null && saved.workspace?.type !== "same-worktree") {
+      if (thread.worktreePath !== null) {
         yield* worktrees.finish({ threadId, handoffId }).pipe(Effect.ignore({ log: true }));
       }
       yield* files.remove(files.folderOf(handoffId));
@@ -662,26 +667,36 @@ const make = Effect.gen(function* () {
       moved.set(threadId, departed);
     });
 
-    /** Nothing of the thread is there. It goes on here, unless the other node owns the worktree. */
+    /**
+     * Nothing of the thread is there. It goes on here once its worktree is given back: before that a
+     * turn would find no branch, and the other nodes a branch that is under way for good.
+     */
     const release = Effect.fnUntraced(function* (reason: string) {
-      if (thread.worktreePath !== null && saved.workspace?.type !== "same-worktree") {
-        const outcome = yield* worktrees.rollback({ threadId, handoffId }).pipe(
-          Effect.map((it) => ({ it })),
-          Effect.catch((error) => Effect.succeed({ error })),
-        );
-        if ("it" in outcome && outcome.it === "moved") {
+      if (thread.worktreePath !== null) {
+        const outcome = yield* worktrees
+          .rollback({ threadId, handoffId })
+          .pipe(Effect.catch((error) => Effect.succeed(error)));
+        if (outcome === "moved") {
           return yield* wait(`${label} has the worktree but not the thread yet: ${reason}`);
         }
-        if ("error" in outcome) {
+        if (outcome !== "rolled_back") {
           yield* Effect.logWarning("A worktree was not released after a failed move", {
-            cause: outcome.error,
+            cause: outcome,
           });
+          // There is nothing to give back when it was refused, such as for a deleted folder.
+          if (outcome.reason !== "refused") {
+            unreleased.set(handoffId, reason);
+            return yield* wait(`${reason} ${outcome.message} rs3 keeps trying.`);
+          }
         }
       }
+      unreleased.delete(handoffId);
       yield* files.remove(files.folderOf(handoffId));
       yield* failMove(threadId, current, reason);
     });
 
+    const ended = unreleased.get(handoffId);
+    if (ended !== undefined) return yield* release(ended);
     if (handoff.confirmingImport === true) {
       const status = yield* links
         .call(environmentId, (client) =>
@@ -697,7 +712,7 @@ const make = Effect.gen(function* () {
       if (blocker !== null) return yield* release(blocker);
     }
 
-    const ready = yield* prepare(thread, handoff, handoffId, saved).pipe(
+    const ready = yield* prepare(thread, handoff, handoffId).pipe(
       Effect.tap(({ uploads }) =>
         Effect.forEach(
           uploads,
@@ -974,6 +989,52 @@ const make = Effect.gen(function* () {
     },
   );
 
+  /** Ends a move, or gives up the copy elsewhere: this one goes on with what it has. */
+  const goOnHere = Effect.fnUntraced(function* (threadId: ThreadId) {
+    // Like a move on its way, so no retry sends the thread while this one takes it back.
+    if (departing.has(threadId)) {
+      return yield* refused("The other node is being asked right now. Try again in a moment.");
+    }
+    departing.add(threadId);
+    return yield* Effect.gen(function* () {
+      const thread = yield* threadOf(threadId);
+      const { handoff } = thread;
+      if (
+        handoff?.state !== "departed" &&
+        !(handoff?.state === "departing" && handoff.confirmingImport === true)
+      ) {
+        return yield* refused("This thread did not move away.");
+      }
+      const handoffId = ThreadMoveId.make(handoff.handoffId);
+      const { branch } = yield* worktrees.abandon({ threadId, handoffId }).pipe(
+        Effect.tapError((cause) =>
+          Effect.logWarning("A worktree could not go on here", { threadId, cause }),
+        ),
+        // The files are here in any case, such as in a folder that is no worktree any more.
+        Effect.catchIf(
+          ({ reason }) => reason === "refused",
+          () => Effect.succeed({ branch: thread.branch }),
+        ),
+        Effect.mapError((error) => failed(`${error.message} Try again.`)(error)),
+      );
+      yield* setHandoff(threadId, handoff, null);
+      if (thread.worktreePath !== null && branch !== thread.branch) {
+        yield* threads
+          .dispatch({
+            type: "thread.metadata.update",
+            commandId: CommandId.make(`command:handoff:${threadId}:${handoff.handoffId}:branch`),
+            threadId,
+            branch,
+          })
+          .pipe(Effect.ignore({ log: true }));
+      }
+      waiting.delete(threadId);
+      unreleased.delete(handoffId);
+      moved.delete(threadId);
+      return { handoff: null };
+    }).pipe(Effect.ensuring(Effect.sync(() => departing.delete(threadId))));
+  }, Effect.uninterruptible);
+
   return ThreadHandoff.of({
     options: Effect.fn("ThreadHandoff.options")(function* (threadId) {
       const thread = yield* threadOf(threadId);
@@ -1090,46 +1151,9 @@ const make = Effect.gen(function* () {
     }),
 
     takeBack: Effect.fn("ThreadHandoff.takeBack")(function* ({ threadId, abandon }) {
-      const thread = yield* threadOf(threadId);
-      const { handoff } = thread;
-      if (
-        handoff?.state !== "departed" &&
-        !(handoff?.state === "departing" && handoff.confirmingImport === true && abandon === true)
-      ) {
-        return yield* refused("This thread did not move away.");
-      }
-      if (abandon === true) {
-        if (departing.has(threadId)) {
-          return yield* refused(
-            `${handoff.label} is being asked right now. Try again in a moment.`,
-          );
-        }
-        const { branch } = yield* worktrees
-          .abandon({ threadId, handoffId: ThreadMoveId.make(handoff.handoffId) })
-          .pipe(
-            // The files are here in any case, such as in a folder that is no worktree any more.
-            Effect.catch((cause) =>
-              Effect.as(Effect.logWarning("A worktree kept no branch", { threadId, cause }), {
-                branch: thread.branch,
-              }),
-            ),
-          );
-        yield* setHandoff(threadId, handoff, null);
-        if (thread.worktreePath !== null && branch !== thread.branch) {
-          yield* threads
-            .dispatch({
-              type: "thread.metadata.update",
-              commandId: CommandId.make(`command:handoff:${threadId}:${handoff.handoffId}:branch`),
-              threadId,
-              branch,
-            })
-            .pipe(Effect.ignore({ log: true }));
-        }
-        waiting.delete(threadId);
-        moved.delete(threadId);
-        return { handoff: null };
-      }
-      if (handoff.state !== "departed") return { handoff };
+      if (abandon === true) return yield* goOnHere(threadId);
+      const { handoff } = yield* threadOf(threadId);
+      if (handoff?.state !== "departed") return yield* refused("This thread did not move away.");
       yield* links
         .call(handoff.environmentId, (client) =>
           client.moves.giveBack({

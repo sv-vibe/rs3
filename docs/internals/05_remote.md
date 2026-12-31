@@ -116,5 +116,11 @@ then takes the branch with that same compare-and-swap. It alone decides which no
 crashed and whichever answer was lost. The old folder stays, as it holds the ignored files, and is used
 again when the thread returns and nothing changed in it.
 
+A move that did not arrive ends only once the old node has the branch back. When that fails, for example
+on a full disk, the thread stays on its way and rs3 tries again: a thread that went on without it could
+run no turn, and its branch would count as moving for good. The same holds for a folder both nodes see,
+which the new node owns from the import on: the old node takes it back, as only it knows that the thread
+goes on there.
+
 An explicit `git gc` while another node commits can lose objects. Git has the same race on one machine,
 but nobody sees the other node's commits, so rs3 must not run one in a shared project.

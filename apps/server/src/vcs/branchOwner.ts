@@ -36,6 +36,8 @@ export const BranchOwner = Schema.Struct({
   arrived: Schema.optionalKey(
     Schema.Struct({ handoffId: Schema.String, stateCommit: Schema.String, from: NodeRef }),
   ),
+  /** The move that handed `node` a worktree both nodes see. The old one takes it back by this. */
+  adopted: Schema.optionalKey(Schema.String),
 });
 export type BranchOwner = typeof BranchOwner.Type;
 
@@ -156,6 +158,24 @@ const isCheckedOut = Effect.fn("branchOwner.isCheckedOut")(function* (
   return heads.includes(branch);
 });
 
+/**
+ * Whether the branch is under way. A claim of this node that none of its worktrees stands behind is
+ * what a move left that failed and whose folder was then deleted.
+ */
+export const isMovingBranch = Effect.fn("branchOwner.isMoving")(function* (
+  gitCommonDir: string,
+  { node, moving, branch }: BranchOwner,
+  nodeId: string,
+) {
+  if (moving === undefined) return false;
+  if (node.id !== nodeId) return true;
+  for (const { adminDir } of yield* listWorktreeRegistrations(gitCommonDir)) {
+    if ((yield* readMovedWorktree(adminDir))?.handoffId === moving.handoffId) return true;
+    if ((yield* readHeadBranch(adminDir)) === branch) return true;
+  }
+  return false;
+});
+
 // Between the claim and Git's registration of the worktree lies no more than starting Git.
 const CLAIM_SETTLES_MS = 10 * 60_000;
 
@@ -185,14 +205,17 @@ export const claimBranch = Effect.fn("branchOwner.claim")(function* (
     );
   }
   if (owner !== null) {
-    if (owner.moving !== undefined) {
+    if (yield* isMovingBranch(gitCommonDir, owner, node.id)) {
       return yield* refuse(
         `The branch ${branch} is moving from ${owner.node.name} to another node. Wait until that is done, or choose another branch.`,
       );
     }
-    if (owner.node.id === node.id) return false;
+    if (owner.node.id === node.id && owner.moving === undefined) return false;
     const age = (yield* Clock.currentTimeMillis) - owner.at;
-    if (Math.abs(age) < CLAIM_SETTLES_MS || (yield* isCheckedOut(gitCommonDir, branch))) {
+    if (
+      owner.node.id !== node.id &&
+      (Math.abs(age) < CLAIM_SETTLES_MS || (yield* isCheckedOut(gitCommonDir, branch)))
+    ) {
       return yield* refuse(
         `The branch ${branch} is in use on ${owner.node.name}. Choose another branch, or move that thread here.`,
       );
@@ -212,7 +235,8 @@ export const releaseBranch = Effect.fn("branchOwner.release")(function* (
   nodeId: string,
 ) {
   const read = yield* readBranchOwner(git, gitCommonDir, branch);
-  if (read.owner?.node.id !== nodeId || read.owner.moving !== undefined) return;
+  if (read.owner?.node.id !== nodeId) return;
+  if (yield* isMovingBranch(gitCommonDir, read.owner, nodeId)) return;
   yield* changeBranchOwner(git, gitCommonDir, read, null);
 });
 
