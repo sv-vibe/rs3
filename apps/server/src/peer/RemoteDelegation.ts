@@ -70,8 +70,8 @@ import * as SharedProjects from "./SharedProjects.ts";
  * How long one follow of a remote task waits on its thread there before asking again, and how much
  * longer the answer may take. Together they are how soon a frozen node is noticed.
  */
-const FOLLOW_WAIT = Duration.seconds(10);
-const ANSWER_GRACE = Duration.seconds(8);
+const FOLLOW_WAIT = Duration.seconds(5);
+const ANSWER_GRACE = Duration.seconds(6);
 /** After this the parent hears that the node of its task does not answer. */
 const TELL_PARENT_AFTER = Duration.minutes(5);
 /** What `task_status` and `task_cancel` spend on a node before they answer without it. */
