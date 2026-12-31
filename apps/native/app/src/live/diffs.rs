@@ -204,7 +204,7 @@ impl Live {
     /// IDs of editable messages in timeline order. History can prepend rows before a click arrives.
     /// None where the server would refuse.
     pub fn rewinds(&self, key: &str) -> Vec<Option<SharedString>> {
-        if !self.can_rewind(key) || self.is_closed(key) {
+        if !self.can_rewind(key) {
             return vec![];
         }
         self.with_thread(key, |state| {
@@ -217,6 +217,7 @@ impl Live {
 
     /// Whether the agent of the thread can forget its last turns.
     fn can_rewind(&self, key: &str) -> bool {
+        let is_closed = self.is_closed(key);
         let Some(remote) = self.joined(key).map(|joined| &joined.remote) else { return false };
         let instance = {
             let state = remote.shell.lock().unwrap();
@@ -224,7 +225,7 @@ impl Live {
         };
         let facts = remote.facts.lock().unwrap();
         let known = facts.providers.iter().find(|provider| Some(provider.instance_id.as_str()) == instance.as_deref());
-        known.is_none_or(|provider| provider.supports_conversation_rollback != Some(false))
+        !is_closed && known.is_none_or(|provider| provider.supports_conversation_rollback != Some(false))
     }
 
     pub fn has_worktree(&self, key: &str) -> bool {

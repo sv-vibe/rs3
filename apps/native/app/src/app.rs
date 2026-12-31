@@ -118,6 +118,7 @@ pub struct Shell {
     pub starts_behind: bool,
     /// An answer about moving the open thread is on its way.
     pub(crate) moving: Option<Task<()>>,
+    is_shut: bool,
     /// What was typed to find the thread that opens next.
     pub typed: Option<String>,
     _subscriptions: Vec<Subscription>,
@@ -278,7 +279,9 @@ impl Shell {
                 if matches!(change, Change::Details(_)) {
                     this.keeper.note_draft(cx);
                 }
-                if matches!(change, Change::Details(thread) if *thread == this.thread) { this.note_rewinds(cx); }
+                // A move closes the copy that stays, or opens it again.
+                let is_shut = if matches!(change, Change::Items { .. }) { this.is_shut } else { this.live.read(cx).is_closed(&this.thread) };
+                if is_shut != std::mem::replace(&mut this.is_shut, is_shut) || matches!(change, Change::Details(thread) if *thread == this.thread) { this.note_rewinds(cx); }
                 match change {
                     Change::Items { .. } => {}
                     Change::Details(thread) if *thread != this.thread => {}
@@ -315,7 +318,7 @@ impl Shell {
         let local = live.read(cx).store();
         let sidebar_width = local.as_ref().and_then(|store| store.local.get::<Option<f32>>(SIDEBAR_WIDTH)).unwrap_or(theme::SIDEBAR_WIDTH);
         let details_open = local.and_then(|store| store.local.get::<Option<bool>>(DETAILS_OPEN)).unwrap_or(true);
-        Shell { moving: None, sidebar_width, details_open, details_over: false, is_home: false, scripts: Default::default(), adding, menu_bar, is_popped, forge: None, work, changes, empty_composer_height: Default::default(), model, live, sidebar, timeline, composer, panel, files, terminals, pane, pickers, offer: None, notifier, keeper, modal: None, palette, thread: "".into(), sidebar_shown: None, last_pointer: None, starts_behind: false, typed: None, _subscriptions: subscriptions }
+        Shell { moving: None, is_shut: false, sidebar_width, details_open, details_over: false, is_home: false, scripts: Default::default(), adding, menu_bar, is_popped, forge: None, work, changes, empty_composer_height: Default::default(), model, live, sidebar, timeline, composer, panel, files, terminals, pane, pickers, offer: None, notifier, keeper, modal: None, palette, thread: "".into(), sidebar_shown: None, last_pointer: None, starts_behind: false, typed: None, _subscriptions: subscriptions }
     }
 
     fn act(&mut self, event: &sidebar::Event, window: &mut Window, cx: &mut Context<Self>) {
