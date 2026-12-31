@@ -48,9 +48,16 @@ model.
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client
   registration so unauthenticated callers cannot grow server state. Users grant read-only access or
   a runtime-mode ceiling rather than raw scopes. Every non-`/mcp` HTTP and WebSocket route rejects
-  `mcp-client` sessions. Every MCP tool must statically declare its access level in
+  `mcp-client` sessions (except `/api/links/`, for links alone). Every MCP tool must statically declare its access level in
   [`McpToolAccess.ts`](../../apps/server/src/mcp/McpToolAccess.ts), and thread-only tools must still
   refuse outside callers in handlers—hiding from tool listings is only discovery.
+- **A link between nodes of a [group](./05_remote.md#node-groups) is an MCP client with a name.** Its
+  subject is `node-link:<environment ID>`, and only `/mcp` and `/api/links/` take it. It signs in with
+  a code made for that one node, which only `rs3 auth pairing create --node` issues, over SSH. No other
+  pairing code signs in a link, and a link's code signs in nothing else. A new sign-in ends that node's
+  earlier session. Both places also check on every request that the node is still a member, so an old
+  session is worth nothing after a removal. Using a link renews its session in place, so the token
+  never changes and the row in Sharing & access stays.
 - **Local MCP commands belong to one provider session.** Only its current credential can use its
   gateway routes. Worktrees of the same project share discovery replies on disk. Keep credentials,
   command arguments and environment settings out of those files.

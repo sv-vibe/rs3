@@ -25,6 +25,7 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
 | Full-scope client (desktop, paired browser or phone, `rs3 auth session issue`) | Pairing, token exchange                                                  | Everything the server's OS user can do. This is the default grant.                                                    |
 | Narrow client                                                                  | Pairing link with explicit scopes                                        | Only the RPCs and routes its scopes allow. Can never widen its own grant.                                             |
 | MCP client (outside agent, subject `mcp-client`)                               | OAuth on `/mcp`                                                          | Only `/mcp`, within a read-only grant or a runtime-mode ceiling. Every other route rejects it.                        |
+| Node of the same group (subject `node-link:<environment ID>`)                  | Its own SSH key, then a code made for it over SSH                        | `/mcp` with full access, limited per call to the calling agent's modes, and `/api/links/`. Only while it is a member. |
 | Agent run by Rs3                                                               | Thread's runtime mode and thread credential                              | Within its runtime mode, managed policy, and the MCP access declared per tool.                                        |
 | Signed asset URL                                                               | Minted with `filesystem:read`                                            | One file, by device and inode identity, until it expires.                                                             |
 | Webhook sender                                                                 | A task's webhook URL, plus its signing secret when the task requires one | Start that one task's run with content of its choosing. Nothing in the request is trusted beyond the signature check. |
@@ -37,14 +38,17 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
    a valid credential, or a pairing credential redeemable twice.
 2. **Scope escalation.** An RPC, HTTP route, or MCP tool running without its
    declared scope; pairing or token exchange widening a grant; an
-   `mcp-client` session reaching a non-`/mcp` route; a read-only MCP grant
-   calling a write tool.
+   `mcp-client` session reaching a non-`/mcp` route, other than a node's link
+   on `/api/links/`; a read-only MCP grant calling a write tool.
 3. **Mode or policy escalation.** An agent or MCP client acting
    above its runtime-mode ceiling, `Rs3-Mode-Limit`, or managed
    policy.
 4. **Revocation that doesn't take effect.** A revoked session, device key,
-   pairing link that still works. Documented exceptions: signed
-   asset URLs last until they expire.
+   pairing link that still works, or a node that still gets in after it was
+   removed from the group. Documented exceptions: signed asset URLs last until
+   they expire, a node's link signs in again until the node is removed, and a
+   node that is off when another one is removed still lets it in until it hears
+   of that.
 5. **Credential exposure.** Tokens or secrets reaching logs, traces, telemetry,
    socket URLs (outside short-lived tickets), the access read model,
    or error messages. A token sent to an address that has not answered as the
@@ -90,6 +94,11 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
 - A full-access agent can do whatever the user can. Prompt injection that stays
   within the agent's mode is the provider's concern; one that lets it act above
   that mode is in scope (see 3).
+- Nodes of a group trust each other fully. Whoever controls one can run commands
+  as the rs3 user on all of them, by SSH or through an agent. It is a finding
+  when a machine outside the group gets that, when a call exceeds the calling
+  agent's modes, or when a node's credential goes to a server that did not
+  prove itself first.
 - `RS3_DEV_AUTH_TOKEN` and dev startup URLs are administrative by design and
   ignored outside development servers.
 - A webhook URL is a credential for one task. Unless the task requires a
@@ -123,6 +132,7 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
 - Session issuance, pairing, token exchange: [`auth/http.ts`](apps/server/src/auth/http.ts), [`auth/EnvironmentAuth.ts`](apps/server/src/auth/EnvironmentAuth.ts), [`auth/dpop.ts`](apps/server/src/auth/dpop.ts)
 - Per-RPC scopes: [`auth/RpcAuthorization.ts`](apps/server/src/auth/RpcAuthorization.ts). It also enforces the scopes [`clientRpcPermissions.ts`](packages/contracts/src/clientRpcPermissions.ts) declares for client UI.
 - MCP: [`auth/McpOAuth.ts`](apps/server/src/auth/McpOAuth.ts), [`mcp/McpToolAccess.ts`](apps/server/src/mcp/McpToolAccess.ts), [`mcp/threadAccess.ts`](apps/server/src/mcp/threadAccess.ts)
+- Node groups: [`peer/PeerSsh.ts`](apps/server/src/peer/PeerSsh.ts), [`peer/PeerLinks.ts`](apps/server/src/peer/PeerLinks.ts), [`peer/linkRoutes.ts`](apps/server/src/peer/linkRoutes.ts), [`auth/nodeLinkProof.ts`](apps/server/src/auth/nodeLinkProof.ts)
 - Files and assets: [`workspace/WorkspaceFileSystem.ts`](apps/server/src/workspace/WorkspaceFileSystem.ts), [`assets/AssetAccess.ts`](apps/server/src/assets/AssetAccess.ts)
 - Managed policy: [`apps/server/src/policy`](apps/server/src/policy)
 

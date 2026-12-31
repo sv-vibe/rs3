@@ -8,7 +8,7 @@ execution model.
 
 - An environment keeps its ID across restarts and endpoint changes. Repository identity can
   correlate clones across environments (preferring `upstream` for PR features, grouping forks by
-  `origin`), but work never silently crosses environments.
+  `origin`), but work crosses environments only inside a [node group](#node-groups).
 - [Environment ID initialization](../../apps/server/src/environment/ServerEnvironment.ts) publishes
   atomically and retains repair state so concurrent initializers choose the same winner; do not
   sweep that recovery state as temp cleanup.
@@ -36,3 +36,39 @@ A forwarded port is a local listener on the desktop that tunnels loopback connec
   it; a server discovered already running must survive client disconnect.
 - Remote servers outlive client releases. Clients negotiate features via advertised capabilities
   rather than assuming version parity.
+
+## Node groups
+
+Linux machines that a user joined into a group in Settings let each other's agents work there
+without asking per call. Joining is the consent. Every member holds the whole
+[group](../../apps/server/src/peer/NodeGroup.ts), any member can change it, and a node is in at most
+one.
+
+- **Links run over SSH only.** A [link](../../apps/server/src/peer/PeerLinks.ts) is a tunnel to the
+  peer's loopback port, and the peer's session on top. Nodes need no open port, certificate or
+  discovery, and whoever may sign in over SSH as that user already owns the peer's rs3.
+- **Every node has its own SSH key,** used by rs3 alone and with its own `known_hosts`, so the user's
+  SSH setup neither helps nor breaks a link. In `authorized_keys` rs3 adds and removes only the lines
+  that end in its own `rs3-group:` comment. Each node writes the lines of all members, itself
+  included, because members can share one home directory.
+- **The tunnel's far end proves itself before any credential goes there.** The environment ID is
+  public, and once rs3 stops, another account on the peer can listen on its port. The peer therefore
+  answers a random challenge with a key it handed over by SSH when the link was made. The answer
+  covers the port it was asked on, so it cannot be fetched from the real server and passed on.
+- **Membership and the SSH key are the authority, not the session.** A link whose session ended signs
+  in again by itself. To keep a node out, remove it from the group; ending its session in Sharing &
+  access only interrupts it.
+- **The higher revision of the group wins,** and at equal revisions the one changed by the greater
+  environment ID, so all members settle on the same document without a leader. The loser of two
+  changes made at the same time is dropped and has to be made again.
+- **A removed node is told once it can be reached.** Until then the others keep their link to it, not
+  its key or its access. One that leaves tells whoever is connected. If nobody is, the others list it
+  as failing until someone removes it.
+- **Refused SSH sign-ins are retried slowly.** Many servers ban an address after a few, and that would
+  lock out the user's own `ssh` from there too.
+- **Mode ceilings always narrow.** A forwarded call carries the calling agent's modes in
+  `Rs3-Mode-Limit`; the receiving `/mcp` can only lower them. All agents of a node share its session,
+  so their idempotency keys are hashed with the caller's namespace before they leave.
+- **Run rs3 as a [background service](./07_background-service.md) on every node.** A link starts rs3
+  where none runs, but that server belongs to no service manager: nothing brings it back after a crash
+  until the next try, or after a restart until another node connects.
