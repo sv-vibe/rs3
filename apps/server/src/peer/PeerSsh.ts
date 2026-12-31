@@ -209,7 +209,11 @@ const withDetail = (message: string, detail: string) =>
 const failureAt =
   (address: PeerSshAddress) =>
   (error: RemoteFailure): PeerLinkError => {
-    const stderr = "stderr" in error ? error.stderr : "";
+    // Of a proxy or jump host that failed, this last line says less than the one before it.
+    const stderr = ("stderr" in error ? error.stderr : "").replace(
+      /^Connection closed by UNKNOWN port \d+\s*$/imu,
+      "",
+    );
     if (HOST_KEY_REFUSED.test(stderr)) {
       return new PeerLinkError({
         reason: "ssh_host_key",
