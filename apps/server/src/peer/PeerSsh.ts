@@ -111,7 +111,8 @@ export class PeerSsh extends Context.Service<
     ) => Effect.Effect<void, PeerLinkError>;
     /**
      * This machine's address as a node sees it: `host` if that name leads back here from there,
-     * otherwise the address the connection comes from. Undefined when neither can be told.
+     * otherwise the address the connection comes from. Undefined when neither can be told, as with a
+     * node behind a jump host.
      */
     readonly ownHostSeenFrom: (
       node: PeerSshNode,
@@ -287,29 +288,39 @@ const targetOf = (address: PeerSshAddress) => {
   return { alias: host, hostname: host, username, port };
 };
 
-/**
- * What `ssh -G` says about the way to a machine, for a connection that reads no ssh config: who to
- * sign in as, where, and through what. Its keys, agents and forwards are left out on purpose.
- */
-const wayIn = (config: string) => {
-  const settings = new Map(
+/** What `ssh -G` printed: each setting of the user's ssh config for one machine. */
+const readSettings = (config: string) =>
+  new Map(
     config.split("\n").map((line) => {
       const [name = "", ...value] = line.trim().split(" ");
       return [name, value.join(" ")] as const;
     }),
   );
-  const same = ["User", "HostName", "Port", "AddressFamily", "BindAddress", "BindInterface"];
+type SshSettings = ReturnType<typeof readSettings>;
+
+/** The command that connects through another machine, when the config names one. */
+const proxyOf = (settings: SshSettings) => {
   const jumps = settings.get("proxyjump")?.split(",") ?? [];
   const last = jumps.pop();
+  if (last === undefined || last === "none") {
+    const command = settings.get("proxycommand");
+    return command === "none" ? undefined : command;
+  }
   // Not `-J`: with it, ssh reads no config for the machines on the way either, where the user signs in.
-  const proxy =
-    last === undefined || last === "none"
-      ? settings.get("proxycommand")
-      : [
-          "ssh -o BatchMode=yes",
-          ...(jumps.length === 0 ? [] : [`-J '${jumps.join(",")}'`]),
-          `-W '[%h]:%p' '${last.includes("://") ? last : `ssh://${last}`}'`,
-        ].join(" ");
+  return [
+    "ssh -o BatchMode=yes",
+    ...(jumps.length === 0 ? [] : [`-J '${jumps.join(",")}'`]),
+    `-W '[%h]:%p' '${last.includes("://") ? last : `ssh://${last}`}'`,
+  ].join(" ");
+};
+
+/**
+ * The way to a machine from the user's ssh config, for a connection that reads none: who to sign in
+ * as, where, and through what. Its keys, agents and forwards are left out on purpose.
+ */
+const wayIn = (settings: SshSettings) => {
+  const same = ["User", "HostName", "Port", "AddressFamily", "BindAddress", "BindInterface"];
+  const proxy = proxyOf(settings);
   return [
     "-F",
     "none",
@@ -482,7 +493,7 @@ const make = Effect.gen(function* () {
       Effect.map((config): SshAuth.SshAuthOptions => ({
         batchMode: "yes",
         sshArgs: [
-          ...wayIn(config),
+          ...wayIn(readSettings(config)),
           "-i",
           identity.replaceAll("%", "%%"),
           ...options("IdentitiesOnly=yes", "PreferredAuthentications=publickey"),
@@ -858,6 +869,8 @@ const make = Effect.gen(function* () {
   const ownHostSeenFrom: PeerSsh["Service"]["ownHostSeenFrom"] = Effect.fn(
     "PeerSsh.ownHostSeenFrom",
   )(function* (node, host) {
+    // Through another machine, that one's address is what the node sees.
+    if (proxyOf(readSettings(yield* sshConfig(node.address))) !== undefined) return undefined;
     const { stdout } = yield* run(
       node.address,
       yield* linkAuth(node),
