@@ -1,13 +1,18 @@
 const THEME_ROUTING = `- A user who asks by name to restyle rs3 itself means the app they run: \`rs3_theme_read\`, then \`rs3_theme_set\`. One who says they are working on rs3's source, or on a project's own styles, wants a file edit.
 `;
 
+// Only a server in a node group serves these tools, so only its agents carry the line.
+const NODE_ROUTING = `- Work on another of the user's machines, or a GPU there: \`rs3_environment_links\` lists them with their load. Helper there: \`delegate_task\` with \`target.environmentId\`. Moving this thread there: \`rs3_thread_handoff\`, which asks the user. rs3 reserves no GPU: check the load again right before you use one.
+`;
+
 export interface Rs3OrchestrationOptions {
   readonly themeRouting?: boolean;
+  readonly nodeGroup?: boolean;
 }
 
 const rs3OrchestrationSections = (
   nativeSubagents = true,
-  { themeRouting = false }: Rs3OrchestrationOptions = {},
+  { themeRouting = false, nodeGroup = false }: Rs3OrchestrationOptions = {},
 ): ReadonlyArray<string> => [
   `## rs3 orchestration
 
@@ -30,7 +35,7 @@ Ordinary coding tasks need no rs3 tools.
 - In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
 - A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. If \`sudo -n\` needs a password, reuse this thread's valid sudo file (<24h, same user@host), else \`delivery: "file"\`. \`sudo -S -p '' <cmd> < "$file"\` (other input: file arg). Asked only to schedule: \`schedule_task\` without running its prompt.
 - Adding or changing an MCP server for rs3's agents: \`rs3_mcp_server_update\`, never settings.json.
-${themeRouting ? THEME_ROUTING : ""}- ${
+${nodeGroup ? NODE_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
     // Leading with the tool makes a harness that reads its description peek at rs3's theme before a project edit.
     themeRouting
       ? `Asked by name to change what rs3's own sidebar thread rows show: \`rs3_theme_set\` does that too`
@@ -48,6 +53,7 @@ ${rs3OrchestrationSections(true, options).join("\n\n")}
 `;
 
 export const RS3_CODE_ORCHESTRATION_INSTRUCTIONS = rs3OrchestrationInstructions();
+const NODE_GROUP_ORCHESTRATION_INSTRUCTIONS = rs3OrchestrationInstructions({ nodeGroup: true });
 
 const RS3_PROMPT_START = /^<rs3_code(?:_orchestration)?_instructions>/;
 const RS3_PROMPT_INSTRUCTIONS_ENVELOPE =
@@ -123,6 +129,10 @@ export function rs3OrchestrationPrompt(input: {
     : prependRs3OrchestrationInstructions(input.prompt, instructions.join("\n\n"));
 }
 
-export function rs3OrchestrationSystemPrompt(hasRs3Mcp: boolean): string | undefined {
-  return hasRs3Mcp ? RS3_CODE_ORCHESTRATION_INSTRUCTIONS : undefined;
+export function rs3OrchestrationSystemPrompt(
+  hasRs3Mcp: boolean,
+  nodeGroup = false,
+): string | undefined {
+  if (!hasRs3Mcp) return undefined;
+  return nodeGroup ? NODE_GROUP_ORCHESTRATION_INSTRUCTIONS : RS3_CODE_ORCHESTRATION_INSTRUCTIONS;
 }

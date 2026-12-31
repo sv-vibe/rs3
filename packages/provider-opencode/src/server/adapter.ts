@@ -1344,7 +1344,6 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
 
         const mcpSession = yield* mcpSessions.read(input.threadId);
         const hasRs3Mcp = mcpSession !== undefined && !connection.external;
-        const orchestrationSystemPrompt = rs3OrchestrationSystemPrompt(hasRs3Mcp);
         if (hasRs3Mcp) {
           yield* OpenCodeRuntime.runOpenCodeSdk("mcp.add", () =>
             client.mcp.add({
@@ -4058,9 +4057,13 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
           };
         };
         // Built from the variant actually sent, which drops one the catalog does not list.
-        const turnSystemPrompt = (turn: ActiveOpenCodeTurn, variant: string | undefined) =>
+        const turnSystemPrompt = (
+          turn: ActiveOpenCodeTurn,
+          variant: string | undefined,
+          nodeGroup: boolean,
+        ) =>
           [
-            orchestrationSystemPrompt,
+            rs3OrchestrationSystemPrompt(hasRs3Mcp, nodeGroup),
             buildRuntimeInstructions({
               harness: "OpenCode",
               model: turn.modelSelection.model,
@@ -4102,7 +4105,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
           );
           const payload = {
             ...payloadWithoutVariant,
-            system: turnSystemPrompt(turn, selectedVariant),
+            system: turnSystemPrompt(turn, selectedVariant, yield* mcpSessions.nodeGroup),
             ...(selectedVariant === undefined ? {} : { variant: selectedVariant }),
           };
           const match = messageText.trim().match(/^\/(\S+)(?:\s+([\s\S]*))?$/);

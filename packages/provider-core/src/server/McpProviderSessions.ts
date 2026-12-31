@@ -101,6 +101,9 @@ export class McpProviderSessions extends Context.Service<
     readonly clearStartupFailures: (
       matches: (failure: StartupFailure) => boolean,
     ) => Effect.Effect<void>;
+    /** Whether this server is in a node group, so its agents have tools for other machines. */
+    readonly nodeGroup: Effect.Effect<boolean>;
+    readonly setNodeGroup: (joined: boolean) => Effect.Effect<void>;
     readonly set: (config: McpProviderSessionConfig) => Effect.Effect<void>;
     readonly read: (threadId: ThreadId) => Effect.Effect<McpProviderSessionConfig | undefined>;
     readonly clear: (threadId: ThreadId) => Effect.Effect<void>;
@@ -335,7 +338,12 @@ const make = Effect.gen(function* () {
           : new Map(current.approvalRequests).set(threadId, rest);
       return [taken, { ...current, approvalRequests }];
     });
+  const nodeGroup = yield* Ref.make(false);
   return McpProviderSessions.of({
+    nodeGroup: Ref.get(nodeGroup),
+    setNodeGroup: Effect.fn("McpProviderSessions.setNodeGroup")(function* (joined) {
+      yield* Ref.set(nodeGroup, joined);
+    }),
     startupFailures: SubscriptionRef.get(failures),
     startupFailureChanges: SubscriptionRef.changes(failures),
     reportStartup: Effect.fn("McpProviderSessions.reportStartup")(
