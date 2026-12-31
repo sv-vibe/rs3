@@ -9,7 +9,7 @@ import {
   type ParsedPeerSshAddress,
   parsePeerSshAddress,
   PeerLinkError,
-  type PeerSshAddress,
+  PeerSshAddress,
   SshPublicKey,
 } from "@rs3/contracts";
 import * as HostProcess from "@rs3/shared/HostProcess";
@@ -46,6 +46,8 @@ import {
   isPlainEnvironmentId,
   withdrawCommand,
   withGroupMembers,
+  withLine,
+  withoutLine,
 } from "./authorizedKeys.ts";
 
 /** A node this one trusts already: its host keys are in this node's own known hosts. */
@@ -281,6 +283,64 @@ const targetOf = (address: PeerSshAddress) => {
   return { alias: host, hostname: host, username, port };
 };
 
+/**
+ * What `ssh -G` says about the way to a machine, for a connection that reads no ssh config: who to
+ * sign in as, where, and through what. Its keys, agents and forwards are left out on purpose.
+ */
+const wayIn = (config: string) => {
+  const settings = new Map(
+    config.split("\n").map((line) => {
+      const [name = "", ...value] = line.trim().split(" ");
+      return [name, value.join(" ")] as const;
+    }),
+  );
+  const same = ["User", "HostName", "Port", "AddressFamily", "BindAddress", "BindInterface"];
+  const jumps = settings.get("proxyjump")?.split(",") ?? [];
+  const last = jumps.pop();
+  // Not `-J`: with it, ssh reads no config for the machines on the way either, where the user signs in.
+  const proxy =
+    last === undefined || last === "none"
+      ? settings.get("proxycommand")
+      : [
+          "ssh -o BatchMode=yes",
+          ...(jumps.length === 0 ? [] : [`-J '${jumps.join(",")}'`]),
+          `-W '[%h]:%p' '${last.includes("://") ? last : `ssh://${last}`}'`,
+        ].join(" ");
+  return [
+    "-F",
+    "none",
+    ...options(
+      ...same.flatMap((name) => {
+        const value = settings.get(name.toLowerCase());
+        return value === undefined ? [] : [`${name}=${value}`];
+      }),
+      ...(proxy === undefined
+        ? []
+        : [`ProxyCommand=${proxy}`, `ProxyUseFdpass=${settings.get("proxyusefdpass") ?? "no"}`]),
+    ),
+  ];
+};
+
+export const formatAddress = ({ username, host, port }: ParsedPeerSshAddress): string =>
+  `${username === null ? "" : `${username}@`}${host.includes(":") ? `[${host}]` : host}${port === null ? "" : `:${port}`}`;
+
+const isAddress = Schema.is(PeerSshAddress);
+/** `address` with the user to sign in as there. A directory service can have names it cannot hold. */
+export const addressAs = (
+  address: PeerSshAddress,
+  username: string,
+): Effect.Effect<PeerSshAddress, PeerLinkError> => {
+  const composed = formatAddress({ ...parsePeerSshAddress(address)!, username });
+  return isAddress(composed)
+    ? Effect.succeed(composed)
+    : Effect.fail(
+        new PeerLinkError({
+          reason: "incompatible",
+          message: `The user there is called ${username}, which has characters that a node's address cannot hold. Run rs3 there as another user.`,
+        }),
+      );
+};
+
 const isSshPublicKey = Schema.is(SshPublicKey);
 /** The keys in lines of `[host] type key [comment]`. */
 const publicKeysIn = (text: string, field: 0 | 1) =>
@@ -401,31 +461,41 @@ const make = Effect.gen(function* () {
     return keys;
   });
 
-  /** This node's own key and nothing else, against the keys that file `known` has for `alias`. */
-  const keyAuth = (alias: string, known: string): SshAuth.SshAuthOptions => ({
-    batchMode: "yes",
-    sshArgs: [
-      "-i",
-      identity.replaceAll("%", "%%"),
-      ...options("IdentitiesOnly=yes", "PreferredAuthentications=publickey"),
-      ...trusting(alias, known),
-    ],
-  });
-  const linkAuth = (environmentId: EnvironmentId) => keyAuth(hostAlias(environmentId), knownHosts);
-  const ownAuth = (pinned: string) => keyAuth(NEW_HOST_ALIAS, pinned);
+  const sshConfig = (address: PeerSshAddress) =>
+    ssh(
+      SshCommand.runSshCommand(targetOf(address), { batchMode: "yes", preHostArgs: ["-G"] }),
+    ).pipe(
+      Effect.map(({ stdout }) => stdout),
+      Effect.orElseSucceed(() => ""),
+    );
+  /**
+   * This node's own key and nothing else, against the keys that file `known` has for `alias`. ssh
+   * adds the key files its config names to those of the command line, and could then sign in with
+   * one of the user's keys after the group's was taken away. So it reads no config here.
+   */
+  const keyAuth = (address: PeerSshAddress, alias: string, known: string) =>
+    sshConfig(address).pipe(
+      Effect.map((config): SshAuth.SshAuthOptions => ({
+        batchMode: "yes",
+        sshArgs: [
+          ...wayIn(config),
+          "-i",
+          identity.replaceAll("%", "%%"),
+          ...options("IdentitiesOnly=yes", "PreferredAuthentications=publickey"),
+          ...trusting(alias, known),
+        ],
+      })),
+    );
+  const linkAuth = ({ environmentId, address }: PeerSshNode) =>
+    keyAuth(address, hostAlias(environmentId), knownHosts);
   /**
    * This node's key, then whatever the user's own ssh would offer, in one connection. OpenSSH
    * counts refused sign-ins, and turns the whole machine away for a while after a few of them.
    */
   const anyAuth = Effect.fnUntraced(function* (address: PeerSshAddress, pinned: string) {
-    const config = yield* ssh(
-      SshCommand.runSshCommand(targetOf(address), { batchMode: "yes", preHostArgs: ["-G"] }),
-    ).pipe(
-      Effect.map(({ stdout }) => stdout.split("\n")),
-      Effect.orElseSucceed(() => []),
-    );
     // Naming one key file turns the default ones off, so they are named as well.
-    const users = config
+    const users = (yield* sshConfig(address))
+      .split("\n")
       .filter((line) => line.startsWith("identityfile "))
       .map((line) => `IdentityFile=${line.slice("identityfile ".length)}`);
     return {
@@ -603,6 +673,8 @@ const make = Effect.gen(function* () {
       yield* file.sync;
     },
     Effect.scoped,
+    // Between writing and shortening the file holds lines twice, so nothing may stop it there.
+    Effect.uninterruptible,
     files.withPermits(1),
     Effect.catch(localFailure(`This node could not change ${authorizedKeys}.`)),
   );
@@ -665,24 +737,13 @@ const make = Effect.gen(function* () {
   const authorize: PeerSsh["Service"]["authorize"] = Effect.fn("PeerSsh.authorize")(
     function* (key) {
       yield* requirePlainIds([key.environmentId]);
-      const line = authorizedLine(key);
-      yield* editAuthorizedKeys((contents) =>
-        contents.split("\n").includes(line)
-          ? contents
-          : `${contents}${contents === "" || contents.endsWith("\n") ? "" : "\n"}${line}\n`,
-      );
+      yield* editAuthorizedKeys((contents) => withLine(contents, authorizedLine(key)));
     },
   );
 
   const deauthorize: PeerSsh["Service"]["deauthorize"] = Effect.fn("PeerSsh.deauthorize")(
     function* (key) {
-      const line = authorizedLine(key);
-      yield* editAuthorizedKeys((contents) =>
-        contents
-          .split(/(?<=\n)/u)
-          .filter((held) => held.replace(/\n$/u, "") !== line)
-          .join(""),
-      );
+      yield* editAuthorizedKeys((contents) => withoutLine(contents, authorizedLine(key)));
     },
   );
 
@@ -715,15 +776,15 @@ const make = Effect.gen(function* () {
     const { address, hostKey, password } = input;
     yield* publicKey;
     const pinned = yield* pinnedFile(hostKey);
-    const own = ownAuth(pinned);
+    const own = yield* keyAuth(address, NEW_HOST_ALIAS, pinned);
     const fail = failureAt(address);
     const line = authorizedLine(input.key);
     const auth =
       password === undefined ? yield* anyAuth(address, pinned) : passwordAuth(pinned, password);
-    const added = yield* run(
+    const letIn = run(
       address,
       auth,
-      `grep -qsxF "${line}" ~/.ssh/authorized_keys || echo missing; ${authorizeCommand(line)}`,
+      `grep -aqsxF "${line}" ~/.ssh/authorized_keys || echo missing; ${authorizeCommand(line)}`,
     ).pipe(
       Effect.map(({ stdout }) => stdout.includes("missing")),
       Effect.mapError((error) => {
@@ -739,18 +800,28 @@ const make = Effect.gen(function* () {
             });
       }),
     );
-    if (!(yield* signsIn(address, own).pipe(Effect.mapError(fail)))) {
-      if (added) yield* run(address, auth, withdrawCommand(line)).pipe(Effect.ignore);
-      return yield* new PeerLinkError({
-        reason: "ssh_auth",
-        message: `The SSH server at ${address} does not take this node's key from ~/.ssh/authorized_keys. Look at its log, and at AuthorizedKeysFile and PubkeyAuthentication in its sshd_config.`,
-      });
-    }
-    return yield* Effect.gen(function* () {
+    const takeBack = run(address, own, withdrawCommand(line)).pipe(
+      Effect.catch(() => run(address, auth, withdrawCommand(line))),
+      Effect.catch((error) =>
+        Effect.logWarning("This node's key could not be taken out of a machine again", {
+          address,
+          line,
+          message: fail(error).message,
+        }),
+      ),
+    );
+    const enrolled = Effect.gen(function* () {
+      if (!(yield* signsIn(address, own).pipe(Effect.mapError(fail)))) {
+        return yield* new PeerLinkError({
+          reason: "ssh_auth",
+          message: `The SSH server at ${address} does not take this node's key from ~/.ssh/authorized_keys. Look at its log, and at AuthorizedKeysFile and PubkeyAuthentication in its sshd_config.`,
+        });
+      }
       const user = yield* run(address, own, "id -un").pipe(
         Effect.map(({ stdout }) => lastLine(stdout)),
         Effect.mapError(fail),
       );
+      yield* addressAs(address, user);
       const { baseUrl } = yield* connect(address, own).pipe(Effect.mapError(fail));
       const descriptor = yield* describePeer(httpClient, baseUrl);
       yield* trust(descriptor.environmentId, [hostKey]);
@@ -759,22 +830,24 @@ const make = Effect.gen(function* () {
         label: descriptor.label,
         username: user,
         hostKeys: [hostKey],
-        added,
       };
-    }).pipe(
-      Effect.onError(() =>
-        added ? run(address, own, withdrawCommand(line)).pipe(Effect.ignore) : Effect.void,
-      ),
+    });
+    return yield* Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        const added = yield* restore(letIn);
+        const node = yield* restore(enrolled).pipe(
+          Effect.onError(() => (added ? takeBack : Effect.void)),
+        );
+        return { ...node, added };
+      }),
     );
   }, Effect.scoped);
 
   const withdraw: PeerSsh["Service"]["withdraw"] = Effect.fn("PeerSsh.withdraw")(
     function* (node, key) {
-      yield* run(
-        node.address,
-        linkAuth(node.environmentId),
-        withdrawCommand(authorizedLine(key)),
-      ).pipe(Effect.mapError(failureAt(node.address)));
+      yield* run(node.address, yield* linkAuth(node), withdrawCommand(authorizedLine(key))).pipe(
+        Effect.mapError(failureAt(node.address)),
+      );
     },
   );
 
@@ -783,7 +856,7 @@ const make = Effect.gen(function* () {
   )(function* (node, host) {
     const { stdout } = yield* run(
       node.address,
-      linkAuth(node.environmentId),
+      yield* linkAuth(node),
       `sh -c 'echo "from \${SSH_CONNECTION%% *}"; getent ahosts "${host}" | while read -r a rest; do echo "name $a"; done'`,
     ).pipe(Effect.mapError(failureAt(node.address)));
     const lines = stdout.split("\n").map((line) => line.trim());
@@ -835,7 +908,7 @@ const make = Effect.gen(function* () {
           Effect.gen(function* () {
             const scope = yield* Scope.fork(layerScope);
             const { baseUrl, remotePort, isOpen, exited } = yield* restore(
-              connect(address, linkAuth(environmentId)),
+              Effect.flatMap(linkAuth(node), (auth) => connect(address, auth)),
             ).pipe(
               Scope.provide(scope),
               Effect.onError(() => Scope.close(scope, Exit.void)),
@@ -873,11 +946,12 @@ const make = Effect.gen(function* () {
   });
 
   const pairingCode: PeerSsh["Service"]["pairingCode"] = Effect.fn("PeerSsh.pairingCode")(
-    function* ({ environmentId, address }, forEnvironmentId) {
+    function* (node, forEnvironmentId) {
+      const { address } = node;
       yield* requirePlainIds([forEnvironmentId]);
       const issued = yield* SshTunnel.issueRemotePairingToken(
         targetOf(address),
-        linkAuth(environmentId),
+        yield* linkAuth(node),
         runner,
         ["--node", forEnvironmentId],
       ).pipe(ssh, Effect.mapError(failureAt(address)));
