@@ -2099,6 +2099,8 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     appId: nightly ? `${DESKTOP_APP_ID}.nightly` : DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
     artifactName: "rs3-${version}-${arch}.${ext}",
+    // electron-builder rewrites 0.1.17.1 in package.json to 0.1.1-7.1, then takes this over it.
+    extraMetadata: { version },
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     // runAsNode stays on: the app starts its server, helpers and the `rs3` shim by running this
     // binary as Node, and that mode still accepts inspector flags.
