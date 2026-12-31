@@ -72,7 +72,7 @@ export interface ProjectUpdateInput extends ProjectUpdatePayload {
   readonly trackFolders?: ReadonlyArray<ProjectTrackedFolder> | undefined;
   readonly untrackFolders?: ReadonlyArray<string> | undefined;
   /** Set by `SharedProjects` only; no client command carries it. */
-  readonly sharedId?: SharedProjectId;
+  readonly sharedId?: SharedProjectId | null;
 }
 
 export interface ProjectBootstrapInput extends ProjectCreateInput {}

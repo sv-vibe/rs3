@@ -4,6 +4,7 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
+  SharedProjectId,
   SourceControlProviderKind,
 } from "@rs3/contracts";
 import { mSource, type M } from "gt-i18n";
@@ -209,6 +210,37 @@ describe("buildProjectGroups", () => {
       "Sketches",
       "[No project]",
     ]);
+  });
+
+  it("shows one folder on several nodes as one project, unless kept separate", () => {
+    const sharedId = SharedProjectId.make("shared");
+    const copy = (node: string, workspaceRoot: string) =>
+      makeProject(node, workspaceRoot, {
+        environmentId: EnvironmentId.make(node),
+        repositoryIdentity: null,
+        title: "Demo",
+        sharedId,
+      });
+    const copies = [copy("node1", "/data/demo"), copy("node3", "/mnt/team/demo")];
+    const other = makeProject("other", "/data/demo", { repositoryIdentity: null, title: "Demo" });
+
+    const [group, ...rest] = buildProjectGroups({
+      projects: [...copies, other],
+      settings: settings("repository"),
+    });
+    expect(group?.members.map((member) => member.project.id)).toEqual(["node1", "node3"]);
+    expect(group?.label).toBe("Demo");
+    expect(rest).toHaveLength(1);
+    expect(buildProjectGroups({ projects: copies, settings: settings("separate") })).toHaveLength(
+      2,
+    );
+
+    // With a repository, its other clones stay in the same row.
+    const clone = makeProject("clone", "/home/dev/demo");
+    const inRepository = copies.map((project) => ({ ...project, repositoryIdentity }));
+    expect(
+      buildProjectGroups({ projects: [...inRepository, clone], settings: settings("repository") }),
+    ).toHaveLength(1);
   });
 
   it("preserves every physical clone as a selectable member in repository modes", () => {

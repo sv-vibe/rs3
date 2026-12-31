@@ -4,7 +4,7 @@ use crate::{
     live::new_id,
     settings::{
         Settings,
-        dialogs::{Ask, Kind, ask, confirm},
+        dialogs::{Ask, Kind, SHARED_PROJECT, ask, confirm, confirm_removal},
         hub::Shortcut,
         picker,
         rows::{Line, note, section},
@@ -243,19 +243,31 @@ fn remove_checkouts(this: &mut Settings, chosen: Vec<Checkout>, window: &mut Win
         1 => format!("Remove {what} \"{name}\" and delete its 1 thread?"),
         threads => format!("Remove {what} \"{name}\" and delete its {threads} threads?"),
     };
-    let text = [
+    // The last copy tells the other nodes, so the ones here go first, with the threads counted for them.
+    let ids: Vec<Option<String>> = chosen.iter().map(|checkout| live.project_shells(&checkout.environment).iter().find(|project| project["id"] == checkout.project.as_str())?["sharedId"].as_str().map(str::to_owned)).collect();
+    let tells: Vec<bool> = ids.iter().enumerate().map(|(at, id)| id.is_some() && !ids[at + 1..].contains(id)).collect();
+    let is_shared = tells.contains(&true);
+    let mut text = vec![
         if let [only] = chosen.as_slice() { format!("Path: {}", only.root) } else { format!("This removes {} grouped project entries.", chosen.len()) },
         if threads > 0 { "Those threads and any archived threads are deleted from rs3. Provider sessions are kept." } else { "Any archived threads are deleted from rs3. Provider sessions are kept." }.into(),
-        if chosen.len() < all { "Other entries in this grouped project are unaffected." } else { "This removes only the project entries, not the files on disk." }.into(),
+        if chosen.len() < all && !is_shared { "Other entries in this grouped project are unaffected." } else { "This removes only the project entries, not the files on disk." }.into(),
         "This action cannot be undone.".into(),
-    ].join("\n");
+    ];
+    if is_shared {
+        text.insert(2, SHARED_PROJECT.into());
+    }
+    let text = text.join("\n");
+    let here = if chosen.len() == 1 { "Remove only here" } else { "Remove only these entries" };
     let view = cx.entity();
-    confirm(title, text, "Remove", move |window, cx| {
+    let remove = move |everywhere: bool, window: &mut Window, cx: &mut App| {
         view.update(cx, |this, cx| {
-            for (checkout, counted) in chosen.iter().zip(&counted) {
+            for ((checkout, counted), tells) in chosen.iter().zip(&counted).zip(&tells) {
                 let mut input = json!({ "type": "project.delete", "commandId": new_id(), "projectId": checkout.project, "force": true });
                 if let Some((threads, _, sequence)) = counted {
                     (input["expectedThreadIds"], input["snapshotSequence"]) = (json!(threads), json!(sequence));
+                }
+                if everywhere && *tells {
+                    input["onAllNodes"] = true.into();
                 }
                 let work = this.hub.read(cx).call::<ChangeProject>(&checkout.environment, input, cx);
                 report(work, "Failed to remove project", |_| {}, cx);
@@ -265,7 +277,12 @@ fn remove_checkouts(this: &mut Settings, chosen: Vec<Checkout>, window: &mut Win
                 this.choose(next, window, cx);
             }
         });
-    }, window, cx);
+    };
+    if is_shared {
+        confirm_removal(title, text, here, remove, window, cx);
+    } else {
+        confirm(title, text, "Remove", move |window, cx| remove(false, window, cx), window, cx);
+    }
 }
 
 // Actions

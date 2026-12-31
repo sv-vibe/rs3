@@ -299,3 +299,28 @@ pub fn confirm(title: impl Into<SharedString>, text: impl Into<SharedString>, ok
         })
     });
 }
+
+/// Asks where a project that the nodes of a group share is removed. `then` hears whether on all of them.
+pub fn confirm_removal(title: impl Into<SharedString>, text: impl Into<SharedString>, here: &'static str, then: impl Fn(bool, &mut Window, &mut App) + 'static, window: &mut Window, cx: &mut App) {
+    let (title, text): (SharedString, SharedString) = (title.into(), text.into());
+    let then = Rc::new(then);
+    window.open_dialog(cx, move |dialog, _, cx| {
+        let answer = |everywhere: bool| {
+            let then = then.clone();
+            move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                window.close_dialog(cx);
+                then(everywhere, window, cx);
+            }
+        };
+        let buttons = h_flex()
+            .flex_wrap()
+            .gap_2()
+            .justify_end()
+            .child(Button::new("cancel").outline().label("Cancel").on_click(|_, window, cx| window.close_dialog(cx)))
+            .child(Button::new("remove-everywhere").danger().outline().label("Remove on all nodes").on_click(answer(true)))
+            .child(Button::new("remove-here").danger().label(here).on_click(answer(false)));
+        dialog.title(title.clone()).w(px(520.)).child(div().text_sm().text_color(cx.theme().colors.muted_foreground).child(text.clone())).footer(buttons)
+    });
+}
+
+pub const SHARED_PROJECT: &str = "Other nodes of the group have this project too. Removing it on all nodes also deletes its threads there.";

@@ -18,6 +18,14 @@ Use the **"Applying settings for …"** selector at the top of Settings to choos
 - **Archive**: Archive finished projects in **Settings → Projects**. Archived projects leave pickers while keeping their threads, settings, and files; unarchive anytime from Settings.
 - Pinning or archiving a project that exists on multiple machines requires all of those machines to be connected.
 
+## Projects shared by a node group
+
+In a node group, a project whose folder is on shared storage appears on every node that sees the folder, also at another path. Nodes that join later get it too. The copies show as one project, and each node keeps its own settings and threads for it.
+
+- A project in a folder that only one node sees stays on that node. rs3 has to be able to write to the folder to find it on the others.
+- When you remove a shared project, rs3 asks whether to remove it only here or on all nodes. A node that is away removes its copy, with its threads, when it returns. Files on disk always stay.
+- A copy you removed on one node does not come back by itself. Add the folder there again to have it back.
+
 ## Project icons and multi-repo projects
 
 - **Icons**: In **Settings → Projects**, set an icon, emoji, monogram, or image (applies across checkouts). Without one, rs3 generates a two-character monogram (or single CJK character) from the project name.

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, ProjectId, SourceControlProviderKind, ThreadId } from "@rs3/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  SharedProjectId,
+  SourceControlProviderKind,
+  ThreadId,
+} from "@rs3/contracts";
 import { planProjectRemoval } from "@rs3/client-runtime/state/projects";
 
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
@@ -148,5 +154,23 @@ describe("project removal confirmation", () => {
     expect(plan.confirmationMessage).toBe(
       'Remove checkout "Repo" and delete its 1 thread?\nPath: /work/repo\nEnvironment: Local\nThose threads and any archived threads are deleted from rs3. Provider sessions are kept.\nOther entries in this grouped project are unaffected.\nThis action cannot be undone.',
     );
+  });
+
+  it("tells the other nodes with the last copy of a shared project only", () => {
+    const sharedId = SharedProjectId.make("shared");
+    const members = [
+      { ...local, sharedId },
+      { ...remote, sharedId },
+      { ...local, id: ProjectId.make("clone") },
+    ];
+    const plan = planProjectRemoval({
+      members,
+      groupMemberCount: members.length,
+      hasOtherMembers: false,
+      displayName: "Repo",
+      threads: [],
+    });
+    expect(plan.isShared).toBe(true);
+    expect(members.map(plan.tellsAllNodes)).toEqual([false, true, false]);
   });
 });
