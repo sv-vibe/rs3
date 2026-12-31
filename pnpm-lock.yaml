@@ -452,6 +452,9 @@ importers:
       '@rs3/source-control-gitlab':
         specifier: workspace:*
         version: link:../../packages/source-control-gitlab
+      '@rs3/ssh':
+        specifier: workspace:*
+        version: link:../../packages/ssh
       character-entities:
         specifier: 2.0.2
         version: 2.0.2

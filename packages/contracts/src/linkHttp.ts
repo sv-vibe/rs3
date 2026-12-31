@@ -5,8 +5,8 @@ import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 
-import { TrimmedNonEmptyString } from "./baseSchemas.ts";
-import { NodeGroup } from "./nodeGroup.ts";
+import { EnvironmentId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { NodeGroup, NodeGroupSelf } from "./nodeGroup.ts";
 import { NodeLoad, NodeLoadRequest } from "./nodeLoad.ts";
 import { LINK_ENVIRONMENT_HEADER, LinkCaller, PeerLinkState } from "./peerLink.ts";
 import {
@@ -24,10 +24,14 @@ import {
   ThreadMoveStatus,
 } from "./threadMove.ts";
 
-/** The request carries no session of a link, or one of a node that left the group. */
+/** The request carries no session of a link, or one of a node that is not in the group. */
 export class LinkUnauthorizedError extends Schema.TaggedError<LinkUnauthorizedError>()(
   "LinkUnauthorizedError",
-  { message: Schema.String },
+  {
+    /** A new sign-in helps with `session` only. */
+    reason: Schema.Literals(["session", "not_in_group", "disabled"]),
+    message: Schema.String,
+  },
   { httpApiStatus: 401 },
 ) {}
 
@@ -51,14 +55,32 @@ export class LinkAuthenticated extends HttpApiMiddleware.Service<
   { provides: LinkCaller }
 >()("LinkAuthenticated", { error: [LinkUnauthorizedError, LinkFailedError] }) {}
 
+// Optional here: `PeerLinks.call` adds them, and `LinkAuthenticated` refuses a request without.
 const headers = Schema.Struct({
-  authorization: TrimmedNonEmptyString,
-  [LINK_ENVIRONMENT_HEADER]: TrimmedNonEmptyString,
+  authorization: Schema.optionalKey(TrimmedNonEmptyString),
+  [LINK_ENVIRONMENT_HEADER]: Schema.optionalKey(TrimmedNonEmptyString),
 });
 const error = [LinkRefusedError, LinkFailedError] as const;
 
+/**
+ * Proves which server answers, before it gets a credential. An environment ID is no secret, and once
+ * rs3 stops, another account on that machine can listen on its port. Needs no session: the answer is
+ * worth nothing without the key both sides hold.
+ */
+class LinkProofHttpApi extends HttpApiGroup.make("proof").add(
+  HttpApiEndpoint.get("prove", "/api/links/proof", {
+    query: Schema.Struct({
+      environmentId: EnvironmentId,
+      challenge: Schema.String.check(Schema.isMaxLength(128)),
+    }),
+    success: Schema.Struct({ proof: Schema.String }),
+    error: LinkFailedError,
+  }),
+) {}
+
 /** What a member answers about the group: what it holds, and how its own links are. */
 export const LinkGroupReport = Schema.Struct({
+  node: NodeGroupSelf,
   group: Schema.NullOr(NodeGroup),
   links: Schema.Array(PeerLinkState),
 });
@@ -162,6 +184,7 @@ class LinkMovesHttpApi extends HttpApiGroup.make("moves")
  * `EnvironmentHttpApi`, since no client of an environment calls it.
  */
 export class LinkHttpApi extends HttpApi.make("links")
+  .add(LinkProofHttpApi)
   .add(LinkGroupHttpApi)
   .add(LinkProjectsHttpApi)
   .add(LinkLoadHttpApi)

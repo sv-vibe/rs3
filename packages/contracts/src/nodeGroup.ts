@@ -126,6 +126,17 @@ export const NodeGroupKey = Schema.Struct({
 });
 export type NodeGroupKey = typeof NodeGroupKey.Type;
 
+/** What a node says of itself to the others. A member's entry in the group follows it. */
+export const NodeGroupSelf = Schema.Struct({
+  label: Schema.String,
+  /** The user rs3 runs as there. */
+  username: Schema.String,
+  publicKey: SshPublicKey,
+  /** Empty when no SSH server answers there. */
+  hostKeys: Schema.Array(SshPublicKey).check(Schema.isMaxLength(16)),
+});
+export type NodeGroupSelf = typeof NodeGroupSelf.Type;
+
 /** A node's answer once it let a key in. */
 export const NodeGroupAuthorizedNode = Schema.Struct({
   environmentId: EnvironmentId,

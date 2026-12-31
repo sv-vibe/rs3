@@ -489,6 +489,9 @@ export class SessionStore extends Context.Service<
   }
 >()("rs3/auth/SessionStore") {}
 
+/** The subject of a node's link, followed by that node's environment ID. */
+export const NODE_LINK_SUBJECT_PREFIX = "node-link:";
+
 const SIGNING_SECRET_NAME = "server-signing-key";
 const DEFAULT_SESSION_TTL = Duration.days(30);
 const DEFAULT_WEBSOCKET_TOKEN_TTL = Duration.minutes(5);
@@ -883,6 +886,9 @@ const make = Effect.gen(function* () {
       }
       // Reject old server-to-server credentials instead of admitting them as ordinary MCP clients.
       if (claims.plk === 1) return yield* new MalformedSessionTokenError({});
+      // A link's session renews while it is used and its token is never reissued, so the session
+      // row holds its deadline, not the token.
+      const rowHoldsDeadline = claims.sub.startsWith(NODE_LINK_SUBJECT_PREFIX);
 
       const row = yield* authSessions
         .getById({ sessionId: claims.sid })
@@ -900,7 +906,7 @@ const make = Effect.gen(function* () {
           revokedAt: row.value.revokedAt,
         });
       }
-      if (claims.exp <= observedAt.epochMilliseconds) {
+      if (!rowHoldsDeadline && claims.exp <= observedAt.epochMilliseconds) {
         return yield* new SessionTokenExpiredError({
           sessionId: claims.sid,
           expiresAt: expiresAt.value,
@@ -920,7 +926,7 @@ const make = Effect.gen(function* () {
         token,
         method: claims.method,
         client: toClientMetadata(row.value.client),
-        expiresAt: expiresAt.value,
+        expiresAt: rowHoldsDeadline ? row.value.expiresAt : expiresAt.value,
         subject: claims.sub,
         scopes: row.value.scopes,
         ...(claims.jkt ? { proofKeyThumbprint: claims.jkt } : {}),

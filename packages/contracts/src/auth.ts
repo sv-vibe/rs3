@@ -1,7 +1,12 @@
 import * as Schema from "effect/Schema";
 import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
 
-import { AuthSessionId, ForwardCompatibleArray, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  AuthSessionId,
+  EnvironmentId,
+  ForwardCompatibleArray,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import { RuntimeMode } from "./providerPolicy.ts";
 
 export const ServerAuthPolicy = Schema.Literals([
@@ -491,6 +496,8 @@ export type AuthMcpAuthorizationServerMetadata = typeof AuthMcpAuthorizationServ
 export const AuthMcpClientRegistration = Schema.Struct({
   client_name: Schema.optionalKey(Schema.String),
   software_id: Schema.optionalKey(Schema.String),
+  /** The node a link signs in for. Its pairing code is good for that node alone. */
+  rs3_environment_id: Schema.optionalKey(EnvironmentId),
   redirect_uris: Schema.optionalKey(Schema.Array(Schema.String)),
   token_endpoint_auth_method: Schema.optionalKey(Schema.String),
 });

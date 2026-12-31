@@ -17,6 +17,7 @@ import { satisfiesSemverRange } from "@rs3/shared/semver";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -113,6 +114,9 @@ export interface RemoteRs3RunnerOptions {
   // SHA-256 of the linux-x64 archive a client sends when the script answers
   // RS3_UPLOAD_NEEDED. That host then downloads nothing. Only the native client sends one.
   readonly uploadSha256?: string | null;
+  // Any rs3 found on the remote will do, and nothing is downloaded: nodes of one group are updated
+  // one after the other. `archiveVersion` is still preferred.
+  readonly anyInstalledVersion?: boolean;
 }
 
 export interface SshEnvironmentManagerOptions {
@@ -209,6 +213,7 @@ const RemoteLaunchResult = Schema.Struct({
 
 const RemotePairingResult = Schema.Struct({
   credential: Schema.String,
+  proofKey: Schema.optional(Schema.String),
 });
 
 const decodeRemoteLaunchResult = Schema.decodeEffect(fromLenientJson(RemoteLaunchResult));
@@ -688,6 +693,12 @@ rs3_runtime_ready() {
   [ -x "$RS3_RUNTIME_DIR/rs3" ] && [ "$(cat "$RS3_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$RS3_ARCHIVE_VERSION" ]
 }
 if rs3_runtime_ready; then exec "$RS3_RUNTIME_DIR/rs3" "$@"; fi
+if [ -n @@RS3_ANY_INSTALLED_VERSION@@ ]; then
+  if [ -n "$RS3_SYSTEM_EXECUTABLE" ]; then exec "$RS3_SYSTEM_EXECUTABLE" "$@"; fi
+  if [ -x "$HOME/.rs3/bin/rs3" ]; then exec "$HOME/.rs3/bin/rs3" "$@"; fi
+  printf 'rs3 is not installed for this user.\\n' >&2
+  exit 1
+fi
 mkdir -p "$HOME/.rs3/runtime/versions"
 RS3_LOCK="$HOME/.rs3/runtime/versions/.$RS3_ARCHIVE_VERSION.install.lock"
 RS3_UPLOAD="$HOME/.rs3/runtime/versions/.$RS3_ARCHIVE_VERSION.upload.tar.gz"
@@ -1285,7 +1296,7 @@ cat >"$RUNNER_FILE" <<'SH'
 SH
 chmod 700 "$RUNNER_FILE"
 PAIRING_BASE_DIR="$DEFAULT_SERVER_HOME"
-"$RUNNER_FILE" auth pairing create --base-dir "$PAIRING_BASE_DIR" --json
+"$RUNNER_FILE" auth pairing create --base-dir "$PAIRING_BASE_DIR" --json@@RS3_PAIRING_ARGS@@
 `;
 
 const REMOTE_STOP_SCRIPT = `set -eu
@@ -1384,6 +1395,7 @@ export function buildRemoteRs3RunnerScript(input?: RemoteRs3RunnerOptions): stri
       // without its credentials.
       RS3_RELEASE_BASE_URL_SHOWN: shellSingleQuote(redactConfiguredUrl(releaseBaseUrl)),
       RS3_UPLOAD_SHA256: shellSingleQuote(input?.uploadSha256?.trim() ?? ""),
+      RS3_ANY_INSTALLED_VERSION: shellSingleQuote(input?.anyInstalledVersion === true ? "1" : ""),
       RS3_ARCHIVE_LOCK_WAIT_SECONDS: String(REMOTE_ARCHIVE_LOCK_WAIT_SECONDS),
       RS3_ARCHIVE_DOWNLOAD_SECONDS: String(REMOTE_ARCHIVE_DOWNLOAD_SECONDS),
       RS3_ARCHIVE_CHECKSUMS_SECONDS: String(REMOTE_ARCHIVE_CHECKSUMS_SECONDS),
@@ -1423,8 +1435,13 @@ export function buildRemoteLaunchScript(input?: RemoteRs3RunnerOptions): string 
   });
 }
 
-function buildRemotePairingScript(stateKey: string, input?: RemoteRs3RunnerOptions): string {
+function buildRemotePairingScript(
+  stateKey: string,
+  input: RemoteRs3RunnerOptions | undefined,
+  pairingArgs: ReadonlyArray<string>,
+): string {
   return applyScriptPlaceholders(REMOTE_PAIRING_SCRIPT, {
+    RS3_PAIRING_ARGS: pairingArgs.map((arg) => ` ${shellSingleQuote(arg)}`).join(""),
     RS3_STATE_KEY: stateKey,
     RS3_ENSURE_RS3_HOME_SCRIPT: REMOTE_ENSURE_RS3_HOME_SCRIPT,
     RS3_RUNNER_SCRIPT: stripTrailingNewlines(buildRemoteRs3RunnerScript(input)),
@@ -1503,9 +1520,7 @@ export const launchOrReuseRemoteServer = Effect.fn("ssh/tunnel.launchOrReuseRemo
       timeoutMs: isNodeScriptRunner(runner)
         ? REMOTE_LAUNCH_TIMEOUT_MS
         : REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS + 2 * REMOTE_MIGRATION_GRACE_MS,
-      ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
-      ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
-      ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
+      ...SshAuth.sshAuthOptions(input),
     });
     if (!getLastNonEmptyOutputLine(result.stdout)) {
       return yield* new SshLaunchError({
@@ -1547,9 +1562,13 @@ export const issueRemotePairingToken = Effect.fn("ssh/tunnel.issueRemotePairingT
   target: DesktopSshEnvironmentTarget,
   input?: SshAuth.SshAuthOptions,
   runner?: RemoteRs3RunnerOptions,
+  /** More arguments for `rs3 auth pairing create`. */
+  pairingArgs: ReadonlyArray<string> = [],
 ): Effect.fn.Return<
   {
     readonly credential: string;
+    /** Only for a link between nodes: the key that server proves itself with. */
+    readonly proofKey?: string | undefined;
   },
   SshCommandError | SshInvalidTargetError | SshPairingError,
   ChildProcessSpawner.ChildProcessSpawner | Digest.Digest | FileSystem.FileSystem | Path.Path
@@ -1561,11 +1580,9 @@ export const issueRemotePairingToken = Effect.fn("ssh/tunnel.issueRemotePairingT
   });
   const result = yield* runSshCommand(target, {
     remoteCommandArgs: remoteLoginShellArgs(),
-    stdin: buildRemotePairingScript(stateKey, runner),
+    stdin: buildRemotePairingScript(stateKey, runner, pairingArgs),
     ...(isNodeScriptRunner(runner) ? {} : { timeoutMs: REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS }),
-    ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
-    ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
-    ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
+    ...SshAuth.sshAuthOptions(input),
   });
   if (!getLastNonEmptyOutputLine(result.stdout)) {
     return yield* new SshPairingError({
@@ -1593,9 +1610,7 @@ export const issueRemotePairingToken = Effect.fn("ssh/tunnel.issueRemotePairingT
     ...sshTargetLogFields(target),
     stateKey,
   });
-  return {
-    credential: parsed.credential,
-  };
+  return parsed;
 });
 
 const stopRemoteServer = Effect.fn("ssh/tunnel.stopRemoteServer")(function* (
@@ -1615,9 +1630,7 @@ const stopRemoteServer = Effect.fn("ssh/tunnel.stopRemoteServer")(function* (
   yield* runSshCommand(target, {
     remoteCommandArgs: ["sh", "-s"],
     stdin: buildRemoteStopScript(stateKey, validLauncherId(launcherId)),
-    ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
-    ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
-    ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
+    ...SshAuth.sshAuthOptions(input),
   });
   yield* Effect.logInfo("ssh.remoteServer.stop.succeeded", {
     ...sshTargetLogFields(target),
@@ -1637,9 +1650,7 @@ const readRemoteServerLogTail = Effect.fn("ssh/tunnel.readRemoteServerLogTail")(
     remoteCommandArgs: ["sh", "-s"],
     stdin: buildRemoteLogTailScript(yield* remoteStateKey(target)),
     timeoutMs: 10_000,
-    ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
-    ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
-    ...(input?.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
+    ...SshAuth.sshAuthOptions(input),
   });
   return result.stdout.trim();
 });
@@ -1804,6 +1815,7 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
   const directArgs = [
     ...baseSshArgs(input.resolvedTarget, {
       batchMode: input.authOptions.batchMode ?? "no",
+      ...(input.authOptions.sshArgs === undefined ? {} : { sshArgs: input.authOptions.sshArgs }),
     }),
     "-o",
     "ExitOnForwardFailure=yes",
@@ -1927,11 +1939,26 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
   };
   // Readiness cancels the exit waiter, but diagnostics must drain until the tunnel closes.
   let stderrTail = "";
+  const forwardingRefused = yield* Deferred.make<never, SshCommandError>();
   const stderrDrain = yield* child.stderr.pipe(
     Stream.decodeText(),
     Stream.runForEach((chunk) =>
       Effect.sync(() => {
         stderrTail = (stderrTail + chunk).slice(-TUNNEL_STDERR_TAIL_CHARS);
+        // ssh stays up and closes each connection through the forward, so readiness would only time out.
+        if (stderrTail.includes("administratively prohibited")) {
+          Deferred.doneUnsafe(
+            forwardingRefused,
+            Effect.fail(
+              new SshCommandError({
+                command: tunnelCommand,
+                exitCode: null,
+                stderr: stderrTail,
+                message: `The SSH server at ${input.resolvedTarget.alias} does not allow port forwarding.`,
+              }),
+            ),
+          );
+        }
       }),
     ),
     // Diagnostics are best-effort: a failed read must not hide the real exit.
@@ -1987,7 +2014,7 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
         }),
       ),
     ),
-    exitFailure,
+    Effect.raceFirst(exitFailure, Deferred.await(forwardingRefused)),
   ).pipe(
     Effect.tap(() =>
       Effect.logInfo("ssh.tunnel.ready", {
@@ -2049,6 +2076,39 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
     ),
   );
   return tunnelEntry;
+});
+
+/**
+ * A tunnel of the caller's own, open for as long as the scope: no server is stopped when it closes,
+ * and nothing asks for a password. `exited` completes when ssh ends first.
+ */
+export const openSshTunnel = Effect.fn("ssh/tunnel.openSshTunnel")(function* (input: {
+  readonly target: DesktopSshEnvironmentTarget;
+  readonly remotePort: number;
+  readonly remoteHost: "127.0.0.1" | "::1";
+  readonly authOptions: SshAuth.SshAuthOptions;
+}) {
+  const scope = yield* Scope.fork(yield* Scope.Scope);
+  const localPort = yield* reserveLocalTunnelPort();
+  const baseUrl = `http://127.0.0.1:${localPort}`;
+  const entry = yield* startSshTunnel({
+    key: targetConnectionKey(input.target),
+    resolvedTarget: input.target,
+    remotePort: input.remotePort,
+    remoteHost: input.remoteHost,
+    localPort,
+    httpBaseUrl: `${baseUrl}/`,
+    wsBaseUrl: `ws://127.0.0.1:${localPort}/`,
+    authOptions: input.authOptions,
+    controlPath: null,
+    remoteServerKind: null,
+    scope,
+  });
+  return {
+    baseUrl,
+    isOpen: entry.process.isRunning.pipe(Effect.orElseSucceed(() => false)),
+    exited: entry.process.exitCode.pipe(Effect.ignore),
+  };
 });
 
 const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.make")(function* (

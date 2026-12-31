@@ -3,6 +3,7 @@ import {
   AuthRevokePairingLinkInput,
   AuthSessionId,
   AuthStandardClientScopes,
+  EnvironmentId,
 } from "@rs3/contracts";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -99,6 +100,10 @@ const tokenOnlyFlag = Flag.Boolean("token-only").pipe(
   Flag.withDefault(false),
 );
 
+const encodeNodeLinkCode = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Struct({ credential: Schema.String, proofKey: Schema.String })),
+);
+
 const pairingCreateCommand = Command.make("create", {
   ...authLocationFlags,
   scopes: authScopesFlag(AuthStandardClientScopes),
@@ -106,6 +111,13 @@ const pairingCreateCommand = Command.make("create", {
   label: labelFlag,
   baseUrl: baseUrlFlag,
   json: jsonFlag,
+  node: Flag.String("node").pipe(
+    Flag.withSchema(EnvironmentId),
+    Flag.withDescription(
+      "Used by node groups: issue a token that only links the node with this environment ID.",
+    ),
+    Flag.optional,
+  ),
 }).pipe(
   Command.withDescription("Issue a new client pairing token."),
   Command.withHandler((flags) =>
@@ -113,6 +125,12 @@ const pairingCreateCommand = Command.make("create", {
       flags,
       (environmentAuth) =>
         Effect.gen(function* () {
+          if (Option.isSome(flags.node)) {
+            const { link, proofKey } = yield* environmentAuth.createNodeLinkCode(flags.node.value);
+            return yield* Console.log(
+              yield* encodeNodeLinkCode({ credential: link.credential, proofKey }),
+            );
+          }
           const issued = yield* environmentAuth.createPairingLink({
             scopes: flags.scopes,
             subject: "one-time-token",

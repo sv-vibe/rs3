@@ -21,6 +21,8 @@ import {
  * These subjects are reserved for one kind and level of MCP authorization.
  */
 export const MCP_APPROVAL_SUBJECT_PREFIX = "mcp-approval:";
+/** Then the environment ID of the one node the code signs a link in for. */
+export const NODE_LINK_APPROVAL_SUBJECT_PREFIX = `${MCP_APPROVAL_SUBJECT_PREFIX}node-link:`;
 
 export const AuthPairingLinkRecord = Schema.Struct({
   id: Schema.String,

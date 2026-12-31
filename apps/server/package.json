@@ -29,6 +29,7 @@
     "@rs3/source-control-core": "workspace:*",
     "@rs3/source-control-definitions": "workspace:*",
     "@rs3/source-control-gitlab": "workspace:*",
+    "@rs3/ssh": "workspace:*",
     "character-entities": "2.0.2",
     "character-entities-legacy": "3.0.0",
     "effect": "catalog:",

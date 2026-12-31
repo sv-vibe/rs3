@@ -35,7 +35,20 @@ export interface SshAuthOptions {
   readonly authSecret?: string | null;
   readonly batchMode?: "yes" | "no";
   readonly interactiveAuth?: boolean;
+  /**
+   * Arguments ahead of rs3's own and the user's ssh config, so they win: ssh takes the first value
+   * it reads for an option. Names an identity file or known hosts, never a secret.
+   */
+  readonly sshArgs?: ReadonlyArray<string>;
 }
+
+/** The sign-in part of options that carry more. */
+export const sshAuthOptions = (input: SshAuthOptions = {}): SshAuthOptions => ({
+  ...(input.authSecret === undefined ? {} : { authSecret: input.authSecret }),
+  ...(input.batchMode === undefined ? {} : { batchMode: input.batchMode }),
+  ...(input.interactiveAuth === undefined ? {} : { interactiveAuth: input.interactiveAuth }),
+  ...(input.sshArgs === undefined ? {} : { sshArgs: input.sshArgs }),
+});
 
 export interface SshPasswordPromptShape {
   readonly isAvailable: boolean;

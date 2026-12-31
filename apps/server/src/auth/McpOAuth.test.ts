@@ -5,6 +5,7 @@ import {
   type AuthCreatePairingCredentialInput,
   EnvironmentHttpApi,
   EnvironmentId,
+  MCP_PEER_LINK_SOFTWARE_ID,
   ThreadId,
 } from "@rs3/contracts";
 import { expect, it } from "@effect/vitest";
@@ -18,6 +19,7 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as HttpApi from "effect/http-api/HttpApi";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
 import { makeDpopKey } from "./dpop.testkit.ts";
@@ -629,6 +631,81 @@ it.effect(
         expect(readOnlyClient.access).toBe("read-only");
       }),
     ),
+);
+
+it.effect("a node's link signs in with a code made for that node, and only /mcp takes it", () =>
+  withRoutes((handler, auth) =>
+    Effect.gen(function* () {
+      const node = EnvironmentId.make("node-a");
+      const registerLink = (environmentId: string) =>
+        handler(
+          postJson("/oauth/mcp/register", {
+            client_name: "rs3 · A",
+            software_id: MCP_PEER_LINK_SOFTWARE_ID,
+            rs3_environment_id: environmentId,
+            redirect_uris: [REDIRECT],
+          }),
+        ).pipe(Effect.flatMap(json<{ client_id: string }>));
+      const link = authorizeParams((yield* registerLink(node)).client_id);
+      const approve = (params: Record<string, string>, code: string) =>
+        decide(handler, params, { _tag: "pairing-code", access: "full-access", code });
+
+      const { link: code, proofKey } = yield* auth.createNodeLinkCode(node);
+      const other = yield* auth.createNodeLinkCode(EnvironmentId.make("node-b"));
+      expect(other.proofKey).not.toBe(proofKey);
+      expect((yield* auth.listPairingLinks()).map(({ id }) => id)).not.toContain(code.id);
+      const plain = yield* auth.issuePairingCredential();
+      const forAgent = yield* auth.issuePairingCredential({ access: "full-access" });
+      for (const wrong of [other.link.credential, plain.credential, forAgent.credential]) {
+        expect((yield* approve(link, wrong)).status).toBe(400);
+      }
+      // Nor does a node's code let an agent in.
+      const agent = authorizeParams(yield* registeredClientId(handler));
+      expect((yield* approve(agent, code.credential)).status).toBe(400);
+
+      const signIn = Effect.fnUntraced(function* (credential: string) {
+        const approved = yield* approve(link, credential);
+        expect(approved.status).toBe(200);
+        const { access_token } = yield* handler(
+          at(
+            "/oauth/mcp/token",
+            form({
+              grant_type: "authorization_code",
+              code: new URL(approved.redirectTo!).searchParams.get("code")!,
+              redirect_uri: link.redirect_uri,
+              client_id: link.client_id,
+              code_verifier: verifier,
+            }),
+          ),
+        ).pipe(Effect.flatMap(json<{ access_token: string }>));
+        return HttpServerRequest.fromWeb(
+          at("/mcp", { headers: { authorization: `Bearer ${access_token}` } }),
+        );
+      });
+      const request = yield* signIn(code.credential);
+      const session = yield* auth.authenticateMcpClient(request);
+      expect(session).toMatchObject({ linkedEnvironmentId: node, access: "full-access" });
+      expect((yield* Effect.flip(auth.authenticateHttpRequest(request)))._tag).toBe(
+        "ServerAuthInvalidCredentialError",
+      );
+
+      // Used every three weeks it outlives its 30 days; the token never changes.
+      yield* TestClock.adjust("21 days");
+      yield* auth.authenticateMcpClient(request);
+      yield* TestClock.adjust("21 days");
+      yield* auth.authenticateMcpClient(request);
+
+      // A new sign-in replaces the session, and leaving the group ends it.
+      const again = yield* signIn((yield* auth.createNodeLinkCode(node)).link.credential);
+      expect((yield* Effect.flip(auth.authenticateMcpClient(request)))._tag).toBe(
+        "ServerAuthInvalidCredentialError",
+      );
+      expect(yield* auth.revokeNodeLink(node)).toBe(true);
+      expect((yield* Effect.flip(auth.authenticateMcpClient(again)))._tag).toBe(
+        "ServerAuthInvalidCredentialError",
+      );
+    }),
+  ),
 );
 
 it.effect("an app approval code approves only an app sign-in, at its own level", () =>

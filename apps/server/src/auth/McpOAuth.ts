@@ -13,6 +13,9 @@ import {
   type AuthEnvironmentScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  EnvironmentId,
+  managedCapabilityDenial,
+  MCP_PEER_LINK_SOFTWARE_ID,
   mcpClientScopes,
   type RuntimeMode,
 } from "@rs3/contracts";
@@ -149,6 +152,8 @@ const ClientIdPayload = Schema.Struct({
   r: Schema.Array(Schema.String),
   /** Legacy server-to-server client IDs must be rejected. */
   p: Schema.optionalKey(Schema.Literal(1)),
+  /** The node whose link this client is. */
+  l: Schema.optionalKey(EnvironmentId),
 });
 const decodeClientIdPayload = Schema.decodeUnknownOption(Schema.fromJsonString(ClientIdPayload));
 
@@ -156,6 +161,8 @@ export interface McpOAuthClient {
   readonly clientId: string;
   readonly name: string;
   readonly redirectUris: ReadonlyArray<string>;
+  /** Set for a node's link, which only a code made for that node signs in. */
+  readonly linkedEnvironmentId: EnvironmentId | undefined;
 }
 
 export class McpOAuthPageError extends Schema.TaggedError<McpOAuthPageError>()(
@@ -193,6 +200,7 @@ interface PendingCode {
   readonly codeChallenge: string;
   readonly resource: string;
   readonly access: AuthMcpClientAccess;
+  readonly linkedEnvironmentId: EnvironmentId | undefined;
   readonly approvedAtRevocationCount: number;
   readonly expiresAtMs: number;
 }
@@ -266,11 +274,20 @@ const make = Effect.gen(function* () {
     yield* secretStore.getOrCreateRandom(SIGNING_SECRET_NAME, 32).pipe(Effect.orDie),
   );
   const codes = yield* Ref.make<ReadonlyMap<string, PendingCode>>(new Map());
+  const managedPolicy = (yield* ServerSettings.ServerSettingsService).managedPolicy;
+  const linksDisabled = managedCapabilityDenial(managedPolicy, "linkedEnvironments");
 
   const sign = (domain: string, payload: string) => signer.sign(`${domain}.${payload}`);
 
-  const signClientId = (name: string, redirectUris: ReadonlyArray<string>) => {
-    const body = base64UrlEncode(JSON.stringify({ v: 1, n: name, r: redirectUris }));
+  const signClientId = (
+    name: string,
+    redirectUris: ReadonlyArray<string>,
+    linkedEnvironmentId: EnvironmentId | undefined,
+  ) => {
+    // JSON leaves out an undefined `l`.
+    const body = base64UrlEncode(
+      JSON.stringify({ v: 1, n: name, r: redirectUris, l: linkedEnvironmentId }),
+    );
     return sign("mcp-client-id", body).pipe(Effect.map((signature) => `${body}.${signature}`));
   };
 
@@ -291,6 +308,7 @@ const make = Effect.gen(function* () {
           clientId,
           name: payload.n,
           redirectUris: payload.r,
+          linkedEnvironmentId: payload.l,
         })),
       ),
     );
@@ -337,13 +355,16 @@ const make = Effect.gen(function* () {
         });
       }
       // RFC 7591 allows ignoring unsupported registration options; all clients use public PKCE.
-      if (metadata.software_id === "rs3-peer-link") {
+      const link = metadata.software_id === MCP_PEER_LINK_SOFTWARE_ID;
+      const linkedEnvironmentId = link ? metadata.rs3_environment_id : undefined;
+      if (link && (linksDisabled !== undefined || linkedEnvironmentId === undefined)) {
         return yield* new AuthMcpRegistrationError({
           error: "invalid_client_metadata",
-          error_description: "This application is no longer supported.",
+          // Links from before node groups name no environment.
+          error_description: linksDisabled ?? "This application is no longer supported.",
         });
       }
-      const clientId = yield* signClientId(name, redirectUris);
+      const clientId = yield* signClientId(name, redirectUris, linkedEnvironmentId);
       if (
         redirectUris.length > MAX_UNBOUNDED_CLIENT_ID_REDIRECT_URIS &&
         clientId.length > MAX_CLIENT_ID_LENGTH
@@ -357,6 +378,7 @@ const make = Effect.gen(function* () {
         clientId,
         name,
         redirectUris,
+        linkedEnvironmentId,
       };
     },
   );
@@ -447,6 +469,7 @@ const make = Effect.gen(function* () {
         codeChallenge: authorization.codeChallenge,
         resource: authorization.resource,
         access,
+        linkedEnvironmentId: authorization.client.linkedEnvironmentId,
         approvedAtRevocationCount,
         expiresAtMs: now + AUTHORIZATION_CODE_TTL_MS,
       });
@@ -457,24 +480,35 @@ const make = Effect.gen(function* () {
 
   const approve: McpOAuth["Service"]["approve"] = Effect.fn("McpOAuth.approve")(function* (input) {
     const { decision } = input;
+    const { linkedEnvironmentId } = input.authorization.client;
+    if (linkedEnvironmentId !== undefined && linksDisabled !== undefined) {
+      return yield* new McpOAuthPageError({ description: linksDisabled });
+    }
     // Read before the approver is checked: "revoke all others" then ends this sign-in whether
     // it lands before the check or after the code is handed out.
     const approvedAtRevocationCount = yield* environmentAuth.otherSessionRevocationCount;
     let access = decision.access;
     if (decision._tag === "pairing-code") {
-      access = yield* environmentAuth.consumeMcpApprovalCode(decision.code, decision.access).pipe(
-        Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (cause) =>
-          Effect.logError("MCP approval code check failed.", { cause }).pipe(
-            Effect.andThen(
-              Effect.fail(
-                new McpOAuthPageError({
-                  description: "The code could not be checked. Try again.",
-                }),
+      access = yield* environmentAuth
+        .consumeMcpApprovalCode(decision.code, decision.access, linkedEnvironmentId)
+        .pipe(
+          Effect.catchIf(EnvironmentAuth.isServerAuthInternalError, (cause) =>
+            Effect.logError("MCP approval code check failed.", { cause }).pipe(
+              Effect.andThen(
+                Effect.fail(
+                  new McpOAuthPageError({
+                    description: "The code could not be checked. Try again.",
+                  }),
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
+    } else if (linkedEnvironmentId !== undefined) {
+      // A page that asks for approval must not get a link's reach by calling itself one.
+      return yield* new McpOAuthPageError({
+        description: "Only a node of this server's group signs in this way.",
+      });
     } else {
       const session = yield* approvingSession(input.request, input.authorization);
       if (
@@ -551,6 +585,9 @@ const make = Effect.gen(function* () {
           label: pending.clientName,
           access: pending.access,
           client: deriveAuthClientMetadata({ request }),
+          ...(pending.linkedEnvironmentId === undefined
+            ? {}
+            : { linkedEnvironmentId: pending.linkedEnvironmentId }),
           approvedAtRevocationCount: pending.approvedAtRevocationCount,
         })
         .pipe(
@@ -573,7 +610,6 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const managedPolicy = (yield* ServerSettings.ServerSettingsService).managedPolicy;
   const maxRuntimeMode = managedPolicy?.limits?.maxRuntimeMode;
   return McpOAuth.of({
     runtimeModeCeiling:
@@ -613,7 +649,12 @@ export const layerMcpClientAuthenticator = Layer.effect(
                   sessionId: client.sessionId,
                   label: client.label,
                   access: client.access,
-                  hostedAppUrl: threadLinkOrigin(request),
+                  linkedEnvironmentId: client.linkedEnvironmentId,
+                  linkExpiresAt: client.linkExpiresAt,
+                  // The agents of another node open this one's threads by its environment ID.
+                  ...(client.linkedEnvironmentId === undefined
+                    ? { hostedAppUrl: threadLinkOrigin(request) }
+                    : {}),
                 },
                 capabilities: new Set<McpInvocationContext.McpCapability>([
                   "orchestration",

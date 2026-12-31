@@ -20,6 +20,7 @@ import {
   type ServerAuthSessionMethod,
   type AuthWebSocketTicketResult,
   type AuthWebSocketTicketUse,
+  EnvironmentId,
   DpopFailureReason,
   type DpopFailureReason as DpopFailureReasonType,
   EnvironmentAuthCredentialFailureReason,
@@ -30,6 +31,7 @@ import { isLocalLoopbackHost } from "@rs3/shared/hostClassification";
 import { encodeOAuthScope } from "@rs3/shared/oauthScope";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
+import * as Mac from "effect/crypto/Mac";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -53,7 +55,12 @@ import { DESKTOP_RENDERER_ORIGINS } from "../httpCors.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-import { MCP_APPROVAL_SUBJECT_PREFIX } from "../persistence/AuthPairingLinks.ts";
+import {
+  MCP_APPROVAL_SUBJECT_PREFIX,
+  NODE_LINK_APPROVAL_SUBJECT_PREFIX,
+} from "../persistence/AuthPairingLinks.ts";
+import { nodeLinkProof } from "./nodeLinkProof.ts";
+import * as PayloadSigner from "./PayloadSigner.ts";
 import { requestUrl } from "../requestUrl.ts";
 
 const DEFAULT_SESSION_SUBJECT = "cli-issued-session";
@@ -82,6 +89,10 @@ export interface IssuedBearerSession {
 // MCP client tokens are restricted to /mcp; HTTP API and WebSocket RPC would bypass their access cap.
 const MCP_CLIENT_SUBJECT = "mcp-client";
 const MCP_CLIENT_SESSION_TTL = Duration.days(30);
+// A link's session moves back out to its full lifetime when a call finds it this far short, so a
+// used link never expires and a busy one writes at most once per step.
+const NODE_LINK_RENEWAL_STEP = Duration.days(1);
+const NODE_LINK_PROOF_SECRET = "node-link-proof-key";
 
 // A device pairing with its DPoP key renews the session itself, so the token can be short and
 // the device stays signed in while used. One idle for the whole window pairs again.
@@ -93,6 +104,10 @@ export interface McpClientSession {
   readonly sessionId: AuthSessionId;
   readonly label: string;
   readonly access: AuthMcpClientAccess;
+  /** The node whose link this session is. Only the server knows whether it is in the group still. */
+  readonly linkedEnvironmentId?: EnvironmentId;
+  /** When a link's session ends unless it is used again; the linking side keeps this. */
+  readonly linkExpiresAt?: DateTime.Utc;
 }
 
 export interface AuthenticatedSession {
@@ -517,6 +532,8 @@ export class EnvironmentAuth extends Context.Service<
       readonly label: string;
       readonly access: AuthMcpClientAccess;
       readonly client: AuthClientMetadata;
+      /** Issues the session of this node's link instead, in place of one it had before. */
+      readonly linkedEnvironmentId?: EnvironmentId;
       /**
        * `otherSessionRevocationCount` read before the sign-in was approved. The session is
        * refused when "revoke all others" has run since.
@@ -537,10 +554,34 @@ export class EnvironmentAuth extends Context.Service<
     readonly consumeMcpApprovalCode: (
       code: string,
       access: AuthMcpClientAccess,
+      /** Set, only a code made for this node's link counts; otherwise no such code does. */
+      linkedEnvironmentId?: EnvironmentId,
     ) => Effect.Effect<
       AuthMcpClientAccess,
       ServerAuthMcpApprovalCodeError | ServerAuthInternalError
     >;
+    /**
+     * A code that signs in the link of one node and nothing else, with the key this server proves
+     * itself to that node with. Only the CLI hands it out: whoever runs it here holds the account.
+     */
+    readonly createNodeLinkCode: (
+      environmentId: EnvironmentId,
+    ) => Effect.Effect<
+      { readonly link: IssuedPairingLink; readonly proofKey: string },
+      | ServerAuthInvalidCredentialError
+      | ServerAuthInternalError
+      | ManagedLimits.ManagedPolicyRefusedError
+    >;
+    /** Answers `GET /api/links/proof` for the port the request came in on. */
+    readonly proveNodeLink: (input: {
+      readonly environmentId: EnvironmentId;
+      readonly port: number;
+      readonly challenge: string;
+    }) => Effect.Effect<string, ServerAuthInternalError>;
+    /** Ends the session a node's link has here. */
+    readonly revokeNodeLink: (
+      environmentId: EnvironmentId,
+    ) => Effect.Effect<boolean, ServerAuthInternalError>;
   }
 >()("rs3/auth/EnvironmentAuth") {}
 
@@ -583,8 +624,16 @@ function toBootstrapExchangeError(
   });
 }
 
+const nodeLinkEnvironmentId = (subject: string) =>
+  subject.startsWith(SessionStore.NODE_LINK_SUBJECT_PREFIX)
+    ? EnvironmentId.make(subject.slice(SessionStore.NODE_LINK_SUBJECT_PREFIX.length))
+    : undefined;
+
+const isMcpClientSubject = (subject: string) =>
+  subject === MCP_CLIENT_SUBJECT || nodeLinkEnvironmentId(subject) !== undefined;
+
 const rejectMcpClientAudience = <S extends { readonly subject: string }>(session: S) =>
-  session.subject === MCP_CLIENT_SUBJECT
+  isMcpClientSubject(session.subject)
     ? Effect.fail(
         new ServerAuthInvalidCredentialError({
           diagnostic: "MCP client sessions are only accepted by the MCP endpoint.",
@@ -713,6 +762,8 @@ export const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const managedPolicy = yield* ManagedPolicy.ManagedPolicy;
   const devAuth = resolveReusableDevAuth(config);
+  const mac = yield* Mac.Mac;
+  const proofSigner = yield* PayloadSigner.make(NODE_LINK_PROOF_SECRET);
 
   const authenticateToken = (
     token: string,
@@ -1431,6 +1482,30 @@ export const make = Effect.gen(function* () {
       return yield* authenticateRequest(request);
     });
 
+  /** The expiry of a verified link session, moved out when this use finds it a step short. */
+  const renewNodeLink = Effect.fnUntraced(function* (
+    sessionId: AuthSessionId,
+    expiresAt: DateTime.DateTime,
+  ) {
+    const now = yield* DateTime.now;
+    const renewed = DateTime.add(now, {
+      milliseconds: Duration.toMillis(MCP_CLIENT_SESSION_TTL),
+    });
+    if (DateTime.distance(expiresAt, renewed).pipe(Duration.isLessThan(NODE_LINK_RENEWAL_STEP))) {
+      return DateTime.toUtc(expiresAt);
+    }
+    const current = yield* sessions
+      .extend(sessionId, renewed, NODE_LINK_RENEWAL_STEP)
+      .pipe(mapSessionVerificationErrors);
+    // A revoke can land between the verification and the update.
+    if (Option.isNone(current)) {
+      return yield* new ServerAuthInvalidCredentialError({
+        diagnostic: "The link's session ended before it could be renewed.",
+      });
+    }
+    return current.value;
+  });
+
   const authenticateMcpClient: EnvironmentAuth["Service"]["authenticateMcpClient"] = (request) => {
     const token = parseBearerToken(request);
     if (token === null) return Effect.fail(new ServerAuthMissingCredentialError({}));
@@ -1438,17 +1513,24 @@ export const make = Effect.gen(function* () {
       mapSessionVerificationErrors,
       Effect.flatMap(
         Effect.fnUntraced(function* (session) {
-          if (session.subject !== MCP_CLIENT_SUBJECT || session.method !== "bearer-access-token") {
+          if (!isMcpClientSubject(session.subject) || session.method !== "bearer-access-token") {
             return yield* new ServerAuthInvalidCredentialError({
               diagnostic: "Only MCP client sessions are accepted here.",
             });
           }
+          const linkedEnvironmentId = nodeLinkEnvironmentId(session.subject);
           return {
             sessionId: session.sessionId,
             label: session.client.label ?? "MCP client",
             access: session.scopes.includes(AuthOrchestrationOperateScope)
               ? (session.runtimeModeCeiling ?? "approval-required")
               : "read-only",
+            ...(linkedEnvironmentId === undefined || session.expiresAt === undefined
+              ? {}
+              : {
+                  linkedEnvironmentId,
+                  linkExpiresAt: yield* renewNodeLink(session.sessionId, session.expiresAt),
+                }),
           } satisfies McpClientSession;
         }),
       ),
@@ -1466,7 +1548,7 @@ export const make = Effect.gen(function* () {
     );
     if (
       Option.isNone(session) ||
-      session.value.subject !== MCP_CLIENT_SUBJECT ||
+      !isMcpClientSubject(session.value.subject) ||
       session.value.method !== "bearer-access-token"
     ) {
       return false;
@@ -1477,7 +1559,12 @@ export const make = Effect.gen(function* () {
   const issueMcpClientSession: EnvironmentAuth["Service"]["issueMcpClientSession"] = (input) => {
     const issue = sessions
       .issue({
-        subject: MCP_CLIENT_SUBJECT,
+        ...(input.linkedEnvironmentId === undefined
+          ? { subject: MCP_CLIENT_SUBJECT }
+          : {
+              subject: `${SessionStore.NODE_LINK_SUBJECT_PREFIX}${input.linkedEnvironmentId}`,
+              replaceActiveForSubjectAndMethod: true,
+            }),
         method: "bearer-access-token",
         scopes: mcpClientScopes(input.access),
         ttl: MCP_CLIENT_SESSION_TTL,
@@ -1502,10 +1589,15 @@ export const make = Effect.gen(function* () {
   const consumeMcpApprovalCode: EnvironmentAuth["Service"]["consumeMcpApprovalCode"] = (
     code,
     access,
-  ) =>
-    resolveBootstrapGrant(code.trim(), {
+    linkedEnvironmentId,
+  ) => {
+    const allowedSubject =
+      linkedEnvironmentId === undefined
+        ? `${MCP_APPROVAL_SUBJECT_PREFIX}${access}`
+        : `${NODE_LINK_APPROVAL_SUBJECT_PREFIX}${linkedEnvironmentId}`;
+    return resolveBootstrapGrant(code.trim(), {
       requiredScopes: mcpClientScopes(access),
-      allowedSubject: `${MCP_APPROVAL_SUBJECT_PREFIX}${access}`,
+      allowedSubject,
     }).pipe(
       Effect.catchTags({
         ServerAuthInvalidCredentialError: () =>
@@ -1514,12 +1606,47 @@ export const make = Effect.gen(function* () {
           Effect.fail(new ServerAuthMcpApprovalCodeError({ reason: "insufficient_scope" })),
       }),
       Effect.flatMap((grant) =>
-        grant.method !== "one-time-token" && grant.method !== "reusable-dev-token"
+        (grant.method !== "one-time-token" && grant.method !== "reusable-dev-token") ||
+        // A plain code, made for a person to type, never signs in a link.
+        (linkedEnvironmentId !== undefined && grant.subject !== allowedSubject)
           ? Effect.fail(new ServerAuthMcpApprovalCodeError({ reason: "not_a_pairing_code" }))
           : Effect.succeed(mcpApprovalLevel(grant.subject) ?? access),
       ),
       Effect.withSpan("EnvironmentAuth.consumeMcpApprovalCode"),
     );
+  };
+
+  const createNodeLinkCode: EnvironmentAuth["Service"]["createNodeLinkCode"] = Effect.fn(
+    "EnvironmentAuth.createNodeLinkCode",
+  )(function* (environmentId) {
+    const link = yield* createPairingLink({
+      scopes: mcpClientScopes("full-access"),
+      subject: `${NODE_LINK_APPROVAL_SUBJECT_PREFIX}${environmentId}`,
+    });
+    return { link, proofKey: yield* proofKeyFor(environmentId) };
+  });
+
+  const proofKeyFor = (environmentId: EnvironmentId) =>
+    proofSigner
+      .sign(`node-link:${environmentId}`)
+      .pipe(Effect.mapError((cause) => new ServerAuthSessionTokenIssueError({ cause })));
+
+  const proveNodeLink: EnvironmentAuth["Service"]["proveNodeLink"] = Effect.fn(
+    "EnvironmentAuth.proveNodeLink",
+  )(function* ({ environmentId, port, challenge }) {
+    return yield* nodeLinkProof(yield* proofKeyFor(environmentId), { port, challenge }).pipe(
+      Effect.provideService(Mac.Mac, mac),
+    );
+  });
+
+  const revokeNodeLink: EnvironmentAuth["Service"]["revokeNodeLink"] = Effect.fn(
+    "EnvironmentAuth.revokeNodeLink",
+  )(function* (environmentId) {
+    const subject = `${SessionStore.NODE_LINK_SUBJECT_PREFIX}${environmentId}`;
+    const own = (yield* listSessions()).filter((session) => session.subject === subject);
+    yield* Effect.forEach(own, (session) => revokeSession(session.sessionId), { discard: true });
+    return own.length > 0;
+  });
 
   yield* revokePairedClientsThePolicyDisallows(managedPolicy, {
     sessions,
@@ -1555,6 +1682,9 @@ export const make = Effect.gen(function* () {
     otherSessionRevocationCount: Ref.get(otherSessionRevocations),
     issueMcpClientSession,
     consumeMcpApprovalCode,
+    createNodeLinkCode,
+    proveNodeLink,
+    revokeNodeLink,
   });
 });
 
