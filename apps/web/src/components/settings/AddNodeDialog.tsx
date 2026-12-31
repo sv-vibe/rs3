@@ -272,7 +272,7 @@ function AddNodeForm({
               ? "Is this the right machine?"
               : step.kind === "password"
                 ? "Sign in once"
-                : "Let this group in"}
+                : "Run one command there"}
         </DialogTitle>
         <DialogDescription>
           {step.kind === "address" ? (
@@ -386,8 +386,8 @@ function AddNodeForm({
                 {step.check.hostKey.fingerprint}
               </p>
             </Field>
-            <Field label="Prints the right one on the machine itself">
-              <CommandBlock command={hostKeyFingerprintCommand(step.check.hostKey.key)} />
+            <Field label="Run this on the machine to compare">
+              <CommandBlock command={hostKeyFingerprintCommand(step.check.hostKey.key)} wrap />
             </Field>
           </>
         ) : step.kind === "password" ? (
@@ -402,26 +402,26 @@ function AddNodeForm({
                 autoFocus
               />
             </Field>
-            {step.check.command === null ? null : (
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={busy !== null}
-                onClick={() => {
-                  setPassword("");
-                  setError(null);
-                  setStep({ kind: "command", check: step.check });
-                }}
-              >
-                Run a command there instead
-              </Button>
-            )}
           </>
         ) : step.check.command === null ? null : (
           <CommandBlock command={step.check.command} wrap />
         )}
         {errorText}
+        {step.kind === "password" && step.check.command !== null ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            disabled={busy !== null}
+            onClick={() => {
+              setPassword("");
+              setError(null);
+              setStep({ kind: "command", check: step.check });
+            }}
+          >
+            Run a command there instead
+          </Button>
+        ) : null}
         {busy === "adding" ? (
           <p role="status" className="text-sm text-muted-foreground">
             Starting rs3 there if needed and linking both machines. This can take a minute, and goes

@@ -31,6 +31,44 @@ In the desktop app, open **Settings → Environments → Add environment → SSH
 - Revoke unused SSH sessions in **Settings → Sharing & access** or `rs3 auth session revoke <id>`.
 - If you open the rs3 app on the host itself while a server started over SSH uses the host's default rs3 home, the app stops that server and uses the home, and the SSH environment reconnects to the app's server. This interrupts work running on that server. A server from a newer rs3 version is left running, and the app explains how to stop it.
 
+## Node groups
+
+Join several Linux machines that each run rs3, such as GPU nodes that share folders over NFS. Agents on one node then see how busy the others are, start [helpers](./subagents.md) there, and can ask to move their thread to another node. You approve each move.
+
+Every node can work on every other with full access, so add only machines you trust equally. A helper never gets more than the permission mode of the thread that started it.
+
+### Set up a group
+
+Open **Settings → Environments → Linked environments**, create a group on one machine, and add the others by their SSH address (`user@host`, `user@host:port`, or an alias from that machine's SSH config). A machine can be in one group. To add nodes you need full access to the machine you add them from.
+
+rs3 picks the first way in that works:
+
+1. SSH from the first machine already works without a password.
+2. Your app is connected to the new machine too, with full access. Nothing is asked.
+3. rs3 asks for the machine's password. It uses it once and does not store it. If the machine takes no password, rs3 shows a command to run there.
+
+If the first machine does not know the new one yet, rs3 shows its host key fingerprint before anything else. Compare it with the one the machine itself prints; a different one means another machine is answering.
+
+The nodes then link to each other by themselves. A pair that cannot connect is listed with the reason. If one node reaches another under a different name or network, give that pair its own address.
+
+- Nodes talk only over SSH. The port of rs3 does not need to be open, but each SSH server must allow port forwarding.
+- rs3 needs to be installed on every node. It is started over SSH when it is not running, but a [background service](./background-service.md) is better: the node is then also back after a restart.
+- Each node has its own SSH key for this. rs3 adds one line per node to `~/.ssh/authorized_keys`, marked `rs3-group:`, and deletes only those lines when a node leaves.
+- A node that is offline hears of changes when it is back. You can remove it meanwhile; the others refuse it from then on.
+- An administrator can turn groups off with a [managed policy](./managed-policy.md#other-capabilities).
+
+### Shared projects
+
+A project you create on one node appears on every node that sees the same folder, also where the share is mounted at another path. This includes projects you had before the group, and nodes that join later or were offline. The app shows the copies as one project. A folder that only one node sees stays a project of that node.
+
+When you remove such a project, choose between this node and all nodes. A project removed from a node does not come back there by itself. Files are never deleted. Only adding and removing is shared: project settings stay separate on each node.
+
+### Machines panel
+
+In the [native app](./install.md#native-app-windows-and-linux), **Machines** beside Settings and Usage shows the CPU, memory and GPUs of every node, now and over the last hour. Point at a graph to compare all nodes at the same moment. Open a machine to see each GPU with its memory and who uses it. GPU figures need `nvidia-smi` on the node.
+
+The panel and the agents get the same figures. rs3 does not reserve GPUs or limit who uses them.
+
 ## Servers on a remote environment
 
 - **Port forwarding (desktop)**: Forward any remote host port to your local `localhost` via the thread's **Servers** list or **Forwarded ports** in the command palette. Forwarded pages open in your system browser.
