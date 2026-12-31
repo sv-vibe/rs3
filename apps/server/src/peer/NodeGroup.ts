@@ -247,6 +247,11 @@ const make = Effect.gen(function* () {
   const reports = new Map<EnvironmentId, LinkGroupReport>();
   /** The members others were told are online. */
   const online = new Set<EnvironmentId>();
+  /**
+   * Nodes that `addNode` is linking. Until they are members, everything that brings links and SSH in
+   * step with the group would take them for strangers, or for nodes that were removed before.
+   */
+  const adding = new Map<EnvironmentId, PeerLinks.PeerLinkNode>();
   const moved = yield* PubSub.unbounded<void>();
   const peerOnline = yield* PubSub.unbounded<EnvironmentId>();
   const background = yield* FiberMap.make<string>();
@@ -376,17 +381,16 @@ const make = Effect.gen(function* () {
           address: addressFor(group, ownId, member),
         })),
       ...departing,
+      ...adding.values(),
     ]);
-    return departing.map((link) => link.environmentId);
   });
 
   const syncSsh = Effect.fnUntraced(function* (group: NodeGroupDocument) {
     const departing = (yield* links.stored).filter((link) => isOut(group, link.environmentId));
-    yield* ssh.syncMembers(
-      group.id,
-      group.members,
-      departing.map((link) => link.environmentId),
-    );
+    yield* ssh.syncMembers(group.id, group.members, [
+      ...departing.map((link) => link.environmentId),
+      ...adding.keys(),
+    ]);
   });
 
   /** The same again for the group held now. Never inside `changing`, which this needs. */
@@ -552,6 +556,7 @@ const make = Effect.gen(function* () {
     const group = yield* SubscriptionRef.get(held);
     if (group === null) return;
     for (const { environmentId, status, failure } of yield* links.states) {
+      if (adding.has(environmentId)) continue;
       if (status === "connected") {
         yield* FiberMap.run(
           background,
@@ -778,7 +783,10 @@ const make = Effect.gen(function* () {
           message: `${enrolled.label} is in this group already.`,
         });
       }
-      if (enrolment.type === "app") yield* ssh.trust(environmentId, enrolled.hostKeys);
+      adding.set(environmentId, { ...here, label: enrolled.label });
+      // One that was removed before may still be told so just now.
+      yield* FiberMap.remove(background, `exchange ${environmentId}`);
+      yield* ssh.trust(environmentId, enrolled.hostKeys);
       linked = true;
       yield* links.link({ ...here, label: enrolled.label });
       const { node, group: other } = yield* links.call(environmentId, (client) =>
@@ -843,6 +851,7 @@ const make = Effect.gen(function* () {
             });
           }
           reports.set(environmentId, answer);
+          adding.delete(environmentId);
           return next;
         }),
       );
@@ -851,6 +860,7 @@ const make = Effect.gen(function* () {
       if (theirs != null) yield* Effect.ignore(adopt(theirs));
       return yield* snapshot;
     }).pipe(
+      Effect.ensuring(Effect.sync(() => adding.delete(environmentId))),
       Effect.mapError((error) => (error._tag === "NodeGroupError" ? error : fromLinkError(error))),
       Effect.onError(() =>
         Effect.gen(function* () {

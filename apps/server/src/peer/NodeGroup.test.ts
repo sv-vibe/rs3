@@ -46,6 +46,14 @@ interface Machine {
 const publicKey = (id: string) => `ssh-ed25519 ${id}` as SshPublicKey;
 const notInTest = Effect.die("Not part of what these tests cover.");
 
+/** Runs the checks of the group service until all of `done` came true. */
+const until = (...done: ReadonlyArray<Effect.Effect<unknown, NodeGroupError>>) =>
+  Effect.gen(function* () {
+    const waiting = yield* Effect.forkChild(Effect.all(done, { concurrency: "unbounded" }));
+    yield* TestClock.adjust("2 minutes");
+    yield* Fiber.join(waiting);
+  });
+
 /** Machines with a real group service each. SSH and links are in memory and work while both ends run. */
 const makeLab = Effect.gen(function* () {
   const machines = new Map<EnvironmentId, Machine>();
@@ -71,10 +79,11 @@ const makeLab = Effect.gen(function* () {
     Layer.succeed(PeerLinks.PeerLinks, {
       disabled: undefined,
       link: (node: PeerLinks.PeerLinkNode) =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           self.links.set(node.environmentId, node);
           self.kept.set(node.environmentId, node);
-        }),
+          return PubSub.publish(self.changed, stateOf(self, node));
+        }).pipe(Effect.andThen(Effect.sleep("1 second"))),
       unlink: (id: EnvironmentId) =>
         Effect.sync(() => {
           self.kept.delete(id);
@@ -100,7 +109,7 @@ const makeLab = Effect.gen(function* () {
       changes: Stream.fromPubSub(self.changed),
       call: (id: EnvironmentId, use: (client: never) => Effect.Effect<unknown, LinkFailedError>) =>
         Effect.gen(function* () {
-          const reason = failure(self, id);
+          const reason = self.kept.has(id) ? failure(self, id) : "unknown_link";
           if (reason !== undefined) return yield* new PeerLinkError({ reason, message: "Away." });
           const peer = machines.get(id)!;
           const caller = { environmentId: self.id, sessionId: "session", label: self.label };
@@ -230,11 +239,13 @@ const makeLab = Effect.gen(function* () {
         }),
       lets: () => [...self.lets].toSorted(),
       add: (other: string) =>
-        Effect.suspend(() =>
-          groups().addNode({
-            address: other,
-            enrolment: { type: "ssh", hostKey: publicKey(`host${other}`) },
-          }),
+        until(
+          Effect.suspend(() =>
+            groups().addNode({
+              address: other,
+              enrolment: { type: "ssh", hostKey: publicKey(`host${other}`) },
+            }),
+          ),
         ),
       /** The labels of the members as soon as they are these. */
       sees: (...labels: ReadonlyArray<string>) =>
@@ -251,14 +262,6 @@ const makeLab = Effect.gen(function* () {
     };
   });
 });
-
-/** Runs the checks of the group service until all of `done` came true. */
-const until = (...done: ReadonlyArray<Effect.Effect<unknown, NodeGroupError>>) =>
-  Effect.gen(function* () {
-    const waiting = yield* Effect.forkChild(Effect.all(done, { concurrency: "unbounded" }));
-    yield* TestClock.adjust("2 minutes");
-    yield* Fiber.join(waiting);
-  });
 
 it.effect("a node that was away hears who left, and does not bring that one back", () =>
   Effect.gen(function* () {
