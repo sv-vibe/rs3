@@ -64,7 +64,7 @@ export function createThreadHandoffEnvironmentAtoms<R, E>(
 }
 
 /** A thread can start a move unless one is waiting, under way or done. */
-export const threadCanStartHandoff = (handoff: ThreadHandoff | null | undefined): boolean =>
+const threadCanStartHandoff = (handoff: ThreadHandoff | null | undefined): boolean =>
   handoff == null || handoff.state === "failed";
 
 /** Whether a thread's menu offers a move. What stands in its way right now, the server says. */
