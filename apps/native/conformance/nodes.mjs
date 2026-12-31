@@ -102,7 +102,7 @@ const handoff = () => {
   return pick([
     null,
     { state: "pending", ...place, projectId: "p" },
-    { state: "departing", ...place, projectId: "p", ...flag("confirmingImport") },
+    { state: "departing", ...place, projectId: "p", ...flag("confirmingImport"), ...flag("problem", "It is offline.") },
     { state: "failed", ...place, lastError: "The disk is full." },
     ...[1, 2, 3].map(() => ({ state: "departed", ...place, threadId: pick(THREADS), ...flag("progress", pick(["running", "waiting_for_user", "finished", "unreachable"])), ...flag("returning") })),
   ]);
@@ -111,7 +111,7 @@ const moves = Array.from({ length: 600 }, () => {
   const [held, back] = [handoff(), handoff()];
   const from = { environmentId: pick(NODES), threadId: pick(THREADS) };
   const there = web.threadContinuation(from, { handoff: held }, () => ({ handoff: back }));
-  return { handoff: held, from, back, closed: web.threadHandoffClosedReason(held), notice: held && web.threadHandoffNotice(held), there: there && `${there.environmentId}/${there.threadId}` };
+  return { handoff: held, from, back, closed: web.threadHandoffClosedReason(held), notice: held && web.threadHandoffNotice(held), abandon: held !== null && web.threadHandoffNeedsAbandon(held), there: there && `${there.environmentId}/${there.threadId}` };
 });
 const targets = Array.from({ length: 300 }, () => {
   const options = list(4, () => 0).map((_, at) => ({ environmentId: `n${at}`, label: `node${at}`, projectId: null, reason: pick([null, "It is offline."]) }));

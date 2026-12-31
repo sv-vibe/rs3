@@ -43,11 +43,12 @@ pub fn notice(handoff: &Handoff) -> Option<Notice> {
     let notice = |tone, title, text: Option<String>| Some(Notice { tone, title, text });
     match handoff {
         Handoff::Pending(handoff) => {
-            notice(Tone::Info, format!("Moving to {} when this turn ends", handoff.label), Some("Sending a message keeps it here instead.".into()))
+            notice(Tone::Info, format!("Moves to {} after this turn", handoff.label), Some("Sending a message keeps it here instead.".into()))
         }
         Handoff::Departing(handoff) => {
             let confirms = handoff.confirming_import == Some(true);
-            notice(Tone::Info, format!("Moving to {}…", handoff.label), confirms.then(|| format!("Waiting for {} to confirm that the thread arrived.", handoff.label)))
+            let text = handoff.problem.clone().or_else(|| confirms.then(|| format!("Waiting for {} to confirm that the thread arrived.", handoff.label)));
+            notice(if handoff.problem.is_some() { Tone::Warning } else { Tone::Info }, format!("Moving to {}…", handoff.label), text)
         }
         Handoff::Departed(handoff) => Some(departed(handoff)),
         Handoff::Failed(handoff) => notice(Tone::Error, format!("Could not move to {}", handoff.label), Some(handoff.last_error.clone())),
@@ -61,14 +62,25 @@ fn departed(Departed { label, progress, returning, .. }: &Departed) -> Notice {
         let text = if is_away { format!("{label} does not answer. The thread returns once it does.") } else { "It returns when its turn there ends.".into() };
         return Notice { tone: if is_away { Tone::Warning } else { Tone::Info }, title: format!("Coming back from {label}"), text: Some(text) };
     }
-    let (tone, text) = match progress {
-        Some(Progress::Running) => (Tone::Info, "The agent is working there.".into()),
-        Some(Progress::WaitingForUser) => (Tone::Warning, "The agent is waiting for you there.".into()),
-        Some(Progress::Finished) => (Tone::Info, "The agent has finished there.".into()),
-        Some(Progress::Unreachable) => (Tone::Warning, format!("{label} does not answer, so how the thread is doing is not known.")),
-        _ => (Tone::Info, "This copy takes no messages.".into()),
+    let moved = "The thread moved there.";
+    let (tone, title, text) = match progress {
+        Some(Progress::Running) => (Tone::Info, format!("Running on {label}"), moved),
+        Some(Progress::WaitingForUser) => (Tone::Warning, format!("Waiting for you on {label}"), moved),
+        Some(Progress::Finished) => (Tone::Info, format!("Finished on {label}"), moved),
+        Some(Progress::Unreachable) => (Tone::Warning, format!("{label} does not answer"), "The thread moved there, so how it is doing is not known."),
+        _ => (Tone::Info, format!("Continues on {label}"), moved),
     };
-    Notice { tone, title: format!("This thread continues on {label}"), text: Some(text) }
+    Notice { tone, title, text: Some(text.into()) }
+}
+
+/// Whether only giving up on the other node brings the thread back here: it does not answer, or it
+/// never said whether the thread arrived.
+pub fn needs_abandon(handoff: &Handoff) -> bool {
+    match handoff {
+        Handoff::Departing(handoff) => handoff.confirming_import == Some(true),
+        Handoff::Departed(handoff) => handoff.progress == Some(Progress::Unreachable),
+        _ => false,
+    }
 }
 
 /// Where the copy `from` continues, as `<environment>/<thread>`. While a thread is taken back both
@@ -133,6 +145,7 @@ mod tests {
                 json!({ "tone": format!("{:?}", notice.tone).to_lowercase(), "title": notice.title, "description": notice.text })
             });
             assert_eq!(json!(told), case["notice"], "{case}");
+            assert_eq!(handoff.as_ref().is_some_and(needs_abandon), case["abandon"] == true, "{case}");
             let from = format!("{}/{}", case["from"]["environmentId"].as_str().unwrap(), case["from"]["threadId"].as_str().unwrap());
             assert_eq!(json!(continuation(&from, handoff.as_ref(), |_| read(&case["back"]))), case["there"], "{case}");
         }

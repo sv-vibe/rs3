@@ -7,7 +7,7 @@ use gpui_kit::{
     *,
 };
 use rs3_core::moves::{self, Tone};
-use rs3_wire::generated::{OrchestrationV2ThreadHandoff as Handoff, OrchestrationV2ThreadHandoffDeparted as Departed, OrchestrationV2ThreadHandoffProgress as Progress};
+use rs3_wire::generated::{OrchestrationV2ThreadHandoff as Handoff, OrchestrationV2ThreadHandoffDeparted as Departed, ThreadHandoffErrorReason as Reason};
 use std::collections::HashSet;
 
 /// Failed moves whose notice was closed here, until the server has cleared them.
@@ -53,12 +53,14 @@ pub fn notice(shell: &Shell, is_busy: bool, cx: &mut Context<Shell>) -> Option<A
             let answer = this.live.read(cx).cancel_move(&this.thread, None, None, cx);
             this.answer_move("Could not cancel the move", answer, window, cx);
         }))),
+        Handoff::Departing(going) if may && moves::needs_abandon(&handoff) => buttons.push(give_up(Doubt::Arrival, &going.label, is_busy, cx)),
         Handoff::Departed(gone) => {
-            let is_away = gone.progress == Some(Progress::Unreachable);
             // On its way back, all that is left is to stop waiting for a node that is gone.
-            if may && (is_away || gone.returning != Some(true)) {
-                let gone = gone.clone();
-                buttons.push(button("take-back", if is_away { "Go on from this copy" } else { "Take back" }).on_click(cx.listener(move |this, _, window, cx| this.take_back(&gone, is_away, window, cx))));
+            if may && moves::needs_abandon(&handoff) {
+                buttons.push(give_up(Doubt::Away, &gone.label, is_busy, cx));
+            } else if may && gone.returning != Some(true) {
+                let label = gone.label.clone();
+                buttons.push(button("take-back", "Take back").on_click(cx.listener(move |this, _, window, cx| this.take_back(label.clone(), window, cx))));
             }
             buttons.push(open_there(shell, gone, cx));
         }
@@ -108,11 +110,29 @@ pub fn notice(shell: &Shell, is_busy: bool, cx: &mut Context<Shell>) -> Option<A
     Some(strip.into_any_element())
 }
 
+const NOT_BACK: &str = "Could not take the thread back";
+
+/// Why going on here could leave two copies of the thread, or lose what happened there.
+#[derive(Clone, Copy)]
+enum Doubt {
+    /// The node never said whether the thread arrived.
+    Arrival,
+    /// The node no longer has the thread.
+    Gone,
+    /// The node does not answer.
+    Away,
+}
+
+fn give_up(doubt: Doubt, label: &str, is_busy: bool, cx: &mut Context<Shell>) -> Button {
+    let label = label.to_owned();
+    Button::new("give-up").ghost().small().label("Go on from here").disabled(is_busy).on_click(cx.listener(move |this, _, window, cx| this.ask_to_abandon(doubt, label.clone(), window, cx)))
+}
+
 /// Opens the thread where it is now, or the page where this app can be connected to that node.
 fn open_there(shell: &Shell, gone: &Departed, cx: &mut Context<Shell>) -> Button {
     let there = SharedString::from(format!("{}/{}", gone.environment_id, gone.thread_id));
     let is_known = shell.model.read(cx).knows(&there);
-    Button::new("open-there").ghost().small().label(if is_known { "Open it there" } else { "Connect to open it" }).icon(IconName::ArrowUpRight).on_click(cx.listener(move |this, _, window, cx| this.open_linked(&this.thread.clone(), there.clone(), window, cx)))
+    Button::new("open-there").ghost().small().label(if is_known { "Open" } else { "Connect" }).icon(IconName::ArrowUpRight).on_click(cx.listener(move |this, _, window, cx| this.open_linked(&this.thread.clone(), there.clone(), window, cx)))
 }
 
 impl Shell {
@@ -132,21 +152,23 @@ impl Shell {
         cx.notify();
     }
 
-    fn take_back(&mut self, gone: &Departed, is_away: bool, window: &mut Window, cx: &mut Context<Self>) {
-        const FAILURE: &str = "Could not take the thread back";
-        if is_away {
-            return self.ask_to_abandon(gone.label.clone(), window, cx);
-        }
+    fn take_back(&mut self, label: String, window: &mut Window, cx: &mut Context<Self>) {
         let answer = self.live.read(cx).bring_back(&self.thread, false, cx);
-        let (live, label, thread) = (self.live.clone(), gone.label.clone(), self.thread.clone());
+        let (live, thread) = (self.live.clone(), self.thread.clone());
         self.moving = Some(cx.spawn_in(window, async move |this, cx| {
             let answer = answer.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.moving = None;
-                match answer {
-                    Err(refused) if refused.is_away && this.thread == thread => this.ask_to_abandon(label, window, cx),
-                    Err(refused) => live.update(cx, |live, cx| live.notify(Notice::error(FAILURE, refused.text), cx)),
-                    Ok(()) => {}
+                if let Err(refused) = answer {
+                    let doubt = match refused.reason {
+                        Some(Reason::Unreachable) => Some(Doubt::Away),
+                        Some(Reason::NotFound) => Some(Doubt::Gone),
+                        _ => None,
+                    };
+                    match doubt.filter(|_| this.thread == thread) {
+                        Some(doubt) => this.ask_to_abandon(doubt, label, window, cx),
+                        None => live.update(cx, |live, cx| live.notify(Notice::error(NOT_BACK, refused.text), cx)),
+                    }
                 }
                 cx.notify();
             });
@@ -154,15 +176,25 @@ impl Shell {
         cx.notify();
     }
 
-    fn ask_to_abandon(&mut self, label: String, window: &mut Window, cx: &mut Context<Self>) {
+    fn ask_to_abandon(&mut self, doubt: Doubt, label: String, window: &mut Window, cx: &mut Context<Self>) {
         let (shell, thread) = (cx.weak_entity(), self.thread.clone());
+        let (title, text) = match doubt {
+            Doubt::Arrival => (
+                format!("Go on here without waiting for {label}?"),
+                format!("{label} has not said whether the thread arrived. If it did, the thread goes on there too, and both agents could change the same files."),
+            ),
+            Doubt::Gone => (format!("The thread is no longer on {label}. Go on from here?"), format!("What happened on {label} since the move is missing here.")),
+            Doubt::Away => (
+                format!("{label} does not answer. Go on from here?"),
+                format!("What happened on {label} since the move is missing here. If {label} comes back, the thread there goes on too, and both agents could change the same files."),
+            ),
+        };
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (shell, thread) = (shell.clone(), thread.clone());
-            let text = format!("What happened on {label} since the move is missing here. If {label} comes back, the thread there goes on too, and both agents could change the same files.");
-            dialog.title(format!("{label} does not answer. Go on from this copy?")).description(text).ok_text("Go on from this copy").show_cancel(true).on_ok(move |_, window, cx| {
+            dialog.title(title.clone()).description(text.clone()).ok_text("Go on from here").show_cancel(true).on_ok(move |_, window, cx| {
                 let _ = shell.update(cx, |shell, cx| {
                     let answer = shell.live.read(cx).bring_back(&thread, true, cx);
-                    shell.answer_move("Could not take the thread back", answer, window, cx);
+                    shell.answer_move(NOT_BACK, answer, window, cx);
                 });
                 true
             })

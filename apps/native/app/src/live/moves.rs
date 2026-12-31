@@ -31,13 +31,12 @@ pub enum Loads {
 /// Why a move was not done, in words for the user.
 pub struct Refused {
     pub text: SharedString,
-    /// The other node does not answer.
-    pub is_away: bool,
+    pub reason: Option<Reason>,
 }
 
 impl From<String> for Refused {
     fn from(text: String) -> Self {
-        Self { text: text.into(), is_away: false }
+        Self { text: text.into(), reason: None }
     }
 }
 
@@ -48,8 +47,8 @@ where
     match timeout(ANSWER_LIMIT, remote.environment.call::<R>(&input)).await {
         Ok(Ok(answer)) => Ok(answer),
         Ok(Err(error)) => {
-            let is_away = matches!(&error, CallError::Failed(MoveError::ThreadHandoffError(error)) if error.reason == Reason::Unreachable);
-            Err(Refused { is_away, ..describe(&error).into() })
+            let reason = if let CallError::Failed(MoveError::ThreadHandoffError(error)) = &error { Some(error.reason.clone()) } else { None };
+            Err(Refused { reason, ..describe(&error).into() })
         }
         Err(_) => Err("The server did not answer.".to_owned().into()),
     }
@@ -123,7 +122,8 @@ impl Live {
         done(self.ask_to_move::<ThreadHandoffCancel>(key, input, cx), cx)
     }
 
-    /// With `abandon` the old copy goes on as it is, without what happened on the other node.
+    /// With `abandon` the old copy goes on as it is, without what happened on the other node. That
+    /// also ends a move that waits to hear whether the thread arrived.
     pub fn bring_back(&self, key: &str, abandon: bool, cx: &App) -> Task<Result<(), Refused>> {
         let input = ThreadHandoffTakeBackInput { abandon: abandon.then_some(true), ..ThreadHandoffTakeBackInput::new(split(key).1) };
         done(self.ask_to_move::<ThreadHandoffTakeBack>(key, input, cx), cx)
