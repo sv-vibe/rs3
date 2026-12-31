@@ -38,7 +38,7 @@ import * as HostProcess from "@rs3/shared/HostProcess";
 import { compareSemverVersions } from "@rs3/shared/semver";
 import type * as OpenCodeAdapter from "./adapter.ts";
 import { OpenCode2ProviderCapabilities, OpenCodeProviderCapabilities } from "./capabilities.ts";
-import type * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
+import * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 import type { ProviderTextGeneration } from "@rs3/provider-core/server/textGeneration";
 import { ProviderDriverError } from "@rs3/provider-core/server/errors";
 import { openCodeUsageReader, type OpenCodeUsageReaderEnv } from "./usage.ts";
@@ -73,6 +73,7 @@ import {
 import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
 import * as OpenCode2Client from "./v2/OpenCode2ClientService.ts";
 import * as OpenCode2Server from "./v2/OpenCode2Server.ts";
+import { makeSessionTransfer } from "./v2/sessionTransfer.ts";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,
@@ -180,6 +181,7 @@ function selectOpenCodeRuntimeAdapter(input: {
   readonly resolve: Effect.Effect<ProbedOpenCode, OpenCodeRuntime.OpenCodeRuntimeError>;
   readonly v1: ProviderAdapter.ProviderAdapter["Service"];
   readonly v2: ProviderAdapter.ProviderAdapter["Service"];
+  readonly sessionTransfer: ProviderAdapter.ProviderSessionTransfer;
 }): ProviderAdapter.ProviderAdapter["Service"] {
   const pick = <PE>(probed: Effect.Effect<ProbedOpenCode | undefined, PE>) =>
     byOpenCodeRuntime(probed, { v1: Effect.succeed(input.v1), v2: Effect.succeed(input.v2) });
@@ -187,6 +189,7 @@ function selectOpenCodeRuntimeAdapter(input: {
   return {
     instanceId: input.v1.instanceId,
     driver: DRIVER_KIND,
+    sessionTransfer: input.sessionTransfer,
     preload: Effect.flatMap(input.probe.lastSuccess, (probed) =>
       Option.isSome(probed)
         ? ((probed.value.generation === "v2" ? input.v2 : input.v1).preload ?? Effect.void)
@@ -460,6 +463,26 @@ export const OpenCodeDriver: ProviderDriver<
       resolve: resolveRuntime,
       v1: openCodeV1Adapter,
       v2: openCodeV2Adapter,
+      sessionTransfer: makeSessionTransfer(
+        openCode2Server,
+        resolveRuntime.pipe(
+          Effect.mapError(
+            (cause) =>
+              new ProviderAdapter.ProviderSessionTransferError({
+                message: "OpenCode could not be started.",
+                cause,
+              }),
+          ),
+          Effect.filterOrFail(
+            ({ generation }) => generation === "v2",
+            ({ version }) =>
+              new ProviderAdapter.ProviderSessionTransferError({
+                message: `OpenCode ${version} cannot copy a session to another machine; version 2 can.`,
+              }),
+          ),
+          Effect.asVoid,
+        ),
+      ),
     });
     const catalogWatch = yield* makeOpenCode2CatalogWatch(processEnv);
     // An external server may not have the host's cwd; without a location it uses its own default.

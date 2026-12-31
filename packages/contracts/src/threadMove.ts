@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { ThreadToolOverrides } from "./agentTools.ts";
 import {
   EnvironmentId,
   GitRefName,
@@ -14,6 +15,7 @@ import {
   TurnItemId,
 } from "./baseSchemas.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
+import { ThreadIssueLink } from "./issue.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import {
   OrchestrationV2ThreadHandoff,
@@ -22,6 +24,7 @@ import {
 } from "./orchestrationV2.ts";
 import { ProviderDriverKind } from "./providerInstance.ts";
 import { ProviderInteractionMode, RuntimeMode } from "./providerPolicy.ts";
+import { ThreadLinkedPullRequest, ThreadPullRequestLink } from "./threadPullRequest.ts";
 
 /**
  * Moving a thread to another node failed or was refused. The message says why and what to do;
@@ -81,7 +84,8 @@ export const ThreadHandoffTakeBackInput = Schema.Struct({
   threadId: ThreadId,
   /**
    * Go on from the old copy as it is, without what happened there. For a node that is gone; the
-   * copy there, if it comes back, is not stopped by this.
+   * copy there, if it comes back, is not stopped by this. Also ends a move that waits to hear
+   * whether the thread arrived (`confirmingImport`).
    */
   abandon: Schema.optionalKey(Schema.Literal(true)),
 });
@@ -114,6 +118,7 @@ const ThreadMoveFile = Schema.Struct({
 });
 
 export const ThreadMoveMessage = Schema.Struct({
+  /** The id it had where it was written, so a node that already has it does not take it twice. */
   id: MessageId,
   role: Schema.Literals(["user", "assistant"]),
   text: Schema.String,
@@ -143,21 +148,35 @@ export const ThreadMoveWorkspace = Schema.Union([
 ]);
 export type ThreadMoveWorkspace = typeof ThreadMoveWorkspace.Type;
 
+const ThreadMoveCopy = Schema.Struct({ environmentId: EnvironmentId, threadId: ThreadId });
+
 /** Everything of a thread but its files, which are sent first. Sending it twice imports once. */
 export const ThreadMoveImport = Schema.Struct({
   handoffId: ThreadMoveId,
-  source: Schema.Struct({ environmentId: EnvironmentId, threadId: ThreadId }),
-  /** Set when the thread returns: the old copy there, which goes on instead of a new thread. */
-  returnsTo: Schema.optionalKey(ThreadId),
+  source: ThreadMoveCopy,
+  /**
+   * Where the thread was before `source`, oldest first. A node that still has one of these old
+   * copies goes on in it instead of in a new thread.
+   */
+  copies: Schema.Array(ThreadMoveCopy),
   projectId: ProjectId,
   title: TrimmedNonEmptyString,
+  titleRenamed: Schema.optionalKey(Schema.Boolean),
   modelSelection: ModelSelection,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   group: Schema.optionalKey(ThreadGroup),
   tags: Schema.optionalKey(Schema.Array(Schema.String)),
+  toolOverrides: Schema.optionalKey(ThreadToolOverrides),
+  linkedPullRequest: Schema.optionalKey(Schema.NullOr(ThreadLinkedPullRequest)),
+  pullRequests: Schema.optionalKey(Schema.Array(ThreadPullRequestLink)),
+  issues: Schema.optionalKey(Schema.Array(ThreadIssueLink)),
   messages: Schema.Array(ThreadMoveMessage),
+  /** How many earlier messages were too many to send. */
+  omittedMessages: NonNegativeInt,
   workspace: ThreadMoveWorkspace,
+  /** The folder the thread worked in there, which paths in the conversation name. */
+  cwd: NonBlankString,
   /**
    * The provider's own session, as raw JSON in the file `session`. Without it, or when the import
    * fails there, the conversation goes on from `messages` as text.
@@ -171,7 +190,7 @@ export const ThreadMoveImport = Schema.Struct({
   ),
   /** The files of `messages`, by attachment id. */
   attachments: Schema.Array(ThreadMoveFile),
-  /** What the agent there starts with. */
+  /** What the agent goes on with. The receiver puts what changed for it in front. */
   continuationPrompt: Schema.String,
 });
 export type ThreadMoveImport = typeof ThreadMoveImport.Type;
@@ -192,5 +211,7 @@ export const ThreadMoveStatus = Schema.Struct({
   /** Null when nothing arrived under this id. */
   threadId: Schema.NullOr(ThreadId),
   progress: Schema.NullOr(OrchestrationV2ThreadHandoffProgress),
+  /** The thread there is on its way back to the caller, or waits for its turn to end first. */
+  returning: Schema.Boolean,
 });
 export type ThreadMoveStatus = typeof ThreadMoveStatus.Type;
