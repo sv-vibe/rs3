@@ -101,7 +101,7 @@ function shell(id, environment, ids) {
     pinnedAt: maybe(0.2, past), pinOrderKey: orderKey(), activeOrderKey: orderKey(), ...(chance(0.7) ? { activeOrderAt: maybe(0.8, past) } : {}),
     snoozedAt: maybe(0.25, past), snoozedUntil: maybe(0.25, () => (chance(0.3) ? past() : iso(NOW + pick([60_000, 3_600_000, 90_000_000])))),
     ...(chance(0.9) ? { lastVisitedAt: maybe(0.8, past) } : {}), group: maybe(0.3, () => pick(GROUPS)),
-    ...(chance(0.05) ? { handoff: { state: "departed", environmentId: pick(ENVIRONMENTS), threadId: pick(ids), handoffId: "h", label: "There", ...pick([{}, { progress: pick(["running", "finished", "unreachable"]) }]) } } : {}),
+    ...(chance(0.05) ? { handoff: { state: "departed", environmentId: pick(ENVIRONMENTS), threadId: pick(ids), handoffId: "h", label: "There", ...pick([{}, { progress: pick(["running", "waiting_for_user", "finished", "unreachable"]) }]) } } : {}),
     ...(chance(0.05) ? { delegatedFrom: { environmentId: pick(ENVIRONMENTS), threadId: pick(ids), title: "Parent" } } : {}),
   };
 }

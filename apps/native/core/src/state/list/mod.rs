@@ -153,6 +153,8 @@ pub struct ListThread {
     pub parent: Option<Arc<str>>,
     /// The thread in another environment that started this one.
     pub delegated_from: Option<Arc<str>>,
+    /// It moved, and waits for the user there.
+    pub waits_elsewhere: bool,
     /// Where the thread moved to.
     pub continues_as: Option<Arc<str>>,
     /// A move to another node is waiting, under way or done.
@@ -325,6 +327,7 @@ impl ListThread {
             nested: is_subagent || lineage.side_chat == Some(true) || lineage.workflow_step == Some(true),
             parent: lineage.parent_thread_id.as_deref().map(key),
             delegated_from: shell.delegated_from.as_ref().map(|from| format!("{}/{}", from.environment_id, from.thread_id).into()),
+            waits_elsewhere: matches!(&shell.handoff, Some(Handoff::Departed(handoff)) if handoff.progress == Some(HandoffProgress::WaitingForUser)),
             continues_as: match &shell.handoff {
                 // While its node does not answer, only from here can the user take the thread back.
                 Some(Handoff::Departed(handoff)) if handoff.progress != Some(HandoffProgress::Unreachable) => Some(format!("{}/{}", handoff.environment_id, handoff.thread_id).into()),

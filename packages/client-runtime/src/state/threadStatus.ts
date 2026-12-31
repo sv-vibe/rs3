@@ -25,6 +25,7 @@ export type ThreadListStatusInput = Pick<
   | "connectionPhase"
   | "remoteWorking"
 > & {
+  readonly handoff?: EnvironmentThreadShell["handoff"] | undefined;
   readonly pendingBackgroundTasks?: EnvironmentThreadShell["pendingBackgroundTasks"] | undefined;
   readonly source?: Pick<EnvironmentThreadShell["source"], "pendingRuntimeRequest"> | undefined;
 };
@@ -72,6 +73,10 @@ function resolveThreadRequest(thread: ThreadListStatusInput) {
   }
   if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
     return waitsOnlyOnUserAction(thread) ? "action" : "input";
+  }
+  // It moved, and this copy is listed because the app does not list the thread there.
+  if (thread.handoff?.state === "departed" && thread.handoff.progress === "waiting_for_user") {
+    return "action";
   }
   return null;
 }

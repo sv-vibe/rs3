@@ -75,6 +75,9 @@ fn of_run(thread: &ListThread, connection: Option<Status>) -> Option<Status> {
     if thread.question || thread.child_request.is_some() {
         return Some(if thread.waits_on_user && thread.child_request.is_none() { Status::NeedsYou } else { Status::Input });
     }
+    if thread.waits_elsewhere {
+        return Some(Status::NeedsYou);
+    }
     if thread.remote_working { return Some(Status::Working); }
     let is_active = thread.runtime.is_some_and(RunState::is_active);
     if let Some(connection) = connection.filter(|_| is_active || thread.runtime == Some(RunState::Idle)) {
