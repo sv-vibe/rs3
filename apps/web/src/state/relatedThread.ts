@@ -9,7 +9,7 @@ import { useEnvironmentLabel } from "./environments";
 export function useRelatedThreadOpener(
   parent: ScopedThreadRef,
   thread: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId } | undefined,
-): { readonly open: (intent: SideThreadOpenIntent) => void } | null {
+): { readonly open: (intent?: SideThreadOpenIntent) => void } | null {
   const navigate = useNavigate();
   const environmentLabel = useEnvironmentLabel(thread?.environmentId ?? null);
   if (!thread || (thread.environmentId !== parent.environmentId && environmentLabel === null))

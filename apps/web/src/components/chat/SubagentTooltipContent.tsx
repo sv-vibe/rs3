@@ -50,6 +50,8 @@ export function SubagentTooltipContent(props: {
   status: OrchestrationV2TurnItemStatus;
   result?: string | null | undefined;
   progress?: string | null | undefined;
+  /** What the user can do about an agent that waits. */
+  hint?: string | undefined;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -213,6 +215,7 @@ export function SubagentTooltipContent(props: {
           </div>
         );
       })}
+      {props.hint ? <p>{props.hint}</p> : null}
       {preview ? (
         <div className="flex min-w-0 items-center gap-2">
           <TerminalIcon aria-hidden className="size-3 shrink-0" />

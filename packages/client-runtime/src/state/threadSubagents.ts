@@ -46,10 +46,47 @@ function orderKey(subagent: Subagent): number {
   return DateTime.toEpochMillis(subagent.startedAt ?? subagent.updatedAt);
 }
 
+/** Which of two tasks sent to one thread on another node shows that thread's live state. */
+function isPreferredRemoteSubagent(candidate: Subagent, current: Subagent): boolean {
+  const currentRank = subagentStatusRank(normalizeSubagentStatus(current.status));
+  const candidateRank = subagentStatusRank(normalizeSubagentStatus(candidate.status));
+  if (currentRank !== candidateRank) return candidateRank > currentRank;
+  const newer = orderKey(candidate) - orderKey(current);
+  return newer === 0 ? candidate.id >= current.id : newer > 0;
+}
+
+/** Follow-ups sent to one thread on another node are tasks of their own, but one agent. */
+export function oneTaskPerRemoteThread(
+  subagents: ReadonlyArray<Subagent>,
+): ReadonlyArray<Subagent> {
+  const preferred = new Map<string, Subagent>();
+  for (const subagent of subagents) {
+    const remote = subagent.remoteChild;
+    if (remote === undefined) continue;
+    const key = `${remote.environmentId}:${remote.threadId}`;
+    const current = preferred.get(key);
+    if (current === undefined || isPreferredRemoteSubagent(subagent, current)) {
+      preferred.set(key, subagent);
+    }
+  }
+  if (preferred.size === 0) return subagents;
+  const kept = new Set(preferred.values());
+  return subagents.filter((subagent) => subagent.remoteChild === undefined || kept.has(subagent));
+}
+
+/** What to say of an open task on another node besides that it runs, most urgent first. */
+export function remoteSubagentStanding(
+  subagent: Pick<Subagent, "status" | "remoteChild">,
+): "away" | "approval" | null {
+  if (!isActiveSubagentStatus(subagent.status)) return null;
+  if (subagent.remoteChild?.unreachableSince !== undefined) return "away";
+  return subagent.remoteChild?.awaitingApproval === true ? "approval" : null;
+}
+
 function deduplicateSubagentsByThread(subagents: ReadonlyArray<Subagent>): ReadonlyArray<Subagent> {
   const latestByChildThread = selectLatestSubagentsByChildThread(subagents);
   const threadless: Subagent[] = [];
-  for (const subagent of subagents) {
+  for (const subagent of oneTaskPerRemoteThread(subagents)) {
     if (subagent.childThreadId !== null) continue;
     threadless.push(subagent);
   }
@@ -80,7 +117,6 @@ export function deriveThreadTurnSubagents(
     family?.childShellsComplete === true ? new Set(family.shells.map((shell) => shell.id)) : null;
   const eligible = projection.subagents.filter(
     (subagent) =>
-      subagent.remoteChild === undefined &&
       (subagent.runId === null || !rolledBackRunIds.has(subagent.runId)) &&
       (shellIds === null || !isGoneChildSubagent(subagent, shellIds)),
   );
@@ -189,6 +225,7 @@ export function resolveSubagentStopTarget(
     | "id"
     | "threadId"
     | "childThreadId"
+    | "remoteChild"
     | "status"
     | "origin"
     | "driver"
@@ -199,7 +236,10 @@ export function resolveSubagentStopTarget(
 ) {
   if (!isActiveSubagentStatus(subagent.status)) return null;
   if (subagent.workflow !== undefined) return null;
-  if (subagent.origin === "app_owned" && subagent.childThreadId !== null) {
+  if (
+    subagent.origin === "app_owned" &&
+    (subagent.childThreadId !== null || subagent.remoteChild !== undefined)
+  ) {
     return {
       kind: "subagent" as const,
       input: { threadId: subagent.threadId, subagentId: subagent.id },
@@ -445,8 +485,7 @@ export function partitionProjectionSubagents(
   const eligible: Subagent[] = [];
   const kept = new Set<ThreadId>();
   const rolledBackOnly = new Set<ThreadId>();
-  for (const subagent of projection.subagents) {
-    if (subagent.remoteChild !== undefined) continue;
+  for (const subagent of oneTaskPerRemoteThread(projection.subagents)) {
     if (subagent.runId !== null && rolledBackRunIds.has(subagent.runId)) {
       collectSubagentThreadIds(subagent, rolledBackOnly);
       continue;

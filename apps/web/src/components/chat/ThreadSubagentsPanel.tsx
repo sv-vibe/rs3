@@ -64,6 +64,7 @@ import {
   useServerConfigs,
 } from "~/state/entities";
 import { useEnvironmentProvidersIgnoringCheckedAt } from "~/state/environments";
+import { useRelatedThreadOpener } from "~/state/relatedThread";
 import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment, threadFamilies } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -83,6 +84,7 @@ import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { phaseElapsed } from "./ThreadLineageWorkflowRow";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
 import { EnvironmentSubagentAvatar } from "./V2LifecycleRow";
+import { useRemoteSubagentLabels } from "./remoteSubagentLabels";
 import {
   resolvePanelSubagentStopTarget,
   toSubagentElapsedInput,
@@ -358,6 +360,9 @@ function SubagentRowItem(props: {
   const workflowExpanded =
     ctx.expandedWorkflows.get(row.key) ?? (workflowGroup !== null && row.subtreeActive);
   const phaseOpen = ctx.openPhases.get(row.key);
+  const remoteChild = subagent?.remoteChild;
+  const remoteOpener = useRelatedThreadOpener(ctx.threadRef, remoteChild);
+  const remoteLabels = useRemoteSubagentLabels(subagent, remoteOpener !== null);
 
   const title = formatSubagentDisplayTitle(
     nonEmptyTitle(workflowGroup?.workflow.workflowName) ??
@@ -371,10 +376,15 @@ function SubagentRowItem(props: {
   const providerInstanceId =
     metadataSelection?.instanceId ?? subagent?.providerInstanceId ?? childShell?.providerInstanceId;
   const provider =
-    providerInstanceId !== undefined
-      ? ctx.providersByInstanceId.get(providerInstanceId)
-      : undefined;
-  const driver = provider?.driver ?? subagent?.driver;
+    remoteChild !== undefined
+      ? ctx.providersByEnvironment
+          .get(remoteChild.environmentId)
+          ?.find((entry) => entry.instanceId === providerInstanceId)
+      : providerInstanceId !== undefined
+        ? ctx.providersByInstanceId.get(providerInstanceId)
+        : undefined;
+  // The driver of a task on another node is only a label here.
+  const driver = provider?.driver ?? (remoteChild === undefined ? subagent?.driver : undefined);
   const childProject =
     childShell?.projectId !== undefined ? ctx.projectsById.get(childShell.projectId) : undefined;
   const metadata = resolveSubagentMetadata(
@@ -401,7 +411,7 @@ function SubagentRowItem(props: {
       ? gt`Needs approval`
       : attentionKind === "user_input"
         ? gt`Needs input`
-        : null;
+        : (remoteLabels?.attention ?? null);
   const preview = formatCompactPreview(
     (subagent ? subagentDetailPreview(subagent) : null) ??
       (childShell?.latestVisibleMessage?.role === "assistant"
@@ -533,6 +543,7 @@ function SubagentRowItem(props: {
               environmentId={ctx.threadRef.environmentId}
               providerInstanceId={providerInstanceId}
               driver={driver}
+              remote={remoteChild}
               status={status}
             />
           ) : (
@@ -550,6 +561,11 @@ function SubagentRowItem(props: {
         titleBadge={
           <>
             {openDot(childThreadId)}
+            {remoteLabels ? (
+              <span className="max-w-1/2 shrink-0 truncate text-2xs text-muted-foreground">
+                {remoteLabels.place}
+              </span>
+            ) : null}
             {row.childCount > 0 ? (
               <span className="inline-flex shrink-0 items-center gap-0.5 text-2xs text-muted-foreground">
                 <GitForkIcon aria-hidden className="size-3" />
@@ -590,9 +606,16 @@ function SubagentRowItem(props: {
           ) : null
         }
         updatedAt={!active && row.updatedAt ? DateTime.formatIso(row.updatedAt) : null}
-        triggerProps={openTrigger(childThreadId)}
+        triggerProps={
+          remoteOpener ? { onClick: () => remoteOpener.open() } : openTrigger(childThreadId)
+        }
         tooltip={
-          subagent && providerInstanceId ? (
+          remoteLabels ? (
+            <TooltipPopup side="left">
+              <span className="block font-medium">{title}</span>
+              <span className="block text-muted-foreground">{remoteLabels.hint}</span>
+            </TooltipPopup>
+          ) : subagent && providerInstanceId ? (
             <ThreadHoverCardPopup side="left">
               <SubagentTooltipContent
                 title={title}
