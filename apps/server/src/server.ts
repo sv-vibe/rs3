@@ -100,6 +100,7 @@ import * as ServerOwnership from "./serverOwnership.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import * as ManagedLimits from "./policy/managedLimits.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
+import * as WorktreeMove from "./peer/handoff/WorktreeMove.ts";
 import * as LinkRoutes from "./peer/linkRoutes.ts";
 import * as NodeGroup from "./peer/NodeGroup.ts";
 import * as NodeLoads from "./peer/NodeLoads.ts";
@@ -723,7 +724,7 @@ const layerCommandReadiness = HttpRouter.middleware(
 );
 
 const layerNodeGroupServices = Layer.mergeAll(RemoteDelegation.layer, ThreadHandoff.layer).pipe(
-  Layer.provideMerge(PeerForwarding.layer),
+  Layer.provideMerge(Layer.mergeAll(PeerForwarding.layer, WorktreeMove.layer)),
   Layer.provideMerge(Layer.mergeAll(SharedProjects.layer, NodeLoads.layer, PeerMcpClient.layer)),
   Layer.provideMerge(NodeGroup.layer),
   Layer.provideMerge(PeerLinks.layer),
