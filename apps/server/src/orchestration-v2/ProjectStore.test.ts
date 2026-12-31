@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { EventId, ProjectId } from "@rs3/contracts";
+import { EventId, ProjectId, SharedProjectId } from "@rs3/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -18,6 +18,7 @@ it.layer(ProjectStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemor
         const event = { aggregateKind: "project", aggregateId: projectId, occurredAt: at } as const;
         const meta = { commandId: null, causationEventId: null, correlationId: null, metadata: {} };
         const trackedFolders = [{ path: "/tmp/project-shared", name: "Shared" }];
+        const sharedId = SharedProjectId.make("shared-organized");
         yield* projects.apply({
           ...event,
           ...meta,
@@ -40,7 +41,14 @@ it.layer(ProjectStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemor
           sequence: 2,
           eventId: EventId.make("event-organized-pinned"),
           type: "project.meta-updated",
-          payload: { projectId, pinnedAt: at, archivedAt: at, trackedFolders, updatedAt: at },
+          payload: {
+            projectId,
+            pinnedAt: at,
+            archivedAt: at,
+            trackedFolders,
+            sharedId,
+            updatedAt: at,
+          },
         });
         yield* projects.apply({
           ...event,
@@ -54,6 +62,18 @@ it.layer(ProjectStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemor
         assert.strictEqual(project?.pinnedAt, at);
         assert.strictEqual(project?.archivedAt, at);
         assert.deepStrictEqual(project?.trackedFolders, trackedFolders);
+
+        yield* projects.apply({
+          ...event,
+          ...meta,
+          sequence: 4,
+          eventId: EventId.make("event-organized-deleted"),
+          type: "project.deleted",
+          payload: { projectId, deletedAt: at },
+        });
+        // Other nodes offer it again; the ID is how this one knows it was removed here.
+        const deleted = yield* projects.get(projectId, { includeDeleted: true });
+        assert.strictEqual(Option.getOrNull(deleted)?.sharedId, sharedId);
       }),
     );
 
