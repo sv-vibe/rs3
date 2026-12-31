@@ -38,27 +38,25 @@ const makeNodes = Effect.fn(function* (names: ReadonlyArray<string>) {
 
   const makeNode = Effect.fnUntraced(function* (self: EnvironmentId) {
     const online = yield* Queue.unbounded<EnvironmentId>();
-    const peerLinks = Layer.effect(
-      PeerLinks.PeerLinks,
-      Effect.map(PeerLinks.PeerLinks, (links) => ({
-        ...links,
-        call: (environmentId, use) => {
-          const peer = nodes.get(environmentId)!;
-          return isApart(self, environmentId)
-            ? Effect.fail(new PeerLinkError({ reason: "unreachable", message: "Away." }))
-            : use({
-                projects: {
-                  offer: ({ payload }: { payload: SharedProjectOffer }) =>
-                    peer.receiveOffer(payload),
-                  remove: ({ payload }: { payload: SharedProjectRemovals }) =>
-                    peer.receiveRemovals(payload),
-                },
-              } as never).pipe(Effect.mapError((error) => error as unknown as LinkFailedError));
-        },
-      })),
-    ).pipe(Layer.provide(PeerLinks.layer));
+    const call: PeerLinks.PeerLinks["Service"]["call"] = (environmentId, use) => {
+      const peer = nodes.get(environmentId)!;
+      return isApart(self, environmentId)
+        ? Effect.fail(new PeerLinkError({ reason: "unreachable", message: "Away." }))
+        : use({
+            projects: {
+              offer: ({ payload }: { payload: SharedProjectOffer }) => peer.receiveOffer(payload),
+              remove: ({ payload }: { payload: SharedProjectRemovals }) =>
+                peer.receiveRemovals(payload),
+            },
+          } as never).pipe(Effect.mapError((error) => error as unknown as LinkFailedError));
+    };
     const layer = SharedProjects.layer.pipe(
-      Layer.provide(peerLinks),
+      // Shared projects reach other nodes through this one method.
+      Layer.provide(
+        Layer.succeed(PeerLinks.PeerLinks, {
+          call,
+        } as unknown as PeerLinks.PeerLinks["Service"]),
+      ),
       Layer.provide(
         Layer.effect(
           NodeGroup.NodeGroup,
