@@ -182,12 +182,16 @@ type LimitRecoverySettings = Pick<
   "autoResumeLimitedThreads" | "snoozeLimitedThreads"
 >;
 
+// Its thread can come back to the worktree, and the other node may even work in this very folder.
+const movedAway = ({ handoff }: OrchestrationV2ThreadShell) =>
+  handoff !== undefined && handoff.state !== "failed";
+
 export function storageCleanupThreadIdle(
   thread: OrchestrationV2ThreadShell,
   now: number,
   settings: LimitRecoverySettings,
 ): boolean {
-  return thread.worktreePath !== null && threadIdle(thread, now, settings);
+  return thread.worktreePath !== null && !movedAway(thread) && threadIdle(thread, now, settings);
 }
 
 function threadIdle(
@@ -1871,6 +1875,7 @@ const make = Effect.gen(function* () {
         if (elsewhere > 0 || (members.length > 1 && worktreeOwner(members) === undefined))
           return keep(`shared by ${members.length + elsewhere} threads`);
         if (project === undefined) return keep("project is unavailable");
+        if (group.some(movedAway)) return keep("its thread moved to another machine");
         if (!group.every((member) => storageCleanupThreadIdle(member, now, serverSettings)))
           return keep(waitForStop("thread is running or has pending work"));
         if (thread.branch === null && !scratch) return keep("thread has no branch");
