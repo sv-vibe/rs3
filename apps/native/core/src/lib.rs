@@ -6,6 +6,7 @@ pub mod files;
 pub mod forge;
 pub mod machines;
 pub mod mcp_app;
+pub mod moves;
 pub mod panel;
 pub mod host;
 pub mod net;

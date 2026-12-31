@@ -28,6 +28,7 @@ const Projects = await own("packages/client-runtime/src/state/projects.ts");
 const AddProject = await own("packages/client-runtime/src/operations/projects.ts");
 const Repositories = await own("packages/client-runtime/src/state/threadRepositories.ts");
 const Relations = await own("packages/client-runtime/src/state/threadRelationships.ts");
+const Subagents = await own("packages/client-runtime/src/state/threadSubagents.ts");
 const { changeRequestTerminologyFor } = await own("packages/client-runtime/src/state/vcs.ts");
 
 let seed = 7;
@@ -168,6 +169,13 @@ for (let i = 0; i < 400; i += 1) {
   const graph = Relations.deriveThreadRelationshipGraph({ threads, projection });
   const rows = Relations.orderWebThreadLineageRows({ graph, rows: Relations.immediateThreadRelationships(graph, "a"), currentThreadId: "a", mergeTargetThreadId: Relations.resolveMergeBackTargetThreadId(projection) });
   say("relations", [shells, open, subagents, transfers], rows.map((row) => [row.threadId, row.edge.kind, Relations.isParentThreadRelationship(row.edge, "a"), Relations.threadRelationshipRowStatus(graph, row)]));
+}
+
+for (let i = 0; i < 600; i += 1) {
+  const child = () => ({ environmentId: pick(["n", "m"]), threadId: pick(["b", "c"]), label: "node2", ...pick([{}, { unreachableSince: at }]), ...pick([{}, { awaitingApproval: true }]) });
+  const subagents = Array.from({ length: random(6) }, (_, index) => ({ ...subagent(index), ...pick([{}, { childThreadId: null, remoteChild: child() }]) }));
+  const known = subagents.map((entry) => decode(contracts.OrchestrationV2Subagent, entry));
+  say("remoteTasks", [subagents], Subagents.oneTaskPerRemoteThread(known).map((agent) => [agent.id, Subagents.remoteSubagentStanding(agent)]));
 }
 
 const Bindings = await own("apps/web/src/lib/projectScriptKeybindings.ts");

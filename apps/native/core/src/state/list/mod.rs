@@ -34,7 +34,7 @@ pub use undo::{Step, Undo, plan as plan_undo};
 use rs3_wire::generated::{
     ActivityRunStatus, OrchestrationV2CreationSource as Source, OrchestrationV2PendingBackgroundTask as Task,
     OrchestrationV2PendingRuntimeRequestSummaryKind as RequestKind, OrchestrationV2ProviderFailureClass as FailureClass,
-    OrchestrationV2ProviderGoalStatus as GoalStatus, OrchestrationV2ThreadHandoff as Handoff, OrchestrationV2ThreadOpens as Opens, OrchestrationV2ThreadShell as Shell,
+    OrchestrationV2ProviderGoalStatus as GoalStatus, OrchestrationV2ThreadHandoff as Handoff, OrchestrationV2ThreadHandoffProgress as HandoffProgress, OrchestrationV2ThreadOpens as Opens, OrchestrationV2ThreadShell as Shell,
     OrchestratorMcpThreadStatus as RunStatus, ProviderInteractionMode, RelationshipToParent, SettledOverride, ThreadGroup,
     ThreadPullRequestLinkSource as LinkSource,
 };
@@ -155,6 +155,8 @@ pub struct ListThread {
     pub delegated_from: Option<Arc<str>>,
     /// Where the thread moved to.
     pub continues_as: Option<Arc<str>>,
+    /// A move to another node is waiting, under way or done.
+    pub moves: bool,
     pub retitling: bool,
     pub pull_requests: Vec<PullRequest>,
     pub issues: usize,
@@ -324,9 +326,11 @@ impl ListThread {
             parent: lineage.parent_thread_id.as_deref().map(key),
             delegated_from: shell.delegated_from.as_ref().map(|from| format!("{}/{}", from.environment_id, from.thread_id).into()),
             continues_as: match &shell.handoff {
-                Some(Handoff::Departed(handoff)) => Some(format!("{}/{}", handoff.environment_id, handoff.thread_id).into()),
+                // While its node does not answer, only from here can the user take the thread back.
+                Some(Handoff::Departed(handoff)) if handoff.progress != Some(HandoffProgress::Unreachable) => Some(format!("{}/{}", handoff.environment_id, handoff.thread_id).into()),
                 _ => None,
             },
+            moves: matches!(&shell.handoff, Some(handoff) if !matches!(handoff, Handoff::Failed(_))),
             retitling: shell.title_regeneration.as_ref().is_some_and(Option::is_some),
             pull_requests,
             issues: shell.issues.as_ref().map_or(0, Vec::len),

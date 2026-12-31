@@ -164,4 +164,37 @@ mod tests {
         assert_eq!(next(&check("ready", true), true, false), Step::Ready);
         assert_eq!(next(&check("command", true), false, false), Step::Command);
     }
+
+    #[test]
+    #[ignore = "generate RS3_NODES_CASES with conformance/nodes.mjs"]
+    fn nodes_match_web() {
+        let cases: serde_json::Value = serde_json::from_slice(&std::fs::read(std::env::var("RS3_NODES_CASES").unwrap()).unwrap()).unwrap();
+        let all = |name: &str| cases[name].as_array().unwrap().iter();
+        for case in all("addresses") {
+            let parsed = parse(case["address"].as_str().unwrap()).map(|Host { username, host, port }| json!({ "username": username, "host": host, "port": port }));
+            assert_eq!(json!(parsed), case["parsed"], "{case}");
+        }
+        for case in all("machines") {
+            let machine = &case["machine"];
+            // The first route of a tunnel is the tunnel itself.
+            let tunnel = (!machine["ssh"].is_null()).then_some("http://127.0.0.1:41000/");
+            let routes: Vec<&str> = tunnel.into_iter().chain(machine["addresses"].as_array().unwrap().iter().filter_map(|address| address.as_str())).collect();
+            let saved = saved(machine["ssh"].clone(), &routes);
+            assert_eq!(json!(suggested(&saved)), case["suggested"], "{case}");
+            assert_eq!(is_at(&saved, case["address"].as_str().unwrap()), case["isAt"] == true, "{case}");
+        }
+        for case in all("steps") {
+            let step = next(&serde_json::from_value(case["check"].clone()).unwrap(), case["viaApp"] == true, case["confirmed"] == true);
+            assert_eq!(json!(format!("{step:?}").to_lowercase()), case["step"], "{case}");
+        }
+        for case in all("fingerprints") {
+            assert_eq!(json!(fingerprint_command(case["key"].as_str().unwrap())), case["command"], "{case}");
+        }
+        for case in all("groups") {
+            let pairs: Vec<_> = pairs(&serde_json::from_value(case["group"].clone()).unwrap()).into_iter().map(|pair| {
+                json!({ "from": pair.from, "to": pair.to, "address": pair.address, "ownAddress": pair.has_own_address, "failing": pair.failing })
+            }).collect();
+            assert_eq!(json!(pairs), case["pairs"], "{case}");
+        }
+    }
 }
