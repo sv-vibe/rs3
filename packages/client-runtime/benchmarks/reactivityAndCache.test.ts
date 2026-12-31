@@ -300,7 +300,6 @@ const measureShellReactivityAndCacheWrites = Effect.fn("reactivityBenchmark.shel
           const snapshotAtom = Atom.family((envId: EnvironmentId) =>
             Atom.make((get) => Option.getOrNull(get(shellAtoms.stateValueAtom(envId)).snapshot)),
           );
-          const familyAtom = Atom.family(() => Atom.make(AsyncResult.initial()));
           const hiddenTagsAtom = Atom.family(() => Atom.make<ReadonlyArray<string> | null>(null));
           const groupsEnabledAtom = Atom.family(() => Atom.make(false));
 
@@ -308,8 +307,6 @@ const measureShellReactivityAndCacheWrites = Effect.fn("reactivityBenchmark.shel
             catalogValueAtom: catalogAtoms.catalogValueAtom,
             connectionPhaseAtom: phaseAtom,
             snapshotAtom,
-            shellStateAtom: shellAtoms.stateValueAtom,
-            threadFamilyAtom: familyAtom,
             hiddenThreadTagsAtom: hiddenTagsAtom,
             threadGroupsEnabledAtom: groupsEnabledAtom,
           });
