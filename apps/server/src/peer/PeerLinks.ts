@@ -658,10 +658,10 @@ const make = Effect.gen(function* () {
           check.pipe(
             Effect.retry({
               while: (error) => error !== "lost" && error.reason === "unreachable",
-              schedule: Schedule.spaced("2 seconds").pipe(
-                Schedule.while(({ elapsed }) => elapsed < Duration.toMillis(RESTART_GRACE)),
-              ),
+              schedule: Schedule.spaced("2 seconds"),
             }),
+            // In all, so a node that stopped answering is not waited for longer than one that refuses.
+            Effect.timeout(RESTART_GRACE),
           ),
         ),
         Effect.forever,
@@ -858,6 +858,14 @@ const make = Effect.gen(function* () {
       times: 1,
       while: (error) => error._tag === "PeerLinkError" && error.reason === "rejected",
     }),
+    // Callers give up on a silent node by interrupting. That says as much as a lost connection.
+    (effect, environmentId) =>
+      Effect.onInterrupt(effect, () =>
+        Effect.suspend(() => {
+          const entry = kept.get(environmentId);
+          return entry?.live === undefined ? Effect.void : Queue.offer(entry.wake, undefined);
+        }),
+      ),
   );
 
   const recordOutcome: PeerLinks["Service"]["recordOutcome"] = (environmentId, { error }) =>
