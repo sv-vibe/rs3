@@ -58,7 +58,7 @@ import { decodeJsonResult } from "@rs3/shared/schemaJson";
 import { resolveSpawnCommand, runsGitWithoutConsole } from "@rs3/shared/shell";
 import { parseRs3ProjectFile } from "@rs3/shared/rs3ProjectFile";
 import { resolveProjectFileBackedSetting } from "@rs3/shared/projectSettings";
-import { ProjectFSP } from "../networkMounts.ts";
+import { isOnNetworkMount, ProjectFSP } from "../networkMounts.ts";
 import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observability/Metrics.ts";
 import { collapseBinaryFormatPatches, isBinaryFormat } from "./binaryFormatDiff.ts";
 import { gitBool } from "./checkpointCaptureIndex.ts";
@@ -124,12 +124,17 @@ export const isAliasOfUpstreamHead = (
 ) =>
   branch === upstreamBranch ||
   (branch.endsWith(`/${upstreamBranch}`) && upstreamRef.endsWith(`/${branch}`));
-const gitProcesses = Semaphore.makeUnsafe(8);
-const reviewDiffGitProcesses = Semaphore.makeUnsafe(4);
+const makeGitPermits = () => ({
+  all: Semaphore.makeUnsafe(8),
+  reviewDiff: Semaphore.makeUnsafe(4),
+  background: Semaphore.makeUnsafe(2),
+});
+const localGitPermits = makeGitPermits();
+// Git on a mount that hangs keeps its permit until the timeout, which local repositories must not feel.
+const networkGitPermits = makeGitPermits();
 const ReviewDiffGitWork = Context.Reference<boolean>("rs3/vcs/ReviewDiffGitWork", {
   defaultValue: () => false,
 });
-const backgroundGitProcesses = Semaphore.makeUnsafe(2);
 // The fetch before `git worktree add` downloads everything the remote gained since
 // the last fetch; on busy repositories that alone outlasts the 30s default.
 const FETCH_REMOTE_TIMEOUT_MS = Duration.toMillis(Duration.minutes(5));
@@ -2123,14 +2128,15 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         input.timeoutMs === null || (input.timeoutMs ?? DEFAULT_TIMEOUT_MS) > DEFAULT_TIMEOUT_MS
           ? execution
           : Effect.gen(function* () {
+              const permits = isOnNetworkMount(input.cwd) ? networkGitPermits : localGitPermits;
               if (yield* GitVcsDriver.BackgroundGitWork) {
-                return yield* backgroundGitProcesses.withPermit(execution);
+                return yield* permits.background.withPermit(execution);
               }
               // Wait for a review slot before taking a shared slot so queued previews
               // leave four slots for interactive commands.
-              const bounded = gitProcesses.withPermit(execution);
+              const bounded = permits.all.withPermit(execution);
               const review = yield* ReviewDiffGitWork;
-              return yield* review ? reviewDiffGitProcesses.withPermit(bounded) : bounded;
+              return yield* review ? permits.reviewDiff.withPermit(bounded) : bounded;
             }),
       Effect.withSpan(input.operation, {
         kind: "client",
