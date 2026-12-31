@@ -11896,13 +11896,18 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
 
   // No worktree holds the branch then, so Git itself would let it go.
   const refuseMovingBranch = Effect.fn("GitVcsDriver.refuseMovingBranch")(function* (
-    gitCommonDir: string,
+    {
+      gitCommonDir,
+      node,
+    }: { readonly gitCommonDir: string; readonly node: { readonly id: string } },
     branch: string,
   ) {
     const { owner } = yield* branchOwner
       .readBranchOwner({ execute }, gitCommonDir, branch)
       .pipe(provideOwnerServices);
-    if (owner?.moving === undefined) return;
+    if (owner === null) return;
+    const isMoving = branchOwner.isMovingBranch(gitCommonDir, owner, node.id);
+    if (!(yield* isMoving.pipe(provideOwnerServices))) return;
     return yield* new GitCommandError({
       operation: "GitVcsDriver.branch",
       command: "git branch",
@@ -11915,7 +11920,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     "deleteLocalBranch",
   )(function* (input) {
     const shared = yield* sharingNode(input.cwd);
-    if (shared !== null) yield* refuseMovingBranch(shared.gitCommonDir, input.refName);
+    if (shared !== null) yield* refuseMovingBranch(shared, input.refName);
     yield* executeGit(
       "GitVcsDriver.deleteLocalBranch",
       input.cwd,
@@ -11941,7 +11946,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       return { branch: input.newBranch };
     }
     const shared = yield* sharingNode(input.cwd);
-    if (shared !== null) yield* refuseMovingBranch(shared.gitCommonDir, input.oldBranch);
+    if (shared !== null) yield* refuseMovingBranch(shared, input.oldBranch);
     // Parallel launches often generate the same name; picking it under the lock that serializes
     // the renames keeps a second launch from choosing a name the first is about to take.
     return yield* withSharedConfigLock(

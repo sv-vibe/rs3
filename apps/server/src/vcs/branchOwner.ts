@@ -136,11 +136,8 @@ export const changeBranchOwner = Effect.fn("branchOwner.change")(function* (
   });
 });
 
-const isCheckedOut = Effect.fn("branchOwner.isCheckedOut")(function* (
-  gitCommonDir: string,
-  branch: string,
-) {
-  const registrations = yield* listWorktreeRegistrations(gitCommonDir).pipe(
+const notRead = <A, E, R>(effect: Effect.Effect<A, E, R>, gitCommonDir: string) =>
+  effect.pipe(
     Effect.mapError(
       (cause) =>
         new GitCommandError({
@@ -152,11 +149,17 @@ const isCheckedOut = Effect.fn("branchOwner.isCheckedOut")(function* (
         }),
     ),
   );
+
+const isCheckedOut = Effect.fn("branchOwner.isCheckedOut")(function* (
+  gitCommonDir: string,
+  branch: string,
+) {
+  const registrations = yield* listWorktreeRegistrations(gitCommonDir);
   const heads = yield* Effect.forEach(registrations, ({ adminDir }) => readHeadBranch(adminDir), {
     concurrency: 8,
   });
   return heads.includes(branch);
-});
+}, notRead);
 
 /**
  * Whether the branch is under way. A claim of this node that none of its worktrees stands behind is
@@ -174,7 +177,7 @@ export const isMovingBranch = Effect.fn("branchOwner.isMoving")(function* (
     if ((yield* readHeadBranch(adminDir)) === branch) return true;
   }
   return false;
-});
+}, notRead);
 
 // Between the claim and Git's registration of the worktree lies no more than starting Git.
 const CLAIM_SETTLES_MS = 10 * 60_000;
