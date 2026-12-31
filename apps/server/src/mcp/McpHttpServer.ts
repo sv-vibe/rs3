@@ -1324,6 +1324,18 @@ export const layerMilestoneEvents = Layer.effectDiscard(
   Layer.provide(layerWebhookTransport),
 );
 
+/** Agents are told of the tools for other machines only while `hiddenWithoutNodeGroup` shows them. */
+const layerNodeGroupInstructions = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const nodeGroup = yield* NodeGroup.NodeGroup;
+    const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+    yield* nodeGroup.joinedChanges.pipe(
+      Stream.runForEach(mcpSessions.setNodeGroup),
+      Effect.forkScoped,
+    );
+  }),
+);
+
 export const layer = layerMcpTransport(
-  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents),
+  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents, layerNodeGroupInstructions),
 );

@@ -50,6 +50,7 @@ export type Rs3McpToolSummaryAction =
   | "project-delete"
   | "project-clone"
   | "environment-read"
+  | "environment-links"
   | "environment-update"
   | "theme-read"
   | "theme-set"
@@ -310,7 +311,7 @@ const RS3_MCP_TOOL_DEFINITIONS = {
     ["Ask", "Asking", "Asked", "to move this thread to another node"],
     "thread-update",
   ),
-  rs3_environment_links: tool(["List", "Listing", "Listed", "linked nodes"], "environment-read"),
+  rs3_environment_links: tool(["List", "Listing", "Listed", "nodes"], "environment-links"),
   rs3_thread_update: tool(
     ["Update", "Updating", "Updated", "rs3 thread metadata"],
     "thread-update",

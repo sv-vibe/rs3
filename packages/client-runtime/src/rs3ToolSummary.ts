@@ -1459,6 +1459,29 @@ export function summarizeRs3ToolCalls(
           );
       break;
     }
+    case "environment-links": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Listed nodes ${{ count }} time`,
+                other: part`Listed nodes ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to list nodes ${{ count }} time`,
+                other: part`Tried to list nodes ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "environment-update": {
       const count = selected.length;
       label = done

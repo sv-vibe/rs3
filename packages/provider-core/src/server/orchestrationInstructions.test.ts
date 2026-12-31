@@ -21,6 +21,8 @@ describe("rs3 orchestration instructions", () => {
     assert.equal(prompt(false, false), "Check the login screen.");
     assert.equal(rs3OrchestrationSystemPrompt(true), RS3_CODE_ORCHESTRATION_INSTRUCTIONS);
     assert.isUndefined(rs3OrchestrationSystemPrompt(false));
+    assert.notInclude(RS3_CODE_ORCHESTRATION_INSTRUCTIONS, "rs3_environment_links");
+    assert.include(rs3OrchestrationSystemPrompt(true, true), "rs3_environment_links");
   });
 
   it("send a provider's own guidance to a conversation that already had the rest", () => {
