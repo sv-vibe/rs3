@@ -42,6 +42,7 @@ import { EnvironmentIconMenu } from "./EnvironmentIconPicker";
 import { RenameEnvironmentDialog } from "./RenameEnvironmentDialog";
 import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { textDirection } from "~/textDirection";
+import { LinkedEnvironmentsSettings } from "./LinkedEnvironmentsSettings";
 import { LoadBalancingSettings } from "./LoadBalancingSettings";
 import { PullRequestRoutingSettings } from "./PullRequestRoutingSettings";
 import { ScrollArea } from "../ui/scroll-area";
@@ -1394,6 +1395,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           );
         })}
       </SettingsSection>
+      <LinkedEnvironmentsSettings />
       <LoadBalancingSettings environments={loadBalancingEnvironments} />
       <PullRequestRoutingSettings environments={loadBalancingEnvironments} />
     </SettingsPageContainer>

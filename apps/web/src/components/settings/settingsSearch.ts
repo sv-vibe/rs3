@@ -1250,6 +1250,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("add pair backend host code ssh config agent saved")],
   },
   {
+    id: "linked-environments",
+    title: "Linked environments",
+    to: "/settings/connections",
+    searchTerms: ["node group nodes cluster gpu link machines ssh shared nfs add join leave"],
+  },
+  {
     id: "load-balancing",
     title: msg("Load balancing"),
     to: "/settings/connections",

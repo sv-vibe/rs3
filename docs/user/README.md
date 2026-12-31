@@ -83,7 +83,7 @@ rs3 is an open-source control plane for the OpenCode coding agent. It gives the 
 
 ### Remote & integrations
 
-- [Remote access](./remote-access.md) — LAN pairing, desktop SSH, multi-route failover, and load balancing.
+- [Remote access](./remote-access.md) — LAN pairing, desktop SSH, multi-route failover, load balancing, and node groups.
 - [Outside agents](./outside-agents.md) — Connecting external MCP clients to rs3 over MCP, plus `rs3 thread` host scripting.
 - [Secrets](./secrets.md) — Private in-thread agent secret cards.
 

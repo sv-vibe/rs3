@@ -86,6 +86,7 @@
     "./state/item-support": "./src/state/itemSupport.ts",
     "./state/models": "./src/state/models.ts",
     "./state/new-thread-project": "./src/state/newThreadProject.ts",
+    "./state/node-group": "./src/state/nodeGroup.ts",
     "./state/orchestration": "./src/state/orchestration.ts",
     "./state/thread-stream": "./src/state/threadStream.ts",
     "./state/thread-history-merge": "./src/state/threadHistoryMerge.ts",
