@@ -1,0 +1,15 @@
+# Run by git through prek (https://prek.j178.dev), from `.vite-hooks/pre-push`.
+minimum_prek_version = "0.6.0"
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "lab"
+name = "tests on the lab"
+language = "system"
+entry = "sh -c 'exec \"$(git config rs3.lab)/test-push.sh\"'"
+stages = ["pre-push"]
+pass_filenames = false
+always_run = true
+verbose = true

@@ -1,0 +1,2 @@
+# Only for clones that name a test lab: git config rs3.lab <folder>
+[ -z "$(git config rs3.lab)" ] || prek hook-impl --hook-type pre-push -- "$@"
