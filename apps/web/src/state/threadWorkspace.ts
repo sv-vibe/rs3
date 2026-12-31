@@ -1,6 +1,6 @@
 import { scopedThreadKey } from "@rs3/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@rs3/client-runtime/state/models";
-import { threadCanChangeProject } from "@rs3/client-runtime/state/threadMoveHistory";
+import { threadCanChangeProject } from "@rs3/client-runtime/state/thread-handoff";
 import type {
   EnvironmentId,
   ProjectId,

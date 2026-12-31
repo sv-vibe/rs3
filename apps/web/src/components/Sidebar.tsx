@@ -183,6 +183,8 @@ import {
   useEnvironmentScope,
   useEnvironmentsWithScope,
 } from "../state/session";
+import { threadOffersMove } from "@rs3/client-runtime/state/thread-handoff";
+import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
 import {
   buildThreadRouteParams,
@@ -3423,6 +3425,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 isRunning: !threadRuntimeCanArchive(thread.runtime),
                 hasCompletedRun: canMarkLatestRunUnread(thread.latestRun, thread.source),
                 canMoveWorkspace: canMoveThreadWorkspace(thread),
+                canContinueElsewhere:
+                  threadOffersMove(thread) && readCanMoveThreads(threadRef.environmentId),
                 canTurnIntoProject: canTurnThreadIntoProject(threadRef),
                 canRename: !fromSearch,
                 // With Labs off, an open window still offers its way back.
@@ -3518,6 +3522,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "move-workspace":
             openThreadWorkspaceDialog(threadRef, "project");
+            return;
+          case "continue-elsewhere":
+            openThreadHandoffDialog(threadRef);
             return;
           case "regenerate-title": {
             if (isRegeneratingTitle) return;

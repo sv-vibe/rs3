@@ -88,10 +88,10 @@ export function isShownUnderParent(
 }
 
 /**
- * Keys of the copies that moved threads left behind, where this client also lists the thread
- * they continue as. The two are one conversation, so lists show only where it continues. A copy
- * whose continuation the client cannot list stays, and opening it follows the move, unless
- * `movedCopyKeysAtom` dropped it because the continuation was archived or deleted.
+ * Keys of the copies that moved threads left behind, where this client also lists the thread they
+ * continue as: the two are one conversation. Other copies stay, unless `movedCopyKeysAtom` dropped
+ * them because the continuation was archived or deleted. So does a copy whose node does not
+ * answer: only from there can the user take the thread back.
  */
 export function movedThreadCopyKeys(
   threads: ReadonlyArray<
@@ -102,7 +102,7 @@ export function movedThreadCopyKeys(
 ): ReadonlySet<string> {
   const departed: Array<{ readonly key: string; readonly continuesAs: string }> = [];
   for (const thread of threads) {
-    if (thread.handoff?.state === "departed") {
+    if (thread.handoff?.state === "departed" && thread.handoff.progress !== "unreachable") {
       departed.push({
         key: threadKey({ environmentId: thread.environmentId, threadId: thread.id }),
         continuesAs: threadKey({

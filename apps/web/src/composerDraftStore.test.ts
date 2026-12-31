@@ -1,4 +1,5 @@
 import { PrimaryConnectionTarget } from "@rs3/client-runtime/connection";
+import type { EnvironmentCatalogState } from "@rs3/client-runtime/state/connections";
 import { createEnvironmentThreadShellAtoms } from "@rs3/client-runtime/state/threads";
 import {
   applyShellStreamEvent,
@@ -6,6 +7,7 @@ import {
   EMPTY_SHELL_STATE,
   type EnvironmentShellState,
   type EnvironmentShellStatus,
+  type EnvironmentThreadShell,
 } from "@rs3/client-runtime/state/shell";
 import { makeThreadProjectionFixture } from "./test-fixtures";
 import * as Option from "effect/Option";
@@ -73,6 +75,7 @@ import {
   resolveDraftPromotionNavigationTarget,
   restoreFailedDraftThread,
   subscribeDraftThreadPromotion,
+  subscribeMovedComposerDrafts,
   type ComposerFileAttachment,
   type ComposerImageAttachment,
   composerFileNeedsReattach,
@@ -1387,6 +1390,64 @@ function draftPromotionHarness() {
     },
   };
 }
+
+it("takes an unsent draft along when its thread moves to a node the app can open", () => {
+  resetComposerDraftStore();
+  const here = scopeThreadRef(TEST_ENVIRONMENT_ID, ThreadId.make("thread-moving"));
+  const there = scopeThreadRef(EnvironmentId.make("environment-there"), ThreadId.make("moved"));
+  type Shell = Pick<EnvironmentThreadShell, "handoff">;
+  const movedTo = (ref: ScopedThreadRef): Shell => ({
+    handoff: { state: "departed", handoffId: "handoff", label: "Node", ...ref },
+  });
+  const shellAtom = Atom.family((_threadId: ThreadId) => Atom.make<Shell | null>(null));
+  const catalogAtom = Atom.make<EnvironmentCatalogState>({ isReady: true, entries: new Map() });
+  const registry = AtomRegistry.make({
+    scheduleTask: (task) => {
+      task();
+      return () => {};
+    },
+  });
+  onTestFinished(() => registry.dispose());
+  onTestFinished(
+    subscribeMovedComposerDrafts({
+      registry,
+      threadRefsAtom: Atom.make<ReadonlyArray<ScopedThreadRef>>([here, there]),
+      threadShellAtom: (ref) => shellAtom(ref.threadId),
+      catalogValueAtom: catalogAtom,
+    }),
+  );
+  const store = useComposerDraftStore.getState();
+  store.setPrompt(here, "Half-written message");
+
+  // The old copy is the only place left where the user can read it.
+  registry.set(shellAtom(here.threadId), movedTo(there));
+  expect(store.getComposerDraft(here)?.prompt).toBe("Half-written message");
+
+  registry.set(catalogAtom, {
+    isReady: true,
+    entries: new Map([
+      [
+        there.environmentId,
+        {
+          target: new PrimaryConnectionTarget({
+            environmentId: there.environmentId,
+            label: "Node",
+            httpBaseUrl: "http://node.test",
+            wsBaseUrl: "ws://node.test",
+          }),
+          profile: Option.none(),
+          enabled: true,
+        },
+      ],
+    ]),
+  });
+  expect(store.getComposerDraft(there)?.prompt).toBe("Half-written message");
+  expect(store.getComposerDraft(here)).toBeNull();
+
+  // Taken back, both copies point at each other until the old one hears of it.
+  registry.set(shellAtom(there.threadId), movedTo(here));
+  expect(store.getComposerDraft(there)?.prompt).toBe("Half-written message");
+});
 
 describe("composerDraftStore draft promotion", () => {
   const projectRef = scopeProjectRef(TEST_ENVIRONMENT_ID, ProjectId.make("project-promotion"));

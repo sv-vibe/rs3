@@ -66,6 +66,7 @@ const SKIPPED: ReadonlySet<ThreadActionMenuId> = new Set([
 ]);
 
 const SEARCH_TERMS: Partial<Record<ThreadActionMenuId, ReadonlyArray<string>>> = {
+  "continue-elsewhere": ["move", "machine", "server", "gpu", "hand off"],
   popout: ["popout", "pop out", "detach", "window", "new window", "main window"],
 };
 
