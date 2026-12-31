@@ -119,7 +119,7 @@ export const layer = Layer.effect(
   }),
 ).pipe(Layer.provide(ServerEnvironment.layerIdentity));
 
-const NODE_LOCK = /\(rs3-node:([A-Za-z0-9._-]+)\/[A-Za-z0-9-]+\)$/;
+const NODE_LOCK = /\(rs3-node:([A-Za-z0-9._-]+)\/([A-Za-z0-9-]+)\)$/;
 
 /**
  * What Git shows for a worktree a node uses: `rs3 on gpu1 (rs3-node:<environment id>/<mark>)`. The
@@ -127,6 +127,13 @@ const NODE_LOCK = /\(rs3-node:([A-Za-z0-9._-]+)\/[A-Za-z0-9-]+\)$/;
  */
 export const nodeLockReason = (node: WorktreeNode, mark: string) =>
   `rs3 on ${node.name} (rs3-node:${node.id}/${mark})`;
+
+export interface WorktreeLock {
+  readonly reason: string;
+  /** Both null for a lock the user or another program set. */
+  readonly nodeId: string | null;
+  readonly mark: string | null;
+}
 
 /** Where Git keeps a linked worktree's own state; null for any other folder. */
 export const worktreeAdminDir = Effect.fnUntraced(function* (worktreePath: string) {
@@ -150,14 +157,16 @@ export const readWorktreeLock = Effect.fn("SharedWorktrees.readWorktreeLock")(fu
     Effect.map((text) => text.trim()),
     Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed(null)),
   );
-  return reason === null ? null : { reason, nodeId: NODE_LOCK.exec(reason)?.[1] ?? null };
+  if (reason === null) return null;
+  const [, nodeId = null, mark = null] = NODE_LOCK.exec(reason) ?? [];
+  return { reason, nodeId, mark } satisfies WorktreeLock;
 });
 
 export interface WorktreeRegistration {
   readonly adminDir: string;
   /** The folder as Git recorded it, on whichever node that is. */
   readonly worktreePath: string;
-  readonly lock: { readonly reason: string; readonly nodeId: string | null } | null;
+  readonly lock: WorktreeLock | null;
 }
 
 /** What `git worktree list` reads, without asking Git: the reason tells whose worktree it is. */

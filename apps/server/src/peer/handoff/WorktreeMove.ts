@@ -720,9 +720,10 @@ const make = Effect.gen(function* () {
     handoffId: string,
     node: SharedWorktrees.WorktreeNode,
   ) {
-    const reason = SharedWorktrees.nodeLockReason(node, markOf(handoffId));
     const registrations = yield* SharedWorktrees.listWorktreeRegistrations(gitCommonDir);
-    const found = registrations.find(({ lock }) => lock?.reason === reason);
+    const found = registrations.find(
+      ({ lock }) => lock?.nodeId === node.id && lock.mark === markOf(handoffId),
+    );
     return found === undefined
       ? null
       : { path: found.worktreePath, adminDir: found.adminDir, gitCommonDir };
