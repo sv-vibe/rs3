@@ -21,7 +21,7 @@ try {
         export * from "./src/state/threadHandoff.ts";
         export * from "./src/state/nodeLoads.ts";
         export * from "./src/handoffRequest.ts";
-        export { parsePeerSshAddress } from "@rs3/contracts";
+        export { isThreadMoveMessage, parsePeerSshAddress } from "@rs3/contracts";
         export * as Option from "effect/Option";
       `,
     },
@@ -113,6 +113,8 @@ const moves = Array.from({ length: 600 }, () => {
   const there = web.threadContinuation(from, { handoff: held }, () => ({ handoff: back }));
   return { handoff: held, from, back, closed: web.threadHandoffClosedReason(held), notice: held && web.threadHandoffNotice(held), abandon: held !== null && web.threadHandoffNeedsAbandon(held), there: there && `${there.environmentId}/${there.threadId}` };
 });
+const arrivals = ["thread:import:0f9a:continue", "thread:import::continue", "thread:import:0g:continue", "thread:import:0f9a", "message:1"].flatMap((id) => [true, false].map((linked) => (
+  { id, linked, arrival: web.isThreadMoveMessage({ id, ...(linked ? { linkedSender: {} } : {}) }) })));
 const targets = Array.from({ length: 300 }, () => {
   const options = list(4, () => 0).map((_, at) => ({ environmentId: `n${at}`, label: `node${at}`, projectId: null, reason: pick([null, "It is offline."]) }));
   const preferred = pick([null, "n0", "n1", "n9"]);
@@ -131,4 +133,4 @@ const loads = Array.from({ length: 1000 }, () => {
   const load = { now: { cpuUtilization: fraction(), totalMemoryBytes: total, availableMemoryBytes: Math.floor((total * next(1000)) / 1000), gpus }, runningThreads: next(4) };
   return { load, figures: web.nodeLoadFigures(load), models: web.gpuModels(gpus ?? []), gpus: (gpus ?? []).map((gpu) => [web.percent(gpu.utilization), web.memoryInUse(gpu.usedMemoryBytes, gpu.totalMemoryBytes)]) };
 });
-process.stdout.write(JSON.stringify({ addresses, machines, steps, fingerprints, groups, moves, targets, requests, loads }));
+process.stdout.write(JSON.stringify({ addresses, machines, steps, fingerprints, groups, moves, arrivals, targets, requests, loads }));

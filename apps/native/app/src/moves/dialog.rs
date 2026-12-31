@@ -5,7 +5,7 @@ use gpui_kit::{
     component::{
         ActiveTheme as _, Disableable as _, WindowExt as _,
         button::{Button, ButtonVariants as _},
-        dialog::{DialogClose, DialogFooter},
+        dialog::{DialogAction, DialogClose, DialogFooter},
         h_flex,
         spinner::Spinner,
         v_flex,
@@ -39,14 +39,10 @@ pub fn open(live: &Entity<Live>, model: &Entity<Model>, thread: SharedString, wi
         let chosen = picker.read(cx).chosen(cx);
         let label: SharedString = chosen.as_ref().map_or("Move thread".into(), |chosen| format!("Move to {}", chosen.label).into());
         let mover = picker.clone();
-        let button = Button::new("move").primary().label(label).disabled(chosen.is_none()).on_click(move |_, window, cx| {
-            if mover.update(cx, |picker, cx| picker.send(cx)) {
-                window.close_dialog(cx);
-            }
-        });
-        let footer = DialogFooter::new().child(DialogClose::new().child(Button::new("cancel").outline().label("Cancel"))).child(div().flex_1().child(button.w_full()));
+        let button = Button::new("move").primary().label(label).disabled(chosen.is_none());
+        let footer = DialogFooter::new().child(DialogClose::new().child(Button::new("cancel").outline().label("Cancel"))).child(DialogAction::new().child(button));
         let about = div().text_sm().text_color(cx.theme().muted_foreground).child(text);
-        dialog.title("Continue on another node").w(px(520.)).child(v_flex().gap_4().child(about).child(picker.clone())).footer(footer)
+        dialog.title("Continue on another node").w(px(520.)).child(v_flex().gap_4().child(about).child(picker.clone())).footer(footer).on_ok(move |_, _, cx| mover.update(cx, |picker, cx| picker.send(cx)))
     });
 }
 

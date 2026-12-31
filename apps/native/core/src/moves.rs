@@ -83,6 +83,12 @@ pub fn needs_abandon(handoff: &Handoff) -> bool {
     }
 }
 
+/// Whether the server wrote this message where a thread that moved picks up. It is for the agent.
+pub fn is_arrival(message_id: &str, is_linked: bool) -> bool {
+    let is_key = |key: &str| !key.is_empty() && key.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    is_linked && message_id.strip_prefix("thread:import:").and_then(|rest| rest.strip_suffix(":continue")).is_some_and(is_key)
+}
+
 /// Where the copy `from` continues, as `<environment>/<thread>`. While a thread is taken back both
 /// copies can briefly say that they moved to each other: then neither one leads anywhere.
 pub fn continuation(from: &str, handoff: Option<&Handoff>, back: impl FnOnce(&str) -> Option<Handoff>) -> Option<String> {
@@ -148,6 +154,9 @@ mod tests {
             assert_eq!(handoff.as_ref().is_some_and(needs_abandon), case["abandon"] == true, "{case}");
             let from = format!("{}/{}", case["from"]["environmentId"].as_str().unwrap(), case["from"]["threadId"].as_str().unwrap());
             assert_eq!(json!(continuation(&from, handoff.as_ref(), |_| read(&case["back"]))), case["there"], "{case}");
+        }
+        for case in all("arrivals") {
+            assert_eq!(is_arrival(case["id"].as_str().unwrap(), case["linked"] == true), case["arrival"] == true, "{case}");
         }
         for case in all("targets") {
             let target = target(&read::<Vec<Choice>>(&case["options"]), case["preferred"].as_str()).map(|choice| choice.environment_id.clone());

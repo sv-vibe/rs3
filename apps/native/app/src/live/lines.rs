@@ -53,6 +53,11 @@ pub fn items(line: &Line, context: &Context, items: &mut Vec<Item>) {
             if message.fresh_context == Some(true) {
                 items.push(Item { id: format!("fresh:{}", line.id).into(), kind: divider("eraser", "New session"), continues: false });
             }
+            if moves::is_arrival(&message.message_id, message.linked_sender.is_some()) {
+                let from = message.linked_sender.as_ref().and_then(|from| from.environment_label.as_deref()).unwrap_or("another node");
+                items.push(item(&line.id, Kind::Divider { icon: "monitor-up", label: "Thread moved".into(), detail: format!("from {from}").into(), failed: false, thread: None }));
+                return;
+            }
             user(message, *after_own, *before_own, *continues_steer, line.created_at, context)
         }
         worklog::Kind::Reply { at, is_final, may_be_empty, .. } => {

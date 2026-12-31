@@ -397,7 +397,6 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
       <ThreadMovedRow
         from={row.message.linkedSender ?? null}
         toEnvironmentId={ctx.activeThreadEnvironmentId}
-        onOpenThread={ctx.onOpenThread}
       />
     ) : null;
   return (
@@ -419,19 +418,17 @@ export function UserMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mes
 
 /**
  * Where a thread that moved from another machine picks up; what is above it happened there.
- * Drawn as a context handoff is, with the two machines in place of the two models.
+ * Drawn as a context handoff is, with the two machines in place of the two models. It leads
+ * nowhere: the copy there closed, and opening that leads back here.
  */
 function ThreadMovedRow(props: {
   readonly from: OrchestrationV2LinkedSender | null;
   readonly toEnvironmentId: EnvironmentId;
-  readonly onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
 }) {
   const gt = useGT();
-  const canOpen = use(SideThreadsOpenContext);
   const { from } = props;
   const fromEnvironmentId = from?.environmentId ?? null;
-  const knownLabel = useEnvironmentLabel(fromEnvironmentId);
-  const fromLabel = knownLabel ?? from?.environmentLabel ?? null;
+  const fromLabel = useEnvironmentLabel(fromEnvironmentId) ?? from?.environmentLabel ?? null;
   const toLabel = useEnvironmentLabel(props.toEnvironmentId);
   const fromMachine = useEnvironmentMachine(fromEnvironmentId);
   const toMachine = useEnvironmentMachine(props.toEnvironmentId);
@@ -461,12 +458,6 @@ function ThreadMovedRow(props: {
           ) : null}
         </span>
       }
-      {...(from !== null && knownLabel !== null && canOpen
-        ? {
-            actionLabel: gt`Open original thread`,
-            onAction: () => props.onOpenThread(from.threadId, from.environmentId),
-          }
-        : {})}
     />
   );
 }
