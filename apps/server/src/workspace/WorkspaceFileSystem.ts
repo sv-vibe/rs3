@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- contained reads and writes open with O_NOFOLLOW and O_NONBLOCK, which Effect's FileSystem cannot pass
 import * as NodeFS from "node:fs";
-import * as NodeFSP from "node:fs/promises";
 
 import type {
   FilesystemEntryMetadata,
@@ -27,6 +26,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
+import { ProjectFSP as NodeFSP } from "../networkMounts.ts";
 import { makeIsServerInternalPath } from "../auth/serverInternalPaths.ts";
 import * as KnownWorkspaces from "./KnownWorkspaces.ts";
 import * as WorkspaceEntries from "./WorkspaceEntries.ts";

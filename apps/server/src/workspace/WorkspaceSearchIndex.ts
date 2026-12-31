@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- readdir with file types avoids an lstat per child
 import * as NodeFS from "node:fs";
-import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";
 
 import type {
@@ -39,6 +38,7 @@ import { splitsSurrogatePair } from "@rs3/shared/assistantCitations";
 import { PROJECT_FAVICON_EXTENSIONS, isProjectFaviconPath } from "@rs3/shared/projectFavicon";
 import { scoreSubsequenceMatch } from "@rs3/shared/searchRanking";
 
+import { ProjectFSP as NodeFSP } from "../networkMounts.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import { type IgnoreDecision, type IgnoreFile, parseIgnoreFile } from "./IgnorePatterns.ts";
 

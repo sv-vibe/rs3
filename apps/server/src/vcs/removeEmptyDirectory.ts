@@ -1,8 +1,7 @@
-// oxlint-disable effecttsgo/node-builtin-import -- Effect's FileSystem has no rmdir.
-import * as NodeFSP from "node:fs/promises";
-
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+
+import { ProjectFSP as NodeFSP } from "../networkMounts.ts";
 
 export class RemoveEmptyDirectoryError extends Schema.TaggedError<RemoveEmptyDirectoryError>()(
   "RemoveEmptyDirectoryError",

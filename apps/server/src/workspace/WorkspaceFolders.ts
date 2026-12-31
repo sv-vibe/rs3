@@ -30,6 +30,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
+import { limitLocalCalls } from "../networkMounts.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import { parseGitfileTarget } from "../project/worktreeContainer.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -88,8 +89,7 @@ export class WorkspaceFolders extends Context.Service<
 const DETECTION_CONCURRENCY = 8;
 // Every scan in the process shares Node's 4 libuv workers. A folder macOS privacy protection
 // guards holds one for about 5 s per call, so at most 2 probes run at once, leaving the rest free.
-const probePermits = Semaphore.makeUnsafe(2);
-const probe = probePermits.withPermits(1);
+const probe = limitLocalCalls(Semaphore.makeUnsafe(2));
 // What `ProjectTrackedFolder.name` allows.
 const FOLDER_NAME_MAX = 128;
 const boundedName = (name: string) => graphemePrefix(name.trim(), FOLDER_NAME_MAX).trimEnd();
@@ -166,7 +166,7 @@ export const parseGitmodulesPaths = (text: string): ReadonlyArray<string> => {
 // Only a regular file is read: a FIFO with no writer would block the read forever.
 const readRegularFile = Effect.fnUntraced(function* (filePath: string) {
   const fileSystem = yield* FileSystem.FileSystem;
-  return yield* probe(
+  return yield* probe(filePath)(
     fileSystem.stat(filePath).pipe(
       Effect.filterOrFail((info) => info.type === "File"),
       Effect.flatMap(() => fileSystem.readFileString(filePath)),
@@ -202,11 +202,11 @@ const folderProbes = Effect.fnUntraced(function* (declaredSubmodules?: DeclaredS
   const declared = declaredSubmodules ?? readDeclaredSubmodules(fileSystem);
 
   const exists = (target: string) =>
-    probe(fileSystem.exists(target)).pipe(Effect.orElseSucceed(() => false));
+    probe(target)(fileSystem.exists(target)).pipe(Effect.orElseSucceed(() => false));
 
   // Sandboxes and containment checks work on what a path resolves to, not on a symlink's name.
   const realPath = (target: string) =>
-    probe(fileSystem.realPath(target)).pipe(Effect.orElseSucceed(() => target));
+    probe(target)(fileSystem.realPath(target)).pipe(Effect.orElseSucceed(() => target));
 
   // A repository is a folder with its own `.git`; a folder deeper inside one is plain files.
   // Untraced: it runs once per folder inside the calling operation's span.
@@ -218,7 +218,7 @@ const folderProbes = Effect.fnUntraced(function* (declaredSubmodules?: DeclaredS
   });
 
   const stat = (target: string) =>
-    probe(fileSystem.stat(target)).pipe(Effect.orElseSucceed(() => undefined));
+    probe(target)(fileSystem.stat(target)).pipe(Effect.orElseSucceed(() => undefined));
   const gitEntry = (folder: string) => stat(path.join(folder, ".git"));
   // A rs3 project can start below a Git root, where its own scan cannot see the .gitmodules file.
   const isDeclaredSubmodule = Effect.fnUntraced(function* (folder: string) {
@@ -241,7 +241,7 @@ const folderProbes = Effect.fnUntraced(function* (declaredSubmodules?: DeclaredS
     if (info?.type === "Directory") return true;
     // Git itself only reads gitfiles up to 1 MiB.
     if (info?.type !== "File" || info.size > 1024n * 1024n) return false;
-    const target = yield* probe(fileSystem.readFileString(path.join(folder, ".git"))).pipe(
+    const target = yield* probe(folder)(fileSystem.readFileString(path.join(folder, ".git"))).pipe(
       Effect.map(parseGitfileTarget),
       Effect.orElseSucceed(() => undefined),
     );
@@ -265,7 +265,7 @@ const folderProbes = Effect.fnUntraced(function* (declaredSubmodules?: DeclaredS
 
   // Node may lstat an entry of unknown type. If it vanished, retry by name so siblings survive.
   const readEntries = (folder: string) =>
-    probe(
+    probe(folder)(
       fileSystem
         .readDirectoryEntries(folder)
         .pipe(

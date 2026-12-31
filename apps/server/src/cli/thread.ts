@@ -41,6 +41,7 @@ import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
 import { mcpToolSession, type McpToolSession } from "../mcp/McpToolSession.ts";
+import { isOnNetworkMount } from "../networkMounts.ts";
 import { isNativeMaintenanceCommand } from "../orchestration-v2/CommandPolicy.ts";
 import { expandHomePath } from "../os-jank.ts";
 import * as ProcessRunner from "../processRunner.ts";
@@ -452,12 +453,20 @@ export const resolveProject = Effect.fn("cli.thread.resolveProject")(function* (
     return yield* new ThreadProjectNotFoundError({ identifier });
   }
   const target = resolvedTarget ?? requestedPath;
+  // Asking a network mount that hangs never returns, and no folder on one contains a local target.
+  const targetOnNetwork = isOnNetworkMount(target);
+  const cannotContainTarget = (root: string) => !targetOnNetwork && isOnNetworkMount(root);
   const roots = yield* Effect.forEach(projects, (project) =>
-    Effect.map(resolveExisting(project.workspaceRoot), (resolved) => ({
-      project,
-      root: resolved ?? project.workspaceRoot,
-      absent: resolved === undefined,
-    })),
+    Effect.map(
+      cannotContainTarget(project.workspaceRoot)
+        ? Effect.succeed(project.workspaceRoot)
+        : resolveExisting(project.workspaceRoot),
+      (resolved) => ({
+        project,
+        root: resolved ?? project.workspaceRoot,
+        absent: resolved === undefined,
+      }),
+    ),
   );
   const contains = (root: string, candidate: string) => {
     const relative = path.relative(root, candidate);
@@ -526,7 +535,8 @@ export const resolveProject = Effect.fn("cli.thread.resolveProject")(function* (
       Effect.gen(function* () {
         const trackedRoots = yield* Effect.forEach(
           (project.trackedFolders ?? []).filter((folder) => folder.discovered !== true),
-          (folder) => realPath(folder.path),
+          (folder) =>
+            cannotContainTarget(folder.path) ? Effect.succeed(folder.path) : realPath(folder.path),
         );
         const depth = trackedRoots.reduce(
           (longest, root) =>

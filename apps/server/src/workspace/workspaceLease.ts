@@ -1,5 +1,4 @@
 // oxlint-disable effecttsgo/node-builtin-import -- lease wrappers do not require FileSystem/Path services
-import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
 import * as HostProcess from "@rs3/shared/HostProcess";
@@ -9,6 +8,8 @@ import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
+
+import { ProjectFSP as NodeFSP } from "../networkMounts.ts";
 
 const EXCLUSIVE = Number.MAX_SAFE_INTEGER;
 
