@@ -5,7 +5,11 @@ import { AsyncResult } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentAtomList, environmentIdsKey } from "./environmentAtomList";
-import { type EnvironmentPresentation, useEnvironments } from "./environments";
+import {
+  type EnvironmentPresentation,
+  useEnvironments,
+  usePrimaryEnvironmentId,
+} from "./environments";
 import { useEnvironmentsWithScope } from "./session";
 
 export const nodeGroupEnvironment = createNodeGroupEnvironmentAtoms(connectionAtomRuntime);
@@ -19,7 +23,10 @@ export const canBeNode = (environment: EnvironmentPresentation) =>
   environment.connection.phase === "connected" &&
   environment.serverConfig?.environment.capabilities.nodeGroups === true;
 
-/** The connected machines that can be in a group, and the one to show first: one that is in one. */
+/**
+ * The connected machines that can be in a group, and the one to show first: one that is in one,
+ * this app's own if it is.
+ */
 export function useNodeGroupHosts() {
   const { environments } = useEnvironments();
   const capable = environments.filter(canBeNode);
@@ -28,8 +35,10 @@ export function useNodeGroupHosts() {
   const states = useAtomValue(
     nodeGroupStatesAtom(environmentIdsKey(hosts.map(({ environmentId }) => environmentId))),
   );
-  const joined = states.findIndex(
-    (state) => (AsyncResult.getOrElse(state, () => null)?.group ?? null) !== null,
+  const primaryId = usePrimaryEnvironmentId();
+  const joined = hosts.filter(
+    (_, index) => (AsyncResult.getOrElse(states[index]!, () => null)?.group ?? null) !== null,
   );
-  return { hosts, preferred: hosts[joined] ?? hosts[0] ?? null };
+  const preferred = joined.find(({ environmentId }) => environmentId === primaryId) ?? joined[0];
+  return { hosts, preferred: preferred ?? hosts[0] ?? null };
 }
