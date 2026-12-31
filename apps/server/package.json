@@ -1,6 +1,6 @@
 {
   "name": "rs3",
-  "version": "0.1.17.4",
+  "version": "0.1.17.5",
   "license": "MIT",
   "bin": {
     "rs3": "./dist/bin.mjs"
