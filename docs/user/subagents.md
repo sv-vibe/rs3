@@ -18,3 +18,14 @@ rs3 supports running parallel agents—either spawned natively by a provider or 
 - **Stopping & archiving**: Pressing **Stop** on a parent thread also stops its delegated subagents. Wait for or cancel active delegated tasks before archiving the parent thread.
 - **Permissions**: A delegated subagent can never exceed its parent thread's [permission mode](./permission-modes.md).
 - **PR watching**: Subagents cannot watch pull requests—the parent thread watches PRs instead.
+
+## Helpers on other nodes
+
+In a [node group](./remote-access.md#node-groups), an agent can start delegated subagents on the other nodes, several at once if you like. Ask for it in your prompt: "Run the evaluation on whichever nodes have a free GPU." No approval is needed to start one. It uses the parent's model unless you name another, and never gets more than the parent's permission mode.
+
+- **Files**: A helper works in the same folder as the parent, at the path that node has for it, so both see each other's changes at once. Ask for a separate worktree when they would get in each other's way. The worktree starts from the parent's last commit, so uncommitted changes are missing there. Either way the other node must see the project's folder.
+- **Where it shows**: The parent lists the helper with its node and state. While your app is also connected to that node, select the helper to open its thread there.
+- **Questions and approvals**: A question goes to the parent agent first, which answers it or asks you. An approval waits for you in the helper's own thread, and the parent's list says **Waiting for you**. Connect your app to that node to give it.
+- **Result**: The result returns to the parent by itself and wakes it when it is idle.
+- **Stopping**: Stop a helper from the parent's list, in its own thread, or by stopping the parent.
+- **A node that goes away**: The list says so within seconds. After five minutes the parent agent is told as well. rs3 does not start the work again elsewhere, because it may still run there. When the node is back, the result arrives as usual. This also holds when rs3 restarts on either node.
