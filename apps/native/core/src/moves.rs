@@ -73,11 +73,11 @@ fn departed(Departed { label, progress, returning, .. }: &Departed) -> Notice {
     Notice { tone, title, text: Some(text.into()) }
 }
 
-/// Whether only giving up on the other node brings the thread back here: it does not answer, or it
-/// never said whether the thread arrived.
+/// Whether only giving up on the other node brings the thread back here: it does not answer, also not
+/// to say whether the thread arrived. A move that goes well waits for that answer too.
 pub fn needs_abandon(handoff: &Handoff) -> bool {
     match handoff {
-        Handoff::Departing(handoff) => handoff.confirming_import == Some(true),
+        Handoff::Departing(handoff) => handoff.confirming_import == Some(true) && handoff.problem.is_some(),
         Handoff::Departed(handoff) => handoff.progress == Some(Progress::Unreachable),
         _ => false,
     }

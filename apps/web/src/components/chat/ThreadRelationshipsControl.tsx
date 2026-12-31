@@ -84,7 +84,7 @@ import { threadEnvironment } from "../../state/threads";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
-import { useRelatedThreadOpener } from "../../state/relatedThread";
+import { useRemoteSubagentOpener } from "../../state/relatedThread";
 import { AgentElapsed } from "./AgentElapsed";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
 import { ThreadLineageWorkflowRow } from "./ThreadLineageWorkflowRow";
@@ -355,7 +355,7 @@ function StopSubagentButton(props: {
   );
 }
 
-/** Opens the thread there when this app is connected to that node; Stop goes through this one. */
+/** Opens the thread on its node; Stop goes through this one. */
 function RemoteSubagentRow(props: {
   readonly agent: RemoteSubagent;
   readonly parentRef: ScopedThreadRef;
@@ -366,8 +366,8 @@ function RemoteSubagentRow(props: {
   const gt = useGT();
   const m = useMessages();
   const { agent } = props;
-  const opener = useRelatedThreadOpener(props.parentRef, agent.remoteChild);
-  const labels = useRemoteSubagentLabels(agent, opener !== null)!;
+  const opener = useRemoteSubagentOpener(props.parentRef, agent.remoteChild)!;
+  const labels = useRemoteSubagentLabels(agent, opener.connected)!;
   const provider = props.providers?.find((entry) => entry.instanceId === agent.providerInstanceId);
   const canStop = isOrchestrationV2WorkActive(agent.status);
   const failed = agent.status === "failed";
@@ -382,12 +382,7 @@ function RemoteSubagentRow(props: {
         <TooltipTrigger
           delay={200}
           render={
-            <ThreadDetailsControl
-              size="sm"
-              variant="ghost"
-              part="row"
-              {...(opener ? { onClick: () => opener.open() } : { render: <div /> })}
-            />
+            <ThreadDetailsControl size="sm" variant="ghost" part="row" onClick={opener.open} />
           }
         >
           <ThreadRelationshipIcon

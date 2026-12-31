@@ -8,7 +8,7 @@ import { use, type ReactNode } from "react";
 import { useThreadShell, useProject } from "../../state/entities";
 import type { SideThreadOpenIntent } from "@rs3/client-runtime/side-thread";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
-import { useRelatedThreadOpener } from "../../state/relatedThread";
+import { useRemoteSubagentOpener } from "../../state/relatedThread";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { BACKGROUND_WORK_TOOLTIP } from "./threadDetailsPanelStyles";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
@@ -535,8 +535,7 @@ function SubagentTimelineLink(props: {
   const gt = useGT();
   const m = useMessages();
   const threadId = props.threadId ?? agent?.childThreadId ?? null;
-  // A task in a linked environment opens there, or read-only through this one.
-  const remoteOpener = useRelatedThreadOpener(props.parentRef, remote);
+  const remoteOpener = useRemoteSubagentOpener(props.parentRef, remote);
   const trigger = useSideThreadTrigger();
   const canOpen = use(SideThreadsOpenContext);
   const open = !canOpen
@@ -544,7 +543,7 @@ function SubagentTimelineLink(props: {
     : threadId !== null
       ? (intent: SideThreadOpenIntent) => props.onOpenThread(threadId, undefined, intent)
       : (remoteOpener?.open ?? null);
-  // A task on a connected linked environment opens there, on the main screen only.
+  // A task on another node opens there, on the main screen only.
   const panel = threadId !== null;
   const liveStatus = agent?.status ?? props.status;
   const status = props.event ? props.event.status : liveStatus;
@@ -552,7 +551,7 @@ function SubagentTimelineLink(props: {
   const request = !props.event && threadId ? requests?.get(threadId) : undefined;
   const remoteLabels = useRemoteSubagentLabels(
     remote && !props.event ? { status: liveStatus, remoteChild: remote } : null,
-    remoteOpener !== null,
+    remoteOpener?.connected === true,
   );
   const attention =
     request === "approval"

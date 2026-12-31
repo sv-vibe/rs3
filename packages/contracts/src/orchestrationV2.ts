@@ -134,6 +134,7 @@ export type OrchestrationV2DelegatedFrom = typeof OrchestrationV2DelegatedFrom.T
  */
 export const OrchestrationV2LinkedSender = Schema.Struct({
   environmentId: EnvironmentId,
+  environmentLabel: Schema.optional(Schema.String),
   threadId: ThreadId,
   title: Schema.String,
 });

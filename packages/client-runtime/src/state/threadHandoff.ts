@@ -151,14 +151,14 @@ function departedNotice(handoff: DepartedHandoff): ThreadHandoffNotice {
 }
 
 /**
- * Whether only giving up on the other node brings the thread back here: it does not answer, or it
- * never said whether the thread arrived.
+ * Whether only giving up on the other node brings the thread back here: it does not answer, also
+ * not to say whether the thread arrived. A move that goes well waits for that answer too.
  */
 export const threadHandoffNeedsAbandon = (
   handoff: Extract<ThreadHandoff, { state: "departing" | "departed" }>,
 ): boolean =>
   handoff.state === "departing"
-    ? handoff.confirmingImport === true
+    ? handoff.confirmingImport === true && handoff.problem !== undefined
     : handoff.progress === "unreachable";
 
 /** What the thread's own page says about its move. */

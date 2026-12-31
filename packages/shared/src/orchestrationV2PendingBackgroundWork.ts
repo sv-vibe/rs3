@@ -166,7 +166,13 @@ type PendingBackgroundWorkTurnItem = {
   readonly monitor?: boolean | undefined;
   readonly prompt?: string | undefined;
   readonly childThreadId?: ThreadId | null;
-  readonly remoteChild?: { readonly environmentId: string; readonly threadId: string } | undefined;
+  readonly remoteChild?:
+    | {
+        readonly environmentId: string;
+        readonly threadId: string;
+        readonly awaitingApproval?: true | undefined;
+      }
+    | undefined;
   readonly origin?: string;
   readonly subagentId?: string;
 };
@@ -229,6 +235,8 @@ function pendingTaskFromTurnItem(
           ? {}
           : { providerInstanceId: item.owningProviderInstanceId }),
         ...(item.childThreadId == null ? {} : { childThreadId: item.childThreadId }),
+        // A child here shows its own wait. A client may not see the thread on another node.
+        ...(item.remoteChild?.awaitingApproval === true ? { needsUserAction: true } : {}),
       };
     case "command_execution":
       return { ...named, kind: item.monitor === true ? "monitor" : "command" };

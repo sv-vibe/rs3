@@ -938,7 +938,6 @@ function withoutPreparationResult(
   return rest;
 }
 
-/** Stop ended this task, so its result is not delivered to the parent agent. */
 /** Without what says how the task stands there, which only an open one keeps. */
 function endedRemoteChild({
   unreachableSince: _unreachable,
@@ -948,6 +947,7 @@ function endedRemoteChild({
   return remoteChild;
 }
 
+/** Stop ended this task, so its result is not delivered to the parent agent. */
 function cancelledAppOwnedTask(
   task: OrchestrationV2Subagent,
   now: DateTime.Utc,

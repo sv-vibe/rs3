@@ -12797,7 +12797,7 @@ pub struct OrchestrationV2CommandThreadCreate {
     #[serde(rename = "creationSource")]
     pub creation_source: OrchestrationV2CreationSource,
     #[serde(rename = "delegatedFrom", default, skip_serializing_if = "Option::is_none")]
-    pub delegated_from: Option<OrchestrationV2LinkedSender>,
+    pub delegated_from: Option<OrchestrationV2DelegatedFrom>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<ThreadGroup>,
     #[serde(rename = "importedNativeThread", default, skip_serializing_if = "Option::is_none")]
@@ -12856,7 +12856,7 @@ impl From<OrchestrationV2CommandThreadCreateRequired> for OrchestrationV2Command
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct OrchestrationV2LinkedSender {
+pub struct OrchestrationV2DelegatedFrom {
     #[serde(rename = "environmentId")]
     pub environment_id: String,
     #[serde(rename = "threadId")]
@@ -12982,6 +12982,35 @@ impl From<InitialMessageRequired> for InitialMessage {
 pub struct OrchestrationMessageContext {
     pub records: Vec<Value>,
     pub version: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OrchestrationV2LinkedSender {
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    #[serde(rename = "environmentLabel", default, skip_serializing_if = "Option::is_none")]
+    pub environment_label: Option<String>,
+    #[serde(rename = "threadId")]
+    pub thread_id: String,
+    pub title: String,
+}
+impl OrchestrationV2LinkedSender {
+    #[deprecated(note = "arguments of one type are easy to swap: use OrchestrationV2LinkedSenderRequired")]
+    pub fn new(environment_id: impl Into<String>, thread_id: impl Into<String>, title: impl Into<String>) -> Self {
+        Self { environment_id: environment_id.into(), thread_id: thread_id.into(), title: title.into(), environment_label: Default::default() }
+    }
+}
+/// The fields every `OrchestrationV2LinkedSender` has. Turn it into one with `into()` and set the optional fields there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OrchestrationV2LinkedSenderRequired {
+    pub environment_id: String,
+    pub thread_id: String,
+    pub title: String,
+}
+impl From<OrchestrationV2LinkedSenderRequired> for OrchestrationV2LinkedSender {
+    fn from(from: OrchestrationV2LinkedSenderRequired) -> Self {
+        Self { environment_id: from.environment_id, thread_id: from.thread_id, title: from.title, environment_label: Default::default() }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -16891,7 +16920,7 @@ pub struct OrchestrationV2ThreadShell {
     #[serde(rename = "creationSource")]
     pub creation_source: OrchestrationV2CreationSource,
     #[serde(rename = "delegatedFrom", default, skip_serializing_if = "Option::is_none")]
-    pub delegated_from: Option<OrchestrationV2LinkedSender>,
+    pub delegated_from: Option<OrchestrationV2DelegatedFrom>,
     #[serde(rename = "deletedAt")]
     pub deleted_at: Option<String>,
     #[serde(rename = "forkedFrom")]
@@ -19058,7 +19087,7 @@ pub struct OrchestrationV2AppThread {
     #[serde(rename = "creationSource")]
     pub creation_source: OrchestrationV2CreationSource,
     #[serde(rename = "delegatedFrom", default, skip_serializing_if = "Option::is_none")]
-    pub delegated_from: Option<OrchestrationV2LinkedSender>,
+    pub delegated_from: Option<OrchestrationV2DelegatedFrom>,
     #[serde(rename = "deletedAt")]
     pub deleted_at: Option<String>,
     #[serde(rename = "forkedFrom")]
@@ -19444,7 +19473,7 @@ pub struct OrchestrationV2ThreadShellPatch {
     #[serde(rename = "creationSource", default, skip_serializing_if = "Option::is_none")]
     pub creation_source: Option<OrchestrationV2CreationSource>,
     #[serde(rename = "delegatedFrom", default, skip_serializing_if = "Option::is_none")]
-    pub delegated_from: Option<OrchestrationV2LinkedSender>,
+    pub delegated_from: Option<OrchestrationV2DelegatedFrom>,
     #[serde(rename = "deletedAt", default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     pub deleted_at: Option<Option<String>>,
     #[serde(rename = "forkedFrom", default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
@@ -21048,7 +21077,6 @@ pub type OrchestrationV2CheckpointScopeJson = OrchestrationV2CheckpointScope;
 pub type OrchestrationV2ContextHandoffJson = OrchestrationV2ContextHandoff;
 pub type OrchestrationV2ContextTransferJson = OrchestrationV2ContextTransfer;
 pub type OrchestrationV2ConversationMessageJson = OrchestrationV2ConversationMessage;
-pub type OrchestrationV2DelegatedFrom = OrchestrationV2LinkedSender;
 pub type OrchestrationV2DomainEventJson = OrchestrationV2DomainEvent;
 pub type OrchestrationV2ExecutionNodeJson = OrchestrationV2ExecutionNode;
 pub type OrchestrationV2ProjectedTurnItemJson = OrchestrationV2ProjectedTurnItem;

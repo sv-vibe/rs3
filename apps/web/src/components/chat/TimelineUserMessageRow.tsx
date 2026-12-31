@@ -430,7 +430,8 @@ function ThreadMovedRow(props: {
   const canOpen = use(SideThreadsOpenContext);
   const { from } = props;
   const fromEnvironmentId = from?.environmentId ?? null;
-  const fromLabel = useEnvironmentLabel(fromEnvironmentId);
+  const knownLabel = useEnvironmentLabel(fromEnvironmentId);
+  const fromLabel = knownLabel ?? from?.environmentLabel ?? null;
   const toLabel = useEnvironmentLabel(props.toEnvironmentId);
   const fromMachine = useEnvironmentMachine(fromEnvironmentId);
   const toMachine = useEnvironmentMachine(props.toEnvironmentId);
@@ -460,7 +461,7 @@ function ThreadMovedRow(props: {
           ) : null}
         </span>
       }
-      {...(from !== null && canOpen
+      {...(from !== null && knownLabel !== null && canOpen
         ? {
             actionLabel: gt`Open original thread`,
             onAction: () => props.onOpenThread(from.threadId, from.environmentId),

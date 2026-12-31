@@ -333,7 +333,12 @@ const make = Effect.gen(function* () {
       sessionImported,
     });
     const goOn = (text: string) =>
-      imports.startContinuation({ key, threadId, source: input.source, text });
+      imports.startContinuation({
+        key,
+        threadId,
+        source: { ...input.source, environmentLabel: caller.label },
+        text,
+      });
     if (
       row?.state === "arrived" ||
       (yield* imports.hasArrived(key).pipe(orFail("This node could not read its threads.")))

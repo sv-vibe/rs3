@@ -87,7 +87,11 @@ export class ThreadImportService extends Context.Service<
     readonly startContinuation: (input: {
       readonly key: string;
       readonly threadId: ThreadId;
-      readonly source: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
+      readonly source: {
+        readonly environmentId: EnvironmentId;
+        readonly environmentLabel: string;
+        readonly threadId: ThreadId;
+      };
       readonly text: string;
     }) => Effect.Effect<RunId | null>;
   }

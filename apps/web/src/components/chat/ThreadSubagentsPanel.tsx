@@ -64,7 +64,7 @@ import {
   useServerConfigs,
 } from "~/state/entities";
 import { useEnvironmentProvidersIgnoringCheckedAt } from "~/state/environments";
-import { useRelatedThreadOpener } from "~/state/relatedThread";
+import { useRemoteSubagentOpener } from "~/state/relatedThread";
 import { useEnvironmentScope } from "~/state/session";
 import { threadEnvironment, threadFamilies } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -361,8 +361,8 @@ function SubagentRowItem(props: {
     ctx.expandedWorkflows.get(row.key) ?? (workflowGroup !== null && row.subtreeActive);
   const phaseOpen = ctx.openPhases.get(row.key);
   const remoteChild = subagent?.remoteChild;
-  const remoteOpener = useRelatedThreadOpener(ctx.threadRef, remoteChild);
-  const remoteLabels = useRemoteSubagentLabels(subagent, remoteOpener !== null);
+  const remoteOpener = useRemoteSubagentOpener(ctx.threadRef, remoteChild);
+  const remoteLabels = useRemoteSubagentLabels(subagent, remoteOpener?.connected === true);
 
   const title = formatSubagentDisplayTitle(
     nonEmptyTitle(workflowGroup?.workflow.workflowName) ??
@@ -606,9 +606,7 @@ function SubagentRowItem(props: {
           ) : null
         }
         updatedAt={!active && row.updatedAt ? DateTime.formatIso(row.updatedAt) : null}
-        triggerProps={
-          remoteOpener ? { onClick: () => remoteOpener.open() } : openTrigger(childThreadId)
-        }
+        triggerProps={remoteOpener ? { onClick: remoteOpener.open } : openTrigger(childThreadId)}
         tooltip={
           remoteLabels ? (
             <TooltipPopup side="left">
