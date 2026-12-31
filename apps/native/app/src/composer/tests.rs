@@ -174,7 +174,12 @@ fn compose(ui: &mut Ui, marked: Range<usize>) {
     assert_eq!(range, marked);
     let underlined: f32 = areas.iter().map(|area| f32::from(area.size.width)).sum();
     assert!(underlined > 20. && areas.len() == 1);
-    assert_eq!(bounds.top(), caret.top());
+    if cfg!(windows) {
+        // Windows gets only the middle of the box, so that is moved to the edge of the line.
+        assert_eq!(bounds.center().y, caret.bottom());
+    } else {
+        assert_eq!(bounds.top(), caret.top());
+    }
     assert!((f32::from(caret.left() - bounds.left()) - underlined).abs() < 1.);
     ui.commit("日本");
 }

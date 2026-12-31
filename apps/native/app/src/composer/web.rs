@@ -92,15 +92,15 @@ fn press(draft: &mut Draft, key: &str, sent: &mut Vec<String>) {
     }
 }
 
-fn load(name: &str) -> Vec<Value> {
-    let path = std::env::var("WEB").unwrap_or(concat!(env!("CARGO_MANIFEST_DIR"), "/src/composer/web").into());
-    serde_json::from_str(&std::fs::read_to_string(format!("{path}/{name}.json")).unwrap()).unwrap()
+fn load(kept: &str, name: &str) -> Vec<Value> {
+    let text = std::env::var("WEB").map_or(kept.to_owned(), |folder| std::fs::read_to_string(format!("{folder}/{name}")).unwrap());
+    serde_json::from_str(&text).unwrap()
 }
 
 #[test]
 fn reads_and_writes_what_the_web_does() {
     let mut wrong = 0;
-    let cases = load("parsed");
+    let cases = load(include_str!("web/parsed.json"), "parsed.json");
     for case in &cases {
         let value = case["value"].as_str().unwrap();
         let blocks = open(value);
@@ -137,7 +137,7 @@ fn reads_and_writes_what_the_web_does() {
 
 #[test]
 fn keys_do_what_they_do_on_the_web() {
-    let cases = load("keys");
+    let cases = load(include_str!("web/keys.json"), "keys.json");
     let mut wrong = 0;
     for case in &cases {
         let mut draft = Draft::new(case["value"].as_str().unwrap());
@@ -159,6 +159,13 @@ fn keys_do_what_they_do_on_the_web() {
             // Joining a line onto a quote leaves the web's caret after the text it brought.
             if !same && here["value"] == state["value"] && here["shown"] == state["shown"] && action.is_some_and(|action| action["key"] == "backspace") && matches!(draft.blocks[draft.selection.head.block].kind, Kind::Quote { .. }) {
                 break;
+            }
+            // The cases come from Linux, where Ctrl+Right stops before the spaces that it passes on Windows.
+            if !same && cfg!(windows) && here["value"] == state["value"] && action.is_some_and(|action| action["key"] == "ctrl-right") {
+                let at = |state: &Value| bytes(&written.value, state["head"].as_u64().unwrap() as usize);
+                if written.value.get(at(state)..at(&here)).is_some_and(|passed| !passed.is_empty() && passed.trim().is_empty()) {
+                    break;
+                }
             }
             if !same {
                 wrong += 1;
