@@ -51,9 +51,10 @@ export class LinkAuthenticated extends HttpApiMiddleware.Service<
   { provides: LinkCaller }
 >()("LinkAuthenticated", { error: [LinkUnauthorizedError, LinkFailedError] }) {}
 
+// Optional here: `PeerLinks.call` adds them, and `LinkAuthenticated` refuses a request without.
 const headers = Schema.Struct({
-  authorization: TrimmedNonEmptyString,
-  [LINK_ENVIRONMENT_HEADER]: TrimmedNonEmptyString,
+  authorization: Schema.optionalKey(TrimmedNonEmptyString),
+  [LINK_ENVIRONMENT_HEADER]: Schema.optionalKey(TrimmedNonEmptyString),
 });
 const error = [LinkRefusedError, LinkFailedError] as const;
 
