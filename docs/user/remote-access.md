@@ -63,6 +63,8 @@ A project you create on one node appears on every node that sees the same folder
 
 When you remove such a project, choose between this node and all nodes. A project removed from a node does not come back there by itself. Files are never deleted. Only adding and removing is shared: project settings stay separate on each node.
 
+Each node keeps its own [worktrees](./thread-sidebar.md) of a shared project, on its own disk, and a branch can be in use on one node at a time. rs3 locks these worktrees, because Git on the other nodes takes them for deleted. Delete them in rs3, or on their own node with `git worktree remove --force --force <folder>`. When a thread with a worktree moves to another node, its commits and uncommitted changes move along. Files that Git ignores, such as virtual environments, datasets and build output, stay in the old folder, which is kept until you delete the old thread.
+
 ### Machines panel
 
 In the [native app](./install.md#native-app-windows-and-linux), **Machines** beside Settings and Usage shows the CPU, memory and GPUs of every node, now and over the last hour. Point at a graph to compare all nodes at the same moment. Open a machine to see each GPU with its memory and who uses it. GPU figures need `nvidia-smi` on the node.

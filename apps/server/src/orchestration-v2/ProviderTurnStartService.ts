@@ -51,6 +51,7 @@ import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.t
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as SharedWorktrees from "../vcs/SharedWorktrees.ts";
 import {
   makeFindRemovedWorktree,
   makeRestoreMissingWorktree,
@@ -1363,7 +1364,18 @@ export const layer: Layer.Layer<
         });
         return;
       }
-      const recreateResult = yield* Effect.result(restoreMissingWorktree(projection.thread));
+      const recreateResult = yield* Effect.result(
+        restoreMissingWorktree(projection.thread).pipe(
+          Effect.tap(() =>
+            projection.thread.worktreePath === null
+              ? Effect.void
+              : SharedWorktrees.requireWorktreeHere(projection.thread.worktreePath).pipe(
+                  Effect.provideService(FileSystem.FileSystem, fileSystem),
+                  Effect.provideService(Path.Path, path),
+                ),
+          ),
+        ),
+      );
       if (recreateResult._tag === "Failure") {
         if (input.willRetry === true) return yield* recreateResult.failure;
         const { worktreePath } = projection.thread;
@@ -1374,7 +1386,10 @@ export const layer: Layer.Layer<
           !(yield* fileSystem.exists(worktreePath).pipe(Effect.orElseSucceed(() => true)));
         yield* settleStartFailure({
           signal: "worktree-recreate-failure",
-          title: "Couldn't recreate thread workspace",
+          title:
+            recreateResult.failure._tag === "WorktreeMovedAwayError"
+              ? "This thread's worktree is on another node"
+              : "Couldn't recreate thread workspace",
           error: recreateResult.failure,
           ...(stillMissing
             ? { code: WORKSPACE_MISSING_ERROR_CODE, message: missingWorkspaceMessage(worktreePath) }

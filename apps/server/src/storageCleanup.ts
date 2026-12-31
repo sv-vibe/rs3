@@ -72,6 +72,7 @@ import {
   removeLinkedWorktree,
   WORKTREE_REMOVE_TIMEOUT_MS,
 } from "./vcs/worktreeRemoval.ts";
+import * as SharedWorktrees from "./vcs/SharedWorktrees.ts";
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import { withWorkspaceLease } from "./workspace/workspaceLease.ts";
 import * as HostProcess from "@rs3/shared/HostProcess";
@@ -368,6 +369,7 @@ const make = Effect.gen(function* () {
   const gitManager = yield* GitManager.GitManager;
   const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
   const reconcileBranch = yield* WorktreeBranchSync.makeReconcile;
+  const nodeId = (yield* SharedWorktrees.SharedWorktrees).node?.id ?? null;
   const terminals = yield* TerminalManager.TerminalManager;
   const pendingSettleScripts = yield* PendingSettleScripts.PendingSettleScripts;
   const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
@@ -779,6 +781,18 @@ const make = Effect.gen(function* () {
         if (modified !== null && modified.getTime() > now - ORPHAN_WORKTREE_GRACE_MS) return;
         const gitPath = path.join(worktreePath, ".git");
         const linked = (yield* fs.exists(gitPath)) && (yield* isLinkedWorktree(worktreePath));
+        // With the worktrees folder on a share, those of other nodes lie here too.
+        const lock = linked
+          ? yield* SharedWorktrees.worktreeAdminDir(worktreePath).pipe(
+              Effect.flatMap((adminDir) =>
+                adminDir === null
+                  ? Effect.succeed(null)
+                  : SharedWorktrees.readWorktreeLock(adminDir),
+              ),
+              Effect.orElseSucceed(() => null),
+            )
+          : null;
+        if (lock !== null && lock.nodeId !== null && lock.nodeId !== nodeId) return;
         reported.set(key, {
           path: worktreePath,
           reason: linked
@@ -1431,7 +1445,10 @@ const make = Effect.gen(function* () {
     ),
   );
   const removeLeftover = Effect.fn("StorageCleanup.removeLeftover")(function* (adminDir: string) {
-    // Pruning by hand frees the name, and a worktree recreated since may have taken it.
+    // Pruning by hand frees the name, and a worktree recreated since may have taken it, maybe one
+    // of another node, whose folder is not visible here.
+    const lock = yield* SharedWorktrees.readWorktreeLock(adminDir);
+    if (lock !== null && lock.nodeId !== null && lock.nodeId !== nodeId) return false;
     const gitFile = yield* fs.readFileString(path.join(adminDir, "gitdir")).pipe(
       Effect.map((gitdir) => path.resolve(adminDir, gitdir.trim())),
       Effect.option,
@@ -1867,6 +1884,9 @@ const make = Effect.gen(function* () {
           ).pipe(Effect.map((nested) => nested.length));
         if (!exists) return;
         if (deleted && !settings.worktreeOnDelete) return keep("no rules apply");
+        // It may hold ignored files and late edits the move left behind, and the thread may return.
+        const departed = group.find((member) => member.handoff?.state === "departed")?.handoff;
+        if (departed !== undefined) return keep(`moved to ${departed.label}`);
         const elsewhere = yield* threadsElsewhereInFolder(liveKeys);
         if (elsewhere > 0 || (members.length > 1 && worktreeOwner(members) === undefined))
           return keep(`shared by ${members.length + elsewhere} threads`);
@@ -2497,6 +2517,7 @@ const make = Effect.gen(function* () {
               // Git requires force for submodules; recursive checks above cannot make removal atomic.
               force: submodules.force,
               allowUntracked: settings.worktreeKeepWhen === "tracked-changes",
+              nodeId,
               execute: git.execute,
               run: cleanupGit,
             }).pipe(Effect.tapError(() => noteLeftover(adminDir, entry)));
