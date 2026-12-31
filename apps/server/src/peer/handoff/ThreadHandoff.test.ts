@@ -162,7 +162,9 @@ const makeNode = Effect.fnUntraced(function* (
           admit: notInTest,
           revokeCaller: notInTest,
           get: notInTest,
-          states: Effect.succeed([{ environmentId: peerId, status: "connected" } as PeerLinkState]),
+          states: Effect.succeed([
+            { environmentId: peerId, status: "connected", failure: null } as PeerLinkState,
+          ]),
           changes: Stream.never,
           resolve: notInTest,
           call,

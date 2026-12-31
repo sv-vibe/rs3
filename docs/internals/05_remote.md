@@ -83,3 +83,28 @@ one.
 - **Run rs3 as a [background service](./07_background-service.md) on every node.** A link starts rs3
   where none runs, but that server belongs to no service manager: nothing brings it back after a crash
   until the next try, or after a restart until another node connects.
+
+### Worktrees in shared projects
+
+Nodes share a project's `.git` but not the folders of its worktrees. Git keeps the worktrees of all
+nodes in one list and takes a folder it cannot see for a deleted one, so in a shared project:
+
+- **A bare `git worktree prune` is never right.** It drops the worktrees of the other nodes; their
+  folders then stop working and cannot be repaired. Drop the one registration that is this node's.
+- **Every worktree stays locked, with a reason that names its node.** That also stops a prune by a user
+  or an agent. rs3 opens only its own locks, and removes without unlocking first.
+- **The folder's name contains the node.** Nodes with the same home and mount paths would otherwise
+  choose the same path, and Git keeps one worktree per path.
+- **A ref per branch says which node works on it** ([branchOwner.ts](../../apps/server/src/vcs/branchOwner.ts)).
+  Git's own check lets two nodes check out one branch when they do it at once, and the commits of one
+  then silently undo those of the other. The ref changes only by compare-and-swap.
+
+A thread that moves takes its worktree along through the shared `.git`
+([WorktreeMove.ts](../../apps/server/src/peer/handoff/WorktreeMove.ts)). The old node saves files and
+index under a hidden ref and lets go of the branch. The new one builds a complete worktree, and only
+then takes the branch with that same compare-and-swap. It alone decides which node goes on, whatever
+crashed and whichever answer was lost. The old folder stays, as it holds the ignored files, and is used
+again when the thread returns and nothing changed in it.
+
+An explicit `git gc` while another node commits can lose objects. Git has the same race on one machine,
+but nobody sees the other node's commits, so rs3 must not run one in a shared project.
