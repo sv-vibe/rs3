@@ -165,7 +165,9 @@ const fromPeer = (error: PeerLinkError | LinkRefusedError | LinkFailedError) =>
       error._tag === "PeerLinkError"
         ? "unreachable"
         : error._tag === "LinkRefusedError"
-          ? "refused"
+          ? error.gone === true
+            ? "not_found"
+            : "refused"
           : "failed",
     message: error.message,
     cause: error,
@@ -204,6 +206,13 @@ const make = Effect.gen(function* () {
       Effect.map((records) => records.thread),
       Effect.mapError(notFound),
       Effect.filterOrFail(({ deletedAt }) => deletedAt === null, notFound),
+    );
+
+  /** For another node: a thread that cannot be read must not pass for one that is gone. */
+  const arrivedShell = (threadId: ThreadId) =>
+    threads.getThreadShell(threadId).pipe(
+      Effect.tapError((cause) => Effect.logWarning("A moved thread was not read", { cause })),
+      Effect.mapError(() => new LinkFailedError({ message: "The thread could not be read." })),
     );
 
   const setHandoff = Effect.fnUntraced(function* (
@@ -1162,10 +1171,7 @@ const make = Effect.gen(function* () {
       const arrival = Option.getOrUndefined(yield* receiver.arrivedAs(caller, handoffId));
       if (arrival === undefined) return { threadId: null, progress: null, returning: false };
       const { threadId } = arrival;
-      const shell = yield* threads.getThreadShell(threadId).pipe(
-        Effect.tapError((cause) => Effect.logWarning("A moved thread was not read", { cause })),
-        Effect.mapError(() => new LinkFailedError({ message: "The thread could not be read." })),
-      );
+      const shell = yield* arrivedShell(threadId);
       const state = shell?.handoff?.state;
       return {
         threadId,
@@ -1179,6 +1185,7 @@ const make = Effect.gen(function* () {
     receiveGiveBack: Effect.fn("ThreadHandoff.receiveGiveBack")(function* (caller, handoffId) {
       const arrival = Option.getOrUndefined(yield* receiver.arrivedAs(caller, handoffId));
       const gone = new LinkRefusedError({
+        gone: true,
         message:
           "The thread was deleted there. You can go on from the copy here, without what happened there.",
       });
@@ -1186,7 +1193,9 @@ const make = Effect.gen(function* () {
       const asRefusal = Effect.mapError(
         ({ message }: ThreadHandoffError) => new LinkRefusedError({ message }),
       );
-      const thread = yield* threadOf(arrival.threadId).pipe(Effect.mapError(() => gone));
+      const shell = yield* arrivedShell(arrival.threadId);
+      if (shell === null || shell.deletedAt !== null) return yield* gone;
+      const thread = yield* threadOf(arrival.threadId).pipe(asRefusal);
       const { handoff } = thread;
       if (
         (handoff?.state === "pending" || handoff?.state === "departing") &&

@@ -38,7 +38,11 @@ export class LinkUnauthorizedError extends Schema.TaggedError<LinkUnauthorizedEr
 /** The node understood the request and refuses it, with a reason for the user or agent there. */
 export class LinkRefusedError extends Schema.TaggedError<LinkRefusedError>()(
   "LinkRefusedError",
-  { message: Schema.String },
+  {
+    message: Schema.String,
+    /** What was asked about does not exist there any more. */
+    gone: Schema.optional(Schema.Literal(true)),
+  },
   { httpApiStatus: 409 },
 ) {}
 
