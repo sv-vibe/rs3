@@ -39,6 +39,8 @@ import { popOutThread } from "../threadPopoutActions";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { threadChipCopyTarget } from "@rs3/client-runtime/thread-reference";
+import { threadOffersMove } from "@rs3/client-runtime/state/thread-handoff";
+import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
 import { threadEnvironment } from "../state/threads";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -167,6 +169,8 @@ export function useThreadActionMenu(input: {
         supports,
         snoozePresets,
         canMoveWorkspace: canMoveThreadWorkspace(thread),
+        canContinueElsewhere:
+          threadOffersMove(thread) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
@@ -328,6 +332,9 @@ export function useThreadActionMenu(input: {
           return;
         case "move-workspace":
           openThreadWorkspaceDialog(threadRef, "project");
+          return;
+        case "continue-elsewhere":
+          openThreadHandoffDialog(threadRef);
           return;
         case "turn-into-project": {
           const result = await turnThreadIntoProject(threadRef);

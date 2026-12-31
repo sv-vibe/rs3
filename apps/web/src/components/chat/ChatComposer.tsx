@@ -488,6 +488,8 @@ export interface ChatComposerProps {
   canResume: boolean;
   isRevertingCheckpoint?: boolean;
   sendDisabledReason: string | null;
+  /** Why the thread takes no messages at all, so the editor is closed too. */
+  closedReason: string | null;
   isPreparingWorktree: boolean;
   canSteer: boolean;
   bannerItems: readonly ComposerBannerStackItem[];
@@ -664,6 +666,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     canResume,
     isRevertingCheckpoint = false,
     sendDisabledReason: externalSendDisabledReason,
+    closedReason,
     isPreparingWorktree,
     canSteer,
     environmentUnavailable,
@@ -3261,7 +3264,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   const { addComposerAttachments, stageComposerAttachments, removeComposerImage, foldPastedText } =
     useComposerAttachmentIntake({
-      activeThreadId,
+      // A closed thread stages nothing, however the file comes in.
+      activeThreadId: closedReason === null ? activeThreadId : null,
       activePendingProgress,
       activePendingIsResponding,
       pendingUserInputs,
@@ -4330,13 +4334,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onRemoveFile={removeComposerFileFromDraft}
       />
     ) : null;
-  const composerAttachButton = showComposerAttachAction ? (
-    <ComposerAttachButton
-      onOpenPicker={() => composerAttachInputRef.current?.click()}
-      onPickFolder={canPickLocalFolder ? pickComposerFolderStable : undefined}
-      onAddSecret={canStorePastedSecrets && !requiresSelections ? () => openAddSecret() : undefined}
-    />
-  ) : null;
+  const composerAttachButton =
+    showComposerAttachAction && closedReason === null ? (
+      <ComposerAttachButton
+        onOpenPicker={() => composerAttachInputRef.current?.click()}
+        onPickFolder={canPickLocalFolder ? pickComposerFolderStable : undefined}
+        onAddSecret={
+          canStorePastedSecrets && !requiresSelections ? () => openAddSecret() : undefined
+        }
+      />
+    ) : null;
   // Resolved outside the footer's JSX: inline, the prompt becomes a dependency of the whole footer and every typed character rebuilds it.
   const alternateSendShortcutLabel = shortcutLabelForCommand(
     keybindings,
@@ -4502,6 +4509,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       contextRecords={composerContextRecords}
                       theme={resolvedTheme}
                     />
+                  ) : closedReason !== null ? (
+                    closedReason
                   ) : showProviderUnavailable ? (
                     gt`Enable a provider in Settings`
                   ) : (
@@ -4701,13 +4710,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                             : activePendingProgress.activeQuestion?.options.length === 0
                               ? gt`Type your answer`
                               : gt`Type your own answer, or leave this blank to use the selected option`
-                          : projectSelectionRequired
-                            ? gt`Choose a project above to start a thread`
-                            : showProviderUnavailable
-                              ? gt`Enable a provider in Settings to send a message`
-                              : m(DEFAULT_COMPOSER_PLACEHOLDER)
+                          : closedReason !== null
+                            ? closedReason
+                            : projectSelectionRequired
+                              ? gt`Choose a project above to start a thread`
+                              : showProviderUnavailable
+                                ? gt`Enable a provider in Settings to send a message`
+                                : m(DEFAULT_COMPOSER_PLACEHOLDER)
                     }
                     disabled={
+                      closedReason !== null ||
                       projectSelectionRequired ||
                       isChoiceOnlyPendingQuestion ||
                       activePendingIsResponding

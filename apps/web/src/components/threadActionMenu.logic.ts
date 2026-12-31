@@ -26,6 +26,7 @@ export type ThreadActionMenuId =
   | "mark-unread"
   | "organize"
   | "move-workspace"
+  | "continue-elsewhere"
   | "copy"
   | "copy-path"
   | "copy-branch"
@@ -130,8 +131,9 @@ export interface ThreadActionMenuState {
     readonly titleRegeneration: boolean;
   };
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
-  /** The thread's machine offers links, this client may move threads, and no move is under way. */
   readonly canMoveWorkspace?: boolean;
+  /** Its machine is in a group, this client may move its threads, and no move is under way. */
+  readonly canContinueElsewhere?: boolean;
   /** A No project thread with its own folder, on a server that can promote it. */
   readonly canTurnIntoProject?: boolean;
   /** Only for the open thread's menu: elsewhere these shortcuts would act on another thread. */
@@ -467,6 +469,16 @@ export function buildSidebarThreadMenuItems(
       ),
     ],
     [
+      ...(state.canContinueElsewhere
+        ? [
+            {
+              id: "continue-elsewhere" as const,
+              label: "Continue on another node…",
+              // The server refuses a move the user starts while a turn runs.
+              disabled: state.isRunning,
+            },
+          ]
+        : []),
       ...(state.canPopout
         ? [
             {
@@ -611,6 +623,17 @@ export function buildThreadActionMenuItems(
             id: "turn-into-project" as const,
             label: resolve(msg("Turn into project")),
             icon: "folder-plus",
+            disabled: state.isRunning,
+          },
+        ]
+      : []),
+    ...(state.canContinueElsewhere
+      ? [
+          {
+            id: "continue-elsewhere" as const,
+            label: "Continue on another node…",
+            icon: "monitor-up",
+            // The server refuses a move the user starts while a turn runs.
             disabled: state.isRunning,
           },
         ]
