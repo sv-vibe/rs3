@@ -9,7 +9,7 @@ export function planProjectRemoval<
 >(
   options: {
     readonly members: ReadonlyArray<
-      Pick<EnvironmentProject, "id" | "environmentId" | "title" | "workspaceRoot"> & {
+      Pick<EnvironmentProject, "id" | "environmentId" | "title" | "workspaceRoot" | "sharedId"> & {
         readonly environmentLabel?: string | null;
       }
     >;
@@ -35,6 +35,7 @@ export function planProjectRemoval<
     (options.unloadedThreadCount ?? 0);
   const isWholeGroup = members.length === groupMemberCount;
   const targetKind = hasOtherMembers || !isWholeGroup ? "checkout" : "project";
+  const isShared = members.some((member) => member.sharedId != null);
   const singleMember = members.length === 1 ? members[0]! : null;
   const targetLabel = singleMember?.title ?? displayName;
   const confirmationMessage = [
@@ -78,7 +79,16 @@ export function planProjectRemoval<
           ),
         ]
       : [resolve(msg("Any archived threads are deleted from rs3. Provider sessions are kept."))]),
-    isWholeGroup && !hasOtherMembers
+    ...(isShared
+      ? [
+          resolve(
+            msg(
+              "Other nodes of the group have this project too. Removing it on all nodes also deletes its threads there.",
+            ),
+          ),
+        ]
+      : []),
+    isShared || (isWholeGroup && !hasOtherMembers)
       ? resolve(msg("This removes only the project entries, not the files on disk."))
       : resolve(msg("Other entries in this grouped project are unaffected.")),
     resolve(msg("This action cannot be undone.")),
@@ -106,5 +116,26 @@ export function planProjectRemoval<
         };
   };
 
-  return { projectThreads, isWholeGroup, targetKind, confirmationMessage, confirmedThreads };
+  /**
+   * Whether a member's delete tells the other nodes. Only the last copy's does: before that, the
+   * other members here are deleted with the threads this confirm counted for them.
+   */
+  const tellsAllNodes = (member: Pick<EnvironmentProject, "id" | "environmentId" | "sharedId">) => {
+    const last = members.findLast(({ sharedId }) => sharedId === member.sharedId);
+    return (
+      member.sharedId != null &&
+      last?.id === member.id &&
+      last.environmentId === member.environmentId
+    );
+  };
+
+  return {
+    projectThreads,
+    isWholeGroup,
+    isShared,
+    targetKind,
+    confirmationMessage,
+    confirmedThreads,
+    tellsAllNodes,
+  };
 }

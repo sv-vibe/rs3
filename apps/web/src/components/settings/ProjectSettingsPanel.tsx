@@ -37,6 +37,16 @@ import { refreshProjectFaviconUrl } from "../../state/assets";
 import { projectEnvironment } from "../../state/projects";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Alert, AlertDescription } from "../ui/alert";
+import { resolveConfirmDialogCopy } from "../ConfirmDialogHost";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPopup,
+  AlertDialogTitle,
+} from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -83,6 +93,43 @@ function isGroupingSelection(value: unknown): value is SidebarProjectGroupingMod
     value === "repository" ||
     value === "repository_path" ||
     value === "separate"
+  );
+}
+
+type SharedRemovalScope = "here" | "all-nodes";
+
+interface SharedRemovalQuestion {
+  readonly message: string;
+  /** How many entries go without the other nodes. */
+  readonly count: number;
+  readonly answer: (scope: SharedRemovalScope | null) => void;
+}
+
+/** Asks where a project that the nodes of a group share is removed. */
+function SharedRemovalDialog({ message, count, answer }: SharedRemovalQuestion) {
+  const { title, description } = resolveConfirmDialogCopy(message, useMessages());
+  return (
+    <AlertDialog open onOpenChange={(open) => (open ? undefined : answer(null))}>
+      <AlertDialogPopup>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription className="whitespace-pre-line">
+            {description}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button variant="outline" />}>
+            <T>Cancel</T>
+          </AlertDialogClose>
+          <Button variant="destructive-outline" onClick={() => answer("all-nodes")}>
+            <T>Remove on all nodes</T>
+          </Button>
+          <Button variant="destructive" onClick={() => answer("here")}>
+            {count === 1 ? <T>Remove only here</T> : <T>Remove only these entries</T>}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogPopup>
+    </AlertDialog>
   );
 }
 
@@ -359,32 +406,49 @@ function ProjectDetail({
     group.memberProjects.every((member) => member.isScratch) &&
     group.memberProjects.some((member) => member.title !== SCRATCH_PROJECT_TITLE);
 
+  const [sharedRemoval, setSharedRemoval] = useState<SharedRemovalQuestion | null>(null);
   const removeMembers = async (members: ReadonlyArray<SidebarProjectGroupMember>) => {
     if (checkProjectAccess(members, gt`Failed to remove project`, resolveMessage)) return;
     const api = readLocalApi();
     if (!api) return;
 
     const threads = readThreadShells();
-    const { projectThreads, isWholeGroup, confirmationMessage, confirmedThreads } =
-      planProjectRemoval(
-        {
-          members,
-          groupMemberCount: group.memberProjects.length,
-          hasOtherMembers,
-          displayName: group.displayName,
-          threads,
-          unloadedThreadCount: readUnloadedThreadCount(members, threads),
-          snapshotSequence: (environmentId) =>
-            shellSnapshotSequence(
-              appAtomRegistry.get(environmentShell.stateValueAtom(environmentId)),
-            ),
-        },
-        resolveMessage,
-      );
-    const confirmed = await settlePromise(() =>
-      api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
+    const {
+      projectThreads,
+      isWholeGroup,
+      isShared,
+      confirmationMessage,
+      confirmedThreads,
+      tellsAllNodes,
+    } = planProjectRemoval(
+      {
+        members,
+        groupMemberCount: group.memberProjects.length,
+        hasOtherMembers,
+        displayName: group.displayName,
+        threads,
+        unloadedThreadCount: readUnloadedThreadCount(members, threads),
+        snapshotSequence: (environmentId) =>
+          shellSnapshotSequence(
+            appAtomRegistry.get(environmentShell.stateValueAtom(environmentId)),
+          ),
+      },
+      resolveMessage,
     );
-    if (confirmed._tag === "Failure" || !confirmed.value) return;
+    let onAllNodes = false;
+    if (isShared) {
+      const scope = await new Promise<SharedRemovalScope | null>((answer) =>
+        setSharedRemoval({ message: confirmationMessage, count: members.length, answer }),
+      );
+      setSharedRemoval(null);
+      if (scope === null) return;
+      onAllNodes = scope === "all-nodes";
+    } else {
+      const confirmed = await settlePromise(() =>
+        api.dialogs.confirm(confirmationMessage, { variant: "destructive" }),
+      );
+      if (confirmed._tag === "Failure" || !confirmed.value) return;
+    }
     if (checkProjectAccess(members, gt`Failed to remove project`, resolveMessage)) return;
 
     const draftStore = useComposerDraftStore.getState();
@@ -392,7 +456,8 @@ function ProjectDetail({
       (candidate) =>
         !members.some(
           (member) =>
-            member.environmentId === candidate.environmentId && member.id === candidate.id,
+            (member.environmentId === candidate.environmentId && member.id === candidate.id) ||
+            (onAllNodes && member.sharedId != null && member.sharedId === candidate.sharedId),
         ),
     );
     for (const member of members) {
@@ -407,6 +472,7 @@ function ProjectDetail({
             projectId: member.id,
             force: true,
             ...confirmedThreads(member),
+            ...(onAllNodes && tellsAllNodes(member) ? { onAllNodes } : {}),
           },
         }),
         () => undefined,
@@ -443,7 +509,7 @@ function ProjectDetail({
       draftStore.clearProjectDraftThreadId(projectRef);
     }
 
-    if (isWholeGroup && !hasOtherMembers) {
+    if ((isWholeGroup && !hasOtherMembers) || (onAllNodes && !remainingMember)) {
       void navigate({
         to: "/settings/projects",
         search: ({ machine }) => ({ project: undefined, machine, checkout: undefined }),
@@ -762,6 +828,7 @@ function ProjectDetail({
         </SettingsSection>
       </SettingsPageContainer>
 
+      {sharedRemoval ? <SharedRemovalDialog {...sharedRemoval} /> : null}
       <ProjectFaviconPickerDialog
         key={`${filePickerProject.environmentId}:${filePickerProject.workspaceRoot}:${faviconPickerOpen}`}
         cwd={filePickerProject.workspaceRoot}

@@ -1,4 +1,4 @@
-//! Which projects are one: clones of a repository on several machines. A port of `projectGrouping.ts`.
+//! Which projects are one: clones of a repository, or one folder, on several machines. A port of `projectGrouping.ts`.
 use super::{ListThread, compare, millis};
 use rs3_wire::generated::{OrchestrationProjectShell as Shell, RepositoryIdentity, StoredProjectIcon};
 use serde::{Deserialize, Serialize};
@@ -33,6 +33,8 @@ pub struct Project {
     /// `root` on its machine, whatever project it is.
     place: String,
     identity: Option<RepositoryIdentity>,
+    /// The same on every node of a group that has this folder.
+    shared: Option<String>,
     /// The folder for threads that belong to no project.
     pub is_scratch: bool,
     pub created_at: i64,
@@ -72,6 +74,7 @@ impl Project {
             place: format!("{environment}:{place}"),
             root: shell.workspace_root.clone(),
             identity: shell.repository_identity.clone().flatten(),
+            shared: shell.shared_id.clone().flatten(),
             created_at: millis(&shell.created_at),
             updated_at: millis(&shell.updated_at),
             pinned: time(&shell.pinned_at),
@@ -154,7 +157,7 @@ pub fn group_projects(projects: &[Project], grouping: Grouping) -> Vec<ProjectGr
                 let folder = folder(&projects[source], identity).filter(|folder| grouping == Grouping::RepositoryPath && !folder.is_empty());
                 folder.map_or_else(|| repository(identity).to_owned(), |folder| format!("{}::{folder}", repository(identity)))
             }
-            _ => project.place.clone(),
+            _ => project.shared.as_ref().filter(|_| grouping != Grouping::Separate).map_or_else(|| project.place.clone(), |id| format!("shared:{id}")),
         };
         let at = *by_key.entry(key.clone()).or_insert(groups.len());
         if at == groups.len() {

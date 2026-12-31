@@ -1,6 +1,6 @@
 //! Settings: what this device and the environments do, page by page. `table` lists the plain
 //! settings; `pages` holds what needs more than a row. Drawn over the rest of the window.
-mod dialogs;
+pub mod dialogs;
 mod hub;
 mod inherit;
 pub mod look;
@@ -233,7 +233,7 @@ impl Settings {
         cx.notify();
     }
 
-    /// Projects of one repository together, as the thread list groups them.
+    /// Projects of one repository or shared folder together, as the thread list groups them.
     fn groups(&self, cx: &App) -> Vec<Group> {
         let hub = self.hub.read(cx);
         let live = hub.live.read(cx);
@@ -244,7 +244,7 @@ impl Settings {
                 let text = |value: &Value| value.as_str().map(str::to_owned);
                 let checkout = Checkout { environment: remote.id.clone(), project: text(&project["id"]).unwrap_or_default(), root: text(&project["workspaceRoot"]).unwrap_or_default() };
                 let identity = &project["repositoryIdentity"];
-                let shared = text(&identity["origin"]["canonicalKey"]).or_else(|| text(&identity["canonicalKey"])).filter(|_| !separate);
+                let shared = text(&identity["origin"]["canonicalKey"]).or_else(|| text(&identity["canonicalKey"])).or_else(|| text(&project["sharedId"]).map(|id| format!("shared:{id}"))).filter(|_| !separate);
                 let key = shared.unwrap_or_else(|| checkout.key());
                 let is_archived = !project["archivedAt"].is_null();
                 let name = text(&project["title"]).unwrap_or_default();

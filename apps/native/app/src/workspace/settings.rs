@@ -1,6 +1,6 @@
 //! What can be set for one project: its name, where its threads start and its repositories.
 use super::{THREADS, TERMINAL, Workspace, browse::{Browse, Chosen}, call, open_form};
-use crate::live::{Remote, commands::new_id};
+use crate::{live::{Remote, commands::new_id}, settings::dialogs::{SHARED_PROJECT, confirm_removal}};
 use gpui_kit::{
     assets::IconName,
     component::{
@@ -130,21 +130,33 @@ impl ProjectSettings {
         let fate = if count > 0 { "Those threads and any archived threads are deleted from rs3. Provider sessions are kept." } else { "Any archived threads are deleted from rs3. Provider sessions are kept." };
         let ids: Vec<String> = threads.into_iter().map(|thread| thread.id).collect();
         let space = self.space.clone();
+        let is_shared = project.shared_id.as_ref().is_some_and(Option::is_some);
+        let mut lines = vec![format!("Path: {}", project.workspace_root), fate.into(), "This removes only the project entries, not the files on disk.".into(), "This action cannot be undone.".into()];
+        let input = json!({ "type": "project.delete", "commandId": new_id(), "projectId": project.id, "force": true, "expectedThreadIds": ids, "snapshotSequence": sequence });
+        let remove = move |everywhere: bool, window: &mut Window, cx: &mut App| {
+            let (remote, mut input) = (remote.clone(), input.clone());
+            if everywhere {
+                input["onAllNodes"] = true.into();
+            }
+            space.update(cx, |_, cx| {
+                cx.spawn(async move |this, cx| {
+                    if let Err(error) = call::<ProjectsMutate>(&remote, input).await {
+                        let _ = this.update(cx, |space, cx| space.fail("Failed to remove project", error, cx));
+                    }
+                })
+                .detach();
+            });
+            window.close_all_dialogs(cx);
+        };
+        if is_shared {
+            lines.insert(2, SHARED_PROJECT.into());
+            return confirm_removal(title, lines.join("\n"), "Remove only here", remove, window, cx);
+        }
+        let remove = std::rc::Rc::new(remove);
         window.open_alert_dialog(cx, move |dialog, _, _| {
-            let lines = [format!("Path: {}", project.workspace_root), fate.into(), "This removes only the project entries, not the files on disk.".into(), "This action cannot be undone.".into()];
-            let (space, remote) = (space.clone(), remote.clone());
-            let input = json!({ "type": "project.delete", "commandId": new_id(), "projectId": project.id, "force": true, "expectedThreadIds": ids, "snapshotSequence": sequence });
-            dialog.title(title.clone()).description(v_flex().gap_1().children(lines)).ok_text("Remove project").ok_variant(ButtonVariant::Danger).show_cancel(true).on_ok(move |_, window, cx| {
-                let (remote, input) = (remote.clone(), input.clone());
-                space.update(cx, |_, cx| {
-                    cx.spawn(async move |this, cx| {
-                        if let Err(error) = call::<ProjectsMutate>(&remote, input).await {
-                            let _ = this.update(cx, |space, cx| space.fail("Failed to remove project", error, cx));
-                        }
-                    })
-                    .detach();
-                });
-                window.close_all_dialogs(cx);
+            let remove = remove.clone();
+            dialog.title(title.clone()).description(v_flex().gap_1().children(lines.clone())).ok_text("Remove project").ok_variant(ButtonVariant::Danger).show_cancel(true).on_ok(move |_, window, cx| {
+                remove(false, window, cx);
                 false
             })
         });
