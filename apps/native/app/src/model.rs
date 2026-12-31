@@ -262,6 +262,11 @@ impl Model {
         self.environments.iter().find(|environment| environment.id == split(id).0)
     }
 
+    /// Whether this app is set up to connect to the environment of `id`.
+    pub fn knows(&self, id: &str) -> bool {
+        self.environment(id).is_some_and(|known| known.link != Link::Off)
+    }
+
     /// An environment's name, with its address when another has the same name.
     pub fn name(&self, environment: &Environment) -> SharedString {
         if self.environments.iter().any(|other| other.id != environment.id && other.label == environment.label) {

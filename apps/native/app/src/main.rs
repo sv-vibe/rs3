@@ -20,6 +20,7 @@ mod live;
 mod machines;
 mod markdown;
 mod model;
+mod moves;
 mod notify;
 mod office;
 mod pairing;

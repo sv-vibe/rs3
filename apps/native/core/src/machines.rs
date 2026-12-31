@@ -190,7 +190,8 @@ pub fn share(used: Option<i64>, total: Option<i64>) -> Option<f32> {
 
 fn size(bytes: i64, unit: f64) -> String {
     let size = bytes as f64 / unit;
-    if size >= 10. || size.fract() < 0.05 { format!("{size:.0}") } else { format!("{size:.1}") }
+    // The web rounds a half up, where `format` takes the even neighbour.
+    if size >= 10. || size.fract() < 0.05 { size.round().to_string() } else { format!("{:.1}", size + 1e-12) }
 }
 
 fn unit(bytes: i64) -> (f64, &'static str) {
@@ -234,6 +235,34 @@ pub fn models(gpus: &[HostGpuSnapshot]) -> String {
         }
     }
     counts.iter().map(|(name, count)| if *count == 1 { (*name).to_owned() } else { format!("{count} × {name}") }).collect::<Vec<_>>().join(", ")
+}
+
+/// `43%` of a fraction, or a dash for what is not known.
+pub fn part(fraction: Option<f64>) -> String {
+    fraction.map_or("–".into(), |fraction| format!("{}%", (fraction.clamp(0., 1.) * 100.).round()))
+}
+
+/// `CPU 23%`, `Memory 41%`, `2 threads running`: a node's figures besides its GPUs.
+pub fn figures(load: &NodeLoad) -> Vec<String> {
+    let (now, total) = (&load.now, load.now.total_memory_bytes);
+    let free = if total == 0 { 0. } else { now.available_memory_bytes as f64 / total as f64 };
+    let threads = match load.running_threads {
+        0 => "No threads running".into(),
+        1 => "1 thread running".into(),
+        count => format!("{count} threads running"),
+    };
+    now.cpu_utilization.as_ref().map(|cpu| format!("CPU {}", part(Some(cpu.0)))).into_iter().chain([format!("Memory {}", part(Some(1. - free))), threads]).collect()
+}
+
+/// `2 × RTX A6000 at 40% on average`.
+pub fn gpu_figure(load: &NodeLoad) -> String {
+    let all = gpus(load);
+    let known: Vec<f64> = all.iter().filter_map(|gpu| Some(gpu.utilization.as_ref()?.0)).collect();
+    match (all.len(), known.len()) {
+        (0, _) => "No GPUs".into(),
+        (_, 0) => models(all),
+        (count, _) => format!("{} at {}{}", models(all), part(Some(known.iter().sum::<f64>() / known.len() as f64)), if count == 1 { "" } else { " on average" }),
+    }
 }
 
 /// `45 s ago` or `3 min ago`.
@@ -320,5 +349,24 @@ mod tests {
         let load = reading(false, &[]).result;
         let Outcome::Ok(ok) = load else { unreachable!() };
         assert_eq!(models(gpus(&ok.load)), "2 × A100");
+    }
+
+    #[test]
+    #[ignore = "generate RS3_NODES_CASES with conformance/nodes.mjs"]
+    fn figures_match_web() {
+        let cases: Value = serde_json::from_slice(&std::fs::read(std::env::var("RS3_NODES_CASES").unwrap()).unwrap()).unwrap();
+        for case in cases["loads"].as_array().unwrap() {
+            let mut load = json!({ "nowAgeMs": 1, "average": { "minutes": 1, "cpu": 1, "memory": 1, "gpus": [] }, "samples": [], "continues": false, "cursor": "c" });
+            load.as_object_mut().unwrap().extend(case["load"].as_object().unwrap().clone());
+            (load["now"]["sampledAt"], load["now"]["cpuCount"]) = (json!(1), json!(8));
+            let load: NodeLoad = serde_json::from_value(load).unwrap();
+            assert_eq!(json!(figures(&load)), case["figures"], "{case}");
+            assert_eq!(json!(models(gpus(&load))), case["models"], "{case}");
+            for (gpu, told) in gpus(&load).iter().zip(case["gpus"].as_array().unwrap()) {
+                let is_known = gpu.used_memory_bytes.is_some() || gpu.total_memory_bytes.is_some();
+                let memory = is_known.then(|| used(gpu.used_memory_bytes, gpu.total_memory_bytes));
+                assert_eq!(json!([part(gpu.utilization.as_ref().map(|busy| busy.0)), memory]), *told, "{case}");
+            }
+        }
     }
 }

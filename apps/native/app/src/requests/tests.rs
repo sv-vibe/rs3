@@ -125,6 +125,7 @@ impl Host for TestHost {
     }
     fn open_thread(&self, _: &SharedString, _: &SharedString, _: &mut Window, _: &mut App) {}
     fn open_link(&self, _: &SharedString, _: &str, _: &mut App) {}
+    fn move_card(&self, _: &SharedString, _: &super::MoveRequest, _: &mut Window, _: &mut App) -> Option<AnyView> { None }
     fn open_in_web(&self, _: &SharedString, _: &mut Window, _: &mut App) {}
 }
 

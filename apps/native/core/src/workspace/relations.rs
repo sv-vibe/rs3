@@ -2,7 +2,7 @@
 use rs3_wire::generated::{
     OrchestrationV2Run as Run, OrchestrationV2RunStatus as RunStatus,
     OrchestrationV2AppThread as AppThread, OrchestrationV2ContextTransfer as Transfer, OrchestrationV2ContextTransferStatus as TransferStatus, OrchestrationV2ContextTransferType as TransferType,
-    OrchestrationV2Subagent as Subagent, OrchestrationV2ThreadShell as Shell, OrchestrationV2TurnItemForkSource as ForkSource, OrchestrationV2TurnItemStatus as ItemStatus, RelationshipToParent,
+    OrchestrationV2Subagent as Subagent, OrchestrationV2ThreadShell as Shell, OrchestrationV2TurnItemForkSource as ForkSource, OrchestrationV2TurnItemStatus as ItemStatus, OrchestrationV2RemoteTaskChild as RemoteChild, RelationshipToParent,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -67,6 +67,58 @@ pub fn latest_by_child(subagents: &[Subagent]) -> Vec<&Subagent> {
         }
     }
     latest
+}
+
+/// `oneTaskPerRemoteThread`: follow-ups sent to one thread on another node are tasks of their own,
+/// but one agent.
+pub fn one_per_remote_thread(subagents: &[Subagent]) -> Vec<&Subagent> {
+    let rank = |subagent: &Subagent| if subagent.status == ItemStatus::Pending { 1 } else { 2 * u8::from(is_active(subagent.status.as_str())) };
+    let speaks = |subagent: &Subagent| (rank(subagent), subagent.started_at.clone().unwrap_or_else(|| subagent.updated_at.clone()), subagent.id.clone());
+    let mut best: HashMap<(&str, &str), &Subagent> = HashMap::new();
+    for subagent in subagents {
+        let Some(child) = &subagent.remote_child else { continue };
+        let held = best.entry((&child.environment_id, &child.thread_id)).or_insert(subagent);
+        if speaks(subagent) >= speaks(held) {
+            *held = subagent;
+        }
+    }
+    let is_kept = |subagent: &&Subagent| subagent.remote_child.as_ref().is_none_or(|child| std::ptr::eq(best[&(child.environment_id.as_str(), child.thread_id.as_str())], *subagent));
+    subagents.iter().filter(is_kept).collect()
+}
+
+/// `remoteSubagentStanding`: what to say of an open task on another node besides that it runs.
+#[derive(Clone, Copy, Debug, PartialEq, Hash)]
+pub enum Standing {
+    Away,
+    Approval,
+}
+
+pub fn standing(status: &str, child: &RemoteChild) -> Option<Standing> {
+    match () {
+        _ if !is_active(status) => None,
+        _ if child.unreachable_since.is_some() => Some(Standing::Away),
+        _ => (child.awaiting_approval == Some(true)).then_some(Standing::Approval),
+    }
+}
+
+/// `useRemoteSubagentLabels`: what a row says of an agent that works on `node`.
+pub struct Labels {
+    pub place: String,
+    pub attention: Option<String>,
+    pub hint: String,
+}
+
+pub fn labels(node: &str, standing: Option<Standing>, can_open: bool) -> Labels {
+    Labels {
+        place: format!("on {node}"),
+        attention: standing.map(|standing| if standing == Standing::Away { format!("{node} does not answer") } else { "Waiting for you".into() }),
+        hint: match standing {
+            Some(Standing::Away) => format!("The agent may still be working there. Its result arrives when {node} answers again."),
+            _ if can_open => format!("Open on {node}"),
+            Some(Standing::Approval) => format!("Connect this app to {node} to approve it there."),
+            None => format!("Connect this app to {node} to open the thread."),
+        },
+    }
 }
 
 /// `deriveThreadRelationshipGraph`. A thread listed twice counts as first listed.

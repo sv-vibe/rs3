@@ -1,13 +1,13 @@
 //! Turns the lines of a thread's work into what the timeline draws.
 use crate::timeline::item::{Agent, AgentState, Body, Fold, Item, Kind, Meta, Picture, Source, State, Step, Text, Tone, User};
 use gpui_kit::SharedString;
-use rs3_core::state::{
+use rs3_core::{moves::{self, Answer, Shown}, state::{
     Item as _, Projection,
     worklog::{self, Attribution, Delivery, Entry, Line, Status, millis},
-};
+}, workspace::relations};
 use rs3_wire::generated::{
     OrchestrationV2ProviderFailureClass as FailureClass, OrchestrationV2ThreadReference as Reference, OrchestrationV2TurnItem as TurnItem,
-    OrchestrationV2TurnItemForkSource as ForkSource, OrchestrationV2TurnItemStatus as ItemStatus, OrchestrationV2TurnItemSubagent as Subagent,
+    OrchestrationV2TurnItemForkSource as ForkSource, OrchestrationV2TurnItemStatus as ItemStatus, OrchestrationV2TurnItemSubagent as Subagent, Visibility as Origin,
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -134,7 +134,7 @@ pub fn items(line: &Line, context: &Context, items: &mut Vec<Item>) {
             let detail = failure.clone().flatten().or(counts).unwrap_or_default();
             Kind::Divider { icon: "minimize", label: shared(words), detail: shared(detail), failed: failure.is_some(), thread: None }
         }
-        worklog::Kind::Event { at, summary, stopped_by } => match event(&row(*at).item, *summary, stopped_by.as_deref(), context) {
+        worklog::Kind::Event { at, summary, stopped_by } => match event(row(*at), *summary, stopped_by.as_deref(), context) {
             Some(kind) => kind,
             None => return,
         },
@@ -315,13 +315,13 @@ fn agent(item: &Subagent, context: &Context) -> Agent {
     let progress = filled(record.and_then(|record| record.progress.as_ref()).or(item.progress.as_ref()));
     let is_over = matches!(state, AgentState::Done | AgentState::Failed | AgentState::Stopped);
     let detail = if is_over { result.or(progress) } else { progress.or(result) };
-    let remote = item.remote_child.as_ref().or(record.and_then(|record| record.remote_child.as_ref()));
+    let remote = record.and_then(|record| record.remote_child.as_ref()).or(item.remote_child.as_ref());
     let child = item.child_thread_id.as_ref().or(record.and_then(|record| record.child_thread_id.as_ref()));
     let title = item.title.as_deref().filter(|title| !title.is_empty()).unwrap_or("Subagent");
     let time = |text: Option<&String>| text.map(|text| millis(text));
     Agent {
         title: shared(title.strip_prefix("Subagent:").map_or(title, str::trim_start)),
-        place: remote.map(|remote| format!("on {}", remote.label).into()),
+        elsewhere: remote.map(|remote| (shared(&remote.label), relations::standing(status.as_str(), remote))),
         detail: shared(detail.map(|detail| worklog::preview(&detail)).unwrap_or_default()),
         state,
         started: time(record.map_or(item.started_at.as_ref(), |record| record.started_at.as_ref())),
@@ -333,13 +333,13 @@ fn agent(item: &Subagent, context: &Context) -> Agent {
     }
 }
 
-fn event(item: &TurnItem, summary: bool, stopped_by: Option<&str>, context: &Context) -> Option<Kind> {
+fn event(row: &rs3_core::state::Row, summary: bool, stopped_by: Option<&str>, context: &Context) -> Option<Kind> {
     let to = |thread: &str| SharedString::from(format!("{}/{thread}", context.environment));
     let waits = |label: &str, reason: &str, is_open: bool| {
         let detail = if is_open { format!("{reason} · answer it in the web app") } else { reason.to_owned() };
         Some(Kind::Divider { icon: "message-circle", label: shared(label), detail: shared(worklog::one_line(&detail)), failed: false, thread: None })
     };
-    match item {
+    match &*row.item {
         TurnItem::RunInterruptResult(item) => {
             let thread = stopped_by.map(|thread| (to(thread), "Open the thread that stopped it"));
             Some(Kind::Divider { icon: "circle-stop", label: "Run interrupted".into(), detail: shared(&item.message), failed: false, thread })
@@ -363,8 +363,16 @@ fn event(item: &TurnItem, summary: bool, stopped_by: Option<&str>, context: &Con
         }
         TurnItem::SecretRequest(item) => waits(&item.label, &item.reason, false),
         TurnItem::LinkRequest(item) => waits(item.label.as_deref().unwrap_or("Link request"), &item.reason, item.link_status.as_str() == "pending"),
-        TurnItem::FeedbackRequest(_) => waits(item.title().unwrap_or("Feedback request"), "", false),
-        TurnItem::HandoffRequest(_) => waits(item.title().unwrap_or("Handoff request"), "", false),
+        TurnItem::FeedbackRequest(_) => waits(row.item.title().unwrap_or("Feedback request"), "", false),
+        TurnItem::HandoffRequest(item) => {
+            let (icon, detail, failed) = match moves::shown(item, row.visibility == Origin::Local) {
+                Shown::Pending => ("monitor-up", "Waiting for your answer".into(), false),
+                Shown::Elsewhere(label) => ("lock", label.into(), false),
+                Shown::Answered { answer: Answer::Failed, label, detail } => ("triangle-alert", detail.map_or(label.clone(), |detail| format!("{label}: {detail}")), true),
+                Shown::Answered { answer, label, .. } => (if answer == Answer::Accepted { "check" } else { "minus" }, label, false),
+            };
+            Some(Kind::Divider { icon, label: "Move to another node".into(), detail: shared(worklog::one_line(&detail)), failed, thread: None })
+        }
         _ => None,
     }
 }

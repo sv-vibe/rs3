@@ -112,6 +112,11 @@ impl requests::Host for Host {
         self.live.update(cx, |live, cx| live.open_link(split(scope).0, url, cx));
     }
 
+    fn move_card(&self, scope: &SharedString, request: &requests::MoveRequest, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+        let model = self.live.read(cx).model.clone();
+        Some(cx.new(|cx| crate::moves::Ask::new(&self.live, &model, scope.clone(), request.clone(), window, cx)).into())
+    }
+
     fn open_in_web(&self, scope: &SharedString, _: &mut Window, cx: &mut App) {
         if let Some(page) = self.live.read(cx).web_page(scope, cx) {
             cx.open_url(&page);

@@ -184,6 +184,13 @@ pub fn init(cx: &mut App) {
         .when(can(|offers| offers.move_project)),
         cx,
     );
+    add(
+        Command::new("action:continue-elsewhere", sidebar::ELSEWHERE, IconName::MonitorUp, act(|shell, window, cx| crate::moves::open(&shell.live, &shell.model, shell.thread.clone(), window, cx)))
+            .words(&["move", "machine", "server", "gpu", "hand off"])
+            .when(can(|offers| offers.elsewhere))
+            .idle(|window, cx| record(window, cx).is_some_and(|record| record.is_running)),
+        cx,
+    );
     add(Command::new("action:promote", "Turn into project", IconName::FolderPlus, live(|live, thread, _, cx| live.change_project(&thread, None, cx))).when(can(|offers| offers.promote)), cx);
     add(Command::new("action:copy-other", "Copy other", IconName::Copy, |_, _| {}).words(&["branch", "path", "thread id"]).when(|window, cx| record(window, cx).is_some()).menu(copies), cx);
     add(Command::new("action:archive", "", IconName::Archive, live(|live, thread, _, cx| live.act(vec![(thread, vec![crate::live::Act::Archive])], "archive thread", |_, _| {}, cx))).offered(on(|record| (!record.is_running).then_some("Archive thread"))), cx);
@@ -479,7 +486,7 @@ impl Shell {
     }
 
     pub fn focus_composer(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.runs_on_its_own(cx) { return self.timeline.read(cx).focus.clone().focus(window, cx); }
+        if !self.takes_messages(cx) { return self.timeline.read(cx).focus.clone().focus(window, cx); }
         self.composer.read(cx).input.clone().update(cx, |input, cx| input.focus(window, cx));
     }
 

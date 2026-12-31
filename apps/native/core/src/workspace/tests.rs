@@ -1,6 +1,7 @@
 //! `RS3_WORKSPACE_CASES=<file> cargo test -p rs3-core workspace` compares the ports with the
 //! product's TypeScript on the cases of `conformance/workspace.mjs`.
 use super::{branches::*, git, paths, relations, repositories, scripts};
+use rs3_wire::generated::OrchestrationV2Subagent as Subagent;
 use serde_json::{Value, json};
 
 fn text(value: &Value) -> &str {
@@ -84,6 +85,10 @@ fn run(name: &str, a: &[Value]) -> Value {
             let edges = relations::edges(&shells, Some(relations::Open { thread: &thread, subagents: &subagents, transfers: &transfers }));
             let target = relations::merge_target(&thread);
             relations::around(&thread.id, &shells, &edges, target.as_deref()).into_iter().map(|row| json!([row.thread, format!("{:?}", row.edge.kind).to_lowercase(), row.is_parent, row.status])).collect()
+        }
+        "remoteTasks" => {
+            let standing = |agent: &Subagent| agent.remote_child.as_ref().and_then(|child| relations::standing(agent.status.as_str(), child)).map(|standing| format!("{standing:?}").to_lowercase());
+            relations::one_per_remote_thread(&read::<Vec<_>>(&a[0])).into_iter().map(|agent| json!([agent.id, standing(agent)])).collect()
         }
         "agentTitle" => json!(relations::agent_title(text(&a[0]))),
         "lacksWorktree" => json!(relations::lacks_worktree(a[0].as_str().map(str::to_owned).as_ref(), &read::<Vec<_>>(&a[1]))),

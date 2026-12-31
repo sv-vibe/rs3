@@ -11,6 +11,8 @@ use std::sync::Arc;
 
 type Keys = Vec<Arc<str>>;
 
+pub const ELSEWHERE: &str = "Continue on another node…";
+
 /// An item that calls the sidebar.
 fn item(label: impl Into<SharedString>, sidebar: &Entity<Sidebar>, act: impl Fn(&mut Sidebar, &mut Window, &mut Context<Sidebar>) + 'static) -> PopupMenuItem {
     let sidebar = sidebar.clone();
@@ -67,6 +69,8 @@ pub struct Offers {
     pub ungroup: bool,
     pub move_project: bool,
     pub promote: bool,
+    /// Another node of its group could take it.
+    pub elsewhere: bool,
 }
 
 /// None where this device may only read.
@@ -79,7 +83,8 @@ pub fn offers(key: &str, sidebar: &Sidebar, cx: &App) -> Option<Offers> {
         snooze: list::can_snooze(&thread, now()),
         group,
         ungroup: group && thread.group.is_some(),
-        move_project: moves && !thread.nested && thread.continues_as.is_none(),
+        move_project: moves && !thread.nested && !thread.moves,
+        elsewhere: !thread.nested && !thread.moves && thread.delegated_from.is_none() && sidebar.live.read(cx).has_nodes(key),
         promote: promotes && !thread.nested && thread.worktree.is_some() && is_scratch(),
     })
 }
@@ -134,6 +139,11 @@ pub fn thread_menu(menu: PopupMenu, key: &str, sidebar: &Entity<Sidebar>, window
         if offers.move_project {
             let (owner, row) = (sidebar.clone(), thread.clone());
             menu = menu.item(PopupMenuItem::new("Move to project…").on_click(move |_, window, cx| dialog::move_project(row.clone(), &owner, window, cx)));
+        }
+        if offers.elsewhere {
+            // The server refuses a move the user starts while a turn runs.
+            let is_running = !thread.can_archive();
+            menu = menu.item(item(ELSEWHERE, sidebar, { let key = id.clone(); move |this, window, cx| crate::moves::open(&this.live, &this.model, key.clone(), window, cx) }).disabled(is_running));
         }
         if offers.promote {
             menu = menu.item(one("Turn into project", |sidebar, keys, _, cx| sidebar.live.update(cx, |live, cx| live.change_project(&keys[0], None, cx))));

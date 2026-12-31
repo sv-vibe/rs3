@@ -10,6 +10,7 @@ use gpui_kit::{
         h_flex,
         menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem},
         progress::Progress,
+        tooltip::Tooltip,
         v_flex,
     },
     prelude::FluentBuilder as _,
@@ -17,7 +18,7 @@ use gpui_kit::{
 };
 use rs3_core::{
     state::Projection,
-    workspace::{git, relations::{self, Kind, Relation}, repositories::{self, Origin, Repository, SHOWN, Section}},
+    workspace::{git, relations::{self, Kind, Relation, Standing}, repositories::{self, Origin, Repository, SHOWN, Section}},
 };
 use rs3_wire::{
     generated::{
@@ -35,10 +36,13 @@ const MORE: usize = 12;
 
 #[derive(Clone, Debug, PartialEq)]
 struct Agent {
+    /// `<environment>/<thread>` for one on another node.
     thread: Option<String>,
     title: SharedString,
     model: SharedString,
     status: String,
+    /// The node it works on, when that is another one, and what is wrong there.
+    elsewhere: Option<(String, Option<Standing>)>,
     /// How to stop it, while it runs.
     stop: Option<Stop>,
     depth: usize,
@@ -49,7 +53,8 @@ struct Stop {
     owner: String,
     run: Option<String>,
     subagent: String,
-    child: String,
+    /// None on another node, where the parent's server stops it.
+    child: Option<String>,
 }
 
 /// What the panel shows of the thread's records, so it draws again only when that changed.
@@ -562,7 +567,7 @@ impl Details {
                 let icon = if relation.edge.kind == Kind::Transfer { IconName::ArrowRight } else { IconName::GitFork };
                 let status = relations::status_label(relation.status.as_deref());
                 let target = place.remote.key(&relation.thread);
-                row((if side { "side-chat" } else { "related" }, index), icon, title.clone(), format!("{kind} · {status}"), 0, cx).on_click(cx.listener(move |this, _, _, cx| {
+                row((if side { "side-chat" } else { "related" }, index), icon, title.clone(), format!("{kind} · {status}"), false, 0, cx).on_click(cx.listener(move |this, _, _, cx| {
                     let target = target.clone();
                     this.space.update(cx, |_, cx| cx.emit(if side { Event::Beside(target) } else { Event::Open(target) }));
                 }))
@@ -641,15 +646,22 @@ impl Details {
 
     fn render_agent(&self, index: usize, agent: &Agent, place: &Place, cx: &mut Context<Self>) -> AnyElement {
         let danger = cx.theme().danger;
-        let target = agent.thread.as_ref().map(|thread| place.remote.key(thread));
-        let detail = [relations::status_label(Some(&agent.status)).to_owned(), agent.model.to_string()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
-        row(("agent", index), IconName::Bot, agent.title.clone(), detail, agent.depth, cx)
+        let target: Option<SharedString> = agent.thread.as_ref().map(|thread| if agent.elsewhere.is_some() { thread.clone().into() } else { place.remote.key(thread) });
+        let knows = target.as_ref().is_some_and(|target| self.space.read(cx).model.read(cx).knows(target));
+        let labels = agent.elsewhere.as_ref().map(|(node, standing)| relations::labels(node, *standing, knows));
+        let attention = labels.as_ref().and_then(|labels| labels.attention.clone());
+        let state = attention.clone().unwrap_or_else(|| relations::status_label(Some(&agent.status)).to_owned());
+        let is_away = matches!(agent.elsewhere, Some((_, Some(Standing::Away))));
+        let node = labels.as_ref().filter(|_| !is_away).map(|labels| labels.place.clone()).unwrap_or_default();
+        let detail = [state, node, agent.model.to_string()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
+        row(("agent", index), IconName::Bot, agent.title.clone(), detail, attention.is_some(), agent.depth, cx)
             .when_some(target, |line, target| {
                 line.on_click(cx.listener(move |this, _, _, cx| {
                     let target = target.clone();
                     this.space.update(cx, |_, cx| cx.emit(Event::Beside(target)));
                 }))
             })
+            .when_some(labels, |line, labels| line.tooltip(move |window, cx| Tooltip::new(labels.hint.clone()).build(window, cx)))
             .children(agent.stop.clone().filter(|_| place.remote.may(THREADS)).map(|stop| {
                 Button::new(("stop-agent", index)).ghost().xsmall().icon(Icon::new(IconName::Square).text_color(danger)).accessibility_label(format!("Stop subagent {}", agent.title)).tooltip("Stop subagent").on_click(cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
@@ -664,12 +676,17 @@ impl Details {
         let Some(remote) = self.space.read(cx).remote(&self.key, cx) else { return };
         let space = self.space.clone();
         cx.spawn(async move |_, cx| {
+            let mut told = Outcome::Done;
             if let Some(run) = &stop.run {
                 let command = json!({ "type": "subagent.stop", "commandId": new_id(), "threadId": stop.owner, "runId": run, "subagentId": stop.subagent });
                 // The parent ends the task even when its thread lost track of it; an older server refuses.
-                remote.dispatch(command).await;
+                told = remote.dispatch(command).await;
             }
-            let reason = match remote.stop(&stop.child, None).await {
+            let ended = match &stop.child {
+                Some(child) => remote.stop(child, None).await,
+                None => told,
+            };
+            let reason = match ended {
                 Outcome::Done => return,
                 Outcome::Refused(reason) => reason,
                 _ => "The connection dropped before this finished.".into(),
@@ -721,9 +738,8 @@ fn resolve_prompt(link: &Link, head: &str, base: &str) -> String {
 fn agents(id: &str, records: &Projection, shells: &[Shell]) -> Vec<Agent> {
     let own = relations::latest_by_child(&records.subagents);
     let model = |shell: Option<&Shell>, named: Option<&String>| -> SharedString { shell.map(|shell| crate::live::rows::model_name(&shell.model_selection.model)).or_else(|| named.map(|name| crate::live::rows::model_name(name))).unwrap_or_default() };
-    let mut found: Vec<Agent> = records
-        .subagents
-        .iter()
+    let mut found: Vec<Agent> = relations::one_per_remote_thread(&records.subagents)
+        .into_iter()
         .filter(|subagent| subagent.child_thread_id.is_none() || own.iter().any(|latest| latest.id == subagent.id))
         .map(|subagent| {
             let shell = shells.iter().find(|shell| Some(&shell.id) == subagent.child_thread_id.as_ref());
@@ -733,15 +749,18 @@ fn agents(id: &str, records: &Projection, shells: &[Shell]) -> Vec<Agent> {
                 _ => subagent.status.as_str().to_owned(),
             };
             // The server refuses to stop one that the provider started itself.
-            let can_stop = relations::is_active(&status) && subagent.origin == AgentOrigin::AppOwned && subagent.started_at.is_some();
-            let stop = subagent.child_thread_id.clone().filter(|_| can_stop).map(|child| Stop { owner: id.to_owned(), run: subagent.run_id.clone(), subagent: subagent.id.clone(), child });
+            let remote = subagent.remote_child.as_ref();
+            let can_stop = relations::is_active(&status) && subagent.origin == AgentOrigin::AppOwned && (remote.is_some() || subagent.child_thread_id.is_some() && subagent.started_at.is_some());
+            let stop = can_stop.then(|| Stop { owner: id.to_owned(), run: subagent.run_id.clone(), subagent: subagent.id.clone(), child: subagent.child_thread_id.clone() });
             let first = subagent.prompt.lines().next().unwrap_or("Subagent").to_owned();
-            let title = shell.map(|shell| shell.title.clone()).or(subagent.title.clone()).unwrap_or(first);
-            Agent { thread: subagent.child_thread_id.clone(), title: title.into(), model: model(shell, subagent.model.as_ref()), status, stop, depth: 0 }
+            let title = shell.map(|shell| shell.title.clone()).or(subagent.title.clone()).or(remote.and_then(|child| child.title.clone())).unwrap_or(first);
+            let thread = remote.map(|child| format!("{}/{}", child.environment_id, child.thread_id)).or(subagent.child_thread_id.clone());
+            let elsewhere = remote.map(|child| (child.label.clone(), relations::standing(&status, child)));
+            Agent { thread, elsewhere, title: title.into(), model: model(shell, subagent.model.as_ref()), status, stop, depth: 0 }
         })
         .collect();
     let is_child = |shell: &&Shell, parent: &str| shell.lineage.parent_thread_id.as_deref() == Some(parent) && shell.lineage.relationship_to_parent == Some(rs3_wire::generated::RelationshipToParent::Subagent);
-    let of_shell = |shell: &Shell, depth: usize| Agent { thread: Some(shell.id.clone()), title: shell.title.clone().into(), model: model(Some(shell), None), status: relations::status(shell), stop: None, depth };
+    let of_shell = |shell: &Shell, depth: usize| Agent { thread: Some(shell.id.clone()), title: shell.title.clone().into(), model: model(Some(shell), None), status: relations::status(shell), elsewhere: None, stop: None, depth };
     for shell in shells.iter().filter(|shell| is_child(shell, id)) {
         if !found.iter().any(|agent| agent.thread.as_ref() == Some(&shell.id)) {
             found.push(of_shell(shell, 0));
@@ -763,7 +782,7 @@ fn agents(id: &str, records: &Projection, shells: &[Shell]) -> Vec<Agent> {
 }
 
 /// A line that opens a thread, for the pointer and the keyboard.
-fn row(id: impl Into<ElementId>, icon: IconName, title: SharedString, detail: String, depth: usize, cx: &App) -> Stateful<Div> {
+fn row(id: impl Into<ElementId>, icon: IconName, title: SharedString, detail: String, warns: bool, depth: usize, cx: &App) -> Stateful<Div> {
     let colors = cx.theme().colors;
     h_flex()
         .id(id)
@@ -781,7 +800,7 @@ fn row(id: impl Into<ElementId>, icon: IconName, title: SharedString, detail: St
         .hover(|line| line.bg(colors.accent))
         .focus_visible(|line| line.bg(colors.accent))
         .child(Icon::new(icon).size_4().flex_none().text_color(colors.muted_foreground))
-        .child(v_flex().flex_1().min_w_0().child(div().truncate().child(title)).child(div().truncate().text_xs().text_color(colors.muted_foreground).child(detail)))
+        .child(v_flex().flex_1().min_w_0().child(div().truncate().child(title)).child(div().truncate().text_xs().text_color(if warns { warning(cx) } else { colors.muted_foreground }).child(detail)))
 }
 
 impl Render for Details {

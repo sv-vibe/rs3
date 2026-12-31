@@ -11,6 +11,8 @@ mod files;
 pub use files::{Problem, Workspace, is_absolute};
 mod list;
 mod host;
+mod moves;
+pub use moves::{Loads, Refused};
 mod network;
 mod popout;
 pub mod queue;
@@ -110,6 +112,8 @@ pub(crate) struct Facts {
     pub(crate) permissions: Option<Vec<String>>,
     scratch: Option<String>,
     may_change: bool,
+    /// Its machine is in a group with others.
+    has_nodes: bool,
     machine: terminal::Machine,
     editors: Value,
     /// Counts the changes to all of the above.

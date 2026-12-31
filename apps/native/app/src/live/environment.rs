@@ -7,10 +7,10 @@ use rs3_core::{
     state::{RowChange, Shell, ShellState, ShellStatus},
     store::Cursor,
 };
-use rs3_wire::{Rpc, generated::{OrchestrationV2ShellStreamItem as ShellItem, ServerProvider}, methods::OrchestrationSubscribeShell};
+use rs3_wire::{Rpc, generated::{NodeGroupState, OrchestrationV2ShellStreamItem as ShellItem, ServerProvider}, methods::{NodeGroupSubscribe, OrchestrationSubscribeShell}};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::HashMap, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
+use std::{collections::HashMap, future::pending, sync::{Arc, atomic::{AtomicBool, Ordering}}, time::Duration};
 use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 const FORMAT: u32 = 1;
@@ -149,6 +149,9 @@ impl Listing {
         let input = self.change(|shell| shell.subscribe(fits, origin.omits_idle_subagents, origin.omits_older_settled));
         self.remote.lists.fetch_add(1, Ordering::Relaxed);
         let mut updates = environment.stream::<OrchestrationSubscribeShell>(&input).ok()?;
+        let has_groups = self.remote.facts.lock().unwrap().capabilities["nodeGroups"] == true;
+        let mut group = has_groups.then(|| environment.stream::<NodeGroupSubscribe>(&Default::default()).ok()).flatten();
+        self.note_nodes(None);
         let synced_by = Instant::now() + SYNC_LIMIT;
         let mut save_at = None;
         loop {
@@ -174,12 +177,28 @@ impl Listing {
                     save_at = save_at.or(Some(Instant::now() + wait));
                 }
                 event = configuration.next() => { self.configure(event?.ok()?); }
+                // It ends for a sign-in that may not see the group.
+                state = async { match &mut group { Some(group) => group.next().await, None => pending().await } } => {
+                    let state = state.and_then(Result::ok);
+                    if state.is_none() {
+                        group = None;
+                    }
+                    self.note_nodes(state);
+                }
                 () = sleep_until(synced_by), if !is_live => return Some("Could not synchronize the thread list.".into()),
                 () = sleep_until(save_at.unwrap_or(synced_by)), if save_at.is_some() => {
                     save_at = None;
                     self.save().await;
                 }
             }
+        }
+    }
+
+    /// Whether the server's machine has other nodes to move threads to.
+    fn note_nodes(&self, state: Option<NodeGroupState>) {
+        let has_nodes = state.is_some_and(|state| state.unavailable.is_none() && state.group.is_some_and(|group| group.members.len() > 1));
+        if self.remote.facts.lock().unwrap().has_nodes != has_nodes {
+            self.remote.configured(|facts| facts.has_nodes = has_nodes);
         }
     }
 
