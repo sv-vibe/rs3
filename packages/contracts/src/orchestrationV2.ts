@@ -1166,6 +1166,8 @@ export const OrchestrationV2RemoteTaskChild = Schema.Struct({
   stopCount: Schema.optional(NonNegativeInt),
   /** When the environment there stopped answering, as ISO text. Absent while it answers. */
   unreachableSince: Schema.optional(IsoDateTime),
+  /** The thread there waits for the user to approve something, which is done there. */
+  awaitingApproval: Schema.optional(Schema.Literal(true)),
 });
 export type OrchestrationV2RemoteTaskChild = typeof OrchestrationV2RemoteTaskChild.Type;
 
@@ -4373,15 +4375,17 @@ const OrchestrationV2InternalCommand = Schema.Union([
     taskId: NodeId,
   }),
   /**
-   * Records since when the environment there does not answer, or that it answers again (null).
-   * Nothing else of the task changes: it goes on there, and its follower keeps trying.
+   * Records how an open task stands there: since when its environment does not answer (null: it
+   * does), and whether it waits for an approval. Nothing else of the task changes: it goes on
+   * there, and its follower keeps trying. What is left out stays as it is.
    */
   Schema.Struct({
-    type: Schema.Literal("delegated_task.remote.reachability"),
+    type: Schema.Literal("delegated_task.remote.update"),
     commandId: CommandId,
     parentThreadId: ThreadId,
     taskId: NodeId,
-    unreachableSince: Schema.NullOr(IsoDateTime),
+    unreachableSince: Schema.optional(Schema.NullOr(IsoDateTime)),
+    awaitingApproval: Schema.optional(Schema.Boolean),
   }),
   /** Internal so no client can mark a move accepted without the move starting. */
   Schema.Struct({

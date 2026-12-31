@@ -559,6 +559,10 @@ const launchesThread = McpToolAccess.startsThreads(
       // project's effective defaults, as the composer does. Its mode stays
       // within the ceiling it was approved with.
       const projectDefaults = caller === undefined ? projectSettings : undefined;
+      // Only a task delegated from another node comes over a link. It keeps the modes of its parent
+      // there, which the request carries, and shows whose task it is.
+      const delegatedFrom =
+        scope.client?.linkedEnvironmentId === undefined ? undefined : scope.client.senderThread;
       const modelSelection =
         launchedModel ??
         validatedModelSelection ??
@@ -583,7 +587,9 @@ const launchesThread = McpToolAccess.startsThreads(
             "Pass modelSelection: the project has no default model. orchestrator_capabilities lists providers and models.",
         });
       let startedRuntimeMode =
-        projectDefaults !== undefined && input.runtimeMode === undefined
+        projectDefaults !== undefined &&
+        delegatedFrom === undefined &&
+        input.runtimeMode === undefined
           ? yield* resolveRuntimeMode(runtimeMode, projectDefaults.defaultRuntimeMode).pipe(
               Effect.orElseSucceed(() => runtimeMode),
             )
@@ -619,6 +625,7 @@ const launchesThread = McpToolAccess.startsThreads(
               initialMessage: {
                 messageId,
                 ...(caller === undefined ? {} : { senderThreadId: caller.id }),
+                ...(delegatedFrom === undefined ? {} : { linkedSender: delegatedFrom }),
                 text: input.message ?? "",
                 attachments,
                 ...(input.outputSchema === undefined ? {} : { outputSchema: input.outputSchema }),
@@ -627,6 +634,7 @@ const launchesThread = McpToolAccess.startsThreads(
         createdBy: "agent",
         creationSource: "mcp",
         ...(launchedFrom === undefined ? {} : { launchedFrom }),
+        ...(delegatedFrom === undefined ? {} : { delegatedFrom }),
       }).pipe(
         Effect.mapError((error) => {
           if (error._tag === "AttachmentClaimError") {
