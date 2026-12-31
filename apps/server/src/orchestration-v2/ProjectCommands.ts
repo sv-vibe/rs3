@@ -48,7 +48,7 @@ export interface ProjectMetaUpdateCommand {
   readonly trackedFolders?: ReadonlyArray<ProjectTrackedFolder>;
   readonly pinned?: boolean;
   readonly archived?: boolean;
-  readonly sharedId?: SharedProjectId;
+  readonly sharedId?: SharedProjectId | null;
 }
 
 export interface ProjectDeleteCommand {

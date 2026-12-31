@@ -102,6 +102,11 @@ const ProjectDeleteTool = Tool.make("rs3_project_delete", {
   parameters: Schema.Struct({
     projectId: ProjectId,
     force: Schema.optionalKey(Schema.Boolean),
+    onAllNodes: Schema.optionalKey(
+      Schema.Boolean.annotate({
+        description: "Also delete its copies, with their threads, on the group's other nodes.",
+      }),
+    ),
   }),
   dependencies: [
     ...shared.dependencies,
