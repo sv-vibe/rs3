@@ -44,6 +44,8 @@ Text and behavior that the server can decide belong on the server, so they are n
 - `cx.open_url` hands any address to the system, which also starts programs and opens network paths.
   Use `links::open` for addresses from a server or a forge, and `Live::open_link` for those in an
   environment's output: `localhost` there is that computer, so it needs a forwarded port.
+  Both ask before they leave for a site the user does not trust. Only addresses this app made itself,
+  or that the user has just approved, may skip that.
 - Other users of the machine can read command lines, so nothing secret goes into an address that is
   opened in the browser.
 - GPUI's `truncate` stops wrapping but keeps line breaks, unlike CSS `nowrap`. Put text that may have

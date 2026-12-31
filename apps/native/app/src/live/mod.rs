@@ -1323,7 +1323,9 @@ pub(crate) fn iso(at: i64) -> String {
 }
 
 pub fn new(model: Entity<Model>, store: Option<io::Result<Store>>, cx: &mut App) -> Entity<Live> {
-    cx.new(|cx| Live::new(model, store, cx))
+    let live = cx.new(|cx| Live::new(model, store, cx));
+    crate::links::keep(&live, cx);
+    live
 }
 
 #[cfg(test)]

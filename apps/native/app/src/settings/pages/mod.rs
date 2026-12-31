@@ -11,6 +11,7 @@ mod labs;
 pub mod previews;
 pub mod projects;
 pub mod providers;
+pub mod sites;
 pub mod source_control;
 pub mod sources;
 pub mod storage;

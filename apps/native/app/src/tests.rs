@@ -198,6 +198,39 @@ fn copying_everything_reads_as_plain_text(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn an_untrusted_site_opens_only_once_the_user_agrees(cx: &mut TestAppContext) {
+    let text = "See [first page](https://example.com/a), [second page](https://example.com/b) and [look alike](https://example.com@sub.example.com/c).";
+    let mut ui = Ui::new(&[("a", vec![assistant(text)])], cx);
+    let asks = |ui: &mut Ui| ui.window(|window, _| window.try_find_by_label("Always trust this site").is_some());
+    let follow = |ui: &mut Ui, link: &str| {
+        let at = ui.find(link);
+        ui.click(at, 1, false);
+        ui.wait(500);
+    };
+    let answer = |ui: &mut Ui, label: &str| {
+        let at = ui.window(|window, _| window.find_by_label(label).bounds().center());
+        ui.click(at, 1, false);
+        ui.wait(500);
+    };
+    follow(&mut ui, "first page");
+    assert!(asks(&mut ui));
+    answer(&mut ui, "Cancel");
+    assert_eq!((asks(&mut ui), ui.opened_url()), (false, None));
+    follow(&mut ui, "first page");
+    answer(&mut ui, "Open");
+    assert_eq!(ui.opened_url().as_deref(), Some("https://example.com/a"));
+    follow(&mut ui, "second page");
+    assert!(asks(&mut ui), "opening once is not trust");
+    answer(&mut ui, "Always trust this site");
+    assert_eq!(ui.opened_url().as_deref(), Some("https://example.com/b"));
+    follow(&mut ui, "first page");
+    assert_eq!((asks(&mut ui), ui.opened_url().as_deref()), (false, Some("https://example.com/a")));
+    follow(&mut ui, "look alike");
+    assert!(asks(&mut ui), "a subdomain is another site");
+    assert_eq!(ui.opened_url().as_deref(), Some("https://example.com/a"));
+}
+
+#[gpui_kit::test]
 fn clicks_select_words_paragraphs_and_extend(cx: &mut TestAppContext) {
     let text = "First paragraph here.\n\nSecond has `inline code` in it.\n\n```js\nlet a = 1;\nlet b = 2;\n```\n\n| left | right |\n| - | - |\n| one two | three |";
     let mut ui = Ui::new(&[("a", vec![assistant(text)])], cx);

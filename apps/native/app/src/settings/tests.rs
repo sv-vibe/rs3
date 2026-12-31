@@ -4,7 +4,7 @@ use rs3_core::settings::contract;
 /// The table is typed by hand, and the contract is generated from the web app.
 #[test]
 fn every_setting_is_one_the_contract_knows() {
-    for setting in SETTINGS.iter().filter(|setting| !["theme", "themes", "reducedMotion"].contains(&setting.key)) {
+    for setting in SETTINGS.iter().filter(|setting| !["theme", "themes", "reducedMotion", "trustedSites"].contains(&setting.key)) {
         let key = setting.key;
         let (known, is_project) = (contract().server.get(key).is_some() || contract().project_file.contains_key(key), contract().project.iter().any(|known| known == key));
         match setting.place {

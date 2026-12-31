@@ -461,8 +461,11 @@ impl Page {
             let answer = answer.await.unwrap_or(false);
             let _ = this.update(cx, |this, cx| {
                 this.is_asking = false;
-                if answer {
-                    this.open_page(&url, cx);
+                match crate::links::web(&url) {
+                    // The user has just seen this address, so they are not asked about its site too.
+                    Some(web) if answer && crate::links::local_port(&web).is_none() => cx.open_url(web.as_str()),
+                    Some(_) if answer => this.open_page(&url, cx),
+                    _ => {}
                 }
             });
         })
