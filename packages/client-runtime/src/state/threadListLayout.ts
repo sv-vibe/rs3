@@ -24,7 +24,7 @@ import { formatCompactRelativeElapsed, relativeTimeElapsedMs } from "../relative
 import { type EnvironmentThreadShell } from "./models.ts";
 import { canMarkThreadUnread } from "./threadSelection.ts";
 import { threadLimitRecoveryOwnsSnooze } from "./threadExecution.ts";
-import { threadHandoffClosesComposer } from "./threadMoveHistory.ts";
+import { threadHandoffClosesComposer } from "./threadHandoff.ts";
 import {
   createMemoizedSectionThreadSorters,
   createMemoizedSettledThreadSorter,
