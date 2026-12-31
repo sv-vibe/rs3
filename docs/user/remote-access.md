@@ -63,6 +63,27 @@ A project you create on one node appears on every node that sees the same folder
 
 When you remove such a project, choose between this node and all nodes. A project removed from a node does not come back there by itself. Files are never deleted. Only adding and removing is shared: project settings stay separate on each node.
 
+### Move a thread to another node
+
+An agent can ask to continue on another node, for example because a GPU is free there. It asks with a card in the thread: accept it, choose another node, or decline. You can also move a thread yourself.
+
+The whole thread moves: its messages, attachments, settings and the agent's own session, so the agent still sees the results of its earlier commands. It goes on by itself on the other node. Files come along as they are, including uncommitted changes. When both nodes see the same folder, the thread stays in it. Otherwise the other node makes its own worktree on the same branch.
+
+What stays behind:
+
+- Running commands, terminals and ports. A thread with background commands, helpers or queued messages does not move until they are done.
+- Files that Git ignores, when the other node makes its own worktree. The project's setup script runs there first.
+- Files outside the project, such as a local Python environment.
+- [Scheduled tasks](./project-settings.md) of the thread. They turn off at their next run. Turn them on again when the thread is back, or create them on the other node.
+
+If you accept while the agent still works, the thread moves once its turn ends. A new message from you cancels that. An unfinished merge or rebase, or another thread in the same worktree, also stops a move, and the thread says why.
+
+The old copy closes and links to the new one. It shows whether the thread is running, waits for you, is finished, or cannot be reached. **Take back** brings the thread home with everything that happened there.
+
+If the connection breaks during a move, rs3 waits for the other node to say whether the thread arrived, so that it never runs in both places. If that node does not come back, you can go on with the old copy as it was. Should the node return later, its copy goes on too.
+
+The agent continues from the messages alone if its session cannot move, for example when OpenCode on the other node is older. The thread then says so. If a policy of the other node does not allow the thread's permission mode, it runs there in a lower one.
+
 ### Machines panel
 
 In the [native app](./install.md#native-app-windows-and-linux), **Machines** beside Settings and Usage shows the CPU, memory and GPUs of every node, now and over the last hour. Point at a graph to compare all nodes at the same moment. Open a machine to see each GPU with its memory and who uses it. GPU figures need `nvidia-smi` on the node.

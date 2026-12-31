@@ -69,6 +69,14 @@ one.
 - **Mode ceilings always narrow.** A forwarded call carries the calling agent's modes in
   `Rs3-Mode-Limit`; the receiving `/mcp` can only lower them. All agents of a node share its session,
   so their idempotency keys are hashed with the caller's namespace before they leave.
+- **A thread that moves is live on one node only.** Until the
+  [import](../../apps/server/src/peer/handoff/ThreadHandoff.ts) is sent, any failure lets it go on
+  where it is. Afterwards only the other node's answer counts, and the old copy waits for it as long as
+  it takes, also after a restart of either node. An error from there therefore has to mean that
+  nothing of the thread stayed there. Only the user can end that wait, and accepts two copies by it.
+- **OpenCode's session travels as OpenCode wrote it.** The pinned schema would drop what a newer
+  version added, and OpenCode itself drops fields it does not know. So an older OpenCode refuses the
+  session, and the agent goes on from text.
 - **Run rs3 as a [background service](./07_background-service.md) on every node.** A link starts rs3
   where none runs, but that server belongs to no service manager: nothing brings it back after a crash
   until the next try, or after a restart until another node connects.

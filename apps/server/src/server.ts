@@ -72,6 +72,7 @@ import * as ProviderAutoUpdate from "./provider/ProviderAutoUpdate.ts";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
+import * as ThreadImportService from "./orchestration-v2/ThreadImportService.ts";
 import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
@@ -100,6 +101,7 @@ import * as ServerOwnership from "./serverOwnership.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import * as ManagedLimits from "./policy/managedLimits.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
+import * as WorktreeMove from "./peer/handoff/WorktreeMove.ts";
 import * as LinkRoutes from "./peer/linkRoutes.ts";
 import * as NodeGroup from "./peer/NodeGroup.ts";
 import * as NodeLoads from "./peer/NodeLoads.ts";
@@ -109,6 +111,7 @@ import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
 import * as PeerSsh from "./peer/PeerSsh.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
 import * as SharedProjects from "./peer/SharedProjects.ts";
+import * as worktreeLocks from "./peer/worktreeLocks.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as NativeAppIconResolver from "./assets/NativeAppIconResolver.ts";
@@ -130,6 +133,7 @@ import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
 import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
+import * as SharedWorktrees from "./vcs/SharedWorktrees.ts";
 import * as VcsAutomaticFetchInterval from "./vcs/VcsAutomaticFetchInterval.ts";
 import * as VcsDriverRegistry from "./vcs/VcsDriverRegistry.ts";
 import * as VcsProjectConfig from "./vcs/VcsProjectConfig.ts";
@@ -711,6 +715,8 @@ const layerRuntimeDependencies = layerRuntimeCoreDependencies.pipe(
   // GitVcsDriver.layer is memoized and some of its build sites live outside this file, so the
   // fetch interval goes in context here, before the first build captures it.
   Layer.provideMerge(VcsAutomaticFetchInterval.layer.pipe(Layer.provide(layerServerSettings))),
+  // The same goes for what it knows of the nodes a repository is shared with.
+  Layer.provideMerge(SharedWorktrees.layer.pipe(Layer.provide(layerPersistence))),
   Layer.provide(NetService.layer),
 );
 
@@ -722,8 +728,14 @@ const layerCommandReadiness = HttpRouter.middleware(
   { global: true },
 );
 
-const layerNodeGroupServices = Layer.mergeAll(RemoteDelegation.layer, ThreadHandoff.layer).pipe(
-  Layer.provideMerge(PeerForwarding.layer),
+// The stores memoize by reference: these are the runtime's own thread locks and event stream.
+const layerThreadHandoff = ThreadHandoff.layer.pipe(
+  Layer.provide(ThreadImportService.layer),
+  Layer.provide(Layer.mergeAll(RuntimeLayer.layerEventSink, ThreadCommandExecutor.layer)),
+);
+
+const layerNodeGroupServices = Layer.mergeAll(RemoteDelegation.layer, layerThreadHandoff).pipe(
+  Layer.provideMerge(Layer.mergeAll(PeerForwarding.layer, WorktreeMove.layer)),
   Layer.provideMerge(Layer.mergeAll(SharedProjects.layer, NodeLoads.layer, PeerMcpClient.layer)),
   Layer.provideMerge(NodeGroup.layer),
   Layer.provideMerge(PeerLinks.layer),
@@ -733,6 +745,7 @@ const layerNodeGroupServices = Layer.mergeAll(RemoteDelegation.layer, ThreadHand
 
 const layerNodeGroupWorkers = Layer.effectDiscard(
   Effect.gen(function* () {
+    yield* worktreeLocks.start();
     yield* (yield* SharedProjects.SharedProjects).start();
     yield* (yield* NodeLoads.NodeLoads).start();
     yield* (yield* RemoteDelegation.RemoteDelegation).start();

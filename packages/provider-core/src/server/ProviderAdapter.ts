@@ -1053,6 +1053,32 @@ export interface ProviderAdapterSessionRuntime {
   ) => Effect.Effect<OrchestrationV2ProviderThread, ProviderAdapterError>;
 }
 
+/** Why a native session could not be copied, in words for the user. */
+export class ProviderSessionTransferError extends Schema.TaggedError<ProviderSessionTransferError>()(
+  "ProviderSessionTransferError",
+  { message: Schema.String, cause: Schema.optional(Schema.Defect()) },
+) {}
+
+/**
+ * Copies a native session, with the sessions of its subagents, to the same provider on another
+ * machine. The text is the provider's own and only the provider reads it: rs3's schemas know one
+ * version, and would drop what a newer one added.
+ */
+export interface ProviderSessionTransfer {
+  readonly exportSession: (
+    nativeThreadId: string,
+  ) => Stream.Stream<string, ProviderSessionTransferError>;
+  /**
+   * Replaces the session with this id if there is one, which is then returned by `exportSession`
+   * no more. Fails with nothing imported.
+   */
+  readonly importSession: <E>(input: {
+    readonly nativeThreadId: string;
+    readonly cwd: string;
+    readonly session: Stream.Stream<string, E>;
+  }) => Effect.Effect<void, ProviderSessionTransferError | E>;
+}
+
 export interface ViewedIdlePolicy {
   readonly timeoutMs: number;
   /** Completes when keeping this session warm would reuse stale state. */
@@ -1085,6 +1111,8 @@ export class ProviderAdapter extends Context.Service<
     readonly preload?: Effect.Effect<void>;
     /** Captured before opening each shared runtime. */
     readonly viewedIdlePolicy?: () => ViewedIdlePolicy;
+    /** Absent when the provider cannot copy its sessions; a moved thread then goes on from text. */
+    readonly sessionTransfer?: ProviderSessionTransfer;
     readonly getCapabilities: () => Effect.Effect<
       OrchestrationV2ProviderCapabilities,
       ProviderAdapterError
