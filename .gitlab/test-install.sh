@@ -119,4 +119,8 @@ if ls -A "$HOME/.rs3/runtime/versions" | grep upload; then exit 1; fi
 server=$(cat "$HOME/.rs3/ssh-launch/test/pid")
 fill ssh-stop.sh | sh -s | tee stopped
 grep -q '"stopped":true' stopped
-! kill -0 "$server" 2>/dev/null || { echo "The server still runs." >&2; exit 1; }
+# Like the stop script, this counts an exited server that nobody has reaped yet as stopped.
+case $(sed -n 's/^State:[[:space:]]*//p' "/proc/$server/status" 2>/dev/null || true) in
+  "" | [ZX]*) ;;
+  *) echo "The server still runs." >&2; exit 1 ;;
+esac
