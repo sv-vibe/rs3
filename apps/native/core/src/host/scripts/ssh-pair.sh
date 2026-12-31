@@ -27,7 +27,7 @@ remote_node_satisfies_engine() {
 function satisfiesSemverRange(rawVersion, range) {
     const normalizedVersion = String(rawVersion).trim().replace(/^v/, "");
     const versionMatch = normalizedVersion.match(
-      /^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/,
+      /^(\d+)(?:\.(\d+))?(?:\.(\d+)(?:\.\d+)?)?(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/,
     );
     if (!versionMatch) {
       return false;
@@ -228,6 +228,12 @@ rs3_runtime_ready() {
   [ -x "$RS3_RUNTIME_DIR/rs3" ] && [ "$(cat "$RS3_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$RS3_ARCHIVE_VERSION" ]
 }
 if rs3_runtime_ready; then exec "$RS3_RUNTIME_DIR/rs3" "$@"; fi
+if [ -n '' ]; then
+  if [ -n "$RS3_SYSTEM_EXECUTABLE" ]; then exec "$RS3_SYSTEM_EXECUTABLE" "$@"; fi
+  if [ -x "$HOME/.rs3/bin/rs3" ]; then exec "$HOME/.rs3/bin/rs3" "$@"; fi
+  printf 'rs3 is not installed for this user.\n' >&2
+  exit 1
+fi
 mkdir -p "$HOME/.rs3/runtime/versions"
 RS3_LOCK="$HOME/.rs3/runtime/versions/.$RS3_ARCHIVE_VERSION.install.lock"
 RS3_UPLOAD="$HOME/.rs3/runtime/versions/.$RS3_ARCHIVE_VERSION.upload.tar.gz"
