@@ -12,6 +12,7 @@ import { useRelatedThreadOpener } from "../../state/relatedThread";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { BACKGROUND_WORK_TOOLTIP } from "./threadDetailsPanelStyles";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
+import { useRemoteSubagentLabels } from "./remoteSubagentLabels";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { scopeThreadRef, scopeProjectRef } from "@rs3/client-runtime/environment";
@@ -530,7 +531,7 @@ function SubagentTimelineLink(props: {
     environmentThreadDetails.threadAtom(props.parentRef),
     (thread) => thread?.projection.subagents.find((agent) => agent.id === props.subagentId) ?? null,
   );
-  const remote = props.remote ?? agent?.remoteChild;
+  const remote = agent?.remoteChild ?? props.remote;
   const gt = useGT();
   const m = useMessages();
   const threadId = props.threadId ?? agent?.childThreadId ?? null;
@@ -549,7 +550,16 @@ function SubagentTimelineLink(props: {
   const status = props.event ? props.event.status : liveStatus;
   const requests = use(TimelineRowCtx)?.subagentRequests;
   const request = !props.event && threadId ? requests?.get(threadId) : undefined;
-  const attention = request === "approval" ? gt`Needs approval` : request ? gt`Needs input` : null;
+  const remoteLabels = useRemoteSubagentLabels(
+    remote && !props.event ? { status: liveStatus, remoteChild: remote } : null,
+    remoteOpener !== null,
+  );
+  const attention =
+    request === "approval"
+      ? gt`Needs approval`
+      : request
+        ? gt`Needs input`
+        : (remoteLabels?.attention ?? null);
   const statusLabel = props.event?.label ?? attention ?? m(subagentStatusVisual(liveStatus).label);
   const result = (agent?.result ?? props.result)?.trim();
   const progress = (agent?.progress ?? props.progress)?.trim();
@@ -564,6 +574,7 @@ function SubagentTimelineLink(props: {
   };
   const tooltip = (
     <SubagentTimelineTooltip
+      hint={remoteLabels?.attention ? remoteLabels.hint : undefined}
       {...props}
       threadId={threadId}
       remote={remote}
@@ -737,6 +748,7 @@ function SubagentTimelineTooltip(
     model: string | null;
     modelSelection: OrchestrationV2Subagent["modelSelection"];
     elapsed: ReactNode;
+    hint: string | undefined;
   },
 ) {
   const environmentId = props.parentRef.environmentId;
@@ -775,6 +787,7 @@ function SubagentTimelineTooltip(
       status={props.status}
       result={props.result}
       progress={props.progress}
+      hint={props.hint}
       parentThread={parent}
       childThread={child}
       parentProject={parentProject ?? undefined}

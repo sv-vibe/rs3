@@ -848,7 +848,7 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "delegated_task.remote.complete":
     case "delegated_task.remote.start":
     case "delegated_task.remote.stop":
-    case "delegated_task.remote.reachability":
+    case "delegated_task.remote.update":
     case "delegated_task.wake-policy":
     case "delegated_task.completion-delivery.acknowledge":
     case "delegated_task.completion-delivery.dispose":
@@ -939,6 +939,15 @@ function withoutPreparationResult(
 }
 
 /** Stop ended this task, so its result is not delivered to the parent agent. */
+/** Without what says how the task stands there, which only an open one keeps. */
+function endedRemoteChild({
+  unreachableSince: _unreachable,
+  awaitingApproval: _waits,
+  ...remoteChild
+}: OrchestrationV2RemoteTaskChild): OrchestrationV2RemoteTaskChild {
+  return remoteChild;
+}
+
 function cancelledAppOwnedTask(
   task: OrchestrationV2Subagent,
   now: DateTime.Utc,
@@ -12475,7 +12484,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const now = yield* DateTime.now;
     const updatedTask: OrchestrationV2Subagent = {
       ...task,
-      remoteChild,
+      remoteChild: endedRemoteChild(remoteChild),
       status: command.status,
       result: command.result,
       ...(command.remoteResultRunId === undefined
@@ -12521,6 +12530,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         occurredAt: now,
         payload: {
           ...item,
+          remoteChild: endedRemoteChild(remoteChild),
           status: command.status,
           result: command.result,
           completedAt: now,
@@ -12705,13 +12715,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     });
   });
 
-  /** Marks a task there as unreachable, or as answering again, on its row and its timeline item. */
-  const dispatchRemoteDelegatedTaskReachability = Effect.fn(
-    "orchestrationV2.dispatch.remoteDelegatedTaskReachability",
+  /** Records how an open task stands there, on its row and its timeline item. */
+  const dispatchRemoteDelegatedTaskUpdate = Effect.fn(
+    "orchestrationV2.dispatch.remoteDelegatedTaskUpdate",
   )(function* (
     command: Extract<
       OrchestrationV2InternalCommand,
-      { readonly type: "delegated_task.remote.reachability" }
+      { readonly type: "delegated_task.remote.update" }
     >,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
   ) {
@@ -12734,17 +12744,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Delegated task ${command.taskId} is not a remote task of thread ${command.parentThreadId}.`,
       });
     }
-    // A task that ended needs no such note.
-    if (
-      (task.result !== null && command.unreachableSince !== null) ||
-      (task.remoteChild.unreachableSince ?? null) === command.unreachableSince
-    )
-      return;
-    const { unreachableSince: _previous, ...known } = task.remoteChild;
-    const remoteChild: OrchestrationV2RemoteTaskChild =
-      command.unreachableSince === null
-        ? known
-        : { ...known, unreachableSince: command.unreachableSince };
+    // Ending cleared these, and a task that ended needs no such note.
+    if (task.result !== null) return;
+    const { unreachableSince: since = null, awaitingApproval: waits = false } = task.remoteChild;
+    const { unreachableSince = since, awaitingApproval = waits } = command;
+    if (unreachableSince === since && awaitingApproval === waits) return;
+    const remoteChild: OrchestrationV2RemoteTaskChild = {
+      ...endedRemoteChild(task.remoteChild),
+      ...(unreachableSince === null ? {} : { unreachableSince }),
+      ...(awaitingApproval ? { awaitingApproval } : {}),
+    };
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
     yield* emitEvent({
@@ -15874,6 +15883,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   ) {
     const projection = yield* loadProjectionForCommand(command, ["subagents"]);
     const subagent = projection.subagents.find((candidate) => candidate.id === command.subagentId);
+    // A task on another node ends here, and its follower then stops it there, also when that node
+    // answers only later.
+    if (subagent?.remoteChild !== undefined && subagent.runId === command.runId) {
+      return yield* dispatchRemoteDelegatedTaskComplete(
+        {
+          type: "delegated_task.remote.complete",
+          commandId: command.commandId,
+          parentThreadId: command.threadId,
+          taskId: subagent.id,
+          status: "cancelled",
+          result: "Stopped by the user.",
+        },
+        events,
+      );
+    }
     // User Stop cancels app-owned tasks with no bound child run unless they are the child's
     // original task, regardless of other child work. Bound runs keep their settlement path
     // because results may still arrive; the client's next child stop interrupts the run.
@@ -18952,8 +18976,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "delegated_task.remote.stop":
         yield* dispatchRemoteDelegatedTaskStop(command, events);
         break;
-      case "delegated_task.remote.reachability":
-        yield* dispatchRemoteDelegatedTaskReachability(command, events);
+      case "delegated_task.remote.update":
+        yield* dispatchRemoteDelegatedTaskUpdate(command, events);
         break;
       case "delegated_task.wake-policy":
         updateDelegatedCompletionOnlyRunId = yield* dispatchDelegatedTaskWakePolicy(
@@ -19393,14 +19417,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
     if (
       command.type === "delegated_task.wake-policy" ||
-      (command.type === "delegated_task.remote.complete" &&
+      // A stop of a task on another node completes it like a report from there.
+      ((command.type === "delegated_task.remote.complete" || command.type === "subagent.stop") &&
         committed.storedEvents.some(
           ({ event }) =>
             event.type === "run.updated" && event.payload.delegatedCompletion?.delivery != null,
         )) ||
       isUnobservedAcknowledgement(command)
     ) {
-      yield* mapDispatchError(command)(offerDelegatedCompletionDeliveries(command.parentThreadId));
+      yield* mapDispatchError(command)(
+        offerDelegatedCompletionDeliveries(
+          "parentThreadId" in command ? command.parentThreadId : command.threadId,
+        ),
+      );
     }
 
     if (

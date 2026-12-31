@@ -12,6 +12,8 @@ import {
   type ModelSelection,
   type OrchestrationV2Actor,
   type OrchestrationV2CreationSource,
+  type OrchestrationV2DelegatedFrom,
+  type OrchestrationV2LinkedSender,
   type OrchestrationV2ThreadReference,
   type OrchestrationV2ProviderThreadNativeMetadata,
   type OrchestrationV2ThreadProjection,
@@ -99,6 +101,8 @@ export interface ThreadLaunchInitialMessage {
   readonly messageId?: MessageId;
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly senderThreadId?: ThreadId;
+  /** The thread on another node that sent it, for a task delegated from there. */
+  readonly linkedSender?: OrchestrationV2LinkedSender;
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly context?: import("@rs3/contracts").OrchestrationMessageContext | undefined;
@@ -137,6 +141,8 @@ export interface ThreadLaunchInput {
   readonly creationSource: OrchestrationV2CreationSource;
   /** The thread whose agent asked for this launch. */
   readonly launchedFrom?: OrchestrationV2ThreadReference;
+  /** The parent on another node, when its agent delegated this as a task. */
+  readonly delegatedFrom?: OrchestrationV2DelegatedFrom;
 }
 
 type PreparationInput = Pick<
@@ -1678,6 +1684,9 @@ const make = Effect.gen(function* () {
                 ? {}
                 : { senderThreadId: input.initialMessage.senderThreadId }),
               attachments: input.initialMessage.attachments,
+              ...(input.initialMessage.linkedSender === undefined
+                ? {}
+                : { linkedSender: input.initialMessage.linkedSender }),
               ...(input.initialMessage.context ? { context: input.initialMessage.context } : {}),
               ...(input.initialMessage.outputSchema === undefined
                 ? {}
@@ -1713,6 +1722,7 @@ const make = Effect.gen(function* () {
                 ? {}
                 : { importedNativeThread: input.importedNativeThread }),
               ...(input.launchedFrom === undefined ? {} : { launchedFrom: input.launchedFrom }),
+              ...(input.delegatedFrom === undefined ? {} : { delegatedFrom: input.delegatedFrom }),
               createdBy: input.createdBy,
               creationSource: input.creationSource,
               ...(initialMessage === undefined

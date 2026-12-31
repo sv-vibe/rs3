@@ -4,12 +4,7 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
-  NodeId,
-  type OrchestrationV2DelegatedFrom,
-  ProjectId,
   ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderThreadId,
   RunId,
   ThreadId,
 } from "@rs3/contracts";
@@ -21,11 +16,10 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { TestProviderCapabilities } from "@rs3/provider-testing/capabilities";
+import { adapter, instanceId, modelSelection, seedLiveThread } from "./liveThread.testkit.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
-import type * as ProviderAdapter from "@rs3/provider-core/server/ProviderAdapter";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderContinuationRequests from "@rs3/provider-core/server/ProviderContinuationRequests";
@@ -35,17 +29,6 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 // A delegated task whose child runs in a linked environment is recorded on
 // its parent without a child thread here, and completing it wakes the parent
 // the way a local child's result does.
-
-const instanceId = ProviderInstanceId.make("codex");
-const driver = ProviderDriverKind.make("codex");
-const modelSelection = { instanceId, model: "gpt-5.4" };
-const adapter = {
-  instanceId,
-  driver,
-  getCapabilities: () => Effect.succeed(TestProviderCapabilities),
-  planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
-  openSession: () => Effect.die("No provider process needed for delegated task records"),
-} as ProviderAdapter.ProviderAdapter["Service"];
 
 /** Every parent wake the orchestrator offers, for the tests to read. */
 class Offers extends Context.Service<
@@ -81,116 +64,6 @@ const layerTest = Layer.mergeAll(
   // The same memoized offers the queue above records into.
   layerOffers,
 );
-
-const seedLiveThread = (name: string, delegatedFrom?: OrchestrationV2DelegatedFrom) =>
-  Effect.gen(function* () {
-    const orchestrator = yield* Orchestrator.OrchestratorV2;
-    const sink = yield* EventSink.EventSinkV2;
-    const now = yield* DateTime.now;
-    const threadId = ThreadId.make(`thread:${name}`);
-    const runId = RunId.make(`run:${name}`);
-    const rootNodeId = NodeId.make(`node:${name}:root`);
-    const providerThreadId = ProviderThreadId.make(`provider-thread:${name}`);
-    yield* orchestrator.dispatch({
-      type: "thread.create",
-      createdBy: delegatedFrom ? "agent" : "user",
-      creationSource: delegatedFrom ? "mcp" : "web",
-      ...(delegatedFrom && { linkOrigin: { sessionId: "link", label: "Laptop" }, delegatedFrom }),
-      commandId: CommandId.make(`command:create:${name}`),
-      threadId,
-      projectId: ProjectId.make("project:remote-delegated-task"),
-      title: delegatedFrom ? "Worker" : "Parent",
-      modelSelection,
-      runtimeMode: "full-access",
-      interactionMode: "default",
-      branch: null,
-      worktreePath: null,
-    });
-    yield* sink.write({
-      commandId: CommandId.make(`command:seed:${name}`),
-      events: [
-        {
-          id: EventId.make(`event:seed-provider-thread:${name}`),
-          type: "provider-thread.updated",
-          threadId,
-          driver,
-          providerInstanceId: instanceId,
-          occurredAt: now,
-          payload: {
-            id: providerThreadId,
-            driver,
-            providerInstanceId: instanceId,
-            providerSessionId: null,
-            appThreadId: threadId,
-            ownerNodeId: rootNodeId,
-            nativeThreadRef: { driver, nativeId: `native:${name}`, strength: "strong" },
-            nativeConversationHeadRef: null,
-            status: "active",
-            firstRunOrdinal: 1,
-            lastRunOrdinal: 1,
-            handoffIds: [],
-            forkedFrom: null,
-            createdAt: now,
-            updatedAt: now,
-          },
-        },
-        {
-          id: EventId.make(`event:seed-node:${name}`),
-          type: "node.updated",
-          threadId,
-          runId,
-          nodeId: rootNodeId,
-          driver,
-          providerInstanceId: instanceId,
-          occurredAt: now,
-          payload: {
-            id: rootNodeId,
-            threadId,
-            runId,
-            parentNodeId: null,
-            rootNodeId,
-            kind: "root_turn",
-            status: "running",
-            countsForRun: true,
-            providerThreadId,
-            providerTurnId: null,
-            nativeItemRef: null,
-            runtimeRequestId: null,
-            checkpointScopeId: null,
-            startedAt: now,
-            completedAt: null,
-          },
-        },
-        {
-          id: EventId.make(`event:seed-run:${name}`),
-          type: "run.updated",
-          threadId,
-          runId,
-          nodeId: rootNodeId,
-          providerInstanceId: instanceId,
-          occurredAt: now,
-          payload: {
-            id: runId,
-            threadId,
-            ordinal: 1,
-            providerInstanceId: instanceId,
-            modelSelection,
-            providerThreadId,
-            userMessageId: MessageId.make(`message:seed-user:${name}`),
-            rootNodeId,
-            activeAttemptId: null,
-            status: "running",
-            requestedAt: now,
-            startedAt: now,
-            completedAt: null,
-            checkpointId: null,
-            contextHandoffId: null,
-          },
-        },
-      ],
-    });
-    return { threadId, runId, rootNodeId };
-  });
 
 const remoteChild = {
   environmentId: EnvironmentId.make("environment:box"),

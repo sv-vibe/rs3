@@ -74,6 +74,9 @@ one.
   that share a home directory share `authorized_keys`, so a missing line alone cannot keep it out.
 - **Refused SSH sign-ins are retried slowly.** Many servers ban an address after a few, and that would
   lock out the user's own `ssh` from there too.
+- **A helper on another node is an ordinary thread there,** and the parent's node only follows it. So a
+  node that does not answer never ends a task: the work may go on there, and starting it again could
+  have two agents write to the same folder. Only its result, a stop, or the node leaving the group does.
 - **Mode ceilings always narrow.** A forwarded call carries the calling agent's modes in
   `Rs3-Mode-Limit`; the receiving `/mcp` can only lower them. All agents of a node share its session,
   so their idempotency keys are hashed with the caller's namespace before they leave.

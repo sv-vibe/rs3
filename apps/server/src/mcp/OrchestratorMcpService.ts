@@ -2418,9 +2418,13 @@ const make = Effect.gen(function* () {
       task.result === null
         ? scope.nodeGroup !== true
           ? "interrupted"
-          : (yield* remoteDelegation.runStatus(scope, task)) === "starting"
-            ? "starting"
-            : "running"
+          : task.remoteChild?.awaitingApproval === true
+            ? "waiting"
+            : task.status === "pending"
+              ? "queued"
+              : (yield* remoteDelegation.runStatus(scope, task)) === "starting"
+                ? "starting"
+                : "running"
         : task.status === "completed" ||
             task.status === "failed" ||
             task.status === "cancelled" ||
@@ -4219,6 +4223,10 @@ const make = Effect.gen(function* () {
           }),
           threadId: input.threadId,
           ...(parent === undefined ? {} : { senderThreadId: parent.thread.id }),
+          // An agent on another node has no thread here; its link names it.
+          ...(parent === undefined && scope.client?.senderThread !== undefined
+            ? { linkedSender: scope.client.senderThread }
+            : {}),
           messageId,
           text: input.message,
           attachments: [],
@@ -4320,6 +4328,9 @@ const make = Effect.gen(function* () {
         ...(result.pendingQuestionRequestIds === undefined
           ? {}
           : { pendingQuestionRequestIds: result.pendingQuestionRequestIds }),
+        ...(result.pendingApprovalRequestIds === undefined
+          ? {}
+          : { pendingApprovalRequestIds: result.pendingApprovalRequestIds }),
         timedOut: result.timedOut,
         ...(wakesCaller ? { next: ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } : {}),
         ...(result.resultRun === undefined

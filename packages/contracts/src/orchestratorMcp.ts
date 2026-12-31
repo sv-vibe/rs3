@@ -320,6 +320,9 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
       unreachableSince: Schema.optional(IsoDateTime).annotate({
         description: "The node does not answer since then. The task may still run there.",
       }),
+      awaitingApproval: Schema.optional(Schema.Literal(true)).annotate({
+        description: "The user must approve something there first.",
+      }),
     }),
   ),
   link: Schema.optional(Schema.String),
@@ -722,6 +725,7 @@ export type OrchestratorMcpThreadWaitInput = typeof OrchestratorMcpThreadWaitInp
 
 export const OrchestratorMcpThreadWaitResult = Schema.Struct({
   pendingQuestionRequestIds: Schema.optional(Schema.Array(RuntimeRequestId)),
+  pendingApprovalRequestIds: Schema.optional(Schema.Array(RuntimeRequestId)),
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),
   status: OrchestratorMcpThreadStatus,

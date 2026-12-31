@@ -16628,6 +16628,8 @@ open_enum!(OrchestrationV2TurnItemSubagentOrigin {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OrchestrationV2RemoteTaskChild {
+    #[serde(rename = "awaitingApproval", default, skip_serializing_if = "Option::is_none")]
+    pub awaiting_approval: Option<bool>,
     #[serde(rename = "environmentId")]
     pub environment_id: String,
     pub label: String,
