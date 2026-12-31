@@ -20,6 +20,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -191,7 +192,8 @@ export class ProjectService extends Context.Service<
     readonly snapshot: Effect.Effect<ProjectSnapshot, ProjectOperationError>;
     /**
      * A page of active projects in creation order, each with its repository
-     * identity resolved, so a caller can match projects by repository.
+     * identity resolved, so a caller can match projects by repository. The identity is null
+     * for a folder that does not answer in time.
      */
     readonly listPage: (input: {
       readonly cursor: number;
@@ -212,6 +214,7 @@ export class ProjectService extends Context.Service<
 >()("rs3/project/ProjectService") {}
 
 const FOLDER_SYNC_INTERVAL_MS = 30_000;
+const LIST_IDENTITY_WAIT = "3 seconds";
 
 export const make = Effect.gen(function* () {
   const projects = yield* ProjectStore.ProjectStoreV2;
@@ -1038,6 +1041,8 @@ export const make = Effect.gen(function* () {
   const listPage: ProjectService["Service"]["listPage"] = Effect.fn("ProjectService.listPage")(
     function* ({ cursor, limit }) {
       const rows = (yield* listRows).filter((project) => project.deletedAt === null);
+      // A project on a network share that hangs must not keep the others from the caller.
+      const deadline = yield* Effect.forkChild(Effect.sleep(LIST_IDENTITY_WAIT));
       const projects = yield* Effect.forEach(
         rows.slice(cursor, cursor + limit),
         (row) =>
@@ -1048,9 +1053,10 @@ export const make = Effect.gen(function* () {
             Effect.filterOrElse(
               (project) => project.repositoryIdentity !== null,
               (project) =>
-                projectEnrichment
-                  .readRepositoryIdentity(project.workspaceRoot)
-                  .pipe(Effect.map((repositoryIdentity) => ({ ...project, repositoryIdentity }))),
+                projectEnrichment.readRepositoryIdentity(project.workspaceRoot).pipe(
+                  Effect.raceFirst(Fiber.join(deadline).pipe(Effect.as(null))),
+                  Effect.map((repositoryIdentity) => ({ ...project, repositoryIdentity })),
+                ),
             ),
           ),
         { concurrency: 8 },
