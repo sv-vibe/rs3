@@ -14,6 +14,8 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as CommandLine from "effect/process/CommandLine";
 
+import { isOnNetworkMount, limitNetworkCall } from "../networkMounts.ts";
+
 // libuv's _PATH_DEFPATH, searched when the child environment has no PATH.
 const DEFAULT_PATH = "/usr/bin:/bin";
 
@@ -37,10 +39,10 @@ interface PendingCheck {
   readonly resume: (error: NodeJS.ErrnoException | undefined) => void;
 }
 
-// A check on a hung mount holds a libuv threadpool thread until the mount answers, and the
-// pool's four threads also compress every WebSocket frame. Checks therefore run one at a time
-// per directory and two at a time overall; the rest wait without holding a thread. Interruption
-// drops a waiting check, but a running one keeps its slot and directory until its call returns.
+// A slow check holds one of libuv's four threads, which also compress every WebSocket frame.
+// Checks therefore run one at a time per directory and two at a time overall. Interruption drops
+// a waiting check, but a running one keeps its slot and directory until its call returns.
+// Network mounts, which can hang for good, have limits of their own.
 const CHECK_LIMIT = 2;
 // A directory has an entry while one of its checks runs or is in `waiting`.
 const directoryWaiters = new Map<string, Set<PendingCheck>>();
@@ -148,8 +150,13 @@ const cancelCheck = (entry: PendingCheck) => {
 
 /** The errno error of `access(path, mode)`, or undefined when it passes. */
 const check = (directory: string, path: string, mode: number, cwd?: string) =>
-  Effect.flatMap(AccessProbe, (probeAccess) =>
-    Effect.callback<NodeJS.ErrnoException | undefined>((resume, signal) => {
+  Effect.flatMap(AccessProbe, (probeAccess) => {
+    if (isOnNetworkMount(path)) {
+      return limitNetworkCall(
+        Effect.promise((signal) => access(path, mode, cwd, probeAccess, signal)),
+      );
+    }
+    return Effect.callback<NodeJS.ErrnoException | undefined>((resume, signal) => {
       const entry: PendingCheck = {
         directory,
         run: () => access(path, mode, cwd, probeAccess, signal),
@@ -163,8 +170,8 @@ const check = (directory: string, path: string, mode: number, cwd?: string) =>
         waiters.add(entry);
       }
       return Effect.sync(() => cancelCheck(entry));
-    }),
-  );
+    });
+  });
 
 // The PATH the child searches, from the environment Effect's Node spawner gives it.
 const childPath = ({ env, extendEnv }: ChildProcess.CommandOptions) => {

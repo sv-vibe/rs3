@@ -5,6 +5,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Semaphore from "effect/Semaphore";
 
 import * as GitWorkflowService from "./GitWorkflowService.ts";
+import { limitLocalCalls } from "../networkMounts.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
@@ -47,7 +48,7 @@ function describeBusyCheckout(titles: ReadonlyArray<string>): string {
 }
 
 // Every realPath call shares Node's 4 libuv workers; cap probes so guards never starve other I/O.
-const realPathPermits = Semaphore.makeUnsafe(2);
+const probe = limitLocalCalls(Semaphore.makeUnsafe(2));
 const PROJECT_PROBE_CONCURRENCY = 4;
 
 /** Switching a shared checkout's ref moves every thread working in it, mid-turn included. */
@@ -72,9 +73,7 @@ export const assertCheckoutIdle = Effect.fn("sharedCheckoutGuard.assertCheckoutI
   const realPath = (target: string) =>
     isNetworkPath(target)
       ? Effect.succeed(target)
-      : realPathPermits
-          .withPermits(1)(fileSystem.realPath(target))
-          .pipe(Effect.orElseSucceed(() => target));
+      : probe(target)(fileSystem.realPath(target)).pipe(Effect.orElseSucceed(() => target));
   const realPaths = (targets: ReadonlyArray<string>) =>
     Effect.forEach(targets, realPath, { concurrency: PROJECT_PROBE_CONCURRENCY });
   // `git checkout` from a subdirectory moves the whole checkout; records may hold either spelling.

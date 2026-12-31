@@ -1,6 +1,3 @@
-// oxlint-disable effecttsgo/node-builtin-import -- listing needs Dirents from readdir and Promise-based stat/realpath inside async scans
-import * as NodeFSP from "node:fs/promises";
-
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -29,6 +26,7 @@ import { isExplicitRelativePath, isNetworkPath, isWindowsAbsolutePath } from "@r
 import { PATH_QUERY_PREFIX_PATTERN } from "@rs3/shared/searchRanking";
 
 import { expandHomePath } from "@rs3/provider-core/server/pathExpansion";
+import { ProjectFSP as NodeFSP } from "../networkMounts.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspacePaths from "./WorkspacePaths.ts";
 import * as WorkspaceSearchIndex from "./WorkspaceSearchIndex.ts";

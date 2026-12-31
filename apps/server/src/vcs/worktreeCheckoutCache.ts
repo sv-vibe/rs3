@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Git index stat data needs bigint lstat, which FileSystem lacks.
 import * as NodeCrypto from "node:crypto";
-import * as NodeFSP from "node:fs/promises";
 
 import { GitCommandError } from "@rs3/contracts";
 import * as HostProcess from "@rs3/shared/HostProcess";
@@ -13,6 +12,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
+import { ProjectFSP as NodeFSP } from "../networkMounts.ts";
 import * as CheckoutCloner from "./CheckoutCloner.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 import { indexEntryStat, parseIndex, restatIndex, type IndexEntryStat } from "./gitIndexStat.ts";

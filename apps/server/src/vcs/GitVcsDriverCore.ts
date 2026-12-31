@@ -58,6 +58,7 @@ import { decodeJsonResult } from "@rs3/shared/schemaJson";
 import { resolveSpawnCommand, runsGitWithoutConsole } from "@rs3/shared/shell";
 import { parseRs3ProjectFile } from "@rs3/shared/rs3ProjectFile";
 import { resolveProjectFileBackedSetting } from "@rs3/shared/projectSettings";
+import { ProjectFSP } from "../networkMounts.ts";
 import { gitCommandDuration, gitCommandsTotal, withMetrics } from "../observability/Metrics.ts";
 import { collapseBinaryFormatPatches, isBinaryFormat } from "./binaryFormatDiff.ts";
 import { gitBool } from "./checkpointCaptureIndex.ts";
@@ -7195,9 +7196,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       if (hostPlatform !== "linux" || !(yield* gitAtLeast(cwd, 41))) return null;
       const device = yield* Effect.tryPromise({
         try: async () => {
-          const { type } = await NodeFS.promises.statfs(cwd);
+          const { type } = await ProjectFSP.statfs(cwd);
           if (!REVIEW_LOCAL_FILESYSTEMS.has(type)) return null;
-          return (await NodeFS.promises.stat(cwd)).dev;
+          return (await ProjectFSP.stat(cwd)).dev;
         },
         catch: (cause) =>
           new GitCommandError({
@@ -7428,7 +7429,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         (file) =>
           Effect.tryPromise({
             try: async () => {
-              const stat = await NodeFS.promises.lstat(path.join(cwd, file));
+              const stat = await ProjectFSP.lstat(path.join(cwd, file));
               return stat.dev === inputs.device && stat.ctimeMs < refreshSecond * 1000;
             },
             catch: (cause) =>

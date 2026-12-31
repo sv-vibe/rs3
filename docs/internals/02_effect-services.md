@@ -119,6 +119,14 @@ runtimes. Don't create a managed or Atom runtime per feature to hand it out. Whe
 fail and callers need a fallback, keep the failure typed: an error on the operation or an explicit
 optional-service layer. Don't route around the layer with an imperative runtime.
 
+## Files on a network share
+
+When an NFS server stops answering, a file call on it never returns and keeps one of libuv's four
+workers, and with all four gone the whole server stops. Reach project folders through the
+`FileSystem` service, or `ProjectFSP` where a call needs `node:fs/promises`: both let network mounts
+use two workers at most. A lock or queue that local folders share must not be held around such a call.
+See [networkMounts.ts](../../apps/server/src/networkMounts.ts).
+
 ## Errors
 
 - **Attributes.** Failures are `Schema.TaggedError` classes with structured attributes: the
