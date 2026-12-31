@@ -199,6 +199,10 @@ const rs3Failure = (output: string) => {
     : line.replace(/^.*?\b(?:FATAL|ERROR)\b(?: \([^)]*\))?: /u, "").slice(0, 300);
 };
 
+/** Ends a message that quotes another program, for clients that put more text behind it. */
+const withDetail = (message: string, detail: string) =>
+  `${detail === "" ? message : `${message}: ${detail.replace(/\.$/u, "")}`}.`;
+
 /** Why ssh to `address` failed, in words a user can act on. Never holds what a command printed as its result. */
 const failureAt =
   (address: PeerSshAddress) =>
@@ -233,16 +237,14 @@ const failureAt =
     }
     // ssh itself exits with 255 and is killed on a timeout; anything else is the command there.
     if ("exitCode" in error && (error.exitCode === null || error.exitCode === 255)) {
-      const detail = lastLine(stderr);
       return new PeerLinkError({
         reason: "ssh_unreachable",
-        message: `${address} does not answer over SSH${detail === "" ? "." : `: ${detail}`}`,
+        message: withDetail(`${address} does not answer over SSH`, lastLine(stderr)),
       });
     }
-    const detail = rs3Failure(stderr);
     return new PeerLinkError({
       reason: "rs3_unavailable",
-      message: `rs3 at ${address} did not start or answer${detail === "" ? "." : `: ${detail}`}`,
+      message: withDetail(`rs3 at ${address} did not start or answer`, rs3Failure(stderr)),
     });
   };
 
