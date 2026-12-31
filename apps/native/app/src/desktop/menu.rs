@@ -56,6 +56,7 @@ fn menus(popouts: bool) -> [Menu; MENUS] {
     let view = [
         MenuItem::action("Toggle Thread List", ToggleSidebar),
         MenuItem::action("Usage", OpenUsage),
+        MenuItem::action("Machines", OpenMachines),
         MenuItem::separator(),
         MenuItem::action("Toggle Light or Dark Theme", ToggleTheme),
         MenuItem::action("Toggle Full Screen", ToggleFullScreen),

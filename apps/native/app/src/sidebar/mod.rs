@@ -60,6 +60,7 @@ pub enum Event {
     Page(crate::forge::Page),
     Settings,
     Usage,
+    Machines,
     /// Hide the list.
     Collapse,
     /// Show the start page.
@@ -1372,6 +1373,7 @@ impl Sidebar {
         line.child(button("open-settings", IconName::Settings, "Settings", "action:settings").on_click(cx.listener(|_, _, _, cx| cx.emit(Event::Settings))))
             .children(crate::forge::Page::LISTS.map(|(page, label, icon, command)| button(label, icon, label, command).on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Page(page.clone()))))))
             .child(button("open-usage", IconName::ChartNoAxesColumn, "Usage", "usage.open").on_click(cx.listener(|_, _, _, cx| cx.emit(Event::Usage))))
+            .when(!crate::machines::able(self.live.read(cx), self.model.read(cx)).is_empty(), |line| line.child(button("open-machines", IconName::Cpu, "Machines", "machines.open").on_click(cx.listener(|_, _, _, cx| cx.emit(Event::Machines)))))
             .children(self.render_notice(cx))
     }
 

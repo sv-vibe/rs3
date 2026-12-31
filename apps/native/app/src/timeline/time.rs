@@ -5,6 +5,11 @@ fn local(at: i64) -> Option<Zoned> {
     Some(Timestamp::from_millisecond(at).ok()?.to_zoned(TimeZone::system()))
 }
 
+/// `14:32:05`.
+pub fn clock(at: i64) -> String {
+    local(at).map_or(String::new(), |at| at.strftime("%H:%M:%S").to_string())
+}
+
 /// `14:32` today, then `yesterday at 14:32`, then with the date.
 pub fn short(at: i64) -> String {
     let (Some(at), now) = (local(at), Zoned::now()) else { return String::new() };

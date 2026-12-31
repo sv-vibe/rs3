@@ -7,7 +7,8 @@ the Electron app costs far more memory. There is no macOS build. Build and check
 ## Relation to the web app
 
 The web app is the specification. The native client looks and behaves like it, and differs only where
-GPUI or the operating system forces it. It does not run the web UI or `packages/client-runtime`.
+GPUI or the operating system forces it. Only the Machines panel has no web version, by decision. The
+client does not run the web UI or `packages/client-runtime`.
 
 The logic is a deliberate second copy in `apps/native/core`. Two things keep the copies together:
 

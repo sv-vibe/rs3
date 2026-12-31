@@ -11,7 +11,7 @@ use crate::{
     notify::{self, Notifier},
     pairing::Pairing,
     palette::{self, Palette},
-    preferences, forge::{self, Forge},
+    preferences, forge::{self, Forge}, machines::{self, Machines},
     settings::{self, Page, Settings},
     requests::{self, Answer, Pane, Pickers},
     sidebar::{self, Sidebar, thread_menu},
@@ -55,6 +55,7 @@ pub fn init(cx: &mut App) {
     theme::init(cx);
     keys::init(cx);
     forge::init(cx);
+    machines::init(cx);
     settings::init(cx);
     timeline::init(cx);
     crate::composer::init(cx);
@@ -326,6 +327,7 @@ impl Shell {
             }
             sidebar::Event::Settings => self.open_settings(window, cx),
             sidebar::Event::Usage => self.toggle_usage(window, cx),
+            sidebar::Event::Machines => self.toggle_machines(window, cx),
             sidebar::Event::Collapse => self.toggle_sidebar(window, cx),
             sidebar::Event::Home => self.go_home(window, cx),
             sidebar::Event::Back => self.leave_page(window, cx),
@@ -712,6 +714,25 @@ impl Shell {
         self.show_modal(Modal::Usage(usage), hearing, window, cx);
     }
 
+    pub fn toggle_machines(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if matches!(self.modal, Some((Modal::Machines(_), _))) {
+            return self.close_modal(window, cx);
+        }
+        if self.is_popped {
+            return desktop::with_main(cx, move |main, window, cx| {
+                main.toggle_machines(window, cx);
+                desktop::raise(window, cx);
+            });
+        }
+        let machines = cx.new(|cx| Machines::new(self.live.clone(), self.model.clone(), window, cx));
+        machines.focus_handle(cx).focus(window, cx);
+        let hearing = cx.subscribe_in(&machines, window, |this, _, event, window, cx| match event {
+            machines::Event::Close => this.close_modal(window, cx),
+            machines::Event::Settings => this.show_settings(Page::Environments, window, cx),
+        });
+        self.show_modal(Modal::Machines(machines), hearing, window, cx);
+    }
+
     fn show_modal(&mut self, modal: Modal, hearing: Subscription, window: &mut Window, cx: &mut Context<Self>) {
         self.modal = Some((modal, hearing));
         self.details_over = false;
@@ -747,12 +768,13 @@ impl Shell {
         cx.notify();
     }
 
-    /// Settings or usage, over a dimmed window.
+    /// Settings, usage or machines, over a dimmed window.
     fn render_modal(&self, window: &Window, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let (modal, _) = self.modal.as_ref()?;
         let (label, focus, view): (_, _, AnyView) = match modal {
             Modal::Settings(settings) => ("Settings", settings.focus_handle(cx), settings.clone().into()),
             Modal::Usage(usage) => ("Usage", usage.focus_handle(cx), usage.clone().into()),
+            Modal::Machines(machines) => ("Machines", machines.focus_handle(cx), machines.clone().into()),
         };
         let width = f32::from(crate::titlebar::room(window).width);
         let (gap, colors) = (if width < 640. { 0. } else if width < 1024. { 24. } else { 40. }, cx.theme().colors);
@@ -780,6 +802,7 @@ impl Shell {
         match &self.modal {
             Some((Modal::Settings(_), _)) => return window.set_window_title("Settings - rs3"),
             Some((Modal::Usage(_), _)) => return window.set_window_title("Usage - rs3"),
+            Some((Modal::Machines(_), _)) => return window.set_window_title("Machines - rs3"),
             None => {}
         }
         if let Some(forge) = &self.forge {
@@ -1126,6 +1149,7 @@ impl Shell {
 pub enum Modal {
     Settings(Entity<Settings>),
     Usage(Entity<forge::Usage>),
+    Machines(Entity<Machines>),
 }
 
 /// What the request cards need from the window.

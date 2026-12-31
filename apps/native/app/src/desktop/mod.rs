@@ -27,7 +27,7 @@ pub use prompt::ask;
 pub use recovery::{details, panel};
 pub use windows::{with_main, with_thread, shell, owner, composer, attachments, composers, save_main, bring_back, pop_out, register, show};
 
-actions!(desktop, [OpenSettings, OpenEnvironments, OpenUsage, ShowAddEnvironment, OpenComputer, OpenForwards, OpenFolder, ToggleSidebar, ToggleTheme, PopOut, ToggleFullScreen, Minimize, Quit]);
+actions!(desktop, [OpenSettings, OpenEnvironments, OpenUsage, OpenMachines, ShowAddEnvironment, OpenComputer, OpenForwards, OpenFolder, ToggleSidebar, ToggleTheme, PopOut, ToggleFullScreen, Minimize, Quit]);
 
 pub fn init(instance: Option<Instance>, cx: &mut App) {
     windows::init(cx);
@@ -110,6 +110,7 @@ macro_rules! for_each_action {
         $each!(OpenSettings, |this, window, cx| this.open_settings(window, cx));
         $each!(OpenEnvironments, |this, window, cx| this.show_settings(crate::settings::Page::Environments, window, cx));
         $each!(OpenUsage, |this, window, cx| this.toggle_usage(window, cx));
+        $each!(OpenMachines, |this, window, cx| this.toggle_machines(window, cx));
         $each!(ShowAddEnvironment, |this, window, cx| this.add_environment(window, cx));
         $each!(OpenComputer, |this, window, cx| computer::open(&this.live, window, cx));
         $each!(OpenForwards, |this, window, cx| forwards::open(&this.live, None, window, cx));
