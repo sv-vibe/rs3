@@ -74,7 +74,7 @@ What stays behind:
 - Running commands, terminals and ports. A thread with background commands, helpers or queued messages does not move until they are done.
 - Files that Git ignores, when the other node makes its own worktree. The project's setup script runs there first.
 - Files outside the project, such as a local Python environment.
-- [Scheduled tasks](./scheduled-tasks.md) of the thread. They turn off at their next run. Turn them on again when the thread is back, or create them on the other node.
+- [Scheduled tasks](./project-settings.md) of the thread. They turn off at their next run. Turn them on again when the thread is back, or create them on the other node.
 
 If you accept while the agent still works, the thread moves once its turn ends. A new message from you cancels that. An unfinished merge or rebase, or another thread in the same worktree, also stops a move, and the thread says why.
 

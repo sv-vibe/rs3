@@ -1077,9 +1077,6 @@ export interface ProviderSessionTransfer {
     readonly cwd: string;
     readonly session: Stream.Stream<string, E>;
   }) => Effect.Effect<void, ProviderSessionTransferError | E>;
-  readonly removeSession: (
-    nativeThreadId: string,
-  ) => Effect.Effect<void, ProviderSessionTransferError>;
 }
 
 export interface ViewedIdlePolicy {

@@ -226,9 +226,5 @@ export const makeSessionTransfer = (
           }),
         ),
     ),
-
-    removeSession: Effect.fn("OpenCode2SessionTransfer.removeSession")((nativeThreadId) =>
-      connected((connection) => removeIfPresent(connection, nativeThreadId)),
-    ),
   };
 };
