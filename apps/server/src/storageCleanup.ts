@@ -183,12 +183,16 @@ type LimitRecoverySettings = Pick<
   "autoResumeLimitedThreads" | "snoozeLimitedThreads"
 >;
 
+// Its thread can come back to the worktree, and the other node may even work in this very folder.
+const movedAway = ({ handoff }: OrchestrationV2ThreadShell) =>
+  handoff !== undefined && handoff.state !== "failed";
+
 export function storageCleanupThreadIdle(
   thread: OrchestrationV2ThreadShell,
   now: number,
   settings: LimitRecoverySettings,
 ): boolean {
-  return thread.worktreePath !== null && threadIdle(thread, now, settings);
+  return thread.worktreePath !== null && !movedAway(thread) && threadIdle(thread, now, settings);
 }
 
 function threadIdle(

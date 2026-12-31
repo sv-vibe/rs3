@@ -5,6 +5,8 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { MOVED_ITEM_PREFIX } from "./importedHistory.ts";
+
 class TurnItemPositionStoreError extends Schema.TaggedError<TurnItemPositionStoreError>()(
   "TurnItemPositionStoreError",
   {
@@ -139,13 +141,14 @@ export const layer: Layer.Layer<TurnItemPositionStoreV2, never, SqlClient.SqlCli
           ...(runOrdinal === undefined ? {} : { runOrdinal }),
           // A request that belongs to no run, its reply, and a failed delivery of that reply are
           // news. Clients would take a position ahead of the first run for history they have not
-          // loaded, and drop it.
+          // loaded, and drop it. So is what a thread brings along when it returns from another node.
           ...(item.runId === null &&
-          item.nodeId !== null &&
-          (item.type === "approval_request" ||
-            item.type === "user_input_request" ||
-            item.type === "user_message" ||
-            item.type === "error")
+          (item.id.startsWith(MOVED_ITEM_PREFIX) ||
+            (item.nodeId !== null &&
+              (item.type === "approval_request" ||
+                item.type === "user_input_request" ||
+                item.type === "user_message" ||
+                item.type === "error")))
             ? { placement: "newest_run" as const }
             : {}),
         }).pipe(Effect.map((ordinal) => (item.ordinal === ordinal ? item : { ...item, ordinal })));

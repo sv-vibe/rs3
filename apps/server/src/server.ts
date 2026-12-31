@@ -72,6 +72,7 @@ import * as ProviderAutoUpdate from "./provider/ProviderAutoUpdate.ts";
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import * as DocumentText from "./provider/DocumentText.ts";
 import * as CheckpointDiffQuery from "./checkpointing/CheckpointDiffQuery.ts";
+import * as ThreadImportService from "./orchestration-v2/ThreadImportService.ts";
 import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
@@ -727,7 +728,13 @@ const layerCommandReadiness = HttpRouter.middleware(
   { global: true },
 );
 
-const layerNodeGroupServices = Layer.mergeAll(RemoteDelegation.layer, ThreadHandoff.layer).pipe(
+// The stores memoize by reference: these are the runtime's own thread locks and event stream.
+const layerThreadHandoff = ThreadHandoff.layer.pipe(
+  Layer.provide(ThreadImportService.layer),
+  Layer.provide(Layer.mergeAll(RuntimeLayer.layerEventSink, ThreadCommandExecutor.layer)),
+);
+
+const layerNodeGroupServices = Layer.mergeAll(RemoteDelegation.layer, layerThreadHandoff).pipe(
   Layer.provideMerge(Layer.mergeAll(PeerForwarding.layer, WorktreeMove.layer)),
   Layer.provideMerge(Layer.mergeAll(SharedProjects.layer, NodeLoads.layer, PeerMcpClient.layer)),
   Layer.provideMerge(NodeGroup.layer),

@@ -515,6 +515,7 @@ const migrationEntries = [
   [180, "NodeGroups", () => import("./Migrations/180_NodeGroups.ts")],
   [181, "SharedProjects", () => import("./Migrations/181_SharedProjects.ts")],
   [182, "NodeGroupMemory", () => import("./Migrations/182_NodeGroupMemory.ts")],
+  [183, "ThreadMoves", () => import("./Migrations/183_ThreadMoves.ts")],
 ] as const;
 
 export const migrationManifest = migrationEntries.map(([id, name]) => [id, name] as const);
