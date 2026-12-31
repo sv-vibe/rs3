@@ -32,7 +32,7 @@ use gpui_kit::{
 };
 use icon::{Mark, Picture};
 pub use dialog::{custom_snooze, move_project, pick_group};
-pub use menu::{Offers, offers, snooze_times, thread_menu};
+pub use menu::{ELSEWHERE, Offers, offers, snooze_times, thread_menu};
 use row::{FolderRow, GroupRow, Offer, Row, RowView, Shape, ThreadRow};
 use rs3_core::{
     search::{Message, searches_messages},
@@ -1508,10 +1508,6 @@ fn urgency(status: Status) -> u8 {
         Status::Waiting => 5,
         _ => 6,
     }
-}
-
-fn warning(cx: &App) -> Hsla {
-    rgb(if cx.theme().is_dark() { 0xffb900 } else { 0xbb4d00 }).into()
 }
 
 fn duration(since: i64, now: i64) -> String {

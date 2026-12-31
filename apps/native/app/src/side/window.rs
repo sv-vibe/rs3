@@ -83,9 +83,18 @@ impl Shell {
         self.live.read(cx).side_kind(&self.thread) == Some(SideKind::Provider)
     }
 
+    /// Nor does a copy whose thread went on to another node.
+    pub fn takes_messages(&self, cx: &App) -> bool {
+        !self.runs_on_its_own(cx) && !self.live.read(cx).is_closed(&self.thread)
+    }
+
     /// Opens a thread named in `from`. A subagent or side chat goes where the user's setting says,
-    /// and to the other place with Ctrl.
+    /// and to the other place with Ctrl. One on a node this app is not connected to leads to where
+    /// the user can connect to it.
     pub fn open_linked(&mut self, from: &str, thread: SharedString, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.model.read(cx).knows(&thread) {
+            return self.show_settings(crate::settings::Page::Environments, window, cx);
+        }
         let live = self.live.read(cx);
         let fits = !self.is_popped && thread != self.thread && split(&thread).0 == split(&self.thread).0 && !live.is_popped(&thread);
         let prefers_main = crate::preferences::get(cx).client.get("sideThreadOpenTarget").is_some_and(|target| target == "main");

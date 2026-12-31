@@ -39,7 +39,7 @@ use draft::Selection;
 use editor::{Editor, Event, Key, Motion, Press};
 use inline::{CHIP, file_link, is_space};
 use rs3_core::store::FollowUp;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const MENU_ROWS: usize = 8;
 
@@ -162,6 +162,31 @@ impl Composer {
         for key in if own == *thread { vec![own] } else { vec![own, thread.clone()] } {
             self.hand_over_draft(&key, to, cx);
         }
+    }
+
+    /// Takes what is unsent along to where its thread went on. The old copy leads there, so nobody
+    /// would find it again.
+    pub fn carry_moved(&mut self, cx: &mut Context<Self>) {
+        let files = self.attachments.read(cx);
+        let threads: HashSet<&SharedString> = self.drafts.keys().chain(files.threads()).chain([&self.slot]).collect();
+        let live = files.live.read(cx);
+        let moves: Vec<_> = threads.into_iter().filter_map(|thread| Some((live.continues_at(thread, cx)?, thread.clone()))).collect();
+        for (to, from) in moves {
+            self.carry(&from, &to, cx);
+        }
+    }
+
+    /// Does nothing if something is written in `to` already.
+    fn carry(&mut self, from: &SharedString, to: &SharedString, cx: &mut Context<Self>) {
+        if !self.is_blank(to, cx) || !self.attachments.read(cx).is_blank(to) {
+            return;
+        }
+        let draft = if *from == self.slot { Some(self.input.update(cx, |input, cx| input.swap(Draft::new(""), cx))) } else { self.drafts.remove(from) };
+        if let Some(draft) = draft.filter(|draft| !draft.is_blank()) {
+            if *to == self.slot { self.input.update(cx, |input, cx| drop(input.swap(draft, cx))) } else { drop(self.drafts.insert(to.clone(), draft)) }
+        }
+        self.replies.remove(from);
+        self.attachments.update(cx, |attachments, _| attachments.carry(from, to));
     }
 
     fn hand_over_draft(&mut self, slot: &SharedString, to: &Entity<Self>, cx: &mut Context<Self>) {

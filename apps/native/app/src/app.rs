@@ -116,6 +116,8 @@ pub struct Shell {
     last_pointer: Option<Point<Pixels>>,
     /// The next thread to start does not take the window.
     pub starts_behind: bool,
+    /// An answer about moving the open thread is on its way.
+    pub(crate) moving: Option<Task<()>>,
     /// What was typed to find the thread that opens next.
     pub typed: Option<String>,
     _subscriptions: Vec<Subscription>,
@@ -223,7 +225,7 @@ impl Shell {
             cx.subscribe_in(&sidebar, window, |this, _, event, window, cx| this.act(event, window, cx)),
             cx.subscribe_in(&timeline, window, |this, _, event, window, cx| match event {
                 timeline::Event::Typed(text) => {
-                    if !this.pane.update(cx, |pane, cx| pane.typed(text, window, cx)) && !this.runs_on_its_own(cx) {
+                    if !this.pane.update(cx, |pane, cx| pane.typed(text, window, cx)) && this.takes_messages(cx) {
                         this.composer.update(cx, |composer, cx| composer.typed(text, window, cx));
                     }
                 }
@@ -282,6 +284,7 @@ impl Shell {
                     Change::Details(thread) if *thread != this.thread => {}
                     _ => {
                         this.show_requests(window, cx);
+                        this.follow_move(window, cx);
                         cx.notify();
                     }
                 }
@@ -312,7 +315,7 @@ impl Shell {
         let local = live.read(cx).store();
         let sidebar_width = local.as_ref().and_then(|store| store.local.get::<Option<f32>>(SIDEBAR_WIDTH)).unwrap_or(theme::SIDEBAR_WIDTH);
         let details_open = local.and_then(|store| store.local.get::<Option<bool>>(DETAILS_OPEN)).unwrap_or(true);
-        Shell { sidebar_width, details_open, details_over: false, is_home: false, scripts: Default::default(), adding, menu_bar, is_popped, forge: None, work, changes, empty_composer_height: Default::default(), model, live, sidebar, timeline, composer, panel, files, terminals, pane, pickers, offer: None, notifier, keeper, modal: None, palette, thread: "".into(), sidebar_shown: None, last_pointer: None, starts_behind: false, typed: None, _subscriptions: subscriptions }
+        Shell { moving: None, sidebar_width, details_open, details_over: false, is_home: false, scripts: Default::default(), adding, menu_bar, is_popped, forge: None, work, changes, empty_composer_height: Default::default(), model, live, sidebar, timeline, composer, panel, files, terminals, pane, pickers, offer: None, notifier, keeper, modal: None, palette, thread: "".into(), sidebar_shown: None, last_pointer: None, starts_behind: false, typed: None, _subscriptions: subscriptions }
     }
 
     fn act(&mut self, event: &sidebar::Event, window: &mut Window, cx: &mut Context<Self>) {
@@ -602,6 +605,7 @@ impl Shell {
         self.look(window, cx);
         self.set_title(window, cx);
         cx.notify();
+        self.follow_move(window, cx);
     }
 
     pub fn open(&mut self, thread: SharedString, window: &mut Window, cx: &mut Context<Self>) {
@@ -1183,6 +1187,11 @@ impl requests::Host for Host {
         self.live.update(cx, |live, cx| live.open_link(split(scope).0, url, cx));
     }
 
+    fn move_card(&self, scope: &SharedString, request: &requests::MoveRequest, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+        let model = self.live.read(cx).model.clone();
+        Some(cx.new(|cx| crate::moves::Ask::new(&self.live, &model, scope.clone(), request.clone(), window, cx)).into())
+    }
+
     fn open_in_web(&self, scope: &SharedString, _: &mut Window, cx: &mut App) {
         if let Some(page) = self.live.read(cx).web_page(scope, cx) {
             cx.open_url(&page);
@@ -1291,10 +1300,13 @@ impl Render for Shell {
             let back = parent.map(|parent| Button::new("open-parent").ghost().small().icon(IconName::ArrowUpLeft).label("Open parent").on_click(cx.listener(move |this, _, window, cx| this.open(parent.clone(), window, cx))));
             let gutter = if area.width < px(640.) { 12. } else { 48. };
             div().w_full().px(px(gutter)).pb_4().child(crate::side::read_only(model, back, cx).w_full().max_w(px(theme::CONTENT_WIDTH)).mx_auto()).into_any_element()
+        } else if let Some(closed) = crate::moves::closed(self.live.read(cx), &self.thread, cx) {
+            div().w_full().px(px(gutter)).pb_4().child(div().w_full().max_w(px(theme::CONTENT_WIDTH)).mx_auto().child(closed)).into_any_element()
         } else {
             composer
         };
-        let strips = v_flex().w_full().max_w(px(theme::CONTENT_WIDTH)).gap_2().children(self.connection(cx)).children(self.work.render_strips(cx));
+        let moving = crate::moves::notice(self, self.moving.is_some(), cx);
+        let strips = v_flex().w_full().max_w(px(theme::CONTENT_WIDTH)).gap_2().children(moving).children(self.connection(cx)).children(self.work.render_strips(cx));
         let body = requests::keys(div(), &self.pane)
             .w_full().flex_1().min_h_0()
             .flex()

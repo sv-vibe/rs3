@@ -1,9 +1,10 @@
 //! Between the server's types and this module's: what a thread waits on, the call each answer
 //! makes, and what the pickers offer.
 use super::{
-    Answer, Approval, ApprovalKind, Choices, Instance, Mode, Questions, Requests, SecretField, SecretRequest, Secret, Selection, Unsupported,
+    Answer, Approval, ApprovalKind, Choices, Instance, Mode, MoveRequest, Questions, Requests, SecretField, SecretRequest, Secret, Selection, Unsupported,
 };
 use gpui_kit::SharedString;
+use rs3_core::moves::{Shown, shown};
 use rs3_wire::{
     Lenient, Map,
     generated::{
@@ -83,6 +84,16 @@ pub fn pending<'a>(thread: &str, requests: &[RuntimeRequest], items: impl Iterat
         });
     }
     for item in items {
+        if let TurnItem::HandoffRequest(item) = item
+            && shown(item, item.thread_id == thread) == Shown::Pending
+        {
+            pending.moves.push(MoveRequest {
+                item: item.id.clone().into(),
+                node: item.environment_id.clone(),
+                label: item.label.clone().map(Into::into),
+                reason: item.reason.as_ref().map(|reason| reason.trim().to_owned().into()).filter(|reason: &SharedString| !reason.is_empty()),
+            });
+        }
         // A fork shows the request too, but only the thread that asked can answer it.
         let TurnItem::SecretRequest(item) = item else { continue };
         if item.secret_status != SecretStatus::Pending || item.thread_id != thread {

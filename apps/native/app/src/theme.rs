@@ -247,3 +247,8 @@ fn syntax(dark: bool) -> Arc<HighlightTheme> {
     });
     serde_json::from_value(theme).map_or(base, Arc::new)
 }
+
+/// The web's `--warning-foreground`, which stays readable as text.
+pub fn warning(cx: &App) -> Hsla {
+    rgb(if cx.theme().is_dark() { 0xffb900 } else { 0xbb4d00 }).into()
+}

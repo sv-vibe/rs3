@@ -25,7 +25,7 @@ use rs3_wire::generated::{
     ProviderApprovalOption as ApprovalOption, ProviderApprovalPushHooks as PushHooks, ProviderRequestKind as ApprovalKind,
 };
 
-icon_assets!(pub Icons, [ArrowUpRight, Gauge, KeyRound, Lock, PenLine, Shield, ShieldCheck, ShieldOff, X]);
+icon_assets!(pub Icons, [ArrowUpRight, Gauge, KeyRound, Lock, MonitorUp, PenLine, Shield, ShieldCheck, ShieldOff, X]);
 
 /// Everything a thread waits on, oldest first.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -33,6 +33,7 @@ pub struct Requests {
     pub approvals: Vec<Approval>,
     pub questions: Vec<Questions>,
     pub secrets: Vec<SecretRequest>,
+    pub moves: Vec<MoveRequest>,
     pub unsupported: Vec<Unsupported>,
     /// `orchestration:operate`: without it nothing here can be answered.
     pub can_answer: bool,
@@ -91,6 +92,16 @@ pub struct SecretField {
     pub placeholder: SharedString,
     pub secret: bool,
     pub optional: bool,
+}
+
+/// An agent asks to go on with its thread on another node.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MoveRequest {
+    pub item: SharedString,
+    /// The node the agent suggests, and its name.
+    pub node: Option<String>,
+    pub label: Option<SharedString>,
+    pub reason: Option<SharedString>,
 }
 
 /// A request this app cannot answer.

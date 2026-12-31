@@ -1,6 +1,7 @@
 //! What the timeline draws, line by line. `live` makes these off the UI thread; `Hash` tells which changed.
 use gpui_kit::SharedString;
 pub use rs3_core::state::worklog::Block;
+use rs3_core::workspace::relations::Standing;
 use rs3_wire::generated::OrchestrationV2TurnItem as TurnItem;
 use std::{
     hash::{Hash, Hasher},
@@ -162,8 +163,8 @@ pub enum AgentState {
 #[derive(Clone, Debug, PartialEq, Hash)]
 pub struct Agent {
     pub title: SharedString,
-    /// The environment it runs in, when that is another one.
-    pub place: Option<SharedString>,
+    /// The node it runs on, when that is another one, and what is wrong there.
+    pub elsewhere: Option<(SharedString, Option<Standing>)>,
     pub detail: SharedString,
     pub state: AgentState,
     pub started: Option<i64>,

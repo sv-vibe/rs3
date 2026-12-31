@@ -204,7 +204,7 @@ impl Live {
     /// IDs of editable messages in timeline order. History can prepend rows before a click arrives.
     /// None where the server would refuse.
     pub fn rewinds(&self, key: &str) -> Vec<Option<SharedString>> {
-        if !self.can_rewind(key) {
+        if !self.can_rewind(key) || self.is_closed(key) {
             return vec![];
         }
         self.with_thread(key, |state| {

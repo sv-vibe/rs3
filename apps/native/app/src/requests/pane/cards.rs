@@ -1,7 +1,7 @@
 //! How each card looks, and which of its controls do what.
 use super::{
     super::{
-        Answer, Approval, ApprovalKind, Decision, Override, Questions, SecretRequest, Unsupported,
+        Answer, Approval, ApprovalKind, Decision, MoveRequest, Override, Questions, SecretRequest, Unsupported,
         answers::{self, allows_text, decisions, option_value, secret_fields, secret_page},
         text::{self, Named},
     },
@@ -25,11 +25,6 @@ use gpui_kit::{
 };
 
 const PROCESS_GONE: &str = "Provider process is gone. Interrupt or restart the run to respond.";
-
-/// The web's `--warning-foreground`, which stays readable as text.
-fn warning(cx: &App) -> Hsla {
-    rgb(if cx.theme().is_dark() { 0xffb900 } else { 0xbb4d00 }).into()
-}
 
 fn card(id: (&'static str, u64), label: SharedString, focus: &FocusHandle, cx: &App) -> impl InteractiveElement + ParentElement + Styled + IntoElement + FluentBuilder + use<> {
     let colors = cx.theme().colors;
@@ -68,7 +63,7 @@ fn scroll_box(id: impl Into<ElementId>, (scroll, focus): &(ScrollHandle, FocusHa
 }
 
 fn named(text: &Named, cx: &App) -> StyledText {
-    let warning = warning(cx);
+    let warning = crate::theme::warning(cx);
     let style = HighlightStyle { color: Some(warning), background_color: Some(warning.opacity(0.15)), ..Default::default() };
     StyledText::new(text.text.clone()).with_highlights(text.names.iter().map(|run| (run.clone(), style)))
 }
@@ -107,7 +102,7 @@ impl Pane {
         let head = h_flex()
             .items_start()
             .gap_2()
-            .child(Icon::new(IconName::Shield).size_4().mt(px(2.)).flex_none().text_color(warning(cx)))
+            .child(Icon::new(IconName::Shield).size_4().mt(px(2.)).flex_none().text_color(crate::theme::warning(cx)))
             .child(
                 h_flex()
                     .flex_1()
@@ -141,7 +136,7 @@ impl Pane {
             let mono = cx.theme().mono_font_family.clone();
             let row = |name: &'static str, prefix: Option<String>, code: &str| {
                 let shown = text::shown(code);
-                let cut = shown.cut.map(|(hidden, end)| v_flex().child(div().text_color(warning(cx)).child(format!("… {hidden} characters are not shown. The text ends with:"))).child(named(&end, cx)));
+                let cut = shown.cut.map(|(hidden, end)| v_flex().child(div().text_color(crate::theme::warning(cx)).child(format!("… {hidden} characters are not shown. The text ends with:"))).child(named(&end, cx)));
                 let label = format!("{name}: {}{code}", prefix.as_ref().map_or(String::new(), |prefix| format!("{prefix} ")));
                 h_flex()
                     .id(SharedString::from(label.clone()))
@@ -181,7 +176,7 @@ impl Pane {
                 (area, clipped)
             };
             let (start, start_clipped) = text(false, &shown.start, cx);
-            let color = warning(cx);
+            let color = crate::theme::warning(cx);
             let warn = |text: String| div().text_color(color).child(text);
             let copy = Button::new("copy").ghost().xsmall().icon(IconName::Copy).accessibility_label("Copy").tooltip("Copy").on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(raw.to_string())));
             let start = h_flex().items_start().gap_1().child(start.flex_1().min_w_0()).child(copy);
@@ -213,7 +208,7 @@ impl Pane {
             .child(body)
             .children(approval.reason.clone().map(|reason| div().text_xs().text_color(muted).child(reason)))
             .children(feedback)
-            .map(|card| if approval.live { card.child(self.decisions(approval, off, cx)) } else { card.child(div().text_xs().text_color(warning(cx)).child(PROCESS_GONE)) })
+            .map(|card| if approval.live { card.child(self.decisions(approval, off, cx)) } else { card.child(div().text_xs().text_color(crate::theme::warning(cx)).child(PROCESS_GONE)) })
             .children(self.error(id, cx))
     }
 
@@ -241,7 +236,7 @@ impl Pane {
                     let name = risk.as_ref().map_or(label.clone(), |warning| format!("{label}. {warning}").into());
                     let item = PopupMenuItem::element(move |_, cx| {
                         v_flex().py_1().child(div().child(label.clone())).children(risk.clone().map(|text| {
-                            h_flex().items_start().gap_1().text_xs().text_color(warning(cx)).child(Icon::new(IconName::TriangleAlert).size_3().mt(px(2.)).flex_none()).child(div().max_w(px(300.)).child(text))
+                            h_flex().items_start().gap_1().text_xs().text_color(crate::theme::warning(cx)).child(Icon::new(IconName::TriangleAlert).size_3().mt(px(2.)).flex_none()).child(div().max_w(px(300.)).child(text))
                         }))
                     });
                     menu.item(item.accessibility_label(name).on_click(move |_, window, cx| {
@@ -301,7 +296,7 @@ impl Pane {
             .child(
                 h_flex()
                     .gap_2()
-                    .child(Icon::new(IconName::KeyRound).size_4().flex_none().text_color(warning(cx)))
+                    .child(Icon::new(IconName::KeyRound).size_4().flex_none().text_color(crate::theme::warning(cx)))
                     .child(div().flex_1().min_w_0().truncate().font_weight(FontWeight::MEDIUM).child(request.label.clone()))
                     .child(h_flex().id("privacy").flex_none().gap_1().text_xs().text_color(muted).child(Icon::new(IconName::ShieldCheck).size(px(14.))).child(short)),
             )
@@ -319,6 +314,16 @@ impl Pane {
             .children(self.error(id, cx))
     }
 
+    fn moving(&self, request: &MoveRequest, cx: &App) -> Option<impl IntoElement + use<>> {
+        let body = self.moves.get(&request.item)?.clone();
+        let title: SharedString = request.label.as_ref().map_or("Move this thread to another node?".into(), |label| format!("Move this thread to {label}?").into());
+        let head = h_flex()
+            .gap_2()
+            .child(Icon::new(IconName::MonitorUp).size_4().flex_none().text_color(cx.theme().muted_foreground))
+            .child(div().flex_1().min_w_0().font_weight(FontWeight::MEDIUM).child(title.clone()));
+        Some(card(("move", hash(&request.item)), title, &self.cards[&request.item], cx).child(head).child(body))
+    }
+
     fn unsupported(&self, request: &Unsupported, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = cx.theme().colors;
         let (title, text) = if request.in_web {
@@ -327,7 +332,7 @@ impl Pane {
             ("rs3 can't answer this request", format!("The agent is waiting on \"{}\", and no rs3 app can answer that. Interrupt the run to go on.", request.kind))
         };
         card(("unsupported", hash(&request.id)), title.into(), &self.cards[&request.id], cx)
-            .child(h_flex().gap_2().child(Icon::new(IconName::Info).size_4().text_color(warning(cx))).child(div().font_weight(FontWeight::MEDIUM).child(title)))
+            .child(h_flex().gap_2().child(Icon::new(IconName::Info).size_4().text_color(crate::theme::warning(cx))).child(div().font_weight(FontWeight::MEDIUM).child(title)))
             .child(div().id("text").test_support().role(Role::Note).aria_label(text.clone()).text_color(colors.muted_foreground).child(text))
             .children(request.in_web.then(|| {
                 h_flex().justify_end().child(Button::new("open-web").outline().small().label("Open in web app").icon(IconName::ArrowUpRight).on_click(cx.listener(|this, _, window, cx| {
@@ -439,7 +444,7 @@ impl Pane {
                     v_flex().id("options").role(if multiple { Role::Group } else { Role::RadioGroup }).aria_label(question.question.clone()).mx(px(-6.)).children(options)
                 }))
                 .children(field)
-                .children((!request.live).then(|| div().text_xs().text_color(warning(cx)).child(PROCESS_GONE)))
+                .children((!request.live).then(|| div().text_xs().text_color(crate::theme::warning(cx)).child(PROCESS_GONE)))
                 .child(
                     h_flex()
                         .justify_end()
@@ -494,6 +499,7 @@ impl Render for Pane {
         }
         cards.extend(requests.approvals.iter().map(|approval| self.approval(approval, window, cx).into_any_element()));
         cards.extend(requests.secrets.iter().map(|request| self.secret(request, cx).into_any_element()));
+        cards.extend(requests.moves.iter().filter_map(|request| Some(self.moving(request, cx)?.into_any_element())));
         cards.extend(requests.unsupported.iter().map(|request| self.unsupported(request, cx).into_any_element()));
         cards.extend(requests.questions.first().and_then(|request| Some(self.questions(request, window, cx)?.into_any_element())));
         let count = ids(&requests).count();

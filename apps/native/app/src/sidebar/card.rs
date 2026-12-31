@@ -88,7 +88,7 @@ impl Sidebar {
             worktree.map(|folder| line(small(IconName::FolderGit2, muted), folder.into(), muted)),
             Some(line(crate::theme::provider_icon(px(12.), cx).opacity(0.6).into_any_element(), self.model_name(&thread, cx), plain)),
             thread.has_error.then(|| {
-                let (text, color) = if thread.usage_limited { ("Usage limit reached", super::warning(cx)) } else { ("Error occurred", colors.danger) };
+                let (text, color) = if thread.usage_limited { ("Usage limit reached", crate::theme::warning(cx)) } else { ("Error occurred", colors.danger) };
                 line(small(IconName::CircleAlert, color), text.into(), color)
             }),
         ];

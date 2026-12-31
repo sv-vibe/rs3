@@ -5,7 +5,7 @@
 mod cards;
 
 use super::{
-    Answer, Approval, ApprovalKind, Decision, Questions, Requests, SecretRequest,
+    Answer, Approval, ApprovalKind, Decision, MoveRequest, Questions, Requests, SecretRequest,
     answers::{self, Draft, Secret, allows_text, secret_fields},
     text,
 };
@@ -31,6 +31,8 @@ pub trait Host: 'static {
     fn open_thread(&self, scope: &SharedString, thread: &SharedString, window: &mut Window, cx: &mut App);
     /// Opens a page that the agent named.
     fn open_link(&self, scope: &SharedString, url: &str, cx: &mut App);
+    /// What to show in the card of an agent that asks to move its thread. It sends the answer itself.
+    fn move_card(&self, scope: &SharedString, request: &MoveRequest, window: &mut Window, cx: &mut App) -> Option<AnyView>;
     /// Opens the open thread in the web app.
     fn open_in_web(&self, scope: &SharedString, window: &mut Window, cx: &mut App);
 }
@@ -78,6 +80,8 @@ pub struct Pane {
     scrolls: HashMap<(SharedString, bool), (ScrollHandle, FocusHandle)>,
     cards: HashMap<SharedString, FocusHandle>,
     options: Vec<FocusHandle>,
+    /// By request, while the card shows.
+    moves: HashMap<SharedString, AnyView>,
     explained: HashSet<SharedString>,
     sending: HashSet<Key>,
     sent: HashSet<Key>,
@@ -104,6 +108,7 @@ impl Pane {
             scrolls: HashMap::new(),
             cards: HashMap::new(),
             options: Vec::new(),
+            moves: HashMap::new(),
             explained: HashSet::new(),
             sending: HashSet::new(),
             sent: HashSet::new(),
@@ -131,6 +136,7 @@ impl Pane {
         if moved {
             // Never kept behind another thread.
             self.secrets.clear();
+            self.moves.clear();
             self.notices.clear();
             self.advance = None;
             self.scope = scope;
@@ -141,6 +147,14 @@ impl Pane {
         self.cards.retain(|id, _| ids.contains(id));
         self.explained.retain(|id| ids.contains(id));
         self.secrets.retain(|id, _| ids.contains(id));
+        self.moves.retain(|id, _| ids.contains(id));
+        for request in &self.requests.moves {
+            if !self.moves.contains_key(&request.item)
+                && let Some(card) = self.host.move_card(&self.scope, request, window, cx)
+            {
+                self.moves.insert(request.item.clone(), card);
+            }
+        }
         self.scrolls.retain(|(id, _), _| ids.contains(id));
         for id in &ids {
             self.cards.entry(id.clone()).or_insert_with(|| cx.focus_handle());
@@ -536,7 +550,8 @@ fn ids(requests: &Requests) -> impl Iterator<Item = SharedString> {
     let approvals = requests.approvals.iter().map(|approval| &approval.request);
     let questions = requests.questions.iter().map(|request| &request.request);
     let secrets = requests.secrets.iter().map(|request| &request.item);
-    approvals.chain(questions).chain(secrets).chain(requests.unsupported.iter().map(|request| &request.id)).cloned()
+    let moves = requests.moves.iter().map(|request| &request.item);
+    approvals.chain(questions).chain(secrets).chain(moves).chain(requests.unsupported.iter().map(|request| &request.id)).cloned()
 }
 
 fn digit(key: &str) -> Option<usize> {

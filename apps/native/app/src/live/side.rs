@@ -90,7 +90,7 @@ fn kind_of(side_chat: Option<bool>, parent: Option<&String>, relationship: Optio
 }
 
 impl Remote {
-    fn listed(&self, id: &str) -> Option<ThreadShell> {
+    pub(super) fn listed(&self, id: &str) -> Option<ThreadShell> {
         self.shell.lock().unwrap().shell()?.threads.iter().find(|thread| thread.id == id).cloned()
     }
 

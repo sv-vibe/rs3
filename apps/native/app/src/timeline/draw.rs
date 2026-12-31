@@ -24,6 +24,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _,
     *,
 };
+use rs3_core::workspace::relations;
 use std::{ops::Range, rc::Rc};
 
 pub fn summary_label(row: &Row, title: usize, cx: &App) -> StyledText {
@@ -683,9 +684,15 @@ impl Timeline {
             AgentState::Failed => ("Failed", colors.danger),
             AgentState::Stopped => ("Stopped", muted),
         };
-        let place = agent.place.clone().unwrap_or_default();
-        let name = [agent.title.as_ref(), place.as_ref(), state, agent.detail.as_ref()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(", ");
-        let words = format!("{}\n{}", agent.title, agent.detail);
+        let labels = agent.elsewhere.as_ref().map(|(node, standing)| relations::labels(node, *standing, agent.thread.as_ref().is_some_and(|thread| self.model.read(cx).knows(thread))));
+        let place = labels.as_ref().map(|labels| labels.place.clone()).unwrap_or_default();
+        let attention = labels.as_ref().and_then(|labels| labels.attention.clone());
+        let took = took.filter(|_| attention.is_none());
+        let color = if attention.is_some() { crate::theme::warning(cx) } else { color };
+        let hints = labels.filter(|_| attention.is_some()).map(|labels| labels.hint);
+        let state = attention.as_deref().unwrap_or(state);
+        let name = [agent.title.as_ref(), &place, state, agent.detail.as_ref()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(", ");
+        let words = [Some(agent.title.to_string()), Some(agent.detail.to_string()), hints].into_iter().flatten().filter(|line| !line.is_empty()).collect::<Vec<_>>().join("\n");
         let line = match agent.thread.clone() {
             Some(thread) => pressable(("agent", index), format!("{name}. Open chat"), cx).on_click(cx.listener(move |_, _, _, cx| cx.emit(Event::Open(thread.clone())))),
             None => div().id(("agent", index)).test_support().role(Role::ListItem).aria_label(name).border_1().border_color(transparent_black()),

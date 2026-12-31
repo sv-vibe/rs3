@@ -305,7 +305,7 @@ impl RowView {
             let snippet = row.snippet.clone().map(|text| div().truncate().text_xs().line_height(px(16.)).text_color(cx.theme().muted_foreground).child(text));
             return h_flex().size_full().px(px(9.)).gap(px(10.)).children(mark).child(v_flex().flex_1().min_w_0().child(line).children(snippet)).into_any_element();
         }
-        let pen = row.unsent.then(|| small(IconName::SquarePen, super::warning(cx)));
+        let pen = row.unsent.then(|| small(IconName::SquarePen, crate::theme::warning(cx)));
         let pin = row.pinned.then(|| {
             let key = row.key.clone();
             let icon = if self.hovered && row.may_change { IconName::PinOff } else { IconName::Pin };
@@ -421,7 +421,7 @@ impl RowView {
             .size_full()
             .px(px(9.))
             .py(px(7.))
-            .child(h_flex().w_full().h(px(20.)).gap(px(6.)).child(small(IconName::SquarePen, super::warning(cx))).children(mark.map(|mark| icon::render(mark, px(16.), cx))).child(project).children(discard))
+            .child(h_flex().w_full().h(px(20.)).gap(px(6.)).child(small(IconName::SquarePen, crate::theme::warning(cx))).children(mark.map(|mark| icon::render(mark, px(16.), cx))).child(project).children(discard))
             .child(div().mt(px(2.)).truncate().text_sm().line_height(px(20.)).font_weight(FontWeight::MEDIUM).text_color(cx.theme().foreground.opacity(0.9)).child(preview.clone()))
             .into_any_element()
     }

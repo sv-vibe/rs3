@@ -251,6 +251,24 @@ impl Attachments {
         cx.notify();
     }
 
+    pub fn threads(&self) -> impl Iterator<Item = &SharedString> {
+        self.drafts.iter().filter(|(_, entries)| !entries.is_empty()).map(|(thread, _)| thread)
+    }
+
+    /// The same for a thread that goes on in another environment, which gets its own copies.
+    pub fn carry(&mut self, from: &SharedString, to: &SharedString) {
+        let Some(mut entries) = self.drafts.remove(from).filter(|entries| !entries.is_empty()) else { return };
+        for entry in &mut entries {
+            (entry.uploaded, entry.arriving, entry.running) = (None, None, None);
+            entry.state = match (&entry.source, &entry.state) {
+                (Source::Gone, _) => State::Missing,
+                (_, State::Preparing) => State::Preparing,
+                _ => State::Idle,
+            };
+        }
+        self.drafts.insert(to.clone(), entries);
+    }
+
     // Reading or preparing a file may outlive its original window.
     fn prepare_for<T: Send + 'static>(&self, thread: SharedString, work: impl FnOnce() -> T + Send + 'static, then: impl FnOnce(&mut Self, Option<T>, &mut Context<Self>) + 'static, cx: &mut Context<Self>) {
         let work = self.live.read(cx).runtime().spawn_blocking(work);

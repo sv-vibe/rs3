@@ -7,23 +7,20 @@ mod graph;
 use crate::{
     files::tree::natural,
     forge::widgets::{empty, failure},
-    live::{Live, describe},
+    live::{Live, Loads},
     model::{Change, Link, Model, now},
     settings::look as web,
 };
 use card::Card;
-use futures::{StreamExt as _, channel::mpsc::{UnboundedReceiver, unbounded}};
+use futures::{StreamExt as _, channel::mpsc::UnboundedReceiver};
 use gpui_kit::{
     assets::IconName,
     component::{ActiveTheme as _, WindowExt as _, button::Button, h_flex, v_flex},
     prelude::FluentBuilder as _,
     *,
 };
-use rs3_core::{machines::{EVERY, Range, Window as Steps, ago}, net::CallError};
-use rs3_wire::{
-    generated::{NodeLoadReading, NodeLoadReadingResult, NodeLoadsReadError, NodeLoadsReadErrorNodeLoadsReadErrorReason as Reason, NodeLoadsReadInput},
-    methods::NodeLoadsRead,
-};
+use rs3_core::machines::{EVERY, Range, Window as Steps, ago};
+use rs3_wire::generated::{NodeLoadReading, NodeLoadReadingResult, NodeLoadsReadInput};
 use std::{collections::HashSet, time::Duration};
 
 actions!(machines, [Close, Short, Medium, Hour]);
@@ -35,9 +32,6 @@ pub fn init(cx: &mut App) {
     crate::keys::local("machines:Hour", "mod+shift+3", "Machines", Hour, cx);
 }
 
-/// A node answers for the others within a few seconds, so a longer silence is a lost answer.
-const LIMIT: Duration = Duration::from_secs(30);
-
 /// The connected environments that can be in a group.
 pub fn able(live: &Live, model: &Model) -> Vec<SharedString> {
     model.environments.iter().filter(|known| known.link == Link::Connected && live.has_capability(&known.id, "nodeGroups")).map(|known| known.id.clone()).collect()
@@ -47,13 +41,6 @@ pub enum Event {
     Close,
     /// Shows where groups are made.
     Settings,
-}
-
-enum Answer {
-    Node(Box<NodeLoadReading>),
-    /// The environment is in no group.
-    Alone,
-    Failed(SharedString),
 }
 
 pub struct Machines {
@@ -111,31 +98,9 @@ impl Machines {
         });
     }
 
-    /// Reads the load of the environment's group. The task ends with the receiver.
-    fn ask(&self, environment: &str, cx: &App) -> UnboundedReceiver<Answer> {
-        let (tell, heard) = unbounded();
-        let live = self.live.read(cx);
-        let Some(remote) = live.remote(&format!("{environment}/")) else { return heard };
+    fn ask(&self, environment: &str, cx: &App) -> UnboundedReceiver<Loads> {
         let after = self.cards.iter().filter_map(|card| card.read(cx).machine.cursor()).collect();
-        let input = NodeLoadsReadInput::new(after, true);
-        live.runtime().spawn(async move {
-            let read = async {
-                let mut readings = remote.environment.stream::<NodeLoadsRead>(&input)?;
-                while let Some(reading) = readings.next().await {
-                    if tell.unbounded_send(Answer::Node(Box::new(reading?))).is_err() {
-                        break;
-                    }
-                }
-                Ok::<_, CallError<NodeLoadsReadError>>(())
-            };
-            let _ = match tokio::time::timeout(LIMIT, read).await {
-                Ok(Ok(())) => return,
-                Ok(Err(CallError::Failed(NodeLoadsReadError::NodeLoadsReadError(error)))) if error.reason == Reason::NoGroup => tell.unbounded_send(Answer::Alone),
-                Ok(Err(error)) => tell.unbounded_send(Answer::Failed(describe(&error).into())),
-                Err(_) => tell.unbounded_send(Answer::Failed("The server took too long to answer.".into())),
-            };
-        });
-        heard
+        self.live.read(cx).loads(environment, NodeLoadsReadInput::new(after, true))
     }
 
     fn hear(&mut self, reading: NodeLoadReading, through: &SharedString, cx: &mut Context<Self>) {
@@ -198,9 +163,9 @@ async fn ask_all(this: &WeakEntity<Machines>, cx: &mut AsyncApp) -> Option<()> {
         let mut answers = this.update(cx, |this, cx| this.ask(&environment, cx)).ok()?;
         while let Some(answer) = answers.next().await {
             match answer {
-                Answer::Alone => {}
-                Answer::Failed(why) => failed = Some(why),
-                Answer::Node(reading) => {
+                Loads::Alone => {}
+                Loads::Failed(why) => failed = Some(why),
+                Loads::Node(reading) => {
                     let id = reading.environment_id.clone();
                     // One node may not reach another that this app reaches itself.
                     if matches!(reading.result, NodeLoadReadingResult::Ok(_)) {

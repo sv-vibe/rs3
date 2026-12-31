@@ -86,7 +86,7 @@ impl Live {
             }
         }
         if let Some(remote) = self.remote(key) {
-            (requests.can_answer, requests.can_remember) = (remote.may(OPERATE), remote.may(WRITE_SETTINGS));
+            (requests.can_answer, requests.can_remember) = (remote.may(OPERATE) && !self.is_closed(key), remote.may(WRITE_SETTINGS));
         }
         requests
     }
