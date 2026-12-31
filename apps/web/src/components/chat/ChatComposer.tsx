@@ -3264,7 +3264,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
 
   const { addComposerAttachments, stageComposerAttachments, removeComposerImage, foldPastedText } =
     useComposerAttachmentIntake({
-      activeThreadId,
+      // A closed thread stages nothing, however the file comes in.
+      activeThreadId: closedReason === null ? activeThreadId : null,
       activePendingProgress,
       activePendingIsResponding,
       pendingUserInputs,
@@ -4333,13 +4334,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onRemoveFile={removeComposerFileFromDraft}
       />
     ) : null;
-  const composerAttachButton = showComposerAttachAction ? (
-    <ComposerAttachButton
-      onOpenPicker={() => composerAttachInputRef.current?.click()}
-      onPickFolder={canPickLocalFolder ? pickComposerFolderStable : undefined}
-      onAddSecret={canStorePastedSecrets && !requiresSelections ? () => openAddSecret() : undefined}
-    />
-  ) : null;
+  const composerAttachButton =
+    showComposerAttachAction && closedReason === null ? (
+      <ComposerAttachButton
+        onOpenPicker={() => composerAttachInputRef.current?.click()}
+        onPickFolder={canPickLocalFolder ? pickComposerFolderStable : undefined}
+        onAddSecret={
+          canStorePastedSecrets && !requiresSelections ? () => openAddSecret() : undefined
+        }
+      />
+    ) : null;
   // Resolved outside the footer's JSX: inline, the prompt becomes a dependency of the whole footer and every typed character rebuilds it.
   const alternateSendShortcutLabel = shortcutLabelForCommand(
     keybindings,
@@ -4505,6 +4509,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       contextRecords={composerContextRecords}
                       theme={resolvedTheme}
                     />
+                  ) : closedReason !== null ? (
+                    closedReason
                   ) : showProviderUnavailable ? (
                     gt`Enable a provider in Settings`
                   ) : (

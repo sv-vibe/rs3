@@ -150,7 +150,7 @@ function PendingHandoffRequest(props: {
                 )}
               </SelectValue>
             </SelectTrigger>
-            <SelectPopup alignItemWithTrigger={false}>
+            <SelectPopup alignItemWithTrigger={false} className="max-w-(--available-width)">
               {options.map((option) => (
                 <SelectItem
                   key={option.environmentId}

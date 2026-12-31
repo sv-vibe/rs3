@@ -134,7 +134,7 @@ function OpenThereButton({ handoff }: { readonly handoff: Departed }) {
           : navigate({ to: "/settings/connections" }))
       }
     >
-      {known ? "Open it there" : "Connect to open it"}
+      {known ? "Open" : "Connect"}
       <ArrowUpRightIcon />
     </Button>
   );
@@ -167,7 +167,7 @@ function TakeBackButton({
       }
     }
     const confirmed = await requestConfirmDialog(
-      `${label} does not answer. Go on from this copy?\n` +
+      `${label} does not answer. Go on from here?\n` +
         `What happened on ${label} since the move is missing here. If ${label} comes back, the thread there goes on too, and both agents could change the same files.`,
     );
     if (confirmed !== true) return;
@@ -189,7 +189,7 @@ function TakeBackButton({
         void run().then(() => setBusy(false));
       }}
     >
-      {unreachable ? "Go on from this copy" : "Take back"}
+      {unreachable ? "Go on from here" : "Take back"}
     </Button>
   );
 }
