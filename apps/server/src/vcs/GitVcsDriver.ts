@@ -199,6 +199,12 @@ export interface CreateWorktreeOptions {
    * of swapping it in later under index.lock.
    */
   readonly refreshIndexBeforeReturning?: boolean;
+  /** The caller fills the worktree and refreshes its index itself. */
+  readonly leavesIndex?: boolean;
+  /** Names the folder after this branch, for a checkout of a bare commit that becomes one of it. */
+  readonly folderForBranch?: string;
+  /** Marks the lock of a shared project's worktree (see `nodeLockReason`), instead of a new id. */
+  readonly lockMark?: string;
 }
 
 export interface GitCommitProgress {
@@ -610,8 +616,13 @@ export class GitVcsDriver extends Context.Service<
     readonly removeWorktree: (
       input: VcsRemoveWorktreeInput & { readonly allowUntracked?: boolean },
     ) => Effect.Effect<void, GitCommandError>;
+    /**
+     * Drops the registration of `worktreePath`, whose folder is gone. In a shared project only that
+     * one goes: to Git, the worktrees of other nodes look deleted as well.
+     */
     readonly pruneWorktrees: (input: {
       readonly cwd: string;
+      readonly worktreePath: string;
     }) => Effect.Effect<void, GitCommandError>;
     /** `include` skips registrations before their per-worktree Git probe. */
     readonly listWorktreePaths: (
