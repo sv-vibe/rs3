@@ -49,6 +49,8 @@ pub struct Notifier {
     gate: Gate<SharedString>,
     /// The rows as last looked at, with what their children asked.
     known: HashMap<SharedString, Known>,
+    /// Above `system`, to end first: the thread behind that would wake it on its own way out.
+    _clicks: Task<()>,
     system: System,
     sounds: Option<PathBuf>,
     /// Banners not dealt with yet, with the thread's last visit then.
@@ -74,7 +76,7 @@ fn shows_banners(mode: NotificationMode) -> bool {
 impl Notifier {
     pub fn new(model: Entity<Model>, live: &Entity<Live>, sounds: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (clicks, mut clicked) = unbounded::<Click>();
-        cx.spawn_in(window, async move |this, cx| {
+        let listener = cx.spawn_in(window, async move |this, cx| {
             while let Some(click) = clicked.next().await {
                 let answer = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
                     raise(window, click.token.as_deref(), cx);
@@ -85,8 +87,7 @@ impl Notifier {
                     break;
                 }
             }
-        })
-        .detach();
+        });
         let subscriptions = vec![
             cx.subscribe_in(live, window, |this, _, event, window, cx| {
                 if let live::Event::Watched { environment, watched } = event {
@@ -131,6 +132,7 @@ impl Notifier {
             environments: HashMap::new(),
             gate: Gate::default(),
             known: HashMap::new(),
+            _clicks: listener,
             system: System::new(clicks, cx),
             sounds,
             banners: HashMap::new(),
