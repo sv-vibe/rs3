@@ -260,7 +260,7 @@ it.live("moves a worktree to another node and back", () =>
 
 it.live("goes on after a crash at any step, with one owner and nothing lost", () =>
   Effect.gen(function* () {
-    const { a, b, look, start, git, repository } = yield* makeNodes;
+    const { a, b, look, start, git, write, repository } = yield* makeNodes;
     const old = yield* start("feature");
     const before = yield* look(old);
     const crash = <A, E>(effect: Effect.Effect<A, E>) =>
@@ -295,6 +295,26 @@ it.live("goes on after a crash at any step, with one owner and nothing lost", ()
       assert.strictEqual(yield* a.move.rollback({ threadId, handoffId }), "rolled_back");
       assert.deepStrictEqual(yield* look(old), before, `undone after ${calls} commands`);
       assert.lengthOf((yield* git(repository, "worktree", "list")).split("\n"), 2);
+    }
+
+    // The way back: the old folder, with its ignored files, is still the one that goes on.
+    for (let calls = 0, done = false; !done; calls += 3) {
+      const there = handoff(`there-${calls}`);
+      const sent = yield* a.move.save({ threadId, handoffId: there });
+      const source = { projectId, sourceLabel: "alpha" };
+      const { path } = yield* b.move.restore({ handoffId: there, workspace: sent, ...source });
+      b.worktree = path;
+      yield* write(`${path}/unstaged`, `edited ${calls}\n`);
+      yield* write(`${path}/new-${calls}`, "new\n");
+      const changed = yield* look(path);
+      const handoffId = handoff(`back-${calls}`);
+      const workspace = yield* b.move.save({ threadId, handoffId });
+      const input = { threadId, handoffId, workspace, projectId, sourceLabel: "beta" };
+      done = yield* crash((yield* a.stepping(diesAt(calls))).comeBack(input));
+      const back = yield* a.move.comeBack(input);
+      assert.deepStrictEqual(back, { path: old, reused: true }, `after ${calls} commands`);
+      assert.deepStrictEqual(yield* look(old), changed, `after ${calls} commands`);
+      yield* b.git.removeWorktree({ cwd: repository, path, force: true });
     }
     assert.strictEqual(yield* git(repository, "for-each-ref", "refs/rs3/moves"), "");
   }).pipe(Effect.scoped, Effect.provide(layerPlatform)),

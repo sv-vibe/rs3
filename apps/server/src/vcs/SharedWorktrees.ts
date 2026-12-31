@@ -287,6 +287,8 @@ const MovedWorktree = Schema.Struct({
   branch: Schema.NullOr(Schema.String),
   stateRef: Schema.String,
   stateCommit: Schema.String,
+  /** The move that brings the thread back into this folder, from when its files change. */
+  returning: Schema.optionalKey(Schema.String),
 });
 export type MovedWorktree = typeof MovedWorktree.Type;
 

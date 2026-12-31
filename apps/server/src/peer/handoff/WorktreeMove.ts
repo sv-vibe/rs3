@@ -891,39 +891,45 @@ const make = Effect.gen(function* () {
       if (moved === null || (yield* headBranch(worktree)) !== null) return false;
       const lock = yield* SharedWorktrees.readWorktreeLock(adminDir);
       if (lock !== null && lock.nodeId !== node.id) return false;
-      const isUnchanged = Effect.gen(function* () {
-        for (const [file] of UNFINISHED)
-          if (yield* fileSystem.exists(path.join(adminDir, file))) return false;
-        const left = yield* readState(worktree.path, moved.stateCommit);
-        return sameContents(yield* readContents(worktree), left);
-      }).pipe(
-        // The state it was left with may be gone, or the index in conflict.
-        Effect.orElseSucceed(() => false),
-      );
-      if (!(yield* isUnchanged)) return false;
       const { stateCommit } = workspace;
       const state = yield* readState(worktree.path, stateCommit);
-      if (moved.stateCommit !== stateCommit) {
-        // As if everything were committed: then Git can tell an edited file from an unknown one.
-        yield* run(worktree.path, ["read-tree", "--reset", `${moved.stateCommit}^{tree}`]);
-        yield* run(worktree.path, ["update-index", "-q", "--refresh"], { allowNonZeroExit: true });
-        const filled = yield* fill(worktree, moved.stateCommit, stateCommit).pipe(
-          Effect.as(true),
-          Effect.catchTags({ GitCommandError: () => Effect.succeed(false) }),
-        );
-        if (!filled) {
-          yield* run(worktree.path, ["read-tree", "--reset", `${moved.stateCommit}^2^{tree}`]);
-          return false;
-        }
-        yield* run(worktree.path, [
-          "update-ref",
-          "--no-deref",
-          "-m",
-          "rs3: moved",
-          "HEAD",
-          state.head,
-        ]);
+      // The state in the folder: the one it was left with, or already the returning one when an
+      // earlier try of this very return ended while it filled the folder.
+      const holds = yield* Effect.gen(function* () {
+        for (const [file] of UNFINISHED)
+          if (yield* fileSystem.exists(path.join(adminDir, file))) return null;
+        const left = yield* readState(worktree.path, moved.stateCommit);
+        const contents = yield* readContents(worktree);
+        if (sameContents(contents, left)) return moved.stateCommit;
+        if (moved.returning !== handoffId) return null;
+        if (contents.filesTree === state.filesTree) return stateCommit;
+        return contents.filesTree === left.filesTree ? moved.stateCommit : null;
+      }).pipe(
+        // The state it was left with may be gone, or the index in conflict.
+        Effect.orElseSucceed(() => null),
+      );
+      if (holds === null) return false;
+      yield* SharedWorktrees.writeMovedWorktree(adminDir, { ...moved, returning: handoffId });
+      // As if everything were committed: then Git can tell an edited file from an unknown one.
+      yield* run(worktree.path, ["read-tree", "--reset", `${holds}^{tree}`]);
+      yield* run(worktree.path, ["update-index", "-q", "--refresh"], { allowNonZeroExit: true });
+      const filled = yield* fill(worktree, holds, stateCommit).pipe(
+        Effect.as(true),
+        Effect.catchTags({ GitCommandError: () => Effect.succeed(false) }),
+      );
+      if (!filled) {
+        yield* run(worktree.path, ["read-tree", "--reset", `${moved.stateCommit}^2^{tree}`]);
+        yield* SharedWorktrees.writeMovedWorktree(adminDir, moved);
+        return false;
       }
+      yield* run(worktree.path, [
+        "update-ref",
+        "--no-deref",
+        "-m",
+        "rs3: moved",
+        "HEAD",
+        state.head,
+      ]);
       if (!sameContents(yield* readContents(worktree), state)) return false;
       yield* SharedWorktrees.writeMovedWorktree(adminDir, {
         handoffId,
