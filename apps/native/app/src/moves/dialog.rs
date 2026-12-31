@@ -100,7 +100,7 @@ impl Render for Picker {
                         this.picked = Some(node.clone());
                         cx.notify();
                     });
-                    let about = if is_chosen { v_flex().gap_1().child(div().truncate().child(choice.label.clone())).child(nodes.load(&choice.environment_id, cx)) } else { nodes.line(choice, cx) };
+                    let about = if is_chosen { v_flex().min_w_0().gap_1().child(div().truncate().child(choice.label.clone())).child(nodes.load(&choice.environment_id, cx)) } else { nodes.line(choice, cx) };
                     h_flex()
                         .id(("node", index))
                         .role(Role::RadioButton)
