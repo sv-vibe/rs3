@@ -39,6 +39,7 @@ import {
   controlMasterArgs,
   findLiveControlPath,
   getLastNonEmptyOutputLine,
+  redactSshErrorOutput,
   remoteStateKey,
   resolveSshCommand,
   resolveSshTarget,
@@ -1584,26 +1585,24 @@ export const issueRemotePairingToken = Effect.fn("ssh/tunnel.issueRemotePairingT
     ...(isNodeScriptRunner(runner) ? {} : { timeoutMs: REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS }),
     ...SshAuth.sshAuthOptions(input),
   });
+  const stdout = redactSshErrorOutput(result.stdout);
   if (!getLastNonEmptyOutputLine(result.stdout)) {
     return yield* new SshPairingError({
       message: "SSH pairing did not return a credential.",
-      stdout: result.stdout,
+      stdout,
     });
   }
   const parsed = yield* decodeRemotePairingOutput(result.stdout).pipe(
     Effect.mapError(
-      (cause) =>
-        new SshPairingError({
-          message: "SSH pairing returned unparseable output.",
-          stdout: result.stdout,
-          cause,
-        }),
+      () =>
+        // oxlint-disable-next-line rs3/require-error-cause -- a decode error can quote the output, which holds the code and key
+        new SshPairingError({ message: "SSH pairing returned unparseable output.", stdout }),
     ),
   );
   if (parsed.credential.trim().length === 0) {
     return yield* new SshPairingError({
       message: "SSH pairing command returned an invalid credential.",
-      stdout: result.stdout,
+      stdout,
     });
   }
   yield* Effect.logDebug("ssh.remoteServer.pairingToken.created", {
