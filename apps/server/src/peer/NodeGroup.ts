@@ -31,6 +31,7 @@ import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FiberMap from "effect/FiberMap";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
@@ -360,7 +361,11 @@ const make = Effect.gen(function* () {
     reports.clear();
     online.clear();
     yield* PubSub.publish(moved, undefined);
-    yield* FiberMap.clear(background);
+    // An exchange that hears this node is out gets here itself, and would wait for its own end.
+    const here = Fiber.getCurrent();
+    yield* Fiber.interruptAll(
+      Array.from(background, ([, fiber]) => fiber).filter((fiber) => fiber !== here),
+    );
     const swept = yield* ssh.syncMembers(group.id, []).pipe(Effect.result);
     // Not awaited: a node that asked this one to go waits for the answer meanwhile.
     yield* runInBackground(
@@ -421,6 +426,7 @@ const make = Effect.gen(function* () {
       reports.set(environmentId, report);
       yield* PubSub.publish(moved, undefined);
       if (report.group !== null) yield* adopt(report.group);
+      if ((yield* SubscriptionRef.get(held)) === null) return;
       if (!online.has(environmentId)) {
         online.add(environmentId);
         yield* PubSub.publish(peerOnline, environmentId);
