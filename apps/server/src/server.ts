@@ -110,6 +110,7 @@ import * as PeerMcpClient from "./peer/PeerMcpClient.ts";
 import * as PeerSsh from "./peer/PeerSsh.ts";
 import * as RemoteDelegation from "./peer/RemoteDelegation.ts";
 import * as SharedProjects from "./peer/SharedProjects.ts";
+import * as worktreeLocks from "./peer/worktreeLocks.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as NativeAppIconResolver from "./assets/NativeAppIconResolver.ts";
@@ -737,6 +738,7 @@ const layerNodeGroupServices = Layer.mergeAll(RemoteDelegation.layer, ThreadHand
 
 const layerNodeGroupWorkers = Layer.effectDiscard(
   Effect.gen(function* () {
+    yield* worktreeLocks.start();
     yield* (yield* SharedProjects.SharedProjects).start();
     yield* (yield* NodeLoads.NodeLoads).start();
     yield* (yield* RemoteDelegation.RemoteDelegation).start();

@@ -30,7 +30,7 @@ export interface WorktreeNode {
 export class SharedWorktrees extends Context.Reference<{
   /** Null where no other node can know this server. */
   readonly node: WorktreeNode | null;
-  /** This node when the repository belongs to a shared project, else null. */
+  /** This node when the repository, or the project folder, belongs to a shared project, else null. */
   readonly nodeSharing: (gitCommonDir: string) => Effect.Effect<WorktreeNode | null>;
 }>("rs3/vcs/SharedWorktrees", {
   defaultValue: () => ({ node: null, nodeSharing: () => Effect.succeed(null) }),
@@ -246,6 +246,29 @@ export const lockExistingWorktree = Effect.fn("SharedWorktrees.lockExistingWorkt
   if ((yield* readWorktreeLock(adminDir)) !== null) return false;
   yield* writeWorktreeLock(adminDir, nodeLockReason(node, "found"));
   return true;
+});
+
+/** The thread of this folder went on on another node, and the branch with it. */
+export class WorktreeMovedAwayError extends Schema.TaggedError<WorktreeMovedAwayError>()(
+  "WorktreeMovedAwayError",
+  { worktreePath: Schema.String },
+) {
+  override get message(): string {
+    return `The thread of the worktree ${this.worktreePath} moved to another node. Go on there, or take the thread back.`;
+  }
+}
+
+/** Cheap enough for every turn: it reads two small files and starts no Git. */
+export const requireWorktreeHere = Effect.fn("SharedWorktrees.requireWorktreeHere")(function* (
+  worktreePath: string,
+) {
+  const moved = yield* worktreeAdminDir(worktreePath).pipe(
+    Effect.flatMap((adminDir) =>
+      adminDir === null ? Effect.succeed(null) : readMovedWorktree(adminDir),
+    ),
+    Effect.orElseSucceed(() => null),
+  );
+  if (moved !== null) return yield* new WorktreeMovedAwayError({ worktreePath });
 });
 
 /** The branch a registered worktree is on, read without its folder; null when detached. */

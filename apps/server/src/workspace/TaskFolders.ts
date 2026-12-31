@@ -57,6 +57,7 @@ import {
 } from "../vcs/removeEmptyDirectory.ts";
 import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
 import { isWithinRoot } from "./KnownWorkspaces.ts";
+import * as SharedWorktrees from "../vcs/SharedWorktrees.ts";
 import * as LayoutCommandApprovals from "./LayoutCommandApprovals.ts";
 import * as TaskFolderStore from "./TaskFolderStore.ts";
 import { projectFolders, parseGitmodulesPaths } from "./WorkspaceFolders.ts";
@@ -439,6 +440,7 @@ const make = Effect.gen(function* () {
   const settings = yield* ServerSettings.ServerSettingsService;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const git = yield* GitWorkflowService.GitWorkflowService;
+  const sharedWorktrees = yield* SharedWorktrees.SharedWorktrees;
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const store = yield* TaskFolderStore.TaskFolderStore;
   const processes = yield* VcsProcess.VcsProcess;
@@ -988,9 +990,12 @@ const make = Effect.gen(function* () {
           "The worktree location must be an absolute folder on this machine, not a drive root. Change it in Settings → Worktrees.",
       });
     }
+    const node = yield* sharedWorktrees.nodeSharing(taskPlan.projectRoot);
     const hash = yield* digest.digest(
       Digest.sha256,
-      new TextEncoder().encode(`${taskPlan.projectId}\0${taskPlan.anchor}\0${branch}`),
+      new TextEncoder().encode(
+        `${taskPlan.projectId}\0${taskPlan.anchor}\0${branch}${node === null ? "" : `\0${node.id}`}`,
+      ),
     );
     // UTF-8 bytes bound UTF-16 length too, leaving room for files on Windows.
     let prefix = "";
@@ -1001,7 +1006,7 @@ const make = Effect.gen(function* () {
     const base = path.join(
       parent,
       path.basename(taskPlan.anchor) || "workspace",
-      `${prefix}-${Hex.encode(hash).slice(0, 16)}`,
+      `${prefix}${node === null ? "" : `-${node.name}`}-${Hex.encode(hash).slice(0, 16)}`,
     );
     const allocateFailed = fail("create", "Could not create the worktree folder");
     yield* fileSystem
@@ -1427,6 +1432,19 @@ const make = Effect.gen(function* () {
             const reason = yield* unadoptable(checkout, branch);
             if (reason === null) created.push({ ...checkout, name: path.basename(repositoryPath) });
             else refused.push(reason);
+          }
+          const node = yield* sharedWorktrees.nodeSharing(taskPlan.projectRoot);
+          if (node !== null) {
+            yield* Effect.forEach(
+              [empty.projectPath, ...created.map(({ worktreePath }) => worktreePath)],
+              (worktreePath) =>
+                SharedWorktrees.lockExistingWorktree(worktreePath, node).pipe(
+                  Effect.provideService(FileSystem.FileSystem, fileSystem),
+                  Effect.provideService(Path.Path, path),
+                  Effect.ignore,
+                ),
+              { discard: true },
+            );
           }
           if (Exit.isFailure(ran)) return yield* Effect.failCause(ran.cause);
           if (!(yield* exists(empty.projectPath))) {

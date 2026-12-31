@@ -306,7 +306,7 @@ it.live("lets one of two nodes win when one takes a worktree and the other takes
     const old = yield* start("feature");
     const before = yield* look(old);
     const outcomes = new Set<string>();
-    for (let start = 1; outcomes.size < 2 || start % 2 === 0; start++) {
+    for (let start = 1; outcomes.size < 2; start++) {
       const handoffId = handoff(`race-${start}`);
       const workspace = yield* a.move.save({ threadId, handoffId });
       const undoing = yield* Deferred.make<"rolled_back" | "moved">();
