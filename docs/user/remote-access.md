@@ -65,7 +65,7 @@ When you remove such a project, choose between this node and all nodes. A projec
 
 ### Move a thread to another node
 
-An agent can ask to continue on another node, for example because a GPU is free there. It asks with a card in the thread: accept it, choose another node, or decline. You can also move a thread yourself.
+An agent can ask to continue on another node, for example because a GPU is free there. It asks with a card in the thread: accept it, choose another node, or decline. The card shows how busy each node is right now. To move a thread yourself, choose **Continue on another node** in its menu or the command palette.
 
 The whole thread moves: its messages, attachments, settings and the agent's own session, so the agent still sees the results of its earlier commands. It goes on by itself on the other node. Files come along as they are, including uncommitted changes. When both nodes see the same folder, the thread stays in it. Otherwise the other node makes its own worktree on the same branch.
 
@@ -78,7 +78,7 @@ What stays behind:
 
 If you accept while the agent still works, the thread moves once its turn ends. A new message from you cancels that. An unfinished merge or rebase, or another thread in the same worktree, also stops a move, and the thread says why.
 
-The old copy closes and links to the new one. It shows whether the thread is running, waits for you, is finished, or cannot be reached. **Take back** brings the thread home with everything that happened there.
+The old copy closes and links to the new one. It shows whether the thread is running, waits for you, is finished, or cannot be reached. **Take back** brings the thread home with everything that happened there. If your app is connected to the other node too, it opens the thread there by itself and takes an unsent message along. To bring the thread back from there, move it to its first node again.
 
 If the connection breaks during a move, rs3 waits for the other node to say whether the thread arrived, so that it never runs in both places. If that node does not come back, you can go on with the old copy as it was. Should the node return later, its copy goes on too.
 
