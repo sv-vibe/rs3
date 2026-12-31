@@ -8,7 +8,9 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Stream from "effect/Stream";
 
+import { prepareWorktreeRelease } from "./branchOwner.ts";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
+import { readWorktreeLock } from "./SharedWorktrees.ts";
 
 const INDEX_LIST_MAX_BYTES = 64 * 1024 * 1024;
 const STATUS_CHECK_MAX_BYTES = 64 * 1024;
@@ -109,6 +111,8 @@ export const removeLinkedWorktree = Effect.fn("WorktreeRemoval.removeLinkedWorkt
   readonly worktreePath: string;
   readonly force: boolean;
   readonly allowUntracked?: boolean;
+  /** This server's id among nodes: only its own locks are opened. */
+  readonly nodeId: string | null;
   readonly execute: GitVcsDriver.GitVcsDriver["Service"]["execute"];
   readonly run: (args: ReadonlyArray<string>, cwd: string) => Effect.Effect<A, E, R>;
 }) {
@@ -240,6 +244,8 @@ export const removeLinkedWorktree = Effect.fn("WorktreeRemoval.removeLinkedWorkt
   // `--force`, which never removes a locked worktree. Anything but a
   // confirmed absence refuses.
   const lockFile = path.join(adminDir, "locked");
+  const lock = yield* readWorktreeLock(adminDir).pipe(Effect.orElseSucceed(() => null));
+  const ownLock = lock !== null && lock.nodeId !== null && lock.nodeId === input.nodeId;
   const locked = yield* fileSystem.stat(lockFile).pipe(
     Effect.as(true),
     Effect.catch((error) =>
@@ -248,11 +254,11 @@ export const removeLinkedWorktree = Effect.fn("WorktreeRemoval.removeLinkedWorkt
         : Effect.fail(refuse(`cannot inspect the lock of '${worktreePath}'`, error)),
     ),
   );
-  if (locked) {
-    const reason = (yield* fileSystem.readFileString(lockFile).pipe(Effect.option)).pipe(
-      Option.map((text) => text.trim()),
-      Option.getOrElse(() => ""),
-    );
+  if (locked && !ownLock) {
+    const reason = lock?.reason ?? "";
+    if (lock !== null && lock.nodeId !== null) {
+      return yield* refuse(`cannot remove a working tree another node uses (${reason})`);
+    }
     // Storage cleanup reports only the first line. The reason alone cannot prove the lock is stale.
     if (CREATION_LOCK_REASON.test(reason)) {
       return yield* refuse(
@@ -307,18 +313,25 @@ export const removeLinkedWorktree = Effect.fn("WorktreeRemoval.removeLinkedWorkt
     Effect.catchDefect((cause) => Effect.fail(failedToDelete(cause))),
   );
   if (folderFailure !== undefined) return yield* failedToDelete(folderFailure);
+  const released =
+    ownLock && input.nodeId !== null
+      ? yield* prepareWorktreeRelease(input, commonDir, adminDir, input.nodeId)
+      : Effect.void;
   // The folder is gone, so Git only drops the worktree's metadata. The caller's `cwd` may
   // have been inside it; the common Git directory survives, and is named explicitly
   // because `safe.bareRepository=explicit` refuses to discover it.
-  return yield* input.run(
+  const result = yield* input.run(
     [
       `--git-dir=${commonDir}`,
       "worktree",
       "remove",
-      ...(input.force ? ["--force"] : []),
+      // Twice opens a lock, so the registration is never unlocked for another node's prune.
+      ...(ownLock ? ["--force", "--force"] : input.force ? ["--force"] : []),
       "--",
       worktreePath,
     ],
     commonDir,
   );
+  yield* released;
+  return result;
 }, Effect.scoped);
