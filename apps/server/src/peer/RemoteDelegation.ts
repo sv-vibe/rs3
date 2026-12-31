@@ -155,7 +155,7 @@ export class RemoteDelegation extends Context.Service<
     /**
      * Follows every open remote task until it ends, including after a
      * restart, and a finished one again when a Stop here owes it a stop there.
-     * While its node is away the task says so (`delegated_task.remote.reachability`),
+     * While its node is away the task says so (`delegated_task.remote.update`),
      * and the parent is told after 5 minutes.
      */
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
