@@ -78,7 +78,7 @@ export interface ResolvedPeerLink {
 export type LinkClient = HttpApiClient.ForApi<typeof LinkHttpApi>;
 
 /** What a link's session is called in the peer's Sharing & access list, before this node's label. */
-export const LINK_CLIENT_NAME_PREFIX = "rs3 · ";
+const LINK_CLIENT_NAME_PREFIX = "rs3 · ";
 
 /**
  * Links from this node to the others of its group, one each: a tunnel (`PeerSsh`) and a session on

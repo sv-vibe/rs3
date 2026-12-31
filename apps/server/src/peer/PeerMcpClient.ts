@@ -87,7 +87,7 @@ const OUTCOME_UNKNOWN =
  * was, whether the call can have run there, and whether to retry. All stay
  * `orchestration_error`, which `RemoteDelegation` already follows again.
  */
-export const transportFailure = {
+const transportFailure = {
   /** The link was down, so nothing was sent. */
   unreachable: (why: string) =>
     new OrchestratorMcpFailure({

@@ -1437,8 +1437,8 @@ export function buildRemoteLaunchScript(input?: RemoteRs3RunnerOptions): string 
 
 function buildRemotePairingScript(
   stateKey: string,
-  input: RemoteRs3RunnerOptions | undefined,
-  pairingArgs: ReadonlyArray<string>,
+  input?: RemoteRs3RunnerOptions,
+  pairingArgs: ReadonlyArray<string> = [],
 ): string {
   return applyScriptPlaceholders(REMOTE_PAIRING_SCRIPT, {
     RS3_PAIRING_ARGS: pairingArgs.map((arg) => ` ${shellSingleQuote(arg)}`).join(""),
