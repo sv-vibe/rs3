@@ -9,6 +9,7 @@ import {
 import {
   type ThreadHandoff,
   threadContinuation,
+  threadHandoffNeedsAbandon,
   threadHandoffNotice,
 } from "@rs3/client-runtime/state/thread-handoff";
 import { ThreadHandoffError } from "@rs3/contracts";
@@ -145,30 +146,40 @@ function TakeBackButton({
   handoff,
 }: {
   readonly shell: HandoffShell;
-  readonly handoff: Departed;
+  readonly handoff: Extract<ThreadHandoff, { readonly state: "departing" | "departed" }>;
 }) {
   const { environmentId } = shell;
   const { label } = handoff;
   const canTakeBack = useAtomValue(threadHandoffEnvironment.takeBack.permissionAtom(environmentId));
   const takeBack = useAtomCommand(threadHandoffEnvironment.takeBack, { reportFailure: false });
   const [busy, setBusy] = useState(false);
-  const unreachable = handoff.progress === "unreachable";
-  // On its way back, all that is left is to stop waiting for a node that is gone.
-  if (!canTakeBack || (handoff.returning === true && !unreachable)) return null;
+  const givesUp = threadHandoffNeedsAbandon(handoff);
+  // While it is on its way, there or back, all that is left is to stop waiting for that node.
+  if (!canTakeBack || (!givesUp && (handoff.state === "departing" || handoff.returning === true))) {
+    return null;
+  }
 
   const run = async () => {
-    if (!unreachable) {
+    let gone = false;
+    if (!givesUp) {
       const result = await takeBack({ environmentId, input: { threadId: shell.id } });
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
       const error = squashAtomCommandFailure(result);
-      if (!isHandoffError(error) || error.reason !== "unreachable") {
+      gone = isHandoffError(error) && error.reason === "not_found";
+      if (!gone && !(isHandoffError(error) && error.reason === "unreachable")) {
         failureToast("Could not take the thread back", atomCommandFailureMessage(result));
         return;
       }
     }
     const confirmed = await requestConfirmDialog(
-      `${label} does not answer. Go on from here?\n` +
-        `What happened on ${label} since the move is missing here. If ${label} comes back, the thread there goes on too, and both agents could change the same files.`,
+      handoff.state === "departing"
+        ? `Go on here without waiting for ${label}?\n` +
+            `${label} has not said whether the thread arrived. If it did, the thread goes on there too, and both agents could change the same files.`
+        : gone
+          ? `The thread is no longer on ${label}. Go on from here?\n` +
+            `What happened on ${label} since the move is missing here.`
+          : `${label} does not answer. Go on from here?\n` +
+            `What happened on ${label} since the move is missing here. If ${label} comes back, the thread there goes on too, and both agents could change the same files.`,
     );
     if (confirmed !== true) return;
     const result = await takeBack({
@@ -189,7 +200,7 @@ function TakeBackButton({
         void run().then(() => setBusy(false));
       }}
     >
-      {unreachable ? "Go on from here" : "Take back"}
+      {givesUp ? "Go on from here" : "Take back"}
     </Button>
   );
 }
@@ -214,7 +225,9 @@ export function useThreadHandoffBannerItem(
     case "pending":
       return { ...notice, actions: <KeepHereButton shell={shell} /> };
     case "departing":
-      return notice;
+      return threadHandoffNeedsAbandon(handoff)
+        ? { ...notice, actions: <TakeBackButton shell={shell} handoff={handoff} /> }
+        : notice;
     case "departed":
       return {
         ...notice,

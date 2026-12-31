@@ -150,6 +150,17 @@ function departedNotice(handoff: DepartedHandoff): ThreadHandoffNotice {
   }
 }
 
+/**
+ * Whether only giving up on the other node brings the thread back here: it does not answer, or it
+ * never said whether the thread arrived.
+ */
+export const threadHandoffNeedsAbandon = (
+  handoff: Extract<ThreadHandoff, { state: "departing" | "departed" }>,
+): boolean =>
+  handoff.state === "departing"
+    ? handoff.confirmingImport === true
+    : handoff.progress === "unreachable";
+
 /** What the thread's own page says about its move. */
 export function threadHandoffNotice(handoff: ThreadHandoff): ThreadHandoffNotice {
   const { label } = handoff;
@@ -162,12 +173,13 @@ export function threadHandoffNotice(handoff: ThreadHandoff): ThreadHandoffNotice
       };
     case "departing":
       return {
-        tone: "info",
+        tone: handoff.problem === undefined ? "info" : "warning",
         title: `Moving to ${label}…`,
         description:
-          handoff.confirmingImport === true
+          handoff.problem ??
+          (handoff.confirmingImport === true
             ? `Waiting for ${label} to confirm that the thread arrived.`
-            : null,
+            : null),
       };
     case "departed":
       return departedNotice(handoff);
