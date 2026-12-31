@@ -1053,6 +1053,8 @@ pub struct ExecutionEnvironmentCapabilities {
     pub mcp_approval_codes: Option<bool>,
     #[serde(rename = "mcpModeLimitHeader", default, skip_serializing_if = "Option::is_none")]
     pub mcp_mode_limit_header: Option<bool>,
+    #[serde(rename = "nodeGroups", default, skip_serializing_if = "Option::is_none")]
+    pub node_groups: Option<bool>,
     #[serde(rename = "oneTimeSchedules", default, skip_serializing_if = "Option::is_none")]
     pub one_time_schedules: Option<bool>,
     #[serde(rename = "otlpEndpointCheck", default, skip_serializing_if = "Option::is_none")]
@@ -1389,6 +1391,8 @@ pub struct ManagedPolicySummary {
 pub struct Limits {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clients: Option<Vec<ManagedPolicyClient>>,
+    #[serde(rename = "linkedEnvironments", default, skip_serializing_if = "Option::is_none")]
+    pub linked_environments: Option<bool>,
     #[serde(rename = "maxRuntimeMode", default, skip_serializing_if = "Option::is_none")]
     pub max_runtime_mode: Option<RuntimeMode>,
     #[serde(rename = "previewTunnel", default, skip_serializing_if = "Option::is_none")]
@@ -4266,6 +4270,8 @@ pub struct HostResourcesSnapshot {
     pub disk_total_bytes: Option<Option<i64>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disks: Option<Vec<HostDiskSnapshot>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpus: Option<Vec<HostGpuSnapshot>>,
     #[serde(rename = "sampledAt")]
     pub sampled_at: i64,
     #[serde(rename = "totalMemoryBytes")]
@@ -4285,6 +4291,521 @@ pub struct HostDiskSnapshot {
     pub mount: String,
     #[serde(rename = "totalBytes")]
     pub total_bytes: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HostGpuSnapshot {
+    pub index: i64,
+    pub name: String,
+    #[serde(rename = "totalMemoryBytes")]
+    pub total_memory_bytes: Option<i64>,
+    #[serde(rename = "usedMemoryBytes")]
+    pub used_memory_bytes: Option<i64>,
+    pub users: Vec<HostGpuUser>,
+    pub utilization: Option<Num>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HostGpuUser {
+    #[serde(rename = "memoryBytes")]
+    pub memory_bytes: Option<i64>,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupState {
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    pub group: Option<Group>,
+    pub unavailable: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Group {
+    #[serde(rename = "failingPairs")]
+    pub failing_pairs: Vec<NodeGroupPairState>,
+    pub id: String,
+    pub members: Vec<NodeGroupMemberState>,
+    pub name: String,
+    #[serde(rename = "pairAddresses")]
+    pub pair_addresses: Vec<NodeGroupPairAddress>,
+    pub revision: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupPairState {
+    pub from: String,
+    pub link: PeerLinkState,
+    pub to: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PeerLinkState {
+    pub address: String,
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    pub failure: Option<Failure>,
+    pub since: String,
+    pub status: PeerLinkStatus,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Failure {
+    pub message: String,
+    pub reason: PeerLinkFailureReason,
+}
+
+open_enum!(PeerLinkFailureReason {
+    "disabled" => Disabled,
+    "incompatible" => Incompatible,
+    "rejected" => Rejected,
+    "rs3_unavailable" => Rs3Unavailable,
+    "self" => SelfValue,
+    "ssh_auth" => SshAuth,
+    "ssh_forwarding" => SshForwarding,
+    "ssh_host_key" => SshHostKey,
+    "ssh_unreachable" => SshUnreachable,
+    "storage" => Storage,
+    "unknown_link" => UnknownLink,
+    "unreachable" => Unreachable,
+    "wrong_environment" => WrongEnvironment,
+});
+
+open_enum!(PeerLinkStatus {
+    "connected" => Connected,
+    "connecting" => Connecting,
+    "failed" => Failed,
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupMemberState {
+    pub address: String,
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    pub label: String,
+    pub status: NodeGroupMemberStateStatus,
+    #[serde(rename = "upToDate")]
+    pub up_to_date: bool,
+}
+
+open_enum!(NodeGroupMemberStateStatus {
+    "connecting" => Connecting,
+    "here" => Here,
+    "offline" => Offline,
+    "online" => Online,
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupPairAddress {
+    pub address: String,
+    pub from: String,
+    pub to: String,
+}
+
+tagged!(NodeGroupSubscribeError, "_tag" {
+    "NodeGroupError" => NodeGroupError(NodeGroupError),
+    "EnvironmentAuthorizationError" => EnvironmentAuthorizationError(EnvironmentAuthorizationError),
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "_tag", rename = "NodeGroupError")]
+pub struct NodeGroupError {
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    pub cause: Option<Value>,
+    pub message: String,
+    pub reason: NodeGroupErrorReason,
+}
+
+open_enum!(NodeGroupErrorReason {
+    "already_in_group" => AlreadyInGroup,
+    "already_member" => AlreadyMember,
+    "failed" => Failed,
+    "host_key_changed" => HostKeyChanged,
+    "incompatible" => Incompatible,
+    "no_group" => NoGroup,
+    "sign_in_failed" => SignInFailed,
+    "unavailable" => Unavailable,
+    "unknown_member" => UnknownMember,
+    "unreachable" => Unreachable,
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupCreateInput {
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupCheckNodeInput {
+    pub address: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupNodeCheck {
+    pub address: String,
+    pub command: Option<String>,
+    #[serde(rename = "hostKey")]
+    pub host_key: HostKey,
+    #[serde(rename = "signIn")]
+    pub sign_in: NodeGroupNodeCheckSignIn,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HostKey {
+    pub fingerprint: String,
+    pub key: String,
+    pub trusted: bool,
+}
+
+open_enum!(NodeGroupNodeCheckSignIn {
+    "command" => Command,
+    "password" => Password,
+    "ready" => Ready,
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupAddNodeInput {
+    pub address: String,
+    pub enrolment: NodeGroupEnrolment,
+}
+
+tagged!(NodeGroupEnrolment, "type" {
+    "ssh" => Ssh(NodeGroupEnrolmentSsh),
+    "password" => Password(NodeGroupEnrolmentPassword),
+    "app" => App(NodeGroupEnrolmentApp),
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename = "ssh")]
+pub struct NodeGroupEnrolmentSsh {
+    #[serde(rename = "hostKey")]
+    pub host_key: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename = "password")]
+pub struct NodeGroupEnrolmentPassword {
+    #[serde(rename = "hostKey")]
+    pub host_key: String,
+    pub password: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename = "app")]
+pub struct NodeGroupEnrolmentApp {
+    pub node: NodeGroupAuthorizedNode,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupAuthorizedNode {
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    #[serde(rename = "hostKeys")]
+    pub host_keys: Vec<String>,
+    pub label: String,
+    pub username: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupKey {
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    #[serde(rename = "groupId")]
+    pub group_id: String,
+    #[serde(rename = "publicKey")]
+    pub public_key: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupSetAddressInput {
+    pub address: Option<String>,
+    pub from: Option<String>,
+    pub to: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeGroupRemoveNodeInput {
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeLoadsReadInput {
+    pub after: Map<String, String>,
+    #[serde(rename = "environmentIds", default, skip_serializing_if = "Option::is_none")]
+    pub environment_ids: Option<Vec<String>>,
+    pub history: bool,
+}
+impl NodeLoadsReadInput {
+    pub fn new(after: Map<String, String>, history: bool) -> Self {
+        Self { after, history, environment_ids: Default::default() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeLoadReading {
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    pub label: String,
+    #[serde(rename = "nodeCount")]
+    pub node_count: i64,
+    pub result: NodeLoadReadingResult,
+}
+
+tagged!(NodeLoadReadingResult, "status" {
+    "ok" => Ok(NodeLoadReadingResultOk),
+    "unreachable" => Unreachable(NodeLoadReadingResultUnreachable),
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "status", rename = "ok")]
+pub struct NodeLoadReadingResultOk {
+    pub load: NodeLoad,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeLoad {
+    pub average: Average,
+    pub continues: bool,
+    pub cursor: String,
+    pub now: HostResourcesSnapshot,
+    #[serde(rename = "nowAgeMs")]
+    pub now_age_ms: i64,
+    #[serde(rename = "runningThreads")]
+    pub running_threads: i64,
+    pub samples: Vec<NodeLoadSample>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Average {
+    pub cpu: Option<i64>,
+    pub gpus: Vec<Option<i64>>,
+    pub memory: i64,
+    pub minutes: Num,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NodeLoadSample {
+    #[serde(rename = "ageMs")]
+    pub age_ms: i64,
+    pub cpu: Option<i64>,
+    pub gpus: Vec<Vec<Value>>,
+    pub memory: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "status", rename = "unreachable")]
+pub struct NodeLoadReadingResultUnreachable {
+    pub message: String,
+    pub reason: PeerLinkFailureReason,
+}
+
+tagged!(NodeLoadsReadError, "_tag" {
+    "NodeLoadsReadError" => NodeLoadsReadError(NodeLoadsReadErrorNodeLoadsReadError),
+    "EnvironmentAuthorizationError" => EnvironmentAuthorizationError(EnvironmentAuthorizationError),
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "_tag", rename = "NodeLoadsReadError")]
+pub struct NodeLoadsReadErrorNodeLoadsReadError {
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    pub cause: Option<Value>,
+    pub message: String,
+    pub reason: NodeLoadsReadErrorNodeLoadsReadErrorReason,
+}
+
+open_enum!(NodeLoadsReadErrorNodeLoadsReadErrorReason {
+    "failed" => Failed,
+    "no_group" => NoGroup,
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WorktreeSetupCancelInput {
+    #[serde(rename = "threadId")]
+    pub thread_id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ThreadHandoffOptions {
+    pub blocked: Option<String>,
+    pub options: Vec<ThreadHandoffOption>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ThreadHandoffOption {
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    pub label: String,
+    #[serde(rename = "projectId")]
+    pub project_id: Option<String>,
+    pub reason: Option<String>,
+}
+
+tagged!(ThreadHandoffOptionsError, "_tag" {
+    "ThreadHandoffError" => ThreadHandoffError(ThreadHandoffError),
+    "EnvironmentAuthorizationError" => EnvironmentAuthorizationError(EnvironmentAuthorizationError),
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "_tag", rename = "ThreadHandoffError")]
+pub struct ThreadHandoffError {
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    pub cause: Option<Value>,
+    pub message: String,
+    pub reason: ThreadHandoffErrorReason,
+}
+
+open_enum!(ThreadHandoffErrorReason {
+    "failed" => Failed,
+    "not_found" => NotFound,
+    "refused" => Refused,
+    "unreachable" => Unreachable,
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ThreadHandoffStartInput {
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    #[serde(rename = "threadId")]
+    pub thread_id: String,
+    #[serde(rename = "turnItemId", default, skip_serializing_if = "Option::is_none")]
+    pub turn_item_id: Option<String>,
+}
+impl ThreadHandoffStartInput {
+    #[deprecated(note = "arguments of one type are easy to swap: use ThreadHandoffStartInputRequired")]
+    pub fn new(environment_id: impl Into<String>, thread_id: impl Into<String>) -> Self {
+        Self { environment_id: environment_id.into(), thread_id: thread_id.into(), turn_item_id: Default::default() }
+    }
+}
+/// The fields every `ThreadHandoffStartInput` has. Turn it into one with `into()` and set the optional fields there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ThreadHandoffStartInputRequired {
+    pub environment_id: String,
+    pub thread_id: String,
+}
+impl From<ThreadHandoffStartInputRequired> for ThreadHandoffStartInput {
+    fn from(from: ThreadHandoffStartInputRequired) -> Self {
+        Self { environment_id: from.environment_id, thread_id: from.thread_id, turn_item_id: Default::default() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ThreadHandoffStateResult {
+    pub handoff: Option<OrchestrationV2ThreadHandoff>,
+}
+
+tagged!(OrchestrationV2ThreadHandoff, "state" {
+    "pending" => Pending(OrchestrationV2ThreadHandoffPending),
+    "departing" => Departing(OrchestrationV2ThreadHandoffDeparting),
+    "departed" => Departed(OrchestrationV2ThreadHandoffDeparted),
+    "failed" => Failed(OrchestrationV2ThreadHandoffFailed),
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "state", rename = "pending")]
+pub struct OrchestrationV2ThreadHandoffPending {
+    #[serde(rename = "acceptedAt", default, skip_serializing_if = "Option::is_none")]
+    pub accepted_at: Option<String>,
+    #[serde(rename = "continuationPrompt", default, skip_serializing_if = "Option::is_none")]
+    pub continuation_prompt: Option<String>,
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    #[serde(rename = "handoffId")]
+    pub handoff_id: String,
+    pub label: String,
+    #[serde(rename = "projectId", default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "state", rename = "departing")]
+pub struct OrchestrationV2ThreadHandoffDeparting {
+    #[serde(rename = "confirmingImport", default, skip_serializing_if = "Option::is_none")]
+    pub confirming_import: Option<bool>,
+    #[serde(rename = "continuationPrompt", default, skip_serializing_if = "Option::is_none")]
+    pub continuation_prompt: Option<String>,
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    #[serde(rename = "handoffId")]
+    pub handoff_id: String,
+    pub label: String,
+    #[serde(rename = "projectId", default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+    #[serde(rename = "sentBundle", default, skip_serializing_if = "Option::is_none")]
+    pub sent_bundle: Option<SentBundle>,
+    #[serde(rename = "sentScratch", default, skip_serializing_if = "Option::is_none")]
+    pub sent_scratch: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SentBundle {
+    #[serde(rename = "attachmentId")]
+    pub attachment_id: String,
+    pub branch: Option<String>,
+    pub snapshot: String,
+    pub tip: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "state", rename = "departed")]
+pub struct OrchestrationV2ThreadHandoffDeparted {
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    #[serde(rename = "handoffId")]
+    pub handoff_id: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress: Option<OrchestrationV2ThreadHandoffProgress>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub returning: Option<bool>,
+    #[serde(rename = "threadId")]
+    pub thread_id: String,
+}
+
+open_enum!(OrchestrationV2ThreadHandoffProgress {
+    "finished" => Finished,
+    "running" => Running,
+    "unreachable" => Unreachable,
+    "waiting_for_user" => WaitingForUser,
+});
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "state", rename = "failed")]
+pub struct OrchestrationV2ThreadHandoffFailed {
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    #[serde(rename = "handoffId")]
+    pub handoff_id: String,
+    pub label: String,
+    #[serde(rename = "lastError")]
+    pub last_error: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ThreadHandoffCancelInput {
+    #[serde(rename = "handoffId", default, skip_serializing_if = "Option::is_none")]
+    pub handoff_id: Option<String>,
+    #[serde(rename = "threadId")]
+    pub thread_id: String,
+    #[serde(rename = "turnItemId", default, skip_serializing_if = "Option::is_none")]
+    pub turn_item_id: Option<String>,
+}
+impl ThreadHandoffCancelInput {
+    pub fn new(thread_id: impl Into<String>) -> Self {
+        Self { thread_id: thread_id.into(), handoff_id: Default::default(), turn_item_id: Default::default() }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ThreadHandoffTakeBackInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub abandon: Option<bool>,
+    #[serde(rename = "threadId")]
+    pub thread_id: String,
+}
+impl ThreadHandoffTakeBackInput {
+    pub fn new(thread_id: impl Into<String>) -> Self {
+        Self { thread_id: thread_id.into(), abandon: Default::default() }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -8130,11 +8651,6 @@ tagged!(ProjectsEnsureScratchError, "_tag" {
 });
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ProjectCreateNewInput {
-    pub name: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ProjectCreateNewResult {
     #[serde(rename = "commitError", default, skip_serializing_if = "Option::is_none")]
     pub commit_error: Option<String>,
@@ -8142,12 +8658,6 @@ pub struct ProjectCreateNewResult {
     pub project_id: String,
     #[serde(rename = "workspaceRoot")]
     pub workspace_root: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct WorktreeSetupCancelInput {
-    #[serde(rename = "threadId")]
-    pub thread_id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -8415,6 +8925,8 @@ pub struct ProjectMutationProjectDelete {
     pub expected_thread_ids: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub force: Option<bool>,
+    #[serde(rename = "onAllNodes", default, skip_serializing_if = "Option::is_none")]
+    pub on_all_nodes: Option<bool>,
     #[serde(rename = "projectId")]
     pub project_id: String,
     #[serde(rename = "snapshotSequence", default, skip_serializing_if = "Option::is_none")]
@@ -8423,7 +8935,7 @@ pub struct ProjectMutationProjectDelete {
 impl ProjectMutationProjectDelete {
     #[deprecated(note = "arguments of one type are easy to swap: use ProjectMutationProjectDeleteRequired")]
     pub fn new(command_id: impl Into<String>, project_id: impl Into<String>) -> Self {
-        Self { command_id: command_id.into(), project_id: project_id.into(), expected_thread_ids: Default::default(), force: Default::default(), snapshot_sequence: Default::default() }
+        Self { command_id: command_id.into(), project_id: project_id.into(), expected_thread_ids: Default::default(), force: Default::default(), on_all_nodes: Default::default(), snapshot_sequence: Default::default() }
     }
 }
 /// The fields every `ProjectMutationProjectDelete` has. Turn it into one with `into()` and set the optional fields there.
@@ -8434,7 +8946,7 @@ pub struct ProjectMutationProjectDeleteRequired {
 }
 impl From<ProjectMutationProjectDeleteRequired> for ProjectMutationProjectDelete {
     fn from(from: ProjectMutationProjectDeleteRequired) -> Self {
-        Self { command_id: from.command_id, project_id: from.project_id, expected_thread_ids: Default::default(), force: Default::default(), snapshot_sequence: Default::default() }
+        Self { command_id: from.command_id, project_id: from.project_id, expected_thread_ids: Default::default(), force: Default::default(), on_all_nodes: Default::default(), snapshot_sequence: Default::default() }
     }
 }
 
@@ -8462,6 +8974,8 @@ pub struct Project {
     #[serde(rename = "repositoryIdentity", default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     pub repository_identity: Option<Option<RepositoryIdentity>>,
     pub scripts: Vec<ProjectScript>,
+    #[serde(rename = "sharedId", default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    pub shared_id: Option<Option<String>>,
     pub title: String,
     #[serde(rename = "trackedFolders", default, skip_serializing_if = "Option::is_none")]
     pub tracked_folders: Option<Vec<ProjectTrackedFolder>>,
@@ -12293,6 +12807,8 @@ pub struct OrchestrationV2CommandThreadCreate {
     pub created_by: OrchestrationV2Actor,
     #[serde(rename = "creationSource")]
     pub creation_source: OrchestrationV2CreationSource,
+    #[serde(rename = "delegatedFrom", default, skip_serializing_if = "Option::is_none")]
+    pub delegated_from: Option<OrchestrationV2LinkedSender>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<ThreadGroup>,
     #[serde(rename = "importedNativeThread", default, skip_serializing_if = "Option::is_none")]
@@ -12326,7 +12842,7 @@ pub struct OrchestrationV2CommandThreadCreate {
 impl OrchestrationV2CommandThreadCreate {
     #[deprecated(note = "arguments of one type are easy to swap: use OrchestrationV2CommandThreadCreateRequired")]
     pub fn new(branch: Option<String>, command_id: impl Into<String>, created_by: OrchestrationV2Actor, creation_source: OrchestrationV2CreationSource, interaction_mode: ProviderInteractionMode, model_selection: ModelSelection, project_id: impl Into<String>, runtime_mode: RuntimeMode, thread_id: impl Into<String>, title: impl Into<String>, worktree_path: Option<String>) -> Self {
-        Self { branch, command_id: command_id.into(), created_by, creation_source, interaction_mode, model_selection, project_id: project_id.into(), runtime_mode, thread_id: thread_id.into(), title: title.into(), worktree_path, group: Default::default(), imported_native_thread: Default::default(), initial_message: Default::default(), launched_from: Default::default(), review_pull_request: Default::default(), title_renamed: Default::default(), tool_overrides: Default::default(), workflow_run: Default::default() }
+        Self { branch, command_id: command_id.into(), created_by, creation_source, interaction_mode, model_selection, project_id: project_id.into(), runtime_mode, thread_id: thread_id.into(), title: title.into(), worktree_path, delegated_from: Default::default(), group: Default::default(), imported_native_thread: Default::default(), initial_message: Default::default(), launched_from: Default::default(), review_pull_request: Default::default(), title_renamed: Default::default(), tool_overrides: Default::default(), workflow_run: Default::default() }
     }
 }
 /// The fields every `OrchestrationV2CommandThreadCreate` has. Turn it into one with `into()` and set the optional fields there.
@@ -12346,8 +12862,17 @@ pub struct OrchestrationV2CommandThreadCreateRequired {
 }
 impl From<OrchestrationV2CommandThreadCreateRequired> for OrchestrationV2CommandThreadCreate {
     fn from(from: OrchestrationV2CommandThreadCreateRequired) -> Self {
-        Self { branch: from.branch, command_id: from.command_id, created_by: from.created_by, creation_source: from.creation_source, interaction_mode: from.interaction_mode, model_selection: from.model_selection, project_id: from.project_id, runtime_mode: from.runtime_mode, thread_id: from.thread_id, title: from.title, worktree_path: from.worktree_path, group: Default::default(), imported_native_thread: Default::default(), initial_message: Default::default(), launched_from: Default::default(), review_pull_request: Default::default(), title_renamed: Default::default(), tool_overrides: Default::default(), workflow_run: Default::default() }
+        Self { branch: from.branch, command_id: from.command_id, created_by: from.created_by, creation_source: from.creation_source, interaction_mode: from.interaction_mode, model_selection: from.model_selection, project_id: from.project_id, runtime_mode: from.runtime_mode, thread_id: from.thread_id, title: from.title, worktree_path: from.worktree_path, delegated_from: Default::default(), group: Default::default(), imported_native_thread: Default::default(), initial_message: Default::default(), launched_from: Default::default(), review_pull_request: Default::default(), title_renamed: Default::default(), tool_overrides: Default::default(), workflow_run: Default::default() }
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OrchestrationV2LinkedSender {
+    #[serde(rename = "environmentId")]
+    pub environment_id: String,
+    #[serde(rename = "threadId")]
+    pub thread_id: String,
+    pub title: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -12468,15 +12993,6 @@ impl From<InitialMessageRequired> for InitialMessage {
 pub struct OrchestrationMessageContext {
     pub records: Vec<Value>,
     pub version: i64,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct OrchestrationV2LinkedSender {
-    #[serde(rename = "environmentId")]
-    pub environment_id: String,
-    #[serde(rename = "threadId")]
-    pub thread_id: String,
-    pub title: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -16030,6 +16546,8 @@ pub struct OrchestrationV2TurnItemHandoffRequest {
     pub provider_thread_id: Option<String>,
     #[serde(rename = "providerTurnId")]
     pub provider_turn_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     #[serde(rename = "runId")]
     pub run_id: Option<String>,
     #[serde(rename = "startedAt")]
@@ -16134,6 +16652,8 @@ pub struct OrchestrationV2RemoteTaskChild {
     pub thread_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    #[serde(rename = "unreachableSince", default, skip_serializing_if = "Option::is_none")]
+    pub unreachable_since: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -16526,82 +17046,6 @@ open_enum!(OrchestrationV2ProviderGoalStatus {
     "paused" => Paused,
     "usage_limited" => UsageLimited,
 });
-
-tagged!(OrchestrationV2ThreadHandoff, "state" {
-    "pending" => Pending(OrchestrationV2ThreadHandoffPending),
-    "departing" => Departing(OrchestrationV2ThreadHandoffDeparting),
-    "departed" => Departed(OrchestrationV2ThreadHandoffDeparted),
-    "failed" => Failed(OrchestrationV2ThreadHandoffFailed),
-});
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "state", rename = "pending")]
-pub struct OrchestrationV2ThreadHandoffPending {
-    #[serde(rename = "acceptedAt", default, skip_serializing_if = "Option::is_none")]
-    pub accepted_at: Option<String>,
-    #[serde(rename = "continuationPrompt", default, skip_serializing_if = "Option::is_none")]
-    pub continuation_prompt: Option<String>,
-    #[serde(rename = "environmentId")]
-    pub environment_id: String,
-    #[serde(rename = "handoffId")]
-    pub handoff_id: String,
-    pub label: String,
-    #[serde(rename = "projectId", default, skip_serializing_if = "Option::is_none")]
-    pub project_id: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "state", rename = "departing")]
-pub struct OrchestrationV2ThreadHandoffDeparting {
-    #[serde(rename = "confirmingImport", default, skip_serializing_if = "Option::is_none")]
-    pub confirming_import: Option<bool>,
-    #[serde(rename = "continuationPrompt", default, skip_serializing_if = "Option::is_none")]
-    pub continuation_prompt: Option<String>,
-    #[serde(rename = "environmentId")]
-    pub environment_id: String,
-    #[serde(rename = "handoffId")]
-    pub handoff_id: String,
-    pub label: String,
-    #[serde(rename = "projectId", default, skip_serializing_if = "Option::is_none")]
-    pub project_id: Option<String>,
-    #[serde(rename = "sentBundle", default, skip_serializing_if = "Option::is_none")]
-    pub sent_bundle: Option<SentBundle>,
-    #[serde(rename = "sentScratch", default, skip_serializing_if = "Option::is_none")]
-    pub sent_scratch: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct SentBundle {
-    #[serde(rename = "attachmentId")]
-    pub attachment_id: String,
-    pub branch: Option<String>,
-    pub snapshot: String,
-    pub tip: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "state", rename = "departed")]
-pub struct OrchestrationV2ThreadHandoffDeparted {
-    #[serde(rename = "environmentId")]
-    pub environment_id: String,
-    #[serde(rename = "handoffId")]
-    pub handoff_id: String,
-    pub label: String,
-    #[serde(rename = "threadId")]
-    pub thread_id: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "state", rename = "failed")]
-pub struct OrchestrationV2ThreadHandoffFailed {
-    #[serde(rename = "environmentId")]
-    pub environment_id: String,
-    #[serde(rename = "handoffId")]
-    pub handoff_id: String,
-    pub label: String,
-    #[serde(rename = "lastError")]
-    pub last_error: String,
-}
 
 open_enum!(HistoryOrigin {
     "native" => Native,
@@ -17113,6 +17557,8 @@ pub struct OrchestrationProjectShell {
     #[serde(rename = "repositoryIdentity", default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
     pub repository_identity: Option<Option<RepositoryIdentity>>,
     pub scripts: Vec<ProjectScript>,
+    #[serde(rename = "sharedId", default, skip_serializing_if = "Option::is_none", deserialize_with = "present")]
+    pub shared_id: Option<Option<String>>,
     pub title: String,
     #[serde(rename = "trackedFolders", default, skip_serializing_if = "Option::is_none")]
     pub tracked_folders: Option<Vec<ProjectTrackedFolder>>,
@@ -20233,6 +20679,36 @@ pub type ServerGetProcessDiagnosticsError = EnvironmentAuthorizationError;
 pub type ServerGetHostResourcesInput = Empty;
 pub type ServerGetHostResourcesOutput = HostResourcesSnapshot;
 pub type ServerGetHostResourcesError = EnvironmentAuthorizationError;
+pub type NodeGroupSubscribeInput = Empty;
+pub type NodeGroupSubscribeOutput = NodeGroupState;
+pub type NodeGroupCreateOutput = NodeGroupState;
+pub type NodeGroupCreateError = NodeGroupSubscribeError;
+pub type NodeGroupCheckNodeOutput = NodeGroupNodeCheck;
+pub type NodeGroupCheckNodeError = NodeGroupSubscribeError;
+pub type NodeGroupAddNodeOutput = NodeGroupState;
+pub type NodeGroupAddNodeError = NodeGroupSubscribeError;
+pub type NodeGroupKeyInput = Empty;
+pub type NodeGroupKeyOutput = NodeGroupKey;
+pub type NodeGroupKeyError = NodeGroupSubscribeError;
+pub type NodeGroupAuthorizeInput = NodeGroupKey;
+pub type NodeGroupAuthorizeOutput = NodeGroupAuthorizedNode;
+pub type NodeGroupAuthorizeError = NodeGroupSubscribeError;
+pub type NodeGroupSetAddressOutput = NodeGroupState;
+pub type NodeGroupSetAddressError = NodeGroupSubscribeError;
+pub type NodeGroupRemoveNodeOutput = NodeGroupState;
+pub type NodeGroupRemoveNodeError = NodeGroupSubscribeError;
+pub type NodeGroupLeaveInput = Empty;
+pub type NodeGroupLeaveOutput = NodeGroupState;
+pub type NodeGroupLeaveError = NodeGroupSubscribeError;
+pub type NodeLoadsReadOutput = NodeLoadReading;
+pub type ThreadHandoffOptionsInput = WorktreeSetupCancelInput;
+pub type ThreadHandoffOptionsOutput = ThreadHandoffOptions;
+pub type ThreadHandoffStartOutput = ThreadHandoffStateResult;
+pub type ThreadHandoffStartError = ThreadHandoffOptionsError;
+pub type ThreadHandoffCancelOutput = ThreadHandoffStateResult;
+pub type ThreadHandoffCancelError = ThreadHandoffOptionsError;
+pub type ThreadHandoffTakeBackOutput = ThreadHandoffStateResult;
+pub type ThreadHandoffTakeBackError = ThreadHandoffOptionsError;
 pub type ServerGetProcessResourceHistoryInput = ResourceTelemetryHistoryInput;
 pub type ServerGetProcessResourceHistoryOutput = ServerProcessResourceHistoryResult;
 pub type ServerGetProcessResourceHistoryError = EnvironmentAuthorizationError;
@@ -20405,7 +20881,7 @@ pub type ProjectsSearchEntriesInput = ProjectSearchEntriesInput;
 pub type ProjectsSearchEntriesOutput = ProjectListEntriesResult;
 pub type ProjectsEnsureScratchInput = Empty;
 pub type ProjectsEnsureScratchOutput = ProjectCloneActionInput;
-pub type ProjectsCreateNewInput = ProjectCreateNewInput;
+pub type ProjectsCreateNewInput = NodeGroupCreateInput;
 pub type ProjectsCreateNewOutput = ProjectCreateNewResult;
 pub type ProjectsCreateNewError = ProjectsEnsureScratchError;
 pub type ProjectsCreateFromThreadInput = WorktreeSetupCancelInput;
@@ -20573,6 +21049,7 @@ pub type OrchestrationSubscribeCommandOutputOutput = OrchestrationV2CommandOutpu
 pub type AgentAttachmentCreateUploadUrlInput = AttachmentCreateUploadUrlInput;
 pub type AuthRevokePairingLinkInput = ScheduledTaskDeleteInput;
 pub type ChangeRequestState = PullRequestState;
+pub type DesktopSharesLoopbackInputSchema = NodeGroupRemoveNodeInput;
 pub type OrchestrationGetFullThreadDiffResult = OrchestrationGetTurnDiffResult;
 pub type OrchestrationV2AppThreadJson = OrchestrationV2AppThread;
 pub type OrchestrationV2CheckpointJson = OrchestrationV2Checkpoint;
@@ -20599,6 +21076,7 @@ pub type OrchestrationV2ThreadShellJson = OrchestrationV2ThreadShell;
 pub type OrchestrationV2TurnItemJson = OrchestrationV2TurnItem;
 pub type ProjectCreateFromThreadInput = WorktreeSetupCancelInput;
 pub type ProjectCreateFromThreadResult = ProjectCloneActionInput;
+pub type ProjectCreateNewInput = NodeGroupCreateInput;
 pub type ProjectEnsureScratchResult = ProjectCloneActionInput;
 pub type ProjectSearchEntriesResult = ProjectListEntriesResult;
 pub type PullRequestActor = IssueActor;
@@ -21121,6 +21599,146 @@ pub mod methods {
         type Input = Empty;
         type Output = super::HostResourcesSnapshot;
         type Error = super::EnvironmentAuthorizationError;
+    }
+    #[doc = "`nodeGroup.subscribe`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct NodeGroupSubscribe;
+    impl crate::Rpc for NodeGroupSubscribe {
+        const TAG: &'static str = "nodeGroup.subscribe";
+        const STREAM: bool = true;
+        type Input = Empty;
+        type Output = super::NodeGroupState;
+        type Error = super::NodeGroupSubscribeError;
+    }
+    #[doc = "`nodeGroup.create`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct NodeGroupCreate;
+    impl crate::Rpc for NodeGroupCreate {
+        const TAG: &'static str = "nodeGroup.create";
+        const STREAM: bool = false;
+        type Input = super::NodeGroupCreateInput;
+        type Output = super::NodeGroupState;
+        type Error = super::NodeGroupSubscribeError;
+    }
+    #[doc = "`nodeGroup.checkNode`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct NodeGroupCheckNode;
+    impl crate::Rpc for NodeGroupCheckNode {
+        const TAG: &'static str = "nodeGroup.checkNode";
+        const STREAM: bool = false;
+        type Input = super::NodeGroupCheckNodeInput;
+        type Output = super::NodeGroupNodeCheck;
+        type Error = super::NodeGroupSubscribeError;
+    }
+    #[doc = "`nodeGroup.addNode`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct NodeGroupAddNode;
+    impl crate::Rpc for NodeGroupAddNode {
+        const TAG: &'static str = "nodeGroup.addNode";
+        const STREAM: bool = false;
+        type Input = super::NodeGroupAddNodeInput;
+        type Output = super::NodeGroupState;
+        type Error = super::NodeGroupSubscribeError;
+    }
+    #[doc = "`nodeGroup.key`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct NodeGroupKey;
+    impl crate::Rpc for NodeGroupKey {
+        const TAG: &'static str = "nodeGroup.key";
+        const STREAM: bool = false;
+        type Input = Empty;
+        type Output = super::NodeGroupKey;
+        type Error = super::NodeGroupSubscribeError;
+    }
+    #[doc = "`nodeGroup.authorize`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct NodeGroupAuthorize;
+    impl crate::Rpc for NodeGroupAuthorize {
+        const TAG: &'static str = "nodeGroup.authorize";
+        const STREAM: bool = false;
+        type Input = super::NodeGroupKey;
+        type Output = super::NodeGroupAuthorizedNode;
+        type Error = super::NodeGroupSubscribeError;
+    }
+    #[doc = "`nodeGroup.setAddress`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct NodeGroupSetAddress;
+    impl crate::Rpc for NodeGroupSetAddress {
+        const TAG: &'static str = "nodeGroup.setAddress";
+        const STREAM: bool = false;
+        type Input = super::NodeGroupSetAddressInput;
+        type Output = super::NodeGroupState;
+        type Error = super::NodeGroupSubscribeError;
+    }
+    #[doc = "`nodeGroup.removeNode`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct NodeGroupRemoveNode;
+    impl crate::Rpc for NodeGroupRemoveNode {
+        const TAG: &'static str = "nodeGroup.removeNode";
+        const STREAM: bool = false;
+        type Input = super::NodeGroupRemoveNodeInput;
+        type Output = super::NodeGroupState;
+        type Error = super::NodeGroupSubscribeError;
+    }
+    #[doc = "`nodeGroup.leave`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct NodeGroupLeave;
+    impl crate::Rpc for NodeGroupLeave {
+        const TAG: &'static str = "nodeGroup.leave";
+        const STREAM: bool = false;
+        type Input = Empty;
+        type Output = super::NodeGroupState;
+        type Error = super::NodeGroupSubscribeError;
+    }
+    #[doc = "`nodeLoads.read`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct NodeLoadsRead;
+    impl crate::Rpc for NodeLoadsRead {
+        const TAG: &'static str = "nodeLoads.read";
+        const STREAM: bool = true;
+        type Input = super::NodeLoadsReadInput;
+        type Output = super::NodeLoadReading;
+        type Error = super::NodeLoadsReadError;
+    }
+    #[doc = "`threadHandoff.options`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct ThreadHandoffOptions;
+    impl crate::Rpc for ThreadHandoffOptions {
+        const TAG: &'static str = "threadHandoff.options";
+        const STREAM: bool = false;
+        type Input = super::WorktreeSetupCancelInput;
+        type Output = super::ThreadHandoffOptions;
+        type Error = super::ThreadHandoffOptionsError;
+    }
+    #[doc = "`threadHandoff.start`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct ThreadHandoffStart;
+    impl crate::Rpc for ThreadHandoffStart {
+        const TAG: &'static str = "threadHandoff.start";
+        const STREAM: bool = false;
+        type Input = super::ThreadHandoffStartInput;
+        type Output = super::ThreadHandoffStateResult;
+        type Error = super::ThreadHandoffOptionsError;
+    }
+    #[doc = "`threadHandoff.cancel`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct ThreadHandoffCancel;
+    impl crate::Rpc for ThreadHandoffCancel {
+        const TAG: &'static str = "threadHandoff.cancel";
+        const STREAM: bool = false;
+        type Input = super::ThreadHandoffCancelInput;
+        type Output = super::ThreadHandoffStateResult;
+        type Error = super::ThreadHandoffOptionsError;
+    }
+    #[doc = "`threadHandoff.takeBack`"]
+    #[derive(Clone, Copy, Debug)]
+    pub struct ThreadHandoffTakeBack;
+    impl crate::Rpc for ThreadHandoffTakeBack {
+        const TAG: &'static str = "threadHandoff.takeBack";
+        const STREAM: bool = false;
+        type Input = super::ThreadHandoffTakeBackInput;
+        type Output = super::ThreadHandoffStateResult;
+        type Error = super::ThreadHandoffOptionsError;
     }
     #[doc = "`server.getProcessResourceHistory`"]
     #[derive(Clone, Copy, Debug)]
@@ -21808,7 +22426,7 @@ pub mod methods {
     impl crate::Rpc for ProjectsCreateNew {
         const TAG: &'static str = "projects.createNew";
         const STREAM: bool = false;
-        type Input = super::ProjectCreateNewInput;
+        type Input = super::NodeGroupCreateInput;
         type Output = super::ProjectCreateNewResult;
         type Error = super::ProjectsEnsureScratchError;
     }

@@ -284,6 +284,7 @@ export const WINDOWS_POLICY_VALUES = {
 
   WebhookTasks: { type: "boolean", path: ["limits", "webhookTasks"] },
   PreviewTunnel: { type: "boolean", path: ["limits", "previewTunnel"] },
+  LinkedEnvironments: { type: "boolean", path: ["limits", "linkedEnvironments"] },
   WorktreeLayoutCommands: { type: "boolean", path: ["limits", "worktreeLayoutCommands"] },
   ProviderInstances: { type: "json", path: ["limits", "providers", "instances"] },
 } as const satisfies Record<

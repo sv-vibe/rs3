@@ -170,6 +170,7 @@ function summarizeLimits(
     clients,
     webhookTasks,
     previewTunnel,
+    linkedEnvironments,
     worktreeLayoutCommands,
     providers,
   } = document.limits ?? {};
@@ -180,6 +181,7 @@ function summarizeLimits(
 
     ...(webhookTasks === undefined ? {} : { webhookTasks }),
     ...(previewTunnel === undefined ? {} : { previewTunnel }),
+    ...(linkedEnvironments === undefined ? {} : { linkedEnvironments }),
     ...(worktreeLayoutCommands === undefined ? {} : { worktreeLayoutCommands }),
     ...(providers?.allowedDrivers === undefined && Object.keys(lockedInstanceFields).length === 0
       ? {}

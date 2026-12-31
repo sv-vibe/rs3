@@ -3,7 +3,12 @@ import * as Schema from "effect/Schema";
 import { IsoDateTime, NonBlankString, ProjectId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { RepositoryIdentity, ThreadEnvMode } from "./environment.ts";
 import { ModelSelection } from "./modelSelection.ts";
-import { ProjectScript, ProjectTrackedFolders, ReceivedProjectIcon } from "./project.ts";
+import {
+  ProjectScript,
+  ProjectTrackedFolders,
+  ReceivedProjectIcon,
+  SharedProjectId,
+} from "./project.ts";
 
 export const OrchestrationProjectShell = Schema.Struct({
   id: ProjectId,
@@ -25,6 +30,8 @@ export const OrchestrationProjectShell = Schema.Struct({
   // Pinned projects lead project pickers; archived ones leave them. Optional so older servers decode.
   pinnedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   archivedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+  // Clients show projects with one shared id as one row, on whichever environments they are.
+  sharedId: Schema.optional(Schema.NullOr(SharedProjectId)),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });

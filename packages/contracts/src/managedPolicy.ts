@@ -56,7 +56,6 @@ export const ManagedPolicyLimits = Schema.Struct({
   // Existing managed policy files may still restrict these removed features.
   connect: Schema.optionalKey(Schema.Unknown),
   browserCookieImport: Schema.optionalKey(Schema.Unknown),
-  linkedEnvironments: Schema.optionalKey(Schema.Unknown),
   updates: Schema.optionalKey(Schema.Unknown),
   telemetry: Schema.optionalKey(Schema.Unknown),
 
@@ -68,6 +67,8 @@ export const ManagedPolicyLimits = Schema.Struct({
   webhookTasks: Schema.optionalKey(Schema.Boolean),
   /** `false` turns the preview tunnel off: no client reaches this machine's loopback ports. */
   previewTunnel: Schema.optionalKey(Schema.Boolean),
+  /** `false` turns links and node groups off, existing ones included; the node can still leave. */
+  linkedEnvironments: Schema.optionalKey(Schema.Boolean),
   /** `false` turns a project's `worktreeLayout` commands off: none runs, approved or not. */
   worktreeLayoutCommands: Schema.optionalKey(Schema.Boolean),
   providers: Schema.optionalKey(ManagedProviderLimits),
@@ -81,6 +82,7 @@ const ManagedPolicySummaryLimits = Schema.Struct({
 
   webhookTasks: Schema.optionalKey(Schema.Boolean),
   previewTunnel: Schema.optionalKey(Schema.Boolean),
+  linkedEnvironments: Schema.optionalKey(Schema.Boolean),
   worktreeLayoutCommands: Schema.optionalKey(Schema.Boolean),
   providers: Schema.optionalKey(
     Schema.Struct({
@@ -210,6 +212,7 @@ const CAPABILITY_LABELS = {
 
   webhookTasks: "webhook tasks",
   previewTunnel: "opening this machine's local servers on other devices",
+  linkedEnvironments: "node groups",
   worktreeLayoutCommands: "project worktree layout commands",
 } as const;
 

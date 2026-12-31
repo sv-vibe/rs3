@@ -92,6 +92,10 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.serverGetProcessDiagnostics]: AuthDiagnosticsReadScope,
   // Thread load balancing reads host load, so it needs thread scope rather than diagnostics scope.
   [WS_METHODS.serverGetHostResources]: AuthOrchestrationReadScope,
+  // Names the nodes, their addresses and which of them fail.
+  [WS_METHODS.nodeGroupSubscribe]: AuthAccessReadScope,
+  [WS_METHODS.nodeLoadsRead]: AuthOrchestrationReadScope,
+  [WS_METHODS.threadHandoffOptions]: AuthOrchestrationReadScope,
   [WS_METHODS.serverGetProcessResourceHistory]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverGetResourceTelemetryHistory]: AuthDiagnosticsReadScope,
   [WS_METHODS.serverRetryResourceTelemetry]: AuthDiagnosticsReadScope,

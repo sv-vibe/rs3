@@ -5,6 +5,7 @@ import {
   VcsCreateWorktreeInput,
 } from "./git.ts";
 import {
+  AuthAccessWriteScope,
   AuthEnvironmentMaintainScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -12,6 +13,7 @@ import {
   AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
+  mcpClientScopes,
   type AuthEnvironmentScope,
 } from "./auth.ts";
 import { ORCHESTRATION_V2_WS_METHODS } from "./orchestrationV2.ts";
@@ -80,6 +82,19 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
+  // A group lets every agent here work on the other nodes, and theirs work here.
+  [WS_METHODS.nodeGroupCreate]: AuthAccessWriteScope,
+  [WS_METHODS.nodeGroupCheckNode]: AuthAccessWriteScope,
+  [WS_METHODS.nodeGroupAddNode]: AuthAccessWriteScope,
+  [WS_METHODS.nodeGroupKey]: AuthAccessWriteScope,
+  [WS_METHODS.nodeGroupAuthorize]: AuthAccessWriteScope,
+  [WS_METHODS.nodeGroupSetAddress]: AuthAccessWriteScope,
+  [WS_METHODS.nodeGroupRemoveNode]: AuthAccessWriteScope,
+  [WS_METHODS.nodeGroupLeave]: AuthAccessWriteScope,
+  // Moving a thread ends its work here and starts it on another node.
+  [WS_METHODS.threadHandoffStart]: AuthOrchestrationOperateScope,
+  [WS_METHODS.threadHandoffCancel]: AuthOrchestrationOperateScope,
+  [WS_METHODS.threadHandoffTakeBack]: AuthOrchestrationOperateScope,
   // Force stop kills agent processes, as Stop on a terminal does.
   [ORCHESTRATION_V2_WS_METHODS.forceStopThread]: AuthOrchestrationOperateScope,
   // Send stores and sends a report from a thread's turn: the bar of running that thread.
@@ -117,6 +132,13 @@ export function clientRpcRequiredScopes(
       decodeCreateWorktree(input).path !== null)
   )
     return [AuthSourceControlWriteScope, AuthOrchestrationOperateScope];
+  // Each gives other nodes full access to this one, and an authorized key is a shell as well.
+  if (
+    method === WS_METHODS.nodeGroupCreate ||
+    method === WS_METHODS.nodeGroupAddNode ||
+    method === WS_METHODS.nodeGroupAuthorize
+  )
+    return [AuthAccessWriteScope, AuthTerminalOperateScope, ...mcpClientScopes("full-access")];
   return Object.hasOwn(CLIENT_GUARDED_RPC_SCOPES, method)
     ? [CLIENT_GUARDED_RPC_SCOPES[method as ClientGuardedRpcTag]]
     : [];

@@ -15,7 +15,12 @@ import {
 import { RepositoryIdentity, ThreadEnvMode } from "./environment.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import type { OrchestrationV2StoredEvent } from "./orchestrationV2.ts";
-import { ProjectScript, ProjectTrackedFolders, StoredProjectIcon } from "./project.ts";
+import {
+  ProjectScript,
+  ProjectTrackedFolders,
+  SharedProjectId,
+  StoredProjectIcon,
+} from "./project.ts";
 
 const OrchestrationClientOrigin = Schema.Struct({
   surface: Schema.optional(ClientSurface),
@@ -45,6 +50,7 @@ const ApplicationProjectCreatedPayload = Schema.Struct({
   projectIcon: Schema.optional(Schema.NullOr(StoredProjectIcon)),
   scripts: Schema.Array(ProjectScript),
   trackedFolders: Schema.optional(ProjectTrackedFolders),
+  sharedId: Schema.optional(Schema.NullOr(SharedProjectId)),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });
@@ -65,6 +71,8 @@ const ApplicationProjectMetaUpdatedPayload = Schema.Struct({
   trackedFolders: Schema.optional(ProjectTrackedFolders),
   pinnedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   archivedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+  // Absent = leave unchanged; null = no longer shared.
+  sharedId: Schema.optional(Schema.NullOr(SharedProjectId)),
   updatedAt: IsoDateTime,
 });
 type ApplicationProjectMetaUpdatedPayload = typeof ApplicationProjectMetaUpdatedPayload.Type;

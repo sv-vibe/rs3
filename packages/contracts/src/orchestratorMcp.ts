@@ -117,6 +117,16 @@ export const OrchestratorMcpModelSelection = Schema.Any.check(
   Schema.makeFilter(() => true, { toJsonSchema: () => OrchestratorMcpModelSelectionJsonSchema }),
 ).pipe(Schema.decodeTo(ModelSelection, SchemaTransformation.passthrough({ strict: false })));
 
+/**
+ * Another node to act on instead of this one. The tools that take it forward the call there,
+ * where the caller's own modes apply. Not advertised outside a node group.
+ */
+export const OrchestratorMcpEnvironmentTarget = Schema.optional(
+  EnvironmentId.annotate({
+    description: "Node to act on, from `rs3_environment_links`. Omit for this one.",
+  }),
+);
+
 export const OrchestratorMcpTarget = Schema.Struct({
   providerInstanceId: Schema.optional(
     ProviderInstanceId.annotate({
@@ -142,6 +152,16 @@ export const OrchestratorMcpTarget = Schema.Struct({
   ),
 });
 export type OrchestratorMcpTarget = typeof OrchestratorMcpTarget.Type;
+
+const OrchestratorMcpDelegateTarget = Schema.Struct({
+  ...OrchestratorMcpTarget.fields,
+  environmentId: Schema.optional(
+    EnvironmentId.annotate({
+      description:
+        "Node to run on, from `rs3_environment_links`. Works in this thread's folder there, or in its own worktree with `isolation`.",
+    }),
+  ),
+});
 
 export const OrchestratorMcpRuntimeMode = Schema.Union([Schema.Literal("inherit"), RuntimeMode]);
 export type OrchestratorMcpRuntimeMode = typeof OrchestratorMcpRuntimeMode.Type;
@@ -187,7 +207,10 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
   // Some providers send the whole target object as JSON text.
   target: Schema.optional(
-    Schema.Union([OrchestratorMcpTarget, Schema.fromJsonString(OrchestratorMcpTarget)]),
+    Schema.Union([
+      OrchestratorMcpDelegateTarget,
+      Schema.fromJsonString(OrchestratorMcpDelegateTarget),
+    ]),
   ),
   title: Schema.optional(OrchestratorMcpTitle),
   role: Schema.optional(OrchestratorMcpTaskRole),
@@ -290,7 +313,14 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   childThreadId: Schema.NullOr(ThreadId),
   /** The linked environment and thread a remote task runs as. */
   remoteChild: Schema.optional(
-    Schema.Struct({ environmentId: EnvironmentId, threadId: ThreadId, label: Schema.String }),
+    Schema.Struct({
+      environmentId: EnvironmentId,
+      threadId: ThreadId,
+      label: Schema.String,
+      unreachableSince: Schema.optional(IsoDateTime).annotate({
+        description: "The node does not answer since then. The task may still run there.",
+      }),
+    }),
   ),
   link: Schema.optional(Schema.String),
   childRunId: Schema.NullOr(RunId),
@@ -512,6 +542,7 @@ export const OrchestratorMcpThreadListResult = Schema.Struct({
 export type OrchestratorMcpThreadListResult = typeof OrchestratorMcpThreadListResult.Type;
 
 export const OrchestratorMcpThreadReadInput = Schema.Struct({
+  environmentId: OrchestratorMcpEnvironmentTarget,
   threadId: ThreadId.annotate({
     description: "Thread id (last segment of `rs3-thread://v2/<envId>/<threadId>`).",
   }),
@@ -634,6 +665,7 @@ export const OrchestratorMcpThreadReadResult = Schema.Struct({
 export type OrchestratorMcpThreadReadResult = typeof OrchestratorMcpThreadReadResult.Type;
 
 export const OrchestratorMcpThreadSendInput = Schema.Struct({
+  environmentId: OrchestratorMcpEnvironmentTarget,
   threadId: ThreadId,
   message: OrchestratorMcpPrompt,
   mode: Schema.optional(Schema.Literals(["auto", "queue", "steer", "restart"])),
@@ -667,6 +699,7 @@ export const OrchestratorMcpThreadSendResult = Schema.Struct({
 export type OrchestratorMcpThreadSendResult = typeof OrchestratorMcpThreadSendResult.Type;
 
 export const OrchestratorMcpThreadWaitInput = Schema.Struct({
+  environmentId: OrchestratorMcpEnvironmentTarget,
   threadId: ThreadId,
   runId: Schema.optional(RunId),
   timeoutMs: Schema.optional(Schema.Finite).annotate({
@@ -702,6 +735,7 @@ export const OrchestratorMcpThreadWaitResult = Schema.Struct({
 export type OrchestratorMcpThreadWaitResult = typeof OrchestratorMcpThreadWaitResult.Type;
 
 export const OrchestratorMcpThreadInterruptInput = Schema.Struct({
+  environmentId: OrchestratorMcpEnvironmentTarget,
   threadId: ThreadId,
   runId: Schema.optional(RunId),
   reason: Schema.optional(Schema.String.check(Schema.isMaxLength(2_000))),
@@ -733,6 +767,71 @@ export const OrchestratorMcpThreadForceStopInput = Schema.Struct({
   }),
 });
 export type OrchestratorMcpThreadForceStopInput = typeof OrchestratorMcpThreadForceStopInput.Type;
+
+export const OrchestratorMcpThreadHandoffInput = Schema.Struct({
+  environmentId: Schema.optional(
+    EnvironmentId.annotate({
+      description: "Suggested node, from `rs3_environment_links`. Omit to let the user pick.",
+    }),
+  ),
+  reason: TrimmedNonEmptyString.check(Schema.isMaxLength(500)).annotate({
+    description: "Why the thread should move, in one sentence for the user.",
+  }),
+  continuationPrompt: Schema.optional(
+    OrchestratorMcpPrompt.annotate({ description: "What is left to do there." }),
+  ),
+});
+export type OrchestratorMcpThreadHandoffInput = typeof OrchestratorMcpThreadHandoffInput.Type;
+
+export const OrchestratorMcpThreadHandoffResult = Schema.Struct({
+  /** The user was asked; the thread moves only if they accept. */
+  state: Schema.Literal("proposed"),
+  environmentId: Schema.NullOr(EnvironmentId),
+  label: Schema.NullOr(Schema.String),
+  message: Schema.String,
+});
+export type OrchestratorMcpThreadHandoffResult = typeof OrchestratorMcpThreadHandoffResult.Type;
+
+/** Facts only. Whether a GPU is free is for the agent and its user to judge. */
+export const OrchestratorMcpNodeLoad = Schema.Struct({
+  ageSeconds: NonNegativeInt,
+  averageMinutes: Schema.Finite,
+  cpuCount: NonNegativeInt,
+  cpuPercent: Schema.NullOr(Schema.Finite),
+  cpuPercentAverage: Schema.NullOr(Schema.Finite),
+  memoryUsedGb: Schema.Finite,
+  memoryTotalGb: Schema.Finite,
+  runningThreads: NonNegativeInt,
+  gpus: Schema.Array(
+    Schema.Struct({
+      index: NonNegativeInt,
+      model: Schema.String,
+      percent: Schema.NullOr(Schema.Finite),
+      percentAverage: Schema.NullOr(Schema.Finite),
+      memoryUsedGb: Schema.NullOr(Schema.Finite),
+      memoryTotalGb: Schema.NullOr(Schema.Finite),
+      users: Schema.Array(Schema.String),
+    }),
+  ),
+});
+export type OrchestratorMcpNodeLoad = typeof OrchestratorMcpNodeLoad.Type;
+
+export const OrchestratorMcpEnvironmentLink = Schema.Struct({
+  environmentId: EnvironmentId,
+  label: Schema.String,
+  /** `here` is the node this agent runs on. */
+  status: Schema.Literals(["here", "reachable", "unreachable"]),
+  /** Why it is unreachable. */
+  problem: Schema.optional(Schema.String),
+  load: Schema.NullOr(OrchestratorMcpNodeLoad),
+});
+export type OrchestratorMcpEnvironmentLink = typeof OrchestratorMcpEnvironmentLink.Type;
+
+export const OrchestratorMcpEnvironmentLinksResult = Schema.Struct({
+  links: Schema.Array(OrchestratorMcpEnvironmentLink),
+});
+export type OrchestratorMcpEnvironmentLinksResult =
+  typeof OrchestratorMcpEnvironmentLinksResult.Type;
 
 export const OrchestratorMcpCapabilitiesInput = Schema.Struct({
   search: Schema.optional(

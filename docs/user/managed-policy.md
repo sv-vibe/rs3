@@ -132,6 +132,7 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 
 - `webhookTasks: false`: Disables scheduled-task webhooks.
 - `previewTunnel: false`: Disables remote `localhost` port forwarding.
+- `linkedEnvironments: false`: Disables node groups. A machine already in one stops answering the others and can only leave it.
 - `worktreeLayoutCommands: false`: Disables `rs3.json` `worktreeLayout` `create`/`remove` commands.
 
 ### Providers

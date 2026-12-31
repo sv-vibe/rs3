@@ -114,6 +114,12 @@ const policies = (): ReadonlyArray<Policy> => [
     toggle: "PreviewTunnel",
   },
   {
+    id: "LinkedEnvironments",
+    title: "Allow node groups",
+    help: "Disabled stops rs3 on this machine from working with other machines in a node group. A machine already in one stops answering the others, and its user can still leave the group.",
+    toggle: "LinkedEnvironments",
+  },
+  {
     id: "WorktreeLayoutCommands",
     title: "Allow project worktree layout commands",
     help: "Disabled stops rs3 from running the worktreeLayout commands a project's rs3.json declares, whether or not a user approved them. Such a project gets no new worktree threads; existing thread folders are restored and removed without the project's commands.",

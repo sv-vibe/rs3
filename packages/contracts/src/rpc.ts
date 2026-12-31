@@ -17,6 +17,28 @@ import {
   McpAppToolInfoInput,
   McpAppUpdateModelContextInput,
 } from "./mcpApps.ts";
+import {
+  NodeGroupAddNodeInput,
+  NodeGroupAuthorizedNode,
+  NodeGroupCheckNodeInput,
+  NodeGroupCreateInput,
+  NodeGroupError,
+  NodeGroupKey,
+  NodeGroupNodeCheck,
+  NodeGroupRemoveNodeInput,
+  NodeGroupSetAddressInput,
+  NodeGroupState,
+} from "./nodeGroup.ts";
+import { NodeLoadReading, NodeLoadsReadError, NodeLoadsReadInput } from "./nodeLoad.ts";
+import {
+  ThreadHandoffCancelInput,
+  ThreadHandoffError,
+  ThreadHandoffOptions,
+  ThreadHandoffOptionsInput,
+  ThreadHandoffStartInput,
+  ThreadHandoffStateResult,
+  ThreadHandoffTakeBackInput,
+} from "./threadMove.ts";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -467,6 +489,21 @@ export const WS_METHODS = {
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
 
+  nodeGroupSubscribe: "nodeGroup.subscribe",
+  nodeGroupCreate: "nodeGroup.create",
+  nodeGroupCheckNode: "nodeGroup.checkNode",
+  nodeGroupAddNode: "nodeGroup.addNode",
+  nodeGroupKey: "nodeGroup.key",
+  nodeGroupAuthorize: "nodeGroup.authorize",
+  nodeGroupSetAddress: "nodeGroup.setAddress",
+  nodeGroupRemoveNode: "nodeGroup.removeNode",
+  nodeGroupLeave: "nodeGroup.leave",
+  nodeLoadsRead: "nodeLoads.read",
+  threadHandoffOptions: "threadHandoff.options",
+  threadHandoffStart: "threadHandoff.start",
+  threadHandoffCancel: "threadHandoff.cancel",
+  threadHandoffTakeBack: "threadHandoff.takeBack",
+
   scheduledTasksSubscribe: "scheduledTasks.subscribe",
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
@@ -751,6 +788,103 @@ const WsServerGetHostResourcesRpc = Rpc.make(WS_METHODS.serverGetHostResources, 
   payload: Schema.Struct({}),
   success: HostResourcesSnapshot,
   error: EnvironmentAuthorizationError,
+});
+
+const nodeGroupError = Schema.Union([NodeGroupError, EnvironmentAuthorizationError]);
+
+/** The group as this node sees it: now, and again at every change. */
+const WsNodeGroupSubscribeRpc = Rpc.make(WS_METHODS.nodeGroupSubscribe, {
+  payload: Schema.Struct({}),
+  success: NodeGroupState,
+  error: nodeGroupError,
+  stream: true,
+});
+
+const WsNodeGroupCreateRpc = Rpc.make(WS_METHODS.nodeGroupCreate, {
+  payload: NodeGroupCreateInput,
+  success: NodeGroupState,
+  error: nodeGroupError,
+});
+
+/** Looks at an address and says how the node there can be added. Changes nothing. */
+const WsNodeGroupCheckNodeRpc = Rpc.make(WS_METHODS.nodeGroupCheckNode, {
+  payload: NodeGroupCheckNodeInput,
+  success: NodeGroupNodeCheck,
+  error: nodeGroupError,
+});
+
+/** Answers once the node is a member and linked with this one; its other links follow. */
+const WsNodeGroupAddNodeRpc = Rpc.make(WS_METHODS.nodeGroupAddNode, {
+  payload: NodeGroupAddNodeInput,
+  success: NodeGroupState,
+  error: nodeGroupError,
+});
+
+/** This node's key, for an app that carries it to a node it is connected to. */
+const WsNodeGroupKeyRpc = Rpc.make(WS_METHODS.nodeGroupKey, {
+  payload: Schema.Struct({}),
+  success: NodeGroupKey,
+  error: nodeGroupError,
+});
+
+/** Asked of the node to be added: lets the key in over SSH, as the user rs3 runs as. */
+const WsNodeGroupAuthorizeRpc = Rpc.make(WS_METHODS.nodeGroupAuthorize, {
+  payload: NodeGroupKey,
+  success: NodeGroupAuthorizedNode,
+  error: nodeGroupError,
+});
+
+const WsNodeGroupSetAddressRpc = Rpc.make(WS_METHODS.nodeGroupSetAddress, {
+  payload: NodeGroupSetAddressInput,
+  success: NodeGroupState,
+  error: nodeGroupError,
+});
+
+const WsNodeGroupRemoveNodeRpc = Rpc.make(WS_METHODS.nodeGroupRemoveNode, {
+  payload: NodeGroupRemoveNodeInput,
+  success: NodeGroupState,
+  error: nodeGroupError,
+});
+
+/** Takes this node out of its group. Works while a policy turns groups off, too. */
+const WsNodeGroupLeaveRpc = Rpc.make(WS_METHODS.nodeGroupLeave, {
+  payload: Schema.Struct({}),
+  success: NodeGroupState,
+  error: nodeGroupError,
+});
+
+/** One item per node, each as it answers; then the stream ends. */
+const WsNodeLoadsReadRpc = Rpc.make(WS_METHODS.nodeLoadsRead, {
+  payload: NodeLoadsReadInput,
+  success: NodeLoadReading,
+  error: Schema.Union([NodeLoadsReadError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const threadHandoffError = Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]);
+
+const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
+  payload: ThreadHandoffOptionsInput,
+  success: ThreadHandoffOptions,
+  error: threadHandoffError,
+});
+
+const WsThreadHandoffStartRpc = Rpc.make(WS_METHODS.threadHandoffStart, {
+  payload: ThreadHandoffStartInput,
+  success: ThreadHandoffStateResult,
+  error: threadHandoffError,
+});
+
+const WsThreadHandoffCancelRpc = Rpc.make(WS_METHODS.threadHandoffCancel, {
+  payload: ThreadHandoffCancelInput,
+  success: ThreadHandoffStateResult,
+  error: threadHandoffError,
+});
+
+const WsThreadHandoffTakeBackRpc = Rpc.make(WS_METHODS.threadHandoffTakeBack, {
+  payload: ThreadHandoffTakeBackInput,
+  success: ThreadHandoffStateResult,
+  error: threadHandoffError,
 });
 
 const WsServerGetProcessResourceHistoryRpc = Rpc.make(WS_METHODS.serverGetProcessResourceHistory, {
@@ -1922,6 +2056,20 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetTraceDiagnosticsRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetHostResourcesRpc,
+  WsNodeGroupSubscribeRpc,
+  WsNodeGroupCreateRpc,
+  WsNodeGroupCheckNodeRpc,
+  WsNodeGroupAddNodeRpc,
+  WsNodeGroupKeyRpc,
+  WsNodeGroupAuthorizeRpc,
+  WsNodeGroupSetAddressRpc,
+  WsNodeGroupRemoveNodeRpc,
+  WsNodeGroupLeaveRpc,
+  WsNodeLoadsReadRpc,
+  WsThreadHandoffOptionsRpc,
+  WsThreadHandoffStartRpc,
+  WsThreadHandoffCancelRpc,
+  WsThreadHandoffTakeBackRpc,
   WsServerGetProcessResourceHistoryRpc,
   WsServerGetResourceTelemetryHistoryRpc,
   WsServerRetryResourceTelemetryRpc,

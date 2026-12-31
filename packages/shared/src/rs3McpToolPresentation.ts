@@ -306,6 +306,11 @@ const RS3_MCP_TOOL_DEFINITIONS = {
   rs3_thread_transfers: tool(["Read", "Reading", "Read", "thread transfers"], "thread-transfers"),
   rs3_thread_organize: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
   rs3_thread_group: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
+  rs3_thread_handoff: tool(
+    ["Ask", "Asking", "Asked", "to move this thread to another node"],
+    "thread-update",
+  ),
+  rs3_environment_links: tool(["List", "Listing", "Listed", "linked nodes"], "environment-read"),
   rs3_thread_update: tool(
     ["Update", "Updating", "Updated", "rs3 thread metadata"],
     "thread-update",

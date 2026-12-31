@@ -176,6 +176,13 @@ export const ReceivedProjectIcon = ForwardCompatibleUnion(projectIconMembers, "k
   ),
 );
 
+/** One project on several nodes of a group: every copy carries the same id. */
+export const SharedProjectId = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(64),
+  Schema.isPattern(/^[A-Za-z0-9-]+$/),
+);
+export type SharedProjectId = typeof SharedProjectId.Type;
+
 export const Project = Schema.Struct({
   id: ProjectId,
   title: TrimmedNonEmptyString,
@@ -192,6 +199,8 @@ export const Project = Schema.Struct({
   trackedFolders: Schema.optional(ProjectTrackedFolders),
   pinnedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   archivedAt: Schema.optional(Schema.NullOr(IsoDateTime)),
+  /** Set by the server while the project is shared with other nodes. */
+  sharedId: Schema.optional(Schema.NullOr(SharedProjectId)),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   deletedAt: Schema.NullOr(IsoDateTime),
@@ -262,6 +271,8 @@ export const ProjectMutation = Schema.Union([
     expectedThreadIds: Schema.optional(Schema.Array(ThreadId)),
     // The shell sequence those threads were read at: a thread changed after it was not confirmed.
     snapshotSequence: Schema.optional(NonNegativeInt),
+    // Removes the project's copies on the group's other nodes too. No file is deleted anywhere.
+    onAllNodes: Schema.optional(Schema.Boolean),
   }),
 ]);
 export type ProjectMutation = typeof ProjectMutation.Type;

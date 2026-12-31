@@ -8,6 +8,12 @@ export * from "./auth.ts";
 export * from "./environment.ts";
 export * from "./environmentHttp.ts";
 export * from "./environmentHttpErrors.ts";
+export * from "./peerLink.ts";
+export * from "./nodeGroup.ts";
+export * from "./nodeLoad.ts";
+export * from "./sharedProject.ts";
+export * from "./threadMove.ts";
+export * from "./linkHttp.ts";
 
 export * from "./desktopBootstrap.ts";
 export * from "./desktopAppActivation.ts";

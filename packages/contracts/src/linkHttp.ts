@@ -1,0 +1,168 @@
+import * as Schema from "effect/Schema";
+import * as HttpApi from "effect/http-api/HttpApi";
+import * as HttpApiEndpoint from "effect/http-api/HttpApiEndpoint";
+import * as HttpApiGroup from "effect/http-api/HttpApiGroup";
+import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware";
+import * as HttpApiSchema from "effect/http-api/HttpApiSchema";
+
+import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { NodeGroup } from "./nodeGroup.ts";
+import { NodeLoad, NodeLoadRequest } from "./nodeLoad.ts";
+import { LINK_ENVIRONMENT_HEADER, LinkCaller, PeerLinkState } from "./peerLink.ts";
+import {
+  SharedFolderFindRequest,
+  SharedFolderFindResult,
+  SharedProjectOffer,
+  SharedProjectOfferResult,
+  SharedProjectRemovals,
+} from "./sharedProject.ts";
+import {
+  ThreadMoveFileName,
+  ThreadMoveId,
+  ThreadMoveImport,
+  ThreadMoveImportResult,
+  ThreadMoveStatus,
+} from "./threadMove.ts";
+
+/** The request carries no session of a link, or one of a node that left the group. */
+export class LinkUnauthorizedError extends Schema.TaggedError<LinkUnauthorizedError>()(
+  "LinkUnauthorizedError",
+  { message: Schema.String },
+  { httpApiStatus: 401 },
+) {}
+
+/** The node understood the request and refuses it, with a reason for the user or agent there. */
+export class LinkRefusedError extends Schema.TaggedError<LinkRefusedError>()(
+  "LinkRefusedError",
+  { message: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
+/** The node failed. Its own log has the details. */
+export class LinkFailedError extends Schema.TaggedError<LinkFailedError>()(
+  "LinkFailedError",
+  { message: Schema.String },
+  { httpApiStatus: 500 },
+) {}
+
+/** Admits the session of a link and nothing else: no client, browser or thread credential. */
+export class LinkAuthenticated extends HttpApiMiddleware.Service<
+  LinkAuthenticated,
+  { provides: LinkCaller }
+>()("LinkAuthenticated", { error: [LinkUnauthorizedError, LinkFailedError] }) {}
+
+const headers = Schema.Struct({
+  authorization: TrimmedNonEmptyString,
+  [LINK_ENVIRONMENT_HEADER]: TrimmedNonEmptyString,
+});
+const error = [LinkRefusedError, LinkFailedError] as const;
+
+/** What a member answers about the group: what it holds, and how its own links are. */
+export const LinkGroupReport = Schema.Struct({
+  group: Schema.NullOr(NodeGroup),
+  links: Schema.Array(PeerLinkState),
+});
+export type LinkGroupReport = typeof LinkGroupReport.Type;
+
+class LinkGroupHttpApi extends HttpApiGroup.make("group")
+  .add(
+    HttpApiEndpoint.get("read", "/api/links/group", { headers, success: LinkGroupReport, error }),
+  )
+  .add(
+    // Answers the group that counts after comparing the two, which can be the receiver's own.
+    HttpApiEndpoint.put("update", "/api/links/group", {
+      headers,
+      payload: NodeGroup,
+      success: LinkGroupReport,
+      error,
+    }),
+  )
+  .middleware(LinkAuthenticated) {}
+
+class LinkProjectsHttpApi extends HttpApiGroup.make("projects")
+  .add(
+    HttpApiEndpoint.post("offer", "/api/links/projects/offer", {
+      headers,
+      payload: SharedProjectOffer,
+      success: SharedProjectOfferResult,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("remove", "/api/links/projects/remove", {
+      headers,
+      payload: SharedProjectRemovals,
+      success: HttpApiSchema.NoContent,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("findFolder", "/api/links/folders/find", {
+      headers,
+      payload: SharedFolderFindRequest,
+      success: SharedFolderFindResult,
+      error,
+    }),
+  )
+  .middleware(LinkAuthenticated) {}
+
+class LinkLoadHttpApi extends HttpApiGroup.make("load")
+  .add(
+    HttpApiEndpoint.post("read", "/api/links/load", {
+      headers,
+      payload: NodeLoadRequest,
+      success: NodeLoad,
+      error,
+    }),
+  )
+  .middleware(LinkAuthenticated) {}
+
+const moveParams = Schema.Struct({ handoffId: ThreadMoveId });
+
+class LinkMovesHttpApi extends HttpApiGroup.make("moves")
+  .add(
+    // Raw bytes: a provider's session is passed on as it is, and can be large.
+    HttpApiEndpoint.put("file", "/api/links/moves/:handoffId/files/:name", {
+      headers,
+      params: Schema.Struct({ handoffId: ThreadMoveId, name: ThreadMoveFileName }),
+      payload: HttpApiSchema.StreamUint8Array(),
+      success: HttpApiSchema.NoContent,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.post("import", "/api/links/moves/import", {
+      headers,
+      payload: ThreadMoveImport,
+      success: ThreadMoveImportResult,
+      error,
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("status", "/api/links/moves/:handoffId", {
+      headers,
+      params: moveParams,
+      success: ThreadMoveStatus,
+      error,
+    }),
+  )
+  .add(
+    // The user of the caller takes the thread back. It is accepted here and arrives as an import.
+    HttpApiEndpoint.post("giveBack", "/api/links/moves/:handoffId/give-back", {
+      headers,
+      params: moveParams,
+      success: HttpApiSchema.NoContent,
+      error,
+    }),
+  )
+  .middleware(LinkAuthenticated) {}
+
+/**
+ * What the nodes of a group ask each other besides agent tools, which go to `/mcp`. Separate from
+ * `EnvironmentHttpApi`, since no client of an environment calls it.
+ */
+export class LinkHttpApi extends HttpApi.make("links")
+  .add(LinkGroupHttpApi)
+  .add(LinkProjectsHttpApi)
+  .add(LinkLoadHttpApi)
+  .add(LinkMovesHttpApi) {}
