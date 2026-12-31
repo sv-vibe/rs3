@@ -1084,13 +1084,27 @@ const make = Effect.gen(function* () {
             `${handoff.label} is being asked right now. Try again in a moment.`,
           );
         }
-        if (thread.worktreePath !== null) {
-          // The other node keeps the branch when it has it. The files here are as they were.
-          yield* worktrees
-            .rollback({ threadId, handoffId: ThreadMoveId.make(handoff.handoffId) })
+        const { branch } = yield* worktrees
+          .abandon({ threadId, handoffId: ThreadMoveId.make(handoff.handoffId) })
+          .pipe(
+            // The files are here in any case, such as in a folder that is no worktree any more.
+            Effect.catch((cause) =>
+              Effect.as(Effect.logWarning("A worktree kept no branch", { threadId, cause }), {
+                branch: thread.branch,
+              }),
+            ),
+          );
+        yield* setHandoff(threadId, handoff, null);
+        if (thread.worktreePath !== null && branch !== thread.branch) {
+          yield* threads
+            .dispatch({
+              type: "thread.metadata.update",
+              commandId: CommandId.make(`command:handoff:${threadId}:${handoff.handoffId}:branch`),
+              threadId,
+              branch,
+            })
             .pipe(Effect.ignore({ log: true }));
         }
-        yield* setHandoff(threadId, handoff, null);
         waiting.delete(threadId);
         moved.delete(threadId);
         return { handoff: null };
