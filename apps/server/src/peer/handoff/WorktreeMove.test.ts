@@ -333,6 +333,33 @@ it.live("lets one of two nodes win when one takes a worktree and the other takes
   }).pipe(Effect.scoped, Effect.provide(layerPlatform)),
 );
 
+it.live("lets the old folder go on by itself, or both nodes use one folder in turn", () =>
+  Effect.gen(function* () {
+    const { a, b, fs, path, look, start, git, repository } = yield* makeNodes;
+    const old = yield* start("feature");
+    const before = yield* look(old);
+    const handoffId = handoff("gone");
+    const workspace = yield* a.move.save({ threadId, handoffId });
+    const input = { handoffId, projectId, workspace, sourceLabel: "alpha" };
+    const { path: there } = yield* b.move.restore(input);
+    // Beta is given up, though it still runs: alpha goes on with its files on a branch of its own.
+    const { branch } = yield* a.move.abandon({ threadId, handoffId });
+    assert.strictEqual(branch, "feature-alpha");
+    assert.deepStrictEqual(yield* look(old), { ...before, branch: "feature-alpha" });
+    assert.deepStrictEqual(yield* look(there), before);
+
+    // Both see this folder: whoever has the thread is the one that can remove it.
+    const same = { type: "same-worktree", path: old, branch: "feature-alpha" } as const;
+    yield* b.move.adopt({ projectId, workspace: same, sourceLabel: "alpha" });
+    const remove = { cwd: repository, path: old, force: true };
+    yield* Effect.flip(a.git.removeWorktree(remove));
+    assert.isTrue(yield* fs.exists(path.join(old, ".git")));
+    yield* b.git.removeWorktree(remove);
+    yield* b.git.removeWorktree({ cwd: repository, path: there, force: true });
+    assert.strictEqual(yield* git(repository, "for-each-ref", "refs/rs3/branch-owners"), "");
+  }).pipe(Effect.scoped, Effect.provide(layerPlatform)),
+);
+
 it.live("refuses a worktree whose work would not all move", () =>
   Effect.gen(function* () {
     const { a, fs, path, git, look, start, write } = yield* makeNodes;

@@ -38,6 +38,7 @@ import * as TextGeneration from "../textGeneration/TextGeneration.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { resolveWorktreesDirectory } from "../worktreesDirectory.ts";
 import { PATCH_RENDER_PREFIX_ARGS } from "../vcs/GitVcsDriverCore.ts";
+import * as SharedWorktrees from "../vcs/SharedWorktrees.ts";
 import * as PullRequestService from "./PullRequestService.ts";
 import { ownPullRequestRepositories, pullRequestSyncKey } from "./pullRequestSyncKey.ts";
 import { reviewGuideInputFromPullRequest } from "./pullRequestReviewGuideInput.ts";
@@ -88,6 +89,7 @@ const make = Effect.gen(function* () {
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const textGeneration = yield* TextGeneration.TextGeneration;
   const git = yield* GitVcsDriver.GitVcsDriver;
+  const sharedWorktrees = yield* SharedWorktrees.SharedWorktrees;
   const fileSystem = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const config = yield* ServerConfig.ServerConfig;
@@ -364,6 +366,13 @@ const make = Effect.gen(function* () {
       ],
       timeoutMs: 5 * 60_000,
     });
+    const node = yield* sharedWorktrees.nodeSharing(workspaceRoot);
+    if (node !== null)
+      yield* SharedWorktrees.lockExistingWorktree(path, node).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, paths),
+        Effect.ignore({ log: true }),
+      );
     yield* Effect.addFinalizer(() =>
       git
         .removeWorktree({ cwd: workspaceRoot, path, force: true })
