@@ -215,7 +215,9 @@ fn start(files: &Entity<Files>, workspace: Workspace, key: String, shows: Shows,
                 break;
             }
         }
-        let _ = child.wait();
+        if child.wait().is_ok_and(|status| !status.success()) {
+            let _ = heard.unbounded_send(json!({ "failed": true }));
+        }
     });
     let _ = lines.unbounded_send(setup);
     let page = cx.new(|cx| {
@@ -236,7 +238,7 @@ fn start(files: &Entity<Files>, workspace: Workspace, key: String, shows: Shows,
         }
         let _ = handle.update(cx, |_, window, cx| {
             if !page.read(cx).is_ready {
-                fail("Unable to show this file", "The web page helper closed before the file was shown.", window, cx);
+                fail("Unable to show this page", "The web page helper closed unexpectedly.", window, cx);
             }
             let files = page.read(cx).files.clone();
             let _ = files.update(cx, |files, _| files.pages.retain(|other| *other != page));
@@ -269,6 +271,9 @@ impl Page {
     fn hear(&mut self, line: Value, window: &mut Window, cx: &mut Context<Self>) {
         if line["ready"] == true {
             self.is_ready = true;
+        }
+        if line["failed"] == true {
+            self.is_ready = false;
         }
         if let Some(url) = line["open"].as_str().or(line["refused"].as_str()) {
             self.open_link(url, window, cx);

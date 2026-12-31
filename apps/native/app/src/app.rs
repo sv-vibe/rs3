@@ -234,6 +234,7 @@ impl Shell {
                 timeline::Event::Show(quote) => this.show_quote(quote, window, cx),
                 timeline::Event::EditFrom(message) => this.edit_from(message, window, cx),
                 timeline::Event::OpenItem(item) => Files::open_item(&this.files, &this.thread, crate::model::split(&this.thread).1, item, window, cx),
+                timeline::Event::OpenPage(path) => Files::open_page(&this.files, &this.thread, path, window, cx),
                 timeline::Event::Open(thread) => this.open_linked(&this.thread.clone(), thread.clone(), window, cx),
             }),
             cx.subscribe_in(&composer, window, |this, _, request, window, cx| match request {

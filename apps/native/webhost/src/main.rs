@@ -28,7 +28,7 @@ struct Setup {
     title: String,
     /// Where the page is. Its origin is the only one it may load from.
     url: String,
-    #[cfg(windows)]
+    /// Origins the app may load from.
     #[serde(default)]
     resources: Vec<String>,
     /// Origins the app may put into frames of its own.
@@ -117,20 +117,43 @@ fn shell(setup: &Setup, token: &str) -> String {
         .replace("%TITLE%", &escape(&setup.title))
 }
 
+/// Everything the page may not reach is sent to a proxy that is not there: the discard port, which only
+/// an administrator can listen on.
+const NOWHERE: &str = "http://127.0.0.1:9";
+
+/// The host and port of each server the page may reach: its own, and the origins an MCP app declared.
+/// Ports count: a page that came through a tunnel must not reach what else this computer serves to itself.
+fn reachable(setup: &Setup) -> Vec<(String, u16)> {
+    std::iter::once(&setup.url).chain(&setup.frames).chain(&setup.resources).filter_map(|address| {
+        let url = url::Url::parse(address).ok()?;
+        let host = url.host_str()?;
+        let is_plain = host.trim_start_matches("*.").bytes().all(|c| c.is_ascii_alphanumeric() || b".-_:[]".contains(&c));
+        Some((host.to_owned(), url.port_or_known_default()?)).filter(|_| is_plain)
+    }).collect()
+}
+
 #[cfg(windows)]
 fn browser_args(setup: &Setup) -> String {
     // WebView2 background services run outside the document's CSP. Keep Wry's defaults
     // and limit DNS to the chosen server and the MCP app's declared origins.
     let mut rules = String::from("MAP * ~NOTFOUND");
-    for address in std::iter::once(&setup.url).chain(&setup.frames).chain(&setup.resources) {
-        let Ok(url) = url::Url::parse(address) else { continue };
-        let Some(host) = url.host_str() else { continue };
-        if host.trim_start_matches("*.").bytes().all(|c| c.is_ascii_alphanumeric() || b".-_:[]".contains(&c)) {
-            rules.push_str(", EXCLUDE ");
-            rules.push_str(host);
-        }
+    // Without the first entry the browser goes to this computer itself without asking the proxy.
+    let mut direct = String::from("<-loopback>");
+    for (host, port) in reachable(setup) {
+        rules.push_str(&format!(", EXCLUDE {host}"));
+        direct.push_str(&format!(";{host}:{port}"));
     }
-    format!(r#"--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-background-networking --disable-component-update --host-resolver-rules="{rules}""#)
+    format!(r#"--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-background-networking --disable-component-update --webrtc-ip-handling-policy=disable_non_proxied_udp --host-resolver-rules="{rules}" --proxy-server="{NOWHERE}" --proxy-bypass-list="{direct}""#)
+}
+
+/// WebView2 refuses to open a profile folder that a browser with other arguments still uses, so pages
+/// of two servers cannot share one.
+#[cfg(windows)]
+fn profile_folder(args: &str) -> String {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut hasher = DefaultHasher::new();
+    args.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
 }
 
 /// Whether WebKit can start its processes in a sandbox here. It ends the program when it cannot, and
@@ -171,7 +194,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let window = WindowBuilder::new().with_title(&setup.title).with_inner_size(size).with_visible(setup.kind != Kind::Viewer).build(&events)?;
     // WebView2 puts its profile next to the program by default, which is read-only once installed.
     #[cfg(windows)]
-    let profile = Some(std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("no LOCALAPPDATA")?).join("rs3").join("webview"));
+    let profile = Some(std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("no LOCALAPPDATA")?).join("rs3").join("webview").join(profile_folder(&browser_args(&setup))));
     #[cfg(not(windows))]
     let profile = None;
     let mut context = WebContext::new(profile);
@@ -227,16 +250,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let Ok(Value::Object(mut message)) = serde_json::from_str::<Value>(message.body()) else { return };
             if message.remove("token").as_ref().and_then(Value::as_str) == Some(&token) { say(Value::Object(message)) }
         });
+    // On Linux the page loads once its network is limited.
+    #[cfg(not(target_os = "linux"))]
     let builder = if kind == Kind::Viewer { builder.with_url(&started.url) } else { builder.with_html(document) };
     #[cfg(target_os = "linux")]
     let view = {
         use tao::platform::unix::WindowExtUnix;
-        use webkit2gtk::{WebContextExt as _, WebViewExt as _};
+        use webkit2gtk::{NetworkProxyMode, NetworkProxySettings, WebContextExt as _, WebViewExt as _, WebsiteDataManagerExt as _};
         use wry::{WebViewBuilderExtUnix, WebViewExtUnix as _};
         let view = builder.build_gtk(window.default_vbox().ok_or("no container")?)?;
         if !view.webview().context().is_some_and(|context| context.is_sandbox_enabled()) {
             say(json!({ "unprotected": true }));
         }
+        let direct: Vec<String> = reachable(&started).into_iter().map(|(host, port)| format!("{host}:{port}")).collect();
+        let direct: Vec<&str> = direct.iter().map(String::as_str).collect();
+        let network = view.webview().website_data_manager().ok_or("no network settings")?;
+        network.set_network_proxy_settings(NetworkProxyMode::Custom, Some(&mut NetworkProxySettings::new(Some(NOWHERE), &direct)));
+        if kind == Kind::Viewer { view.load_url(&started.url)? } else { view.load_html(&document)? }
         view
     };
     #[cfg(not(target_os = "linux"))]
@@ -311,6 +341,14 @@ mod tests {
             assert!(!go(&page, url), "{url}");
         }
         assert!(!go(&viewer, "http://host:1/") && !go(&viewer, "https://one.com"));
+    }
+
+    #[test]
+    fn a_page_reaches_only_its_server_and_the_declared_origins() {
+        let of = |url: &str| reachable(&Setup { url: url.into(), ..setup("app") }).into_iter().map(|(host, port)| format!("{host}:{port}")).collect::<Vec<_>>();
+        assert_eq!(of("http://127.0.0.1:3773/api/assets/tok/a.html"), ["127.0.0.1:3773", "*.ok.com:443", "one.com:443"]);
+        assert_eq!(of("http://[::1]/a")[0], "[::1]:80");
+        assert!(!of("http://a;b,c/x").iter().any(|host| host.contains([';', ','])));
     }
 
     #[test]

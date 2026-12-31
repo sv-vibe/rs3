@@ -101,6 +101,8 @@ pub enum Event {
     /// Show another thread.
     Open(SharedString),
     OpenItem(SharedString),
+    /// Show an HTML file as a page.
+    OpenPage(String),
     OpenDiff(SharedString),
     EditFrom(SharedString),
     /// Opens a queued message in the message box, by its run, or puts it back.
@@ -806,8 +808,10 @@ impl Timeline {
                 let own = split(&self.thread).0;
                 cx.emit(Event::Open(if thread.starts_with('/') { format!("{own}{thread}").into() } else { thread.into() }));
             }
-            // Nothing here can show a file yet, so its menu is all a click can give.
-            Target::File(_) => self.open_menu(at, Some(url), window, cx),
+            Target::File(_) => match markdown::page(&url) {
+                Some(path) => cx.emit(Event::OpenPage(path)),
+                None => self.open_menu(at, Some(url), window, cx),
+            },
             Target::Anchor(anchor) => {
                 let owner = self.owners[place.0];
                 let start = self.start(owner);

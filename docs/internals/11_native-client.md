@@ -29,6 +29,9 @@ Text and behavior that the server can decide belong on the server, so they are n
   On Linux WebKit's own sandbox is off by default, and wry has no switch for it. `rs3-webhost` turns
   it on by an environment variable, since a private page gets a context that wry makes itself. Where
   bubblewrap may not run, WebKit would end the program, so the page opens without it and says so.
+  A page reaches only its own server and the origins an MCP app declared; the rest goes to a proxy that
+  is not there. The page's own policy cannot do this, since the server that sends it is not trusted.
+  WebView2 pages with other limits need another profile folder, or the second one does not open.
 - `paste/` stands in for the unmaintained `paste` crate with its maintained fork. Drop it once no
   dependency asks for `paste`.
 - The scripts for SSH and WSL are exported from `packages/ssh` and `apps/desktop` with

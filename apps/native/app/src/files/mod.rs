@@ -173,6 +173,13 @@ impl Files {
         }
     }
 
+    /// Opens an HTML file of a thread, wherever it is on that thread's computer.
+    pub fn open_page(files: &Entity<Files>, key: &str, path: &str, window: &mut Window, cx: &mut App) {
+        if let Some(workspace) = files.read(cx).live.read(cx).workspace(key) {
+            web::open_file(files, workspace, path, window, cx);
+        }
+    }
+
     pub fn search_contents(files: &Entity<Self>, window: &mut Window, cx: &mut App) {
         let shared = files.read(cx);
         let thread = shared.panel.upgrade().map(|panel| panel.read(cx).thread().clone()).unwrap_or_default();

@@ -303,6 +303,17 @@ pub fn target(url: &str) -> Target {
     Target::File(decoded(path))
 }
 
+/// The HTML file a link leads to, without the place in it. A link to a line means the source instead.
+pub fn page(url: &str) -> Option<String> {
+    let Target::File(path) = target(url.split(['?', '#']).next()?) else { return None };
+    let is_drive = path.starts_with('/') && path.as_bytes().get(2) == Some(&b':') && path.as_bytes()[1].is_ascii_alphabetic();
+    let path = if is_drive { path[1..].to_owned() } else { path };
+    // `target` takes `javascript:a.html` for a file, because of its dot.
+    let has_scheme = path.split_once(':').is_some_and(|(scheme, _)| scheme.len() > 1 && scheme.bytes().all(|c| c.is_ascii_alphanumeric() || b"+-.".contains(&c)));
+    let is_page = !has_scheme && !url.contains("#L") && rs3_core::files::kind(&path) == rs3_core::files::Kind::Html;
+    is_page.then_some(path)
+}
+
 /// Undoes `%20` and the like.
 fn decoded(text: &str) -> String {
     let mut bytes = Vec::with_capacity(text.len());
@@ -837,4 +848,20 @@ pub fn settled(source: &str) -> String {
         }
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_link_to_an_html_file_leads_to_its_page() {
+        let leads = |url: &str| page(url);
+        assert_eq!(leads("out/My%20report.html#part").as_deref(), Some("out/My report.html"));
+        assert_eq!(leads("file:///C:/work/a.htm").as_deref(), Some("C:/work/a.htm"));
+        assert_eq!(leads("/home/me/a.HTML").as_deref(), Some("/home/me/a.HTML"));
+        for other in ["a.html#L10", "a.html:10", "a.md", "https://one.com/a.html", "javascript:a.html", "#a.html"] {
+            assert_eq!(leads(other), None, "{other}");
+        }
+    }
 }

@@ -263,6 +263,11 @@ impl Side {
                     Files::open_item(&files, &thread, split(&thread).1, item, window, cx);
                 }
             }
+            timeline::Event::OpenPage(path) => {
+                if let Some(files) = self.shell.upgrade().map(|shell| shell.read(cx).files.clone()) {
+                    Files::open_page(&files, &thread, path, window, cx);
+                }
+            }
             timeline::Event::Open(target) => {
                 let (shell, target) = (self.shell.clone(), target.clone());
                 window.defer(cx, move |window, cx| _ = shell.update(cx, |shell, cx| shell.open_linked(&thread, target, window, cx)));
