@@ -63,6 +63,8 @@ A project you create on one node appears on every node that sees the same folder
 
 When you remove such a project, choose between this node and all nodes. A project removed from a node does not come back there by itself. Files are never deleted. Only adding and removing is shared: project settings stay separate on each node.
 
+Each node keeps its own [worktrees](./thread-sidebar.md) of a shared project, on its own disk, and a branch can be in use on one node at a time. rs3 locks these worktrees, because Git on the other nodes takes them for deleted. Delete them in rs3, or on their own node with `git worktree remove --force --force <folder>`.
+
 ### Move a thread to another node
 
 An agent can ask to continue on another node, for example because a GPU is free there. It asks with a card in the thread: accept it, choose another node, or decline. You can also move a thread yourself.
@@ -72,9 +74,9 @@ The whole thread moves: its messages, attachments, settings and the agent's own 
 What stays behind:
 
 - Running commands, terminals and ports. A thread with background commands, helpers or queued messages does not move until they are done.
-- Files that Git ignores, when the other node makes its own worktree. The project's setup script runs there first.
+- Files that Git ignores, such as virtual environments, datasets and build output, when the other node makes its own worktree. They stay in the old folder, which is kept until you delete the old thread. The project's setup script runs on the other node first.
 - Files outside the project, such as a local Python environment.
-- [Scheduled tasks](./project-settings.md) of the thread. They turn off at their next run. Turn them on again when the thread is back, or create them on the other node.
+- [Scheduled tasks](./project-settings.md#scheduled-tasks-and-webhooks) of the thread. They turn off at their next run. Turn them on again when the thread is back, or create them on the other node.
 
 If you accept while the agent still works, the thread moves once its turn ends. A new message from you cancels that. An unfinished merge or rebase, or another thread in the same worktree, also stops a move, and the thread says why.
 
