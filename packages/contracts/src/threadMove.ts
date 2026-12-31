@@ -188,6 +188,8 @@ export const ThreadMoveImport = Schema.Struct({
       file: ThreadMoveFile,
     }),
   ),
+  /** Why there is no `session` though the agent had one, for the user. */
+  sessionProblem: Schema.NullOr(Schema.String),
   /** The files of `messages`, by attachment id. */
   attachments: Schema.Array(ThreadMoveFile),
   /** What the agent goes on with. The receiver puts what changed for it in front. */

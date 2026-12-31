@@ -980,6 +980,11 @@ export interface ProjectionStoreV2Shape {
     { readonly threadIds: ReadonlyArray<ThreadId>; readonly snapshotSequence: number },
     ProjectionStoreV2Error
   >;
+  /** The old copies of threads that went on on another node. */
+  readonly listDepartedThreadIds: () => Effect.Effect<
+    ReadonlyArray<ThreadId>,
+    ProjectionStoreV2Error
+  >;
   readonly listActiveSubagentThreadIds: () => Effect.Effect<
     ReadonlyArray<ThreadId>,
     ProjectionStoreV2Error
@@ -14231,6 +14236,16 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       Effect.mapError(shellSnapshotReadError),
     );
 
+    const listDepartedThreadIds = Effect.fn("ProjectionStore.listDepartedThreadIds")(
+      () =>
+        sql<{ readonly thread_id: string }>`
+          SELECT t.thread_id FROM orchestration_v2_projection_threads t
+            INDEXED BY orchestration_v2_projection_threads_departed_idx
+          WHERE t.deleted_at IS NULL AND ${indexedField("$.handoff.state")} = 'departed'
+        `.pipe(Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id)))),
+      Effect.mapError(shellSnapshotReadError),
+    );
+
     const listActiveSubagentThreadIds = Effect.fn("ProjectionStore.listActiveSubagentThreadIds")(
       function* () {
         // A shell resume can have thousands of children. Send one string from the SQLite
@@ -14663,6 +14678,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getLiveSessionCwds: readOnReader(getLiveSessionCwds),
       getPullRequestSnapshot: readOnReader(getPullRequestSnapshot),
       getPendingHandoffSnapshot: readOnReader(getPendingHandoffSnapshot),
+      listDepartedThreadIds: readOnReader(listDepartedThreadIds),
       listActiveSubagentThreadIds: readOnReader(listActiveSubagentThreadIds),
       countRunningThreads: readOnReader(countRunningThreads),
       findWelcomeThreadId: readOnReader(findWelcomeThreadId),
