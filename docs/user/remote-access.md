@@ -54,13 +54,14 @@ The nodes then link to each other by themselves. A pair that cannot connect is l
 - Nodes talk only over SSH. The port of rs3 does not need to be open, but each SSH server must allow port forwarding.
 - rs3 needs to be installed on every node. It is started over SSH when it is not running, but a [background service](./background-service.md) is better: the node is then also back after a restart.
 - Each node has its own SSH key for this. rs3 adds one line per node to `~/.ssh/authorized_keys`, marked `rs3-group:`, and deletes only those lines when a node leaves.
+- Shared folders need NFS 4.1 or newer.
 - If the nodes share a home folder, give each its own rs3 folder and OpenCode data folder on a local disk: set `RS3_HOME` and `XDG_DATA_HOME`. A database that two machines write to over NFS can break.
 - A node that is offline hears of changes when it is back. You can remove it meanwhile; the others refuse it from then on.
 - An administrator can turn groups off with a [managed policy](./managed-policy.md#other-capabilities).
 
 ### Shared projects
 
-A project you create on one node appears on every node that sees the same folder, also where the share is mounted at another path. This includes projects you had before the group, and nodes that join later or were offline. The app shows the copies as one project. A folder that only one node sees stays a project of that node.
+A project you create on one node appears on every node that sees the same folder, also where the share, or only a part of it, is mounted at another path. This includes projects you had before the group, and nodes that join later or were offline. The app shows the copies as one project. A folder that only one node sees stays a project of that node.
 
 When you remove such a project, choose between this node and all nodes. A project removed from a node does not come back there by itself. Files are never deleted. Only adding and removing is shared: project settings stay separate on each node.
 

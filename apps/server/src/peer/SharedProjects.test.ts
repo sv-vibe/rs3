@@ -24,7 +24,7 @@ import * as ProjectService from "../project/ProjectService.ts";
 import * as NodeGroup from "./NodeGroup.ts";
 import { layerNoNodeGroup, layerProjectNode } from "./nodeGroup.testkit.ts";
 import * as PeerLinks from "./PeerLinks.ts";
-import { pathBelowNfsMount, pathsBelowNfsMounts } from "./SharedFolders.ts";
+import { pathsOnNfs, placeOnNfs } from "./SharedFolders.ts";
 import * as SharedProjects from "./SharedProjects.ts";
 
 /** Nodes on one machine, so they all see every folder at the same path. */
@@ -234,20 +234,33 @@ it.layer(NodeServices.layer)("SharedProjects", (it) => {
   );
 });
 
-it("a folder is looked for below every NFS mount, by its path below the mount that holds it", () => {
+it("a folder on NFS is looked for where the server has it, and below every NFS mount", () => {
   const mounts = [
     "22 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw",
     "40 22 0:52 / /data rw,relatime shared:9 - nfs4 10.0.0.1:/share rw,vers=4.2",
     "41 40 8:2 / /data/local rw,relatime - xfs /dev/sdb1 rw",
-    "42 22 0:53 / /mnt/my\\040team rw,relatime shared:10 - nfs 10.0.0.1:/share rw,vers=3",
+    "42 22 0:53 / /mnt/my\\040team rw,relatime shared:10 - nfs4 files:/share/team rw,vers=4.1",
   ].join("\n");
-  assert.strictEqual(pathBelowNfsMount(mounts, "/data/team/proj"), "team/proj");
-  assert.strictEqual(pathBelowNfsMount(mounts, "/data"), "");
-  assert.isNull(pathBelowNfsMount(mounts, "/data/local/proj"));
-  assert.isNull(pathBelowNfsMount(mounts, "/database/proj"));
-  assert.deepEqual(pathsBelowNfsMounts(mounts, "team/proj"), [
-    "/data/team/proj",
-    "/mnt/my team/team/proj",
+  const [whole, part] = [
+    { belowMount: "team/proj", onServer: "/share/team/proj" },
+    { belowMount: "proj", onServer: "/share/team/proj" },
+  ];
+  assert.deepEqual(placeOnNfs(mounts, "/data/team/proj"), whole);
+  assert.deepEqual(placeOnNfs(mounts, "/mnt/my team/proj"), part);
+  assert.deepEqual(placeOnNfs(mounts, "/data"), { belowMount: "", onServer: "/share" });
+  assert.deepEqual(placeOnNfs(mounts, "/data/local/proj"), { belowMount: null });
+  assert.deepEqual(placeOnNfs(mounts, "/database/proj"), { belowMount: null });
+  const places = ["/data/team/proj", "/mnt/my team/proj"];
+  assert.deepEqual(pathsOnNfs(mounts, whole).slice(0, 2), places);
+  assert.deepEqual(pathsOnNfs(mounts, part).slice(0, 2), places);
+  assert.deepEqual(pathsOnNfs(mounts, { belowMount: "", onServer: "/share/team" }), [
+    "/data/team",
+    "/mnt/my team",
+    "/data",
   ]);
-  assert.deepEqual(pathsBelowNfsMounts(mounts, ""), ["/data", "/mnt/my team"]);
+  assert.deepEqual(pathsOnNfs(mounts, { belowMount: "", onServer: "/shared" }), [
+    "/data",
+    "/mnt/my team",
+  ]);
+  assert.deepEqual(pathsOnNfs(mounts, { belowMount: null }), []);
 });

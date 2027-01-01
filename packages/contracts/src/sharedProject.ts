@@ -12,6 +12,11 @@ export const SharedFolderProbe = Schema.Struct({
    * the answering node. Null when the asking node has the folder on no NFS mount.
    */
   belowMount: Schema.NullOr(Schema.String),
+  /**
+   * The folder's path on the NFS server. The nodes can mount different parts of what it exports, and
+   * then the path below the mount differs.
+   */
+  onServer: Schema.optionalKey(Schema.String),
   /** The file's path inside the folder, such as `.git/rs3-probe-…`. */
   marker: TrimmedNonEmptyString.check(
     Schema.isMaxLength(128),

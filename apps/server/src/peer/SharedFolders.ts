@@ -16,36 +16,64 @@ import { unescapeMountField } from "../resourceTelemetry/HostResources.ts";
 const FILE_TIMEOUT = "5 seconds";
 const PROCESS_LIMIT = 4;
 
-/** Every mount point with its type; of several mounts at one point the last is the visible one. */
-const parseMounts = (mountInfo: string): ReadonlyMap<string, string> => {
-  const mounts = new Map<string, string>();
+interface Mount {
+  readonly isNfs: boolean;
+  /** What of the NFS server is mounted here. Linux names the part also for a bind mount. */
+  readonly exported: string;
+}
+
+/** Every mount point; of several mounts at one point the last is the visible one. */
+const parseMounts = (mountInfo: string): ReadonlyMap<string, Mount> => {
+  const mounts = new Map<string, Mount>();
   for (const line of mountInfo.split("\n")) {
     const fields = line.split(" ");
     const separator = fields.indexOf("-", 6);
     if (separator === -1) continue;
-    mounts.set(unescapeMountField(fields[4] ?? ""), fields[separator + 1] ?? "");
+    const source = unescapeMountField(fields[separator + 2] ?? "");
+    mounts.set(unescapeMountField(fields[4] ?? ""), {
+      isNfs: fields[separator + 1] === "nfs" || fields[separator + 1] === "nfs4",
+      exported: source.slice(source.indexOf(":/") + 1),
+    });
   }
   return mounts;
 };
 
-const isNfs = (type: string | undefined) => type === "nfs" || type === "nfs4";
+const join = (folder: string, below: string) =>
+  below === "" ? folder : `${folder.replace(/\/$/, "")}/${below}`;
 
-/** `path` below the NFS mount that holds it; null when another kind of mount holds it. */
-export const pathBelowNfsMount = (mountInfo: string, path: string): string | null => {
+/** Where `path` is on NFS; `belowMount` is null when another kind of mount holds it. */
+export const placeOnNfs = (
+  mountInfo: string,
+  path: string,
+): Pick<SharedFolderProbe, "belowMount" | "onServer"> => {
   const mounts = parseMounts(mountInfo);
   for (let mount = path; ; mount = mount.slice(0, mount.lastIndexOf("/")) || "/") {
-    const type = mounts.get(mount);
-    if (type !== undefined) {
-      return isNfs(type) ? path.slice(mount.length).replace(/^\//, "") : null;
+    const held = mounts.get(mount);
+    if (held?.isNfs === true) {
+      const belowMount = path.slice(mount.length).replace(/^\//, "");
+      return { belowMount, onServer: join(held.exported, belowMount) };
     }
-    if (mount === "/" || !mount.startsWith("/")) return null;
+    if (held !== undefined || mount === "/" || !mount.startsWith("/")) return { belowMount: null };
   }
 };
 
-export const pathsBelowNfsMounts = (mountInfo: string, belowMount: string): ReadonlyArray<string> =>
-  [...parseMounts(mountInfo)]
-    .filter(([, type]) => isNfs(type))
-    .map(([mount]) => (belowMount === "" ? mount : `${mount.replace(/\/$/, "")}/${belowMount}`));
+/** Where the folder can be on a node with these mounts. Its file there tells which one it is. */
+export const pathsOnNfs = (
+  mountInfo: string,
+  { belowMount, onServer }: Pick<SharedFolderProbe, "belowMount" | "onServer">,
+): ReadonlyArray<string> => {
+  if (belowMount === null) return [];
+  const mounts = [...parseMounts(mountInfo)].filter(([, { isNfs }]) => isNfs);
+  const exact = mounts.flatMap(([mount, { exported }]) => {
+    if (onServer === exported) return [mount];
+    const parent = exported.replace(/\/?$/, "/");
+    return onServer?.startsWith(parent) === true
+      ? [join(mount, onServer.slice(parent.length))]
+      : [];
+  });
+  // The nodes can also name one export differently, such as below the root that NFS 4 shows.
+  return [...new Set([...exact, ...mounts.map(([mount]) => join(mount, belowMount))])];
+};
 
 // Prints the file's name, then the folder without symbolic links.
 const PLACE = `cd -P -- "$1" || exit 1
@@ -160,9 +188,7 @@ const make = Effect.gen(function* () {
         }),
         ({ marker, real }) =>
           mountInfo.pipe(
-            Effect.flatMap((mounts) =>
-              use({ path: folder, belowMount: pathBelowNfsMount(mounts, real), marker }),
-            ),
+            Effect.flatMap((mounts) => use({ path: folder, ...placeOnNfs(mounts, real), marker })),
           ),
         ({ marker }) => sh(REMOVE, [folder, marker]).pipe(Effect.ignore({ log: true })),
       ),
@@ -179,9 +205,7 @@ const make = Effect.gen(function* () {
           : yield* which(
               HOLDS_FILE,
               probe.marker,
-              pathsBelowNfsMounts(yield* mountInfo, probe.belowMount).filter(
-                (path) => path !== probe.path,
-              ),
+              pathsOnNfs(yield* mountInfo, probe).filter((path) => path !== probe.path),
             ).pipe(Effect.catch(notStarted));
       if (elsewhere?.found !== undefined) return elsewhere.found;
       if (same.timedOut || elsewhere?.timedOut === true) {
