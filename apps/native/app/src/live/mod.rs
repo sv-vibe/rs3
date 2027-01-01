@@ -575,6 +575,7 @@ impl Live {
                         model.lists.insert(environment, listed);
                         cx.emit(Change::Threads);
                     });
+                    self.seek_moved(cx);
                     self.visit(cx);
                 }
             }
@@ -609,6 +610,19 @@ impl Live {
                 self.visit(cx);
             }
             Update::Removed(thread) => cx.emit(Event::Removed(thread)),
+        }
+    }
+
+    /// Has each server tell of the threads that moved to it from the others.
+    fn seek_moved(&self, cx: &App) {
+        let mut sought: HashMap<&str, HashSet<String>> = HashMap::new();
+        let model = self.model.read(cx);
+        for next in model.lists.values().flat_map(|list| &list.threads).filter_map(|thread| thread.continues_as.as_deref()) {
+            let (environment, id) = split(next);
+            sought.entry(environment).or_default().insert(id.to_owned());
+        }
+        for joined in &self.joined {
+            joined.remote.seek(sought.remove(joined.remote.id.as_str()).unwrap_or_default());
         }
     }
 

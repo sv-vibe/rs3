@@ -17,7 +17,7 @@ mod undo;
 pub use drag::{Drop, Item, Marker, Plan, Target, Write, plan_drop, plan_group_move, target};
 pub use inbox::{Inbox, is_working};
 pub use layout::{
-    Entry, Folder, Folders, GroupHeading, Layout, Options, Section, Shelf, folder_threads, project_folders, joinable_groups, layout, order_keys, partition, pin_targets, starts_collapsed,
+    Entry, Folder, Folders, GroupHeading, Layout, Options, Section, Shelf, folder_threads, project_folders, joinable_groups, layout, left_behind, order_keys, partition, pin_targets, starts_collapsed,
     toggle_key,
 };
 pub use older::{Cursor as OlderCursor, Older, PAGE as OLDER_PAGE};
@@ -157,6 +157,8 @@ pub struct ListThread {
     pub waits_elsewhere: bool,
     /// Where the thread moved to.
     pub continues_as: Option<Arc<str>>,
+    /// It moved, and the node there does not answer.
+    pub cut_off: bool,
     /// A move to another node is waiting, under way or done.
     pub moves: bool,
     pub retitling: bool,
@@ -329,10 +331,10 @@ impl ListThread {
             delegated_from: shell.delegated_from.as_ref().map(|from| format!("{}/{}", from.environment_id, from.thread_id).into()),
             waits_elsewhere: matches!(&shell.handoff, Some(Handoff::Departed(handoff)) if handoff.progress == Some(HandoffProgress::WaitingForUser)),
             continues_as: match &shell.handoff {
-                // While its node does not answer, only from here can the user take the thread back.
-                Some(Handoff::Departed(handoff)) if handoff.progress != Some(HandoffProgress::Unreachable) => Some(format!("{}/{}", handoff.environment_id, handoff.thread_id).into()),
+                Some(Handoff::Departed(handoff)) => Some(format!("{}/{}", handoff.environment_id, handoff.thread_id).into()),
                 _ => None,
             },
+            cut_off: matches!(&shell.handoff, Some(Handoff::Departed(handoff)) if handoff.progress == Some(HandoffProgress::Unreachable)),
             moves: matches!(&shell.handoff, Some(handoff) if !matches!(handoff, Handoff::Failed(_))),
             retitling: shell.title_regeneration.as_ref().is_some_and(Option::is_some),
             pull_requests,

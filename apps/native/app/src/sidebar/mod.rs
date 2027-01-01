@@ -123,6 +123,8 @@ pub struct Sidebar {
     open_row: SharedString,
     /// Every thread of the environments shown, with the changes under way.
     threads: Vec<Arc<ListThread>>,
+    /// Old copies among them that stay out of the list.
+    left_behind: HashSet<Arc<str>>,
     /// Of the environments with threads in scope: what their servers left out.
     olders: HashMap<String, Older>,
     unloaded: usize,
@@ -216,6 +218,7 @@ impl Sidebar {
             open: "".into(),
             open_row: "".into(),
             threads: vec![],
+            left_behind: HashSet::new(),
             olders: HashMap::new(),
             unloaded: 0,
             connections: HashMap::new(),
@@ -434,6 +437,7 @@ impl Sidebar {
             projects: projects.as_ref(),
             folders: self.prefs.by_project.then(|| self.folders()),
             open: (!self.open_row.is_empty()).then_some(&*self.open_row),
+            left_behind: &self.left_behind,
             toggled: &toggled,
             shelves: &self.prefs.open_sections,
             settled_limit: self.settled_limit,
@@ -535,6 +539,8 @@ impl Sidebar {
         let all = model.lists.values().flat_map(|list| list.threads.iter().map(Arc::as_ref));
         let connected = |id: &str| model.environments.iter().any(|known| known.id == id && known.link == Link::Connected);
         list::delegated_status(all, connected, &mut self.threads);
+        let all = model.lists.values().flat_map(|list| &list.threads).chain(&self.threads).map(Arc::as_ref);
+        self.left_behind = list::left_behind(all, |key| model.lists.get(split(key).0).is_some_and(|list| list.gone.contains(key)));
         self.open_row = self.open.clone();
         // A loop of parents would be a server's mistake; it must not hang the list.
         for _ in 0..16 {
@@ -557,7 +563,7 @@ impl Sidebar {
             self.unloaded += older.unloaded(listed.threads.iter().map(|thread| &**thread), projects.as_ref());
             self.olders.insert(known.id.to_string(), older.clone());
         }
-        self.selected.retain(|key| listed_has(&self.threads, key));
+        self.selected.retain(|key| listed_has(&self.threads, key) && !self.left_behind.contains(key));
     }
 
     /// The projects of an environment the list is limited to: `Some(None)` for all, None for none.

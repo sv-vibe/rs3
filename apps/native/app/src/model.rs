@@ -203,6 +203,8 @@ pub struct Project {
 pub struct Listed {
     pub threads: Vec<Arc<ListThread>>,
     pub projects: Vec<list::Project>,
+    /// Moved here from elsewhere, and archived or deleted since. Empty while the server is away.
+    pub gone: HashSet<Arc<str>>,
     /// The settled threads that are not loaded.
     pub older: Option<Older>,
     pub presets: Vec<PresetRule>,

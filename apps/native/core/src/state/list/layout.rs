@@ -5,7 +5,7 @@ use super::{
 };
 use rs3_wire::generated::ThreadGroup;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::{collections::{HashMap, HashSet}, sync::Arc};
 
 /// Threads a project's folder lists before "Show more".
 const FOLDER_PREVIEW: usize = 6;
@@ -72,6 +72,8 @@ pub struct Options<'a> {
     pub projects: Option<&'a HashSet<String>>,
     pub folders: Option<Folders<'a>>,
     pub open: Option<&'a str>,
+    /// Copies that moved threads left here and that stay out of the list, as `left_behind` gives them.
+    pub left_behind: &'a HashSet<Arc<str>>,
     pub toggled: &'a HashSet<String>,
     pub shelves: &'a HashSet<Section>,
     pub settled_limit: usize,
@@ -124,17 +126,45 @@ pub struct Layout<'a> {
 }
 
 /// The threads the list shows: none that are archived, under a listed parent, or continued elsewhere.
-fn visible<'a>(threads: &[&'a ListThread], projects: Option<&HashSet<String>>) -> Vec<&'a ListThread> {
+fn visible<'a>(threads: &[&'a ListThread], options: &Options) -> Vec<&'a ListThread> {
+    let projects = options.projects;
     let by_key: HashMap<&str, &ListThread> = threads.iter().map(|thread| (&*thread.key, *thread)).collect();
     let has_listed_parent = |thread: &ListThread| thread.delegated_from.as_deref().and_then(|key| by_key.get(key)).is_some_and(|parent| !parent.archived);
     let in_scope = |thread: &ListThread| projects.is_none_or(|projects| projects.contains(&format!("{}/{}", thread.environment(), thread.project)));
     let mut listed: Vec<&ListThread> =
-        threads.iter().copied().filter(|thread| !thread.archived && !thread.nested && !has_listed_parent(thread) && in_scope(thread)).collect();
+        threads.iter().copied().filter(|thread| !thread.archived && !thread.nested && !has_listed_parent(thread) && in_scope(thread) && !options.left_behind.contains(&thread.key)).collect();
     if listed.iter().any(|thread| thread.continues_as.is_some()) {
         let keys: HashSet<&str> = listed.iter().map(|thread| &*thread.key).collect();
-        listed.retain(|thread| thread.continues_as.as_deref().is_none_or(|key| !keys.contains(key)));
+        // While its node does not answer, only from here can the user take the thread back.
+        listed.retain(|thread| thread.cut_off || thread.continues_as.as_deref().is_none_or(|key| !keys.contains(key)));
     }
     listed
+}
+
+/// The copies whose threads were archived or deleted where they went last, as `movedCopyKeysAtom`
+/// in `threadShell.ts` finds them. `is_gone` answers for a thread that is in no list. Of a thread
+/// given twice the later one counts, such as one the user has just archived here.
+pub fn left_behind<'a>(threads: impl Iterator<Item = &'a ListThread>, is_gone: impl Fn(&str) -> bool) -> HashSet<Arc<str>> {
+    let (mut held, mut copies): (HashMap<&str, &ListThread>, _) = (HashMap::new(), vec![]);
+    for thread in threads {
+        held.insert(&*thread.key, thread);
+        copies.extend(thread.continues_as.as_deref().map(|next| (&thread.key, next)));
+    }
+    let ends_gone = |mut next: &'a str| {
+        // No chain of moves is longer; only a loop would be.
+        for _ in 0..copies.len() {
+            match held.get(next) {
+                Some(thread) if thread.archived => return true,
+                Some(thread) => match thread.continues_as.as_deref() {
+                    Some(further) => next = further,
+                    None => return false,
+                },
+                None => return is_gone(next),
+            }
+        }
+        false
+    };
+    copies.iter().filter(|(_, next)| ends_gone(next)).map(|(key, _)| (*key).clone()).collect()
 }
 
 fn groups<'a>(threads: &[&'a ListThread]) -> HashMap<&'a str, Vec<&'a ListThread>> {
@@ -167,7 +197,7 @@ fn gather(threads: &mut Vec<&ListThread>, first: bool) {
 
 /// The threads of each section, in order. Settled stays in settled order.
 pub fn partition<'a>(threads: &[&'a ListThread], options: &Options) -> [Vec<&'a ListThread>; 5] {
-    let visible = visible(threads, options.projects);
+    let visible = visible(threads, options);
     let inbox = options.inbox.filter(|_| options.folders.is_none());
     let mut sections: [Vec<&ListThread>; 5] = Default::default();
     for &thread in &visible {
@@ -210,7 +240,7 @@ pub fn partition<'a>(threads: &[&'a ListThread], options: &Options) -> [Vec<&'a 
 pub fn order_keys(threads: &[&ListThread], options: &Options) -> [HashMap<String, Option<String>>; 2] {
     let keys = |of: fn(&ListThread) -> &Option<String>| threads.iter().map(|thread| (thread.key.to_string(), of(thread).clone())).collect::<HashMap<_, _>>();
     let (pins, mut active) = (keys(|thread| &thread.pin_key), keys(|thread| &thread.active_key));
-    let (visible, sections) = (visible(threads, options.projects), partition(threads, options));
+    let (visible, sections) = (visible(threads, options), partition(threads, options));
     let listed = match options.inbox {
         Some(inbox) => active_keys(&sections[Section::Active as usize], &visible, inbox),
         None => active_keys(&sections[Section::Active as usize], &visible, &ByCreation),
@@ -383,4 +413,40 @@ pub fn pin_targets<'a>(heading: &GroupHeading<'a>, threads: &[&'a ListThread]) -
         return heading.members.clone();
     }
     threads.iter().copied().filter(|thread| !thread.archived && thread.is_pinned() && thread.group_id() == Some(&heading.group.id)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rs3_wire::generated::OrchestrationV2ThreadShell as Shell;
+    use serde_json::json;
+
+    fn thread(key: &str, moved_to: Option<&str>) -> ListThread {
+        let (environment, id) = key.split_once('/').unwrap();
+        let at = "2026-12-24T11:00:00.000Z";
+        let mut shell = json!({
+            "activeProviderThreadId": null, "activeRunId": null, "archivedAt": null, "branch": null, "createdAt": at, "createdBy": "user",
+            "creationSource": "web", "deletedAt": null, "forkedFrom": null, "hasActionableProposedPlan": false, "id": id, "interactionMode": "default",
+            "itemCount": 0, "latestRunId": null, "latestUserMessageAt": null, "latestVisibleMessage": null,
+            "lineage": { "parentThreadId": null, "relationshipToParent": null, "rootThreadId": id }, "modelSelection": { "instanceId": "opencode", "model": "m" },
+            "pendingRuntimeRequest": null, "projectId": "p", "providerInstanceId": "opencode", "runtimeMode": "full-access", "settledAt": null,
+            "settledOverride": null, "status": "idle", "title": id, "updatedAt": at, "visibleItemCount": 0, "worktreePath": null,
+        });
+        if let Some((environment, id)) = moved_to.and_then(|key| key.split_once('/')) {
+            shell["handoff"] = json!({ "state": "departed", "handoffId": "h", "environmentId": environment, "threadId": id, "label": "There" });
+        }
+        ListThread::new(environment, &serde_json::from_value::<Shell>(shell).unwrap(), None)
+    }
+
+    #[test]
+    fn all_copies_follow_a_thread_that_is_gone_from_its_last_node() {
+        let copies = [thread("a/1", Some("b/2")), thread("b/2", Some("c/3")), thread("a/4", Some("c/5")), thread("a/6", Some("b/7")), thread("b/7", Some("a/6"))];
+        let mut found: Vec<_> = left_behind(copies.iter(), |key| key == "c/3").iter().map(ToString::to_string).collect();
+        found.sort();
+        assert_eq!(found, ["a/1", "b/2"]);
+        let last = thread("c/3", None);
+        assert!(left_behind(copies.iter().chain([&last]), |_| false).is_empty());
+        let archived = ListThread { archived: true, ..last.clone() };
+        assert_eq!(left_behind(copies.iter().chain([&last, &archived]), |_| false).len(), 2);
+    }
 }

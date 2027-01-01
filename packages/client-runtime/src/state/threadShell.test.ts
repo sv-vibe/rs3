@@ -5,15 +5,17 @@ import {
   RuntimeRequestId,
   ThreadId,
   type OrchestrationV2ShellSnapshot,
+  type OrchestrationV2ThreadFamily,
   type OrchestrationV2ThreadShell,
 } from "@rs3/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
 import { PrimaryConnectionTarget } from "../connection/model.ts";
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
+import type { EnvironmentShellState } from "./shell.ts";
 import { v2Now, v2ShellSnapshot, v2ThreadShell } from "./orchestrationV2TestFixtures.ts";
 import { presentThreadShell } from "./models.ts";
 import { applyShellStreamEvent } from "./shellReducer.ts";
@@ -38,6 +40,17 @@ function makeHarness(environmentIds: ReadonlyArray<EnvironmentId> = [environment
   const snapshotAtom = Atom.family((_environmentId: EnvironmentId) =>
     Atom.make<OrchestrationV2ShellSnapshot | null>(v2ShellSnapshot),
   );
+  const shellStateAtom = Atom.family((_environmentId: EnvironmentId) =>
+    Atom.make<Pick<EnvironmentShellState, "status" | "removedAt">>({
+      status: "live",
+      removedAt: new Map(),
+    }),
+  );
+  const familyAtom = Atom.family((_key: string) =>
+    Atom.make<AsyncResult.AsyncResult<OrchestrationV2ThreadFamily, unknown>>(AsyncResult.initial()),
+  );
+  const threadFamilyAtom = (familyEnvironmentId: EnvironmentId, threadId: ThreadId) =>
+    familyAtom(JSON.stringify([familyEnvironmentId, threadId]));
   const threadGroupsEnabledAtom = Atom.family((_environmentId: EnvironmentId) => Atom.make(true));
   const catalogValueAtom = Atom.make({
     isReady: true,
@@ -62,11 +75,15 @@ function makeHarness(environmentIds: ReadonlyArray<EnvironmentId> = [environment
     snapshotAtom,
     catalogValueAtom,
     connectionPhaseAtom,
+    shellStateAtom,
+    threadFamilyAtom,
     threadGroupsEnabledAtom,
     threads: createEnvironmentThreadShellAtoms({
       catalogValueAtom,
       snapshotAtom,
       connectionPhaseAtom,
+      shellStateAtom,
+      threadFamilyAtom,
       hiddenThreadTagsAtom: () => Atom.make(null),
       threadGroupsEnabledAtom,
     }),
@@ -98,9 +115,10 @@ describe("v2 thread shell lists", () => {
     expect(groups()).toEqual([group, group]);
   });
 
-  it("lists the copy a moved thread left behind only while its continuation is not listed", () => {
-    const { registry, threads, snapshotAtom } = makeHarness([environmentId, remoteEnvironmentId]);
-    const continuation = { ...v2ThreadShell, id: ThreadId.make("thread-continues") };
+  it("hides a moved thread's copy only once its continuation is known to be archived or deleted", () => {
+    const { registry, threads, snapshotAtom, shellStateAtom, threadFamilyAtom, catalogValueAtom } =
+      makeHarness([environmentId, remoteEnvironmentId]);
+    const continuationId = ThreadId.make("thread-continues");
     const copy: OrchestrationV2ThreadShell = {
       ...v2ThreadShell,
       id: ThreadId.make("thread-left-behind"),
@@ -109,21 +127,124 @@ describe("v2 thread shell lists", () => {
         handoffId: "handoff-1",
         environmentId: remoteEnvironmentId,
         label: "There",
-        threadId: continuation.id,
+        threadId: continuationId,
       },
     };
-    const listed = () =>
-      registry.get(threads.navigationThreadShellsAtom).map((thread) => thread.id);
-    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [copy] });
-    registry.set(snapshotAtom(remoteEnvironmentId), {
+    const continuation = { ...v2ThreadShell, id: continuationId };
+    // An unrelated project on the destination has older settled threads cut from its snapshot.
+    const destination = (threads: ReadonlyArray<OrchestrationV2ThreadShell>) => ({
       ...v2ShellSnapshot,
-      threads: [continuation],
+      threads,
+      olderSettled: {
+        before: "2026-01-01T00:00:00.000Z",
+        asOfSequence: v2ShellSnapshot.snapshotSequence,
+        counts: [{ projectId: otherProjectId, count: 1 }],
+      },
     });
-    expect(listed()).toEqual(["thread-continues"]);
+    const removal = new Map([[continuationId, 1]]);
+    const family = (threads: ReadonlyArray<OrchestrationV2ThreadShell>) =>
+      registry.set(
+        threadFamilyAtom(remoteEnvironmentId, continuationId),
+        AsyncResult.success({ snapshotSequence: 1, threads }),
+      );
+    registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [copy] });
+    registry.set(snapshotAtom(remoteEnvironmentId), destination([continuation]));
+    const ids = (atom: Atom.Atom<ReadonlyArray<{ readonly id: string }>>) =>
+      registry.get(atom).map((thread) => thread.id);
+    const expectListed = (listed: ReadonlyArray<string>) => {
+      for (const list of [
+        threads.quietThreadShellsAtom,
+        threads.visibleThreadShellsAtom,
+        threads.navigationThreadShellsAtom,
+      ]) {
+        expect(ids(list)).toEqual(listed);
+      }
+    };
+    const dispose = registry.mount(threads.navigationThreadShellsAtom);
+    try {
+      // A listed continuation leaves the copy to list-level deduplication, which honours scopes.
+      expect(ids(threads.quietThreadShellsAtom)).toEqual([
+        "thread-left-behind",
+        "thread-continues",
+      ]);
+      expect(ids(threads.navigationThreadShellsAtom)).toEqual(["thread-continues"]);
 
-    // Deleted there: the copy still holds the worktree it left, so it has to stay within reach.
-    registry.set(snapshotAtom(remoteEnvironmentId), { ...v2ShellSnapshot, threads: [] });
-    expect(listed()).toEqual(["thread-left-behind"]);
+      // The live shell removed it, so the copy stays hidden despite the cut.
+      registry.set(snapshotAtom(remoteEnvironmentId), destination([]));
+      registry.set(shellStateAtom(remoteEnvironmentId), { status: "live", removedAt: removal });
+      expectListed([]);
+      expect(ids(threads.threadShellsAtom)).toEqual(["thread-left-behind"]);
+
+      // Offline, the destination cannot say, so the copy is reachable again.
+      registry.set(shellStateAtom(remoteEnvironmentId), { status: "cached", removedAt: removal });
+      expectListed(["thread-left-behind"]);
+
+      // A new generation forgets removals: missing from a cut snapshot proves nothing until the
+      // continuation's family is read without it.
+      registry.set(shellStateAtom(remoteEnvironmentId), { status: "live", removedAt: new Map() });
+      expectListed(["thread-left-behind"]);
+      family([]);
+      expectListed([]);
+
+      // Still active below the cut, the conversation keeps its row.
+      family([continuation]);
+      expectListed(["thread-left-behind"]);
+
+      // Turned off, the destination lists nothing here, so the copy comes back.
+      family([]);
+      const catalog = registry.get(catalogValueAtom);
+      const entries = new Map(catalog.entries);
+      entries.set(remoteEnvironmentId, { ...entries.get(remoteEnvironmentId)!, enabled: false });
+      registry.set(catalogValueAtom, { ...catalog, entries });
+      expectListed(["thread-left-behind"]);
+    } finally {
+      dispose();
+      registry.dispose();
+    }
+  });
+
+  it("hides every copy of a thread that moved twice once it is gone from its last node", () => {
+    const lastEnvironmentId = EnvironmentId.make("environment-last");
+    const { registry, threads, snapshotAtom, shellStateAtom } = makeHarness([
+      environmentId,
+      remoteEnvironmentId,
+      lastEnvironmentId,
+    ]);
+    const thread = (
+      id: string,
+      next?: { readonly environmentId: EnvironmentId; readonly threadId: string },
+    ): OrchestrationV2ThreadShell => ({
+      ...v2ThreadShell,
+      id: ThreadId.make(id),
+      ...(next && {
+        handoff: {
+          state: "departed",
+          handoffId: `handoff-${id}`,
+          environmentId: next.environmentId,
+          label: "There",
+          threadId: ThreadId.make(next.threadId),
+        },
+      }),
+    });
+    const list = (id: EnvironmentId, listed: ReadonlyArray<OrchestrationV2ThreadShell>) =>
+      registry.set(snapshotAtom(id), { ...v2ShellSnapshot, threads: listed });
+    const ids = () => registry.get(threads.navigationThreadShellsAtom).map(({ id }) => id);
+    list(environmentId, [
+      thread("first", { environmentId: remoteEnvironmentId, threadId: "second" }),
+    ]);
+    list(remoteEnvironmentId, [
+      thread("second", { environmentId: lastEnvironmentId, threadId: "last" }),
+    ]);
+    list(lastEnvironmentId, [thread("last")]);
+    expect(ids()).toEqual(["last"]);
+
+    list(lastEnvironmentId, []);
+    registry.set(shellStateAtom(lastEnvironmentId), {
+      status: "live",
+      removedAt: new Map([[ThreadId.make("last"), 1]]),
+    });
+    expect(ids()).toEqual([]);
+    registry.dispose();
   });
 
   it("updates cached point and list reads on connection loss and recovery without changing runtime", () => {

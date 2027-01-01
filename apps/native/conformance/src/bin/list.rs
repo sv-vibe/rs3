@@ -113,6 +113,7 @@ fn layouts(steps: &Value, check: Check) {
             projects: projects.as_ref(),
             folders,
             open: options["open"].as_str(),
+            left_behind: &HashSet::new(),
             toggled: &toggled,
             shelves: &shelves,
             settled_limit: options["limit"].as_u64().unwrap() as usize,

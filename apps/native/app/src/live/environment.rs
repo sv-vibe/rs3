@@ -297,7 +297,7 @@ impl Listing {
             self.remote.tell(Update::Watched { environment: self.remote.id.clone().into(), watched: Watched::Paused });
         }
         let Some(shell) = state.shell() else { return };
-        self.remote.publish_list(shell, state.generation(), state.removed(), if whole { &[] } else { &changes.threads });
+        self.remote.publish_list(&state, shell, if whole { &[] } else { &changes.threads });
         let is_moved = changes.threads.iter().any(|change| matches!(change, RowChange::Replaced { .. }));
         if self.is_watched && !(was_watched && changes.threads.is_empty()) {
             let whole = !was_watched || is_moved;

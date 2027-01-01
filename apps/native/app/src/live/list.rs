@@ -5,16 +5,17 @@ use crate::model::{Listed, Thread, now, split};
 use futures::future::join_all;
 use gpui_kit::{Context, Image, ImageFormat, SharedString};
 use rs3_core::{
+    net::CallError,
     search::Message,
     state::{
-        RowChange, Shell,
+        RowChange, Shell, ShellState, ShellStatus,
         list::{self, ListThread, OLDER_PAGE, Older, Step, read_presets},
     },
     store::SidebarPreferences,
 };
 use rs3_wire::{
-    generated::{OrchestrationThreadSearchMatch as ThreadMatch, OrchestrationThreadSearchSource as MatchSource, OrchestrationV2ThreadShell as ThreadShell, ThreadGroup},
-    methods::{AssetsCreateUrl, OrchestrationGetOlderSettledThreads, OrchestrationSearchThreads},
+    generated::{OrchestrationGetThreadFamilyInput, OrchestrationThreadSearchMatch as ThreadMatch, OrchestrationThreadSearchSource as MatchSource, OrchestrationV2ThreadShell as ThreadShell, ThreadGroup},
+    methods::{AssetsCreateUrl, OrchestrationGetOlderSettledThreads, OrchestrationGetThreadFamily, OrchestrationSearchThreads},
 };
 use serde_json::{Value, json};
 use std::{collections::{HashMap, HashSet}, sync::Arc, time::Duration};
@@ -35,15 +36,22 @@ pub struct Rows {
     /// The projects the pages are limited to.
     scope: Option<Vec<String>>,
     counted: u64,
+    /// Threads that other environments' copies continue as.
+    sought: HashSet<String>,
+    /// Those the stream says nothing of, and whether the server still lists them. None while it has
+    /// not said so.
+    asked: HashMap<String, Option<bool>>,
 }
 
 impl Remote {
     /// Tells the views the list. `changes` are those since the last time; without them all rows are new.
-    pub(super) fn publish_list(self: &Arc<Self>, shell: &Shell, generation: u64, removed: &HashMap<String, i64>, changes: &[RowChange]) {
+    pub(super) fn publish_list(self: &Arc<Self>, state: &ShellState, shell: &Shell, changes: &[RowChange]) {
+        let (generation, removed) = (state.generation(), state.removed());
         let mut rows = self.rows.lock().unwrap();
         if rows.generation != Some(generation) {
             rows.generation = Some(generation);
             rows.older.clear();
+            rows.asked.clear();
             rows.settled = shell.older_settled.as_ref().map(Older::new);
             rows.counted = rows.settled.as_ref().map_or(0, |older| older.count_key(&shell.threads, removed));
             // Until the server has sent its list there is nothing to read pages for.
@@ -54,6 +62,7 @@ impl Remote {
         let is_current = |id: &str, sequence: i64| removed.get(id).is_none_or(|gone| *gone <= sequence);
         let listed: HashSet<&str> = shell.threads.iter().map(|thread| thread.id.as_str()).collect();
         rows.older.retain(|(thread, sequence)| !listed.contains(thread.id.as_str()) && is_current(&thread.id, *sequence));
+        let gone = if state.status() == ShellStatus::Live && generation > 0 { self.find_gone(&mut rows, &listed, removed) } else { HashSet::new() };
         let shells: Vec<&ThreadShell> = shell.threads.iter().chain(rows.older.iter().map(|(thread, _)| thread)).collect();
         let requests = list::child_requests(&shells);
         let updated: Option<HashSet<usize>> = changes.iter().map(|change| if let RowChange::Updated(at) = change { Some(*at) } else { None }).collect();
@@ -83,6 +92,7 @@ impl Remote {
             listed: Listed {
                 threads,
                 projects: shell.projects.iter().map(project).collect(),
+                gone,
                 older: rows.settled.clone(),
                 presets: read_presets(&facts.settings),
                 groups: facts.settings["threadGroupsEnabled"] == true,
@@ -91,11 +101,57 @@ impl Remote {
         });
     }
 
+    /// The sought threads that are archived or deleted. The stream leaves out older settled ones, so
+    /// a thread it does not have is asked for, once for each whole list.
+    fn find_gone(self: &Arc<Self>, rows: &mut Rows, listed: &HashSet<&str>, removed: &HashMap<String, i64>) -> HashSet<Arc<str>> {
+        let Rows { sought, asked, older, .. } = rows;
+        let is_held = |id: &str| listed.contains(id) || older.iter().any(|(thread, _)| thread.id == id);
+        let mut gone = HashSet::new();
+        for id in sought.iter().filter(|id| !is_held(id)) {
+            if removed.contains_key(id) || asked.get(id) == Some(&Some(false)) {
+                gone.insert(format!("{}/{id}", self.id).into());
+            } else if !asked.contains_key(id) {
+                asked.insert(id.clone(), None);
+                tokio::spawn(self.clone().look_for(id.clone(), rows.generation));
+            }
+        }
+        gone
+    }
+
+    async fn look_for(self: Arc<Self>, id: String, generation: Option<u64>) {
+        let input = OrchestrationGetThreadFamilyInput { compact_shell: Some(true), compact_ids: Some(true), ..OrchestrationGetThreadFamilyInput::new(&id) };
+        let answer = self.environment.call::<OrchestrationGetThreadFamily>(&input).await;
+        {
+            let mut rows = self.rows.lock().unwrap();
+            if rows.generation != generation {
+                return;
+            }
+            match answer {
+                Ok(family) => drop(rows.asked.insert(id.clone(), Some(family.0.threads.iter().any(|thread| thread.id == id)))),
+                // Asked again once the connection is back.
+                Err(CallError::Lost | CallError::NotConnected) => drop(rows.asked.remove(&id)),
+                Err(_) => {}
+            }
+        }
+        self.republish();
+    }
+
+    /// Names the threads that copies in other environments continue as.
+    pub(super) fn seek(self: &Arc<Self>, sought: HashSet<String>) {
+        let mut rows = self.rows.lock().unwrap();
+        if rows.sought == sought {
+            return;
+        }
+        rows.sought = sought;
+        let remote = self.clone();
+        self.runtime.spawn(async move { remote.republish() });
+    }
+
     /// Tells the views the list again, after something besides the stream changed it.
     pub(super) fn republish(self: &Arc<Self>) {
         let state = self.shell.lock().unwrap();
         if let Some(shell) = state.shell() {
-            self.publish_list(shell, state.generation(), state.removed(), &[]);
+            self.publish_list(&state, shell, &[]);
         }
     }
 
