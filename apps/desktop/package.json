@@ -1,6 +1,6 @@
 {
   "name": "@rs3/desktop",
-  "version": "0.1.17.5",
+  "version": "0.1.17.6",
   "private": true,
   "type": "module",
   "main": "dist-electron/boot.cjs",
