@@ -2,7 +2,7 @@ use super::*;
 use super::item::{Block, Body, State, Step, Text, Tone, User};
 use crate::{
     app::{self, Shell},
-    model::{Content, Edit, Environment, Link, Thread},
+    model::{Change, Content, Edit, Environment, Link, Thread},
 };
 use gpui_kit::{base::Root, test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _}};
 // The glob above also brings in a macro named `test`.
@@ -560,4 +560,26 @@ fn messages_that_wait_stand_below_the_conversation(cx: &mut TestAppContext) {
     let at = ui.window(|window, _| window.find_by_label("Stop waiting and put it back in the composer").bounds().center());
     ui.click(at, 1, false);
     assert_eq!(ui.draft(), "lost words");
+}
+
+#[gpui_kit::test]
+fn an_empty_list_waits_only_for_connections_that_can_still_load(cx: &mut TestAppContext) {
+    let mut ui = Ui::new(&[("a", vec![])], cx);
+    let mut says = |environments: &[(Link, bool)]| {
+        let known = |(at, (link, has_threads)): (usize, &(Link, bool))| Environment { id: at.to_string().into(), label: "Machine".into(), address: "".into(), link: link.clone(), has_threads: *has_threads };
+        let environments = environments.iter().enumerate().map(known).collect();
+        let model = ui.shell.read_with(ui.cx, |shell, _| shell.model.clone());
+        ui.window(|_, cx| model.update(cx, |model, cx| {
+            model.environments = environments;
+            cx.emit(Change::Environments);
+        }));
+        ui.shell.read_with(ui.cx, |shell, cx| shell.sidebar.read(cx).empty_text()).unwrap_or_default()
+    };
+    let (ready, retrying, failed) = ((Link::Connected, true), Link::Reconnecting("No route".into()), Link::Failed("No route".into()));
+    assert_eq!(says(&[ready.clone(), (Link::Connecting, false)]), "Loading…");
+    for dead in [Link::Off, Link::Offline, Link::Unsupported, retrying.clone(), failed.clone()] {
+        assert_eq!(says(&[ready.clone(), (dead, false)]), "No projects yet");
+    }
+    assert_eq!(says(&[(retrying, false)]), "Loading…", "the server of this machine may be starting");
+    assert_eq!(says(&[(failed, false), (Link::Off, false)]), "Not connected");
 }

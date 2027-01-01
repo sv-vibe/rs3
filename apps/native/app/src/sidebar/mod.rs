@@ -12,7 +12,7 @@ mod status;
 
 use crate::{
     live::{Act, Live},
-    model::{Change, Link, Listed, Model, now, split},
+    model::{Change, Environment, Link, Listed, Model, now, split},
     theme::look,
 };
 pub use drag::Dragged;
@@ -646,11 +646,26 @@ impl Sidebar {
         (rows, wake)
     }
 
+    /// What it says instead of threads.
+    #[cfg(test)]
+    pub fn empty_text(&self) -> Option<SharedString> {
+        self.rows.iter().find_map(|row| if let Row::Empty { text, .. } = &**row { Some(text.clone()) } else { None })
+    }
+
     fn why_empty(&self, has_set_aside: bool, cx: &App) -> Row {
         let model = self.model.read(cx);
         let several = self.prefs.projects.len() > 1;
+        let shown = || model.environments.iter().filter(|known| !self.prefs.hidden_environments.contains(known.id.as_ref()));
+        let has_loaded = shown().any(|known| known.has_threads);
+        let is_coming = |known: &Environment| match known.link {
+            Link::Connecting | Link::Connected => !known.has_threads,
+            // It may be starting its server, or retry for as long as the app runs.
+            Link::Reconnecting(_) => !has_loaded,
+            Link::Off | Link::Offline | Link::Failed(_) | Link::Unsupported => false,
+        };
         let (text, offer) = match self.scope_label() {
-            _ if model.environments.iter().any(|known| !known.has_threads) => ("Loading…".into(), None),
+            _ if shown().any(is_coming) => ("Loading…".into(), None),
+            _ if !has_loaded && shown().next().is_some() => ("Not connected".into(), None),
             _ if model.projects.is_empty() => ("No projects yet".into(), Some(Offer::AddProject)),
             Some(_) if several => (if has_set_aside { "No active threads in these projects".into() } else { "No threads in these projects yet".into() }, Some(Offer::AllProjects)),
             Some(scope) => (if has_set_aside { format!("No active threads in {scope}") } else { format!("No threads in {scope} yet") }, Some(Offer::AllProjects)),
